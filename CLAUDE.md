@@ -89,3 +89,14 @@ job keeps its screenshots for a week, under Artifacts on its page.
 
 Anything visible needs art direction's approval first. Before you ask for it, have the `art-reviewer` agent look at your
 work, and act on what it says.
+
+## Testing, review and extra work
+
+Agreed with Lawson on 24 December 2026.
+
+- While you work, run only the browser checks that cover what you changed, once each. Run `npm run check` once when the work is finished, before you push. Repeat a passing check only if the code under it changed. The `check` and `firefox` jobs do the full run, so don't repeat it by hand.
+- Skip benchmarks and before-and-after comparisons unless your task asks for them. `check:budgets` still applies when you add to what is drawn.
+- Saving, risky changes and bugs that are hard to reproduce are the exception: check those as much as they need.
+- In one review round, a fresh reviewer critiques the work and its maker fixes the worst problems. Visual work gets at most three rounds with `art-reviewer`. Everything else, sound included, gets one. Then stop, and tell art direction and Lawson what is still weak.
+- Do the task you were given. You may also fix an obvious bug if it is in a file you own and are already editing, takes a few lines, and doesn't change how the game plays, looks or saves. Name each of these in the pull request. List anything bigger there and leave it alone.
+- Think for yourself. Another agent's report or handoff is a claim to check against the code or the running game, not a fact. Say so when they disagree.
