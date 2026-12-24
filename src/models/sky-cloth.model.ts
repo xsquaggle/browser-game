@@ -11,9 +11,11 @@ import { arc, sheet, slab, surface } from './parts/ironwork.ts';
 import { CLOTH_Z } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
-const MIDDLE = 31.5;
-const HALF = 17;
-const BEND = 3;
+const MIDDLE = 32.6;
+const HALF = 18.5;
+/** Radius of the curve at each end, and how far it goes round: under 45 degrees, where the grain changes direction. */
+const BEND = 5;
+const ROUND = 0.75;
 const BOTTOM = -2.5;
 const TOP = 16.3;
 /** How far the upper edge hangs through between two ropes. */
@@ -25,15 +27,17 @@ const SUN = { x: 32.6, y: 2.6, z: CLOTH_Z + 0.4, radius: 1.5 };
 /** The wire it hangs on, from there up to the left, over the locomotive. */
 const WIRE = { from: [36, 5.3], to: [13.2, 13.2] } as const;
 
-const LENGTH = HALF * 2 + BEND * Math.PI;
+const LENGTH = HALF * 2 + BEND * ROUND * 2;
+/** How far the curved ends reach beyond the flat part. */
+const ENDS = BEND * Math.sin(ROUND);
 
 /** A spot on the cloth, seen from above: `u` runs from its left end to its right one. */
 function along(u: number): [x: number, z: number] {
-  const bend = (BEND * Math.PI) / 2;
+  const bend = BEND * ROUND;
   let way = u * LENGTH;
   if (way < bend) {
-    const angle = way / BEND;
-    return [MIDDLE - HALF - BEND * Math.cos(angle), CLOTH_Z + BEND - BEND * Math.sin(angle)];
+    const angle = (bend - way) / BEND;
+    return [MIDDLE - HALF - BEND * Math.sin(angle), CLOTH_Z + BEND - BEND * Math.cos(angle)];
   }
   way -= bend;
   if (way < HALF * 2) return [MIDDLE - HALF + way, CLOTH_Z];
@@ -103,7 +107,7 @@ function sun(): BufferGeometry {
 /** The gallery, the ropes and the sandbags that balance the cloth. */
 function rigging(): BufferGeometry[] {
   const { y, z } = GALLERY;
-  const [from, to] = [MIDDLE - HALF - BEND - 1.5, MIDDLE + HALF + BEND + 1.5];
+  const [from, to] = [MIDDLE - HALF - ENDS - 1.5, MIDDLE + HALF + ENDS + 1.5];
   const length = to - from;
   const pieces = [
     ink(slab(length, 0.24, 1.7).translate(MIDDLE, y - 0.24, z), 'navy', { tone: 0.35 }),

@@ -3,9 +3,9 @@
  * cellar floor. It is slim, because half of the works can only be seen past it.
  */
 import type { BufferGeometry } from 'three';
-import { block, curve, ink, join, plate } from './kit.ts';
+import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { WHEEL_RADIUS } from './measures.ts';
-import { axleCap, bolts } from './parts/machine-parts.ts';
+import { bolts } from './parts/machine-parts.ts';
 import { SHED } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
@@ -33,7 +33,7 @@ function trestle(side: 1 | -1): BufferGeometry[] {
     legs().translate(0, 0, z),
     tie(-10.6),
     ink(block(SPREAD * 2 + 2.4, 0.5, 1.2, { bevel: 0.1, taper: [0.95, 0.75] }).translate(0, -HEIGHT, z), 'bottle', { tone: 0.05 }),
-    axleCap(0.62, side).translate(0, 0, z + side * 0.2),
+    ink(turned([[0.62, 0], [0.62, 0.16], [0.53, 0.24], [0.36, 0.24], [0.32, 0.18], [0.24, 0.18], [0.2, 0.34], [0, 0.36]], 28).rotateX((side * Math.PI) / 2), 'brass', { tone: 0.14 }).translate(0, 0, z + side * 0.2),
     ...[-1, 1].map((x) => bolts(4, 0.3, 0.09, 0).rotateY(side > 0 ? 0 : Math.PI).translate(x * (SPREAD - 0.1), -HEIGHT + 1.05, z + side * 0.21)),
   ];
 }

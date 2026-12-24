@@ -123,7 +123,7 @@ function stonework(): BufferGeometry[] {
   // Piers and a course of stone along both sides of the opening.
   for (const [x, side] of [[OPENING.left, 1], [OPENING.right, -1]] as const) {
     for (const z of [-12.6, -5.8, 0.9, 7.2]) pieces.push(ink(span([x, cellar, z - 0.8], [x + side * 0.7, ground - top, z + 0.8]), 'dusk', { tone: -0.52 }));
-    pieces.push(ink(span([x, -8.4, OPENING.back], [x + side * 0.45, -7.8, OPENING.front]), 'dusk', { tone: 0 }));
+    pieces.push(ink(span([x, -8.4, OPENING.back], [x + side * 0.45, -7.8, OPENING.front - 0.1]), 'dusk', { tone: 0 }));
   }
   // Blind arches in the cut faces.
   for (const x of [-33.5, -23.5, 63, 73]) {
@@ -174,7 +174,7 @@ function vaults(): BufferGeometry[] {
   const low = [[half, cellar], ...arc(0, crown - radius, radius, 90 - reach, 90 + reach, 12), [-half, cellar]] as [number, number][];
   const pieces = [ink(sheet([[left, cellar], [right, cellar], [right, ground], [left, ground]]).translate(0, 0, deep), 'navy', { tone: -0.35 })];
   for (const x of MIDDLES.filter((x) => x > OPENING.left - pitch / 2 && x < OPENING.right + pitch / 2)) {
-    const face = sheet([[-pitch / 2, cellar], [pitch / 2, cellar], [pitch / 2, ground], [-pitch / 2, ground]], [pathOf([...low].reverse())]);
+    const face = sheet([[-pitch / 2, cellar], [pitch / 2, cellar], [pitch / 2, ground - 0.65], [-pitch / 2, ground - 0.65]], [pathOf([...low].reverse())]);
     pieces.push(ink(face.translate(x, 0, z), 'navy', { tone: 0.05 }));
     // The band around the arch catches a little light, and its underside runs back into the dark.
     const band = plate([[half + 0.7, cellar], ...arc(0, crown - radius, radius + 0.75, 90 - reach - 3, 90 + reach + 3, 12), [-half - 0.7, cellar]] as [number, number][], 0.5, { bevel: 0, holes: [pathOf([...low].reverse().map(([a, b]) => [a, b === cellar ? b + 0.01 : b] as [number, number]))] });
