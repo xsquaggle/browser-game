@@ -82,7 +82,7 @@ Chunky beats correct. If a part would be thinner than the table says, leave it o
 `crimper.model.ts` is the benchmark. Open it next to yours.
 
 - **A quiet green frame with one oversized tool in it.** The tool fills at least half the width of the bay and
-  the full 6 m of the strip. Three to five big shapes, then stop.
+  the full 6 m of the strip, or travels across all of it. Three to five big shapes, then stop.
 - **The tool looks like what it makes.** The Crimper's lobes are its hills.
 - **The drum hangs in front of the middle of every machine.** From the front, which is how players see it, a tool the
   size of the drum disappears behind it. Go around it, above it or wider than it.
@@ -103,8 +103,8 @@ Each has its own outline. These are starting points for the modelers, and the fi
 |---|---|---|
 | Crimper | a flower rolled along the ground | round gateway |
 | Flocker | three brass bells on one yoke that ring grass onto the hills; from the front they are one bell | tall A-frame |
-| Shepherd | a giant crook that curls around the drum, with a sheep in its sling | low table on four legs, a round weight on the short end |
-| Planter | a star with a tree on each point, always upright like the cars of a Ferris wheel | low A-frame, star higher than the frame |
+| Shepherd | a giant crook that curls around the drum and bows, with a sheep in its sling | low table on four legs |
+| Planter | one star with a fir on each point, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
 | Shaker | a giant woven carpet beater, for the back of the strip | hangs, the beater hinged at the front and tilted so that its loops show, all within 2.3 m behind the strip |
@@ -169,7 +169,9 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
 - **The works go down into the ground:** boards at the height of the stage, then an arcaded wall, then a stone cellar.
 - **Great wheels** are still at first sight, so one red crescent on each shows that it turns.
-- **The great door** fills the left end wall, about 9 m high, with leaves that swing outwards. Its shape returns in the last scene.
+- **The great door** stands in the left end wall, about 12 m high, with leaves that swing outwards and a thin line of daylight
+  between them from the first minute. One day a train has to fit through it. Its shape returns in the last scene.
+- **Nothing in the window gives the trick away.** What holds up the sun has the sun's own ink, so it only shows from the shed.
 
 ## People
 
@@ -178,6 +180,8 @@ towards the window, point, turn to a neighbour, hide behind a newspaper, nod off
 in the carriage, so **the hat and the hair are the character**: no two neighbours share one.
 
 - They sit on one long bench facing the window, so the player looks at the view past their shoulders.
+- **A mood happens clear of the hat:** above the shoulders and beside the head, with paper between hand and hat in the black
+  picture. What the hands do behind a brim, nobody sees.
 - Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
 - The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
 - Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
