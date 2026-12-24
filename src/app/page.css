@@ -1,0 +1,21 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Lets clicks through to the canvas. Interactive children set pointer-events: auto. */
+#interface {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}

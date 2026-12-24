@@ -1,0 +1,12 @@
+{
+  // The simulation and the content it reads, compiled without DOM or Node types.
+  // Using a browser or Node global in here is a type error.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": [],
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.sim.tsbuildinfo"
+  },
+  "include": ["src/sim", "src/content"],
+  "exclude": ["**/*.test.ts"]
+}

@@ -1,0 +1,11 @@
+{
+  // Scripts, tests and the Vite config. DOM types are here because the
+  // screenshot script passes functions into the page.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.node.tsbuildinfo"
+  },
+  "include": ["scripts", "vite.config.ts", "src/**/*.test.ts"]
+}
