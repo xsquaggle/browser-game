@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+.vite/
+
+# Output of the screenshot script. Commit an image only by placing it in docs/.
+/screenshots/
