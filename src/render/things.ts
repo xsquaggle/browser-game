@@ -1,6 +1,7 @@
 import { InstancedBufferGeometry } from 'three';
 import type { BufferGeometry, Mesh, Object3D } from 'three';
 import { manifest } from '../content/manifest.ts';
+import { boundsOf } from '../models/bounds.ts';
 import { getModel, varietiesOf } from '../models/registry.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, nextRandom } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
@@ -191,7 +192,7 @@ export class Things {
         const pool = pools[Math.floor(traits[at + 4]! * pools.length)]!;
         const shape = this.#near.isNear(index, slot) ? pool.near : pool.far;
         shape.onStrip.push(slot - into, path.z + across, traits[at + 2]!, traits[at + 3]!);
-        shape.stripBase.push(index, rises[i]!);
+        shape.stripBase.push(index, rises[i]!, pool.height * traits[at + 3]!);
         shape.thingLife.push(
           Math.max(LONG_AGO, (born[i]! - now) / TICKS_PER_SECOND),
           stands ? Math.max(LONG_AGO, (land[kind.sets][slot]! - now) / TICKS_PER_SECOND) : LONG_AGO,
@@ -224,11 +225,13 @@ function touchOf(maker: string): number {
 class ThingPool {
   readonly near: ThingShape;
   readonly far: ThingShape;
+  readonly height: number;
 
   constructor(parent: Object3D, modelId: string, placement: StripPlacement) {
     const model = getModel(modelId);
     if (model.class !== 'scenery') throw new Error(`Model "${modelId}" stands on the land, so it must be scenery`);
     const [part] = model.parts;
+    this.height = boundsOf(model).max.y;
     this.near = new ThingShape(parent, part.geometry, part.material, placement);
     this.far = new ThingShape(parent, model.far, part.material, placement);
     this.near.mesh.castShadow = false;
@@ -258,7 +261,7 @@ class ThingShape {
   readonly geometry = new InstancedBufferGeometry();
   readonly mesh: Mesh;
   readonly onStrip = new GrowingAttribute('onStrip', 4);
-  readonly stripBase = new GrowingAttribute('stripBase', 2);
+  readonly stripBase = new GrowingAttribute('stripBase', 3);
   readonly thingLife = new GrowingAttribute('thingLife', 4);
   readonly instanceLook = new GrowingAttribute('instanceLook', 4);
   /** How many copies are drawn on screen, not counting those that only cast a shadow. */

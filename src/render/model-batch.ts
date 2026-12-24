@@ -24,6 +24,8 @@ const local = new Matrix4();
 
 /** Draws every copy of one model, one draw call per part. */
 export class ModelBatch {
+  /** Where each part of the last copy added is in the world, in the order of the model's parts. */
+  readonly poses: readonly Matrix4[];
   readonly #parts: BatchPart[] = [];
 
   /** With `instead`, every part is drawn in that and casts no shadow. For the placement preview. */
@@ -42,6 +44,7 @@ export class ModelBatch {
       byName.set(part.name, batchPart);
       this.#parts.push(batchPart);
     }
+    this.poses = this.#parts.map((part) => part.world);
     for (const name of Object.keys(animation ?? {})) {
       if (!byName.has(name)) throw new Error(`Animation moves "${name}", which model "${modelId}" lacks`);
     }

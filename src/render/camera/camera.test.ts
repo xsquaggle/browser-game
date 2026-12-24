@@ -1,11 +1,11 @@
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createState } from '../../sim/index.ts';
 import { worksOf } from '../works.ts';
 import { CarriageCamera, insideCarriage } from './carriage-camera.ts';
 import { FreeCamera } from './free-camera.ts';
 import { clearDepth } from './keep-clear.ts';
-import { createPose } from './pose.ts';
+import { applyPose, createPose } from './pose.ts';
 import type { CameraPose } from './pose.ts';
 import { WINDOW_REACH, throughKeys, throughWindow } from './shots.ts';
 import type { Shot } from './shots.ts';
@@ -132,6 +132,53 @@ describe('the free camera', () => {
       expect(target.y).toBeGreaterThanOrEqual(strips.min.y - 1e-6);
       expect(target.y).toBeLessThanOrEqual(strips.max.y + 1e-6);
     }
+  });
+
+  /** The edges of the works on screen, as shares of the frame from its top left corner. */
+  const framed = (camera: FreeCamera) => {
+    const lens = new PerspectiveCamera();
+    applyPose(lens, camera.pose, ASPECT);
+    const { min, max } = works.bounds;
+    const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].map((y) => new Vector3(x, y, 0).project(lens)));
+    const across = corners.map(({ x }) => (x + 1) / 2);
+    const down = corners.map(({ y }) => (1 - y) / 2);
+    return { left: Math.min(...across), right: 1 - Math.max(...across), top: Math.min(...down), bottom: 1 - Math.max(...down) };
+  };
+
+  it('fits the works into what the margins leave, and glides there', () => {
+    const camera = create();
+    const covered = { top: 0.1, right: 0.05, bottom: 0.3, left: 0.2 };
+    const before = camera.pose.eye.clone();
+    camera.setMargins(covered);
+    camera.update(1 / 60);
+    expect(camera.pose.eye.distanceTo(before)).toBeLessThan(2);
+    settle(camera);
+    const free = framed(camera);
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) expect(free[side], side).toBeGreaterThan(covered[side]);
+    camera.setMargins({ top: 0, right: 0, bottom: 0, left: 0 });
+    settle(camera);
+    expect(camera.pose.eye.distanceTo(before)).toBeLessThan(0.1);
+  });
+
+  it('stays where the player left it when the margins change', () => {
+    const camera = create();
+    camera.lookAt({ x: 0, y: works.stage.y }, 15);
+    settle(camera);
+    const before = camera.pose.eye.clone();
+    camera.setMargins({ top: 0.1, right: 0, bottom: 0.2, left: 0 });
+    settle(camera);
+    expect(camera.pose.eye.distanceTo(before)).toBeLessThan(0.1);
+  });
+
+  it('brings a place into view without coming nearer', () => {
+    const camera = create();
+    camera.lookAt({ x: works.strips.min.x, y: works.stage.y }, 12);
+    settle(camera);
+    camera.bringIntoView({ x: 0, y: works.stage.y });
+    settle(camera);
+    expect(camera.pose.target.x).toBeGreaterThan(-12);
+    expect(camera.pose.target.x).toBeLessThan(0);
+    expect(camera.pose.eye.distanceTo(camera.pose.target)).toBeCloseTo(12, 1);
   });
 
   it('carries on without a jump from where a scripted move ended', () => {

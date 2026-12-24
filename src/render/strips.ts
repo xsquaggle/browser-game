@@ -2,15 +2,24 @@ import type { Object3D } from 'three';
 import { LAND_FIELDS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { Ground } from './ground.ts';
+import { Headroom } from './headroom.ts';
 import type { Moment } from './motion.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
+/** One of the pegs that the sections of a strip count through. */
+export interface MarkedPeg {
+  strip: string;
+  peg: number;
+}
+
 /** Draws every strip and all that stands on it. Reads the land once per tick. */
 export class Strips {
-  readonly #placement = new StripPlacement();
+  /** Tell it about every machine after sync(), so that things duck under the tools. */
+  readonly headroom = new Headroom();
+  readonly #placement = new StripPlacement(this.headroom.texture);
   readonly #ground: Ground;
   readonly #things: Things;
   readonly #drawn: DrawnLand[] = [];
@@ -22,10 +31,15 @@ export class Strips {
     this.#things = new Things(parent, this.#placement);
   }
 
-  /** `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. */
-  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }): void {
+  /**
+   * `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. The
+   * land that `marked` stands for lights up.
+   */
+  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null): void {
     const { strips } = state;
-    for (const [index, strip] of strips.entries()) this.#placement.sync(index, strip, alpha);
+    for (const [index, strip] of strips.entries()) {
+      this.#placement.sync(index, strip, alpha, marked?.strip === strip.id ? marked.peg : null);
+    }
     const stirred = this.#syncGround(state);
     this.#ground.raise(strips, eye);
     this.#things.sync(strips, eye, moment, stirred);

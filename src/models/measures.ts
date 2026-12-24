@@ -47,10 +47,10 @@ export const WHEEL_RADIUS = {
 
 /** What one model may cost. The reasoning is under "Budgets" in docs/technical.md. */
 export const MODEL_LIMITS = {
-  machine: { triangles: 9_000, parts: 6 },
-  scenery: { triangles: 900, parts: 1 },
+  machine: { triangles: 9_000, drawCalls: 12 },
+  scenery: { triangles: 900, drawCalls: 2 },
   /** All fixtures share 400,000 triangles. A bigger one than this needs agreeing first. */
-  fixture: { triangles: 20_000, parts: 8 },
+  fixture: { triangles: 20_000, drawCalls: 16 },
   /** The far shape of a scenery model. */
   far: { triangles: 100 },
 } as const;
