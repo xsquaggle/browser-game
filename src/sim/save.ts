@@ -1,5 +1,6 @@
 import { pathFault, pathSections } from './path.ts';
 import type { StripPath } from './path.ts';
+import { isPegs } from './rules.ts';
 import { CELLS_PER_SECTION, LAND_FIELDS, MAX_STRIPS, STATE_VERSION } from './types.ts';
 import type { DeepReadonly, SimState } from './types.ts';
 
@@ -71,7 +72,8 @@ function findFault(state: unknown): string | null {
     const sound =
       isRecord(m) && isCount(m['id']) && isCount(m['bay']) && isCount(m['struckAt']) &&
       typeof m['kind'] === 'string' && typeof m['run'] === 'string' &&
-      strips.some((strip) => strip.id === m['strip']) && isAmount(m['charge']);
+      strips.some((strip) => strip.id === m['strip']) && isAmount(m['charge']) &&
+      isPegs(m['pegs']);
     if (!sound) return `state.machines[${i}]`;
   }
   return null;

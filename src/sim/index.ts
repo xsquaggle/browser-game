@@ -8,13 +8,14 @@ export { createState, testPath } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
 export type { LoadResult } from './save.ts';
 export { Simulation } from './simulation.ts';
-export { cellCount, cellNumber, createStrip, placeOf, slotAt } from './strip.ts';
+export { cellCount, cellNumber, createStrip, pegAt, placeOf, slotAt } from './strip.ts';
 export {
   CELLS_PER_SECTION,
   CELL_LENGTH,
   LAND_FIELDS,
   MAX_SECTIONS,
   MAX_STRIPS,
+  PEGS,
   STATE_VERSION,
   TICKS_PER_SECOND,
 } from './types.ts';

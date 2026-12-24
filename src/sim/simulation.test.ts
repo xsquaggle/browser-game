@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FixedClock, Simulation, createState, hashState, readSave, writeSave } from './index.ts';
 import type { Command, SimState } from './index.ts';
-import { STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
+import { CELLS_PER_SECTION, PEGS, STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
 
 const place = (bay: number, strip = 'near'): Command => ({
   type: 'place',
@@ -55,6 +55,9 @@ describe('commands', () => {
     ['an id that does not exist', { type: 'remove', machineId: 999 }],
     ['moving a machine that does not exist', { type: 'move', machineId: 999, strip: 'near', run: 'stage', bay: 3 }],
     ['moving a machine off the strip', { type: 'move', machineId: 1, strip: 'near', run: 'right', bay: 0 }],
+    ['pegs for a machine that does not exist', { type: 'set-pegs', machineId: 999, pegs: Array(PEGS).fill(true) }],
+    ['too few pegs', { type: 'set-pegs', machineId: 1, pegs: [true, false] }],
+    ['pegs that are not true or false', { type: 'set-pegs', machineId: 1, pegs: Array(PEGS).fill(1) }],
     ['an absence that is not whole seconds', { type: 'time-away', seconds: 1.5 }],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
@@ -114,6 +117,24 @@ describe('events', () => {
     expect(beats.filter((b) => b.outcome === 'busy')).toHaveLength(10);
   });
 
+  it('works only on the sections whose peg is on', () => {
+    const sim = new Simulation();
+    sim.dispatch(place(0));
+    const pegs = [true, false, false, true, false, true, true, false];
+    expect(sim.dispatch({ type: 'set-pegs', machineId: 1, pegs })).toEqual({ ok: true });
+    expect(sim.takeEvents().at(-1)).toEqual({ type: 'pegs-set', machineId: 1, kind: 'test-machine' });
+    // Two whole turns of the drum, at a pace the machine can keep up with.
+    sim.dispatch({ type: 'set-speed', strip: 'near', speed: 4 });
+    const cells = 2 * PEGS * CELLS_PER_SECTION;
+    for (let i = 0; i < (cells / 4) * TICKS_PER_SECOND; i++) sim.step();
+    const beats = sim.takeEvents().flatMap((e) => (e.type === 'machine-beat' ? [e] : []));
+    expect(beats).toHaveLength(cells);
+    for (const beat of beats) {
+      const section = Math.floor((beat.step - beat.place) / CELLS_PER_SECTION);
+      expect(beat.outcome).toBe(pegs[section % PEGS] ? 'struck' : 'off');
+    }
+  });
+
   it('drops events while fast-forwarding', () => {
     const sim = new Simulation();
     sim.dispatch(place(0));
@@ -150,6 +171,7 @@ describe('saving', () => {
     ['land with a hole in it', JSON.stringify(good).replace(/"grass":\[\d+/, '"grass":[null')],
     ['a path that does not close', JSON.stringify(good).replace('"sections":18', '"sections":17')],
     ['a broken machine', JSON.stringify({ ...good, state: { ...good.state, machines: [{ id: 1 }] } })],
+    ['a machine with a missing peg', JSON.stringify(good).replace('"pegs":[true,', '"pegs":[')],
     ['a number that became null', JSON.stringify({ ...good, state: { ...good.state, tick: Number.NaN } })],
   ])('reports %s as damaged', (_, damaged) => {
     expect(readSave(damaged)).toMatchObject({ ok: false, reason: 'damaged' });
