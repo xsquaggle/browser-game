@@ -12,8 +12,8 @@ const TONGUES = [
   { y: 0.25, length: 0.84, thick: 0.22, turn: 4.7 },
 ];
 const lean = bend(-0.035, 0.015);
-/** Darker at the foot, so that it stands off light grass. */
-const tone = (at: { y: number }): number => -0.34 + 0.4 * Math.min(1.4, at.y);
+/** Never as light as light grass, and darker still at the foot. */
+const tone = (at: { y: number }): number => -0.36 + 0.3 * Math.min(1, at.y);
 
 function core(steps: number, sides: number): BufferGeometry {
   return turned(curve([[0, 0.24], [0.17, 0.42], [0.23, 0.9], [0.15, 1.42], [0, TOP]], steps), sides);

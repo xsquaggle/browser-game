@@ -21,23 +21,27 @@ export const FIELDS: readonly Field[] = [
 ];
 
 /** Lines between fields run in a curve across the strip, never straight. Metres along the strip. */
-export const fieldLine = (across: number): number => Math.sin(across * 0.8 + 0.6) * 0.6 + across * 0.12;
+export const fieldLine = (across: number): number => Math.sin(across * 0.45 + 0.4) * 0.75;
 
 /** Half a ball as [out, up], from a little below the ground to the top. */
 const RINGS = {
   near: [[1, -0.3], [0.95, 0.32], [0.62, 0.79], [0, 1]],
+  large: [[1, -0.3], [0.98, 0.2], [0.8, 0.6], [0.45, 0.89], [0, 1]],
   far: [[1.05, -0.3], [0, 1.1]],
 } as const;
 
+const LONGER = 0.45;
+
 /** Round bushes in a row along a line. No two are the same size, and some touch while others leave a gap. */
 export function hedgeAlong(at: (t: number) => Vector3, { bushes, size, sides }: { bushes: number; size: number; sides: number }, detail: Detail): BufferGeometry {
-  const rings = RINGS[detail];
+  const rings = RINGS[detail === 'near' && size > 0.15 ? 'large' : detail];
   if (detail === 'far') sides = 4;
   const positions: number[] = [];
   const normals: number[] = [];
   const index: number[] = [];
   for (let i = 0; i < bushes; i++) {
     const spot = at((i + 0.5 + 0.28 * Math.sin(i * 2.4)) / bushes);
+    const along = at(Math.min(1, (i + 1) / bushes)).sub(at(i / bushes)).normalize();
     const wide = size * (1 + 0.32 * Math.sin(i * 1.9 + 0.7));
     const tall = wide * (0.95 + 0.2 * Math.sin(i * 3.1));
     const first = positions.length / 3;
@@ -45,7 +49,9 @@ export function hedgeAlong(at: (t: number) => Vector3, { bushes, size, sides }: 
       for (let k = 0; k < (out ? sides : 1); k++) {
         const angle = (k / sides) * Math.PI * 2 + i;
         const [x, z] = [Math.cos(angle) * out, Math.sin(angle) * out];
-        positions.push(spot.x + x * wide, spot.y + up * tall, spot.z + z * wide);
+        // Longer the way that the hedge runs.
+        const longer = LONGER * (x * along.x + z * along.z);
+        positions.push(spot.x + (x + along.x * longer) * wide, spot.y + up * tall, spot.z + (z + along.z * longer) * wide);
         normals.push(...new Vector3(x, Math.max(0, up), z).normalize().toArray());
       }
     }
@@ -72,5 +78,5 @@ export function hedgerow(detail: Detail): BufferGeometry {
   return hedgeAlong((t) => {
     const across = (t * 2 - 1) * half;
     return new Vector3(fieldLine(across), 0, across);
-  }, { bushes: 13, size: 0.21, sides: 11 }, detail);
+  }, { bushes: 13, size: 0.21, sides: 14 }, detail);
 }

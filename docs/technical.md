@@ -315,7 +315,7 @@ changes views over and over, and fails if anything is left behind on the graphic
 | | Budget | `full`: 60 machines, 736 cells | `large`: 40 machines, 4,800 cells |
 |---|---|---|---|
 | Draw calls | 250 | 56 | 47 |
-| Triangles | 2,500,000 | 1,247,094 | 1,948,382 |
+| Triangles | 2,500,000 | 1,299,114 | 1,993,922 |
 | Simulation, per tick | 4 ms | 0.1 ms | 0.1 ms |
 | Preparing a frame, on the CPU | 4 ms | 2.3 ms | 3.2 ms |
 | Size of a save | 500 kB | | 127 kB |

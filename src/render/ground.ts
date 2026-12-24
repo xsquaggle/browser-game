@@ -225,7 +225,8 @@ class Sheet {
         for (const [i, { into, height, across, normal: facing }] of CELL.entries()) {
           const v = this.#starts[number]! + slot * CELL.length + i;
           // Measured from the middle of the cell, which alone decides where on the strip it lies.
-          position!.setXYZ(v, (into - 0.5) * CELL_LENGTH + fieldLine(across), height, across * narrow);
+          // A hair longer than the cell, or the background shines through the joints.
+          position!.setXYZ(v, (into - 0.5) * (CELL_LENGTH + 0.002) + fieldLine(across), height, across * narrow);
           normal!.setXYZ(v, ...facing);
           onStrip!.setXYZW(v, slot - 0.5, strip.path.z, 0, 1);
           stripBase!.setXY(v, number, 0);

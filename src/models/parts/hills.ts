@@ -120,7 +120,7 @@ function linesBetween(from: number, to: number, count: number): number[] {
 }
 
 /** Darker towards the foot, where the next hill begins. */
-const foot = (shape: HillShape) => (at: Vector3) => -0.62 * (1 - Math.max(0, at.y) / shape.height) ** 2;
+const foot = (shape: HillShape) => (at: Vector3) => -0.5 * (1 - Math.max(0, at.y) / shape.height) ** 2;
 
 /** Two fields and the hedge between them. The fields take the two inks of the livery. */
 function grassedHill(shape: HillShape, detail: Detail): BufferGeometry {
@@ -132,7 +132,7 @@ function grassedHill(shape: HillShape, detail: Detail): BufferGeometry {
   return join(
     ink(sheet(shape, front, steps), 'liveryA', { tone: shade }),
     ink(sheet(shape, back, steps), 'liveryB', { tone: ploughed ? (at) => shade(at) + furrow(shape, back, steps, at) : shade }),
-    hedgeAlong((t) => spotOn(shape, shape.hedge, (t * 2 - 1) * 0.94), { bushes: 9, size: 0.115, sides: 7 }, detail),
+    hedgeAlong((t) => spotOn(shape, shape.hedge, (t * 2 - 1) * 0.94), { bushes: 9, size: 0.115, sides: 9 }, detail),
   );
 }
 
@@ -151,14 +151,14 @@ function furrow(shape: HillShape, lines: readonly number[], steps: number, at: V
 function bareHill(shape: HillShape, detail: Detail): BufferGeometry {
   const straight = { ...shape, turn: 0, curl: 0 };
   const folds = Math.round(shape.length / 0.36);
-  const depth = detail === 'near' ? 0.05 : 0;
+  const depth = detail === 'near' ? 0.028 : 0;
   const pieces: BufferGeometry[] = [];
   for (let i = 0; i < folds; i++) {
     const [from, to] = [lineAt(i, folds), lineAt(i + 1, folds)];
     const up = i % 2 ? 1 : -1;
     const lift = (line: number) => depth * up * (((line - from) / (to - from)) * 2 - 1);
     const lines = depth ? [from, (from + to) / 2, to] : [from, to];
-    pieces.push(ink(sheet(straight, lines, GRID[detail].steps, lift), 'paper', { tone: (at) => foot(shape)(at) + (up > 0 ? 0 : -0.26) }));
+    pieces.push(ink(sheet(straight, lines, GRID[detail].steps, lift), 'paper', { tone: (at) => foot(shape)(at) + (up > 0 ? 0 : -0.1) }));
   }
   return join(...pieces);
 }

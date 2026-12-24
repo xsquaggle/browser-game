@@ -13,8 +13,7 @@ function skirt(y: number, radius: number, height: number, turn: number, sides: n
     [radius * 0.3, y + height * 0.14],
     [radius * 0.96, y - 0.045],
     [radius, y],
-    [radius * 0.6, y + height * 0.27],
-    [radius * 0.27, y + height * 0.64],
+    [radius * 0.5, y + height * 0.36],
     [0, y + height],
   ], sides);
   const shape = reshape(cloth, (at) => {
@@ -38,9 +37,9 @@ const build: BuildModel = () => ({
       material: 'solid',
       geometry: join(
         trunk(0.5, 0.075, 7),
-        skirt(0.34, 0.56, 0.78, 0, 30),
-        skirt(0.76, 0.44, 0.7, 0.63, 30),
-        ink(skirt(1.15, 0.31, 0.74, 0.2, 25), 'pine', { tone: 0.14 }),
+        skirt(0.34, 0.56, 0.78, 0, 40),
+        skirt(0.76, 0.44, 0.7, 0.63, 40),
+        ink(skirt(1.15, 0.31, 0.74, 0.2, 30), 'pine', { tone: 0.14 }),
       ),
     },
   ],
