@@ -22,8 +22,8 @@ time, or over the ending.
 Passengers believe that they are travelling. They speak only of what they can see from the window, and it is
 always true. They are how a player finds out what is wrong, so a line about a trouble names it:
 
-1. First a passing remark: "Trees, but not many."
-2. Then plain words, from the flat cap, who has farmed: "Trees can't keep up with us."
+1. First a passing remark: "Call that a wood?"
+2. Then plain words, from the flat cap, who has farmed: "Thin wood. Wants more trees."
 3. Then less and less often. Nobody nags.
 
 Labels are plain, because they are read a hundred times. No jokes there.
