@@ -36,6 +36,10 @@ export interface Works {
   bounds: Box;
   /** The room taken by the strips alone. */
   strips: Box;
+  /** The run past the windows: its ends, its height, and where the train and the daylight begin. */
+  stage: { from: number; to: number; y: number; train: number };
+  /** Heights halfway between the main strip's runs, from the top. */
+  levels: number[];
   /** The first carriage. */
   carriage: Box;
   /** Things in front of the strips that the camera must stay out of. */
@@ -76,7 +80,7 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>): Works {
   bounds.min.y -= LAND_TOP;
 
   const stage = stageOf(main);
-  const front = stage.from + STAGE_BAYS_BEFORE_TRAIN * BAY;
+  const front = stage.train;
   const x = Math.min(front + LOCOMOTIVE_LENGTH + CARRIAGE.length / 2, stage.to - CARRIAGE.length / 2);
   const near = CARRIAGE.z + CARRIAGE.width / 2;
   const far = CARRIAGE.z - CARRIAGE.width / 2;
@@ -89,15 +93,18 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>): Works {
     min: { x: front, y: stage.y - 3, z: far },
     max: { x: stage.to + 1, y: stage.y + CARRIAGE.roof + 1, z: near },
   };
-  return { bounds, strips, carriage, solids: [train] };
+  const heights = [...new Set(baysOf(main).map((bay) => bay.matrix.elements[13]!))].sort((a, b) => b - a);
+  const levels = heights.slice(1).map((height, i) => (height + heights[i]!) / 2);
+  return { bounds, strips, stage, levels, carriage, solids: [train] };
 }
 
 /** The run that goes past the windows. Where the path starts differs from one chapter to the next. */
-function stageOf(main: DeepReadonly<Strip>): { from: number; to: number; y: number } {
+function stageOf(main: DeepReadonly<Strip>): Works['stage'] {
   const stage = main.path.pieces.find((piece) => piece.id === STAGE);
   const bays = baysOf(main).filter((bay) => bay.run === STAGE);
   const [first] = bays;
   if (!stage || !first) throw new Error(`The main strip has no run called "${STAGE}"`);
   const { x, y } = new Vector3().setFromMatrixPosition(first.matrix);
-  return { from: x - BAY / 2, to: x - BAY / 2 + bays.length * BAY, y };
+  const from = x - BAY / 2;
+  return { from, to: from + bays.length * BAY, y, train: from + STAGE_BAYS_BEFORE_TRAIN * BAY };
 }

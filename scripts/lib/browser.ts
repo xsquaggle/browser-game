@@ -1,4 +1,4 @@
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import type { Browser, BrowserContext, Page } from 'playwright-core';
 
 const ARGS = ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'];
@@ -6,9 +6,20 @@ const ARGS = ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsaf
 /**
  * Starts Chrome with software WebGL, so that it renders without a GPU. Uses
  * CHROME_PATH if it is set and otherwise the installed Chrome. Downloads nothing.
+ *
+ * With FIREFOX_PATH set, starts that Firefox instead. An ordinary one will do, but it has WebGL
+ * only on a screen, so without one run the script inside `xvfb-run`.
  */
-export function launchChrome(): Promise<Browser> {
-  return explain(chromium.launch({ ...whichChrome(), args: ARGS }));
+export function launchBrowser(): Promise<Browser> {
+  const path = process.env['FIREFOX_PATH'];
+  if (!path) return explain(chromium.launch({ ...whichChrome(), args: ARGS }));
+  return firefox.launch({
+    channel: 'moz-firefox',
+    executablePath: path,
+    headless: false,
+    // Firefox distrusts software rendering, which is all there is on a machine without a GPU.
+    firefoxUserPrefs: { 'webgl.force-enabled': true },
+  });
 }
 
 /** The same, with a profile folder, so that what sites store survives closing the browser. */

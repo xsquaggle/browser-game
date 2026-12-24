@@ -63,13 +63,17 @@ export class View {
    * `seconds` is the real time since the last frame, for the camera and the tools.
    */
   render(state: ReadonlyState, alpha: number, seconds: number): void {
-    fitToCanvas(this.renderer);
-    if (!this.#turntable) {
-      this.advance(state, seconds);
-      this.#world.sync(state, alpha, this.#camera.position, this.builder, this.#passed);
-      this.#passed = 0;
-    }
+    this.prepare(state, alpha, seconds);
     this.redraw();
+  }
+
+  /** Everything that a frame needs before it is drawn. The part of a frame that our code spends. */
+  prepare(state: ReadonlyState, alpha: number, seconds: number): void {
+    fitToCanvas(this.renderer);
+    if (this.#turntable) return;
+    this.advance(state, seconds);
+    this.#world.sync(state, alpha, this.#camera.position, this.builder, this.#passed);
+    this.#passed = 0;
   }
 
   /** Moves the camera and the tools on without drawing. */

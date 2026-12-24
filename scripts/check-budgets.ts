@@ -1,0 +1,137 @@
+/**
+ * Holds the fullest factories to the budgets in src/render/budgets.ts: draw calls and triangles
+ * from every viewpoint and from places all over the shed, the time our own code takes per frame,
+ * and memory that has to come back after building and removing.
+ *
+ * It says nothing about the frame rate, which needs a real graphics card.
+ */
+import type { Page } from 'playwright-core';
+import { createServer } from 'vite';
+// Brings in the type of window.testInterface.
+import type {} from '../src/dev/test-interface.ts';
+import { writeSave } from '../src/sim/index.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
+import { ROOT } from './lib/paths.ts';
+import { scenarios } from './lib/scenarios.ts';
+
+/** Places to look from besides the viewpoints. */
+const PLACES = 12;
+
+const failures: string[] = [];
+
+async function main(): Promise<void> {
+  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
+  await server.listen();
+  const browser = await launchBrowser();
+  try {
+    // Small, because without a graphics card every pixel costs time. The counts are the same.
+    const page = await browser.newPage({ viewport: { width: 192, height: 108 } });
+    const problems = collectProblems(page);
+    await page.goto(server.resolvedUrls!.local[0]!);
+    await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
+    for (const name of ['full', 'large']) await hold(page, name);
+    await memory(page);
+    failures.push(...problems.map((problem) => `page: ${problem}`));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+  for (const failure of failures) console.error(`ERROR ${failure}`);
+  process.exitCode = failures.length > 0 ? 1 : 0;
+}
+
+async function open(page: Page, name: string): Promise<void> {
+  const { start, commands, seconds } = scenarios[name]!;
+  const refused = await page.evaluate(({ save, commands, seconds }) => {
+    const game = window.testInterface!;
+    game.pause();
+    const loaded = game.load(save);
+    const results = commands.map((command) => game.dispatch(command));
+    game.advanceSeconds(seconds);
+    return (loaded.ok ? 0 : 1) + results.filter((result) => !result.ok).length;
+  }, { save: writeSave(start), commands, seconds });
+  if (refused > 0) failures.push(`scenario ${name}: ${refused} commands refused`);
+}
+
+async function hold(page: Page, name: string): Promise<void> {
+  await open(page, name);
+  const budgets = await page.evaluate(() => window.testInterface!.budgets());
+  const { machines, strips } = scenarios[name]!.start;
+  const cells = strips.reduce((sum, { land }) => sum + land.seed.length, 0);
+
+  let worst = { from: '', drawCalls: 0, triangles: 0 };
+  const see = (from: string, cost: { drawCalls: number; triangles: number }) => {
+    if (cost.drawCalls > budgets.drawCalls) failures.push(`${name} from ${from}: ${cost.drawCalls} draw calls, budget ${budgets.drawCalls}`);
+    if (cost.triangles > budgets.triangles) failures.push(`${name} from ${from}: ${cost.triangles} triangles, budget ${budgets.triangles}`);
+    if (cost.triangles > worst.triangles) worst = { from, ...cost, drawCalls: Math.max(worst.drawCalls, cost.drawCalls) };
+  };
+  for (const view of await page.evaluate(() => window.testInterface!.viewpoints())) {
+    see(view, await page.evaluate((from) => {
+      window.testInterface!.lookFrom(from);
+      return window.testInterface!.cost();
+    }, view));
+  }
+
+  // Leaves the last viewpoint and wanders all over the works, near and far.
+  await page.mouse.move(96, 54);
+  await page.keyboard.press('Home');
+  for (let i = 0; i < PLACES; i++) {
+    await page.mouse.move(16 + ((i * 73) % 160), 12 + ((i * 37) % 84));
+    await page.mouse.wheel(0, i % 6 < 3 ? -300 : 300);
+    see(`place ${i}`, await page.evaluate(() => {
+      window.testInterface!.advanceCamera(0.5);
+      return window.testInterface!.cost();
+    }));
+  }
+
+  // The best of several rounds, because a busy computer can only make our code look slower.
+  const rounds = await page.evaluate(() => [120, 400, 400, 400].map((frames) => window.testInterface!.timeFrames(frames)));
+  const best = (part: 'tick' | 'prepare', share: number) => Math.min(...rounds.map((times) => percentile(times[part], share)));
+  const typical = { tick: best('tick', 0.5), prepare: best('prepare', 0.5) };
+  const slow = { tick: best('tick', 0.95), prepare: best('prepare', 0.95) };
+  for (const part of ['tick', 'prepare'] as const) {
+    if (slow[part] > budgets[part]) failures.push(`${name}: ${part} takes ${slow[part].toFixed(2)} ms, budget ${budgets[part]} ms`);
+  }
+  console.log(
+    `${name}: ${machines.length + scenarios[name]!.commands.length} machines, ${cells} cells. ` +
+      `At most ${worst.drawCalls} draw calls, ${worst.triangles.toLocaleString('en')} triangles (${worst.from}). ` +
+      `Tick ${typical.tick.toFixed(2)} ms, one in twenty over ${slow.tick.toFixed(2)}. ` +
+      `Preparing a frame ${typical.prepare.toFixed(2)} ms, one in twenty over ${slow.prepare.toFixed(2)}.`,
+  );
+}
+
+/** Building, removing, changing viewpoints and loading must not leave anything behind. */
+async function memory(page: Page): Promise<void> {
+  await open(page, 'whole');
+  const save = writeSave(scenarios['whole']!.start);
+  const rounds = await page.evaluate((save) => {
+    const game = window.testInterface!;
+    const models = game.models();
+    const costs = [];
+    for (let round = 0; round < 4; round++) {
+      game.load(save);
+      for (let bay = 0; bay < 8; bay++) game.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'floor', bay });
+      game.advanceSeconds(1);
+      for (const { id } of game.state().machines) game.dispatch({ type: 'remove', machineId: id });
+      for (const { id } of models) game.showModel(id, { turn: 0, tilt: 10, seconds: 0 });
+      for (const view of game.viewpoints()) game.lookFrom(view);
+      costs.push(game.cost());
+    }
+    return costs;
+  }, save);
+  const after = rounds.map(({ geometries, textures, programs }) => ({ geometries, textures, programs }));
+  // The first round may still load what later rounds use again.
+  const [, second, ...later] = after;
+  for (const kind of ['geometries', 'textures', 'programs'] as const) {
+    if (later.at(-1)![kind] > second![kind]) {
+      failures.push(`${kind} pile up over time: ${after.map((counts) => counts[kind]).join(', ')}`);
+    }
+  }
+  console.log(`After building and removing four times: ${JSON.stringify(after.at(-1))}.`);
+}
+
+function percentile(values: readonly number[], share: number): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length * share)]!;
+}
+
+await main();

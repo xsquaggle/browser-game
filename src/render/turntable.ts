@@ -116,6 +116,7 @@ export class Turntable {
     this.#batch.dispose();
     this.#far?.dispose();
     this.#strip?.geometry.dispose();
+    this.stage.dispose();
   }
 }
 

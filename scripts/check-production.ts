@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
-import { collectProblems, launchChrome } from './lib/browser.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 
 const DIST = join(ROOT, 'dist');
@@ -47,7 +47,7 @@ const server = createServer((request, response) => {
 });
 await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
 
-const browser = await launchChrome();
+const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   const problems = collectProblems(page);

@@ -19,6 +19,7 @@
     "check:production": "node scripts/check-production.ts",
     "check:saving": "node scripts/check-saving.ts",
     "check:playing": "node scripts/check-playing.ts",
+    "check:budgets": "node scripts/check-budgets.ts",
     "shots": "node scripts/screenshot.ts",
     "shots:model": "node scripts/screenshot.ts --model",
     "check:audio": "node scripts/check-audio.ts",
