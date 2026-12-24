@@ -1,3 +1,4 @@
+import { saveChoices, saveNotices } from '../words/index.ts';
 import type { InterfaceLink } from './index.ts';
 
 type Saving = InterfaceLink['saving'];
@@ -5,8 +6,8 @@ type Saving = InterfaceLink['saving'];
 /**
  * Tells the player when a stored game cannot be used, or another tab has taken over.
  *
- * PLACEHOLDER words and looks, for the interface and writing owners to replace. The
- * moments at which it appears, and the choices it offers, are meant to stay.
+ * PLACEHOLDER looks, for the interface owner to replace. The moments at which it appears, and
+ * the choices it offers, are meant to stay.
  */
 export class SaveNotice {
   readonly #root: HTMLElement;
@@ -26,26 +27,23 @@ export class SaveNotice {
     this.#dialog?.remove();
     this.#dialog = null;
 
-    const startAgain = ['Start again', () => this.#saving.startFresh()] as const;
-    const reload = ['Reload', () => location.reload()] as const;
-    if (reason === 'damaged') this.#show('Your saved game is damaged and cannot be opened.', [startAgain]);
-    if (reason === 'too-old') this.#show('Your saved game is from an older version and cannot be opened.', [startAgain]);
-    if (reason === 'too-new') {
-      this.#show('Your saved game is from a newer version. Reloading may fetch that version.', [reload, startAgain]);
-    }
-    if (reason === 'other-tab') {
-      this.#show('The game is open in another tab, and goes on there.', [['Play here instead', () => location.reload()]]);
-    }
+    const startAgain = [saveChoices.startAgain, () => this.#saving.startFresh()] as const;
+    const reload = [saveChoices.reload, () => location.reload()] as const;
+    if (reason === 'damaged' || reason === 'too-old') this.#show(saveNotices[reason], [startAgain]);
+    if (reason === 'too-new') this.#show(saveNotices[reason], [reload, startAgain]);
+    if (reason === 'other-tab') this.#show(saveNotices[reason], [[saveChoices.playHere, () => location.reload()]]);
   }
 
-  #show(text: string, choices: readonly (readonly [label: string, act: () => void])[]): void {
+  #show(notice: { title: string; text: string }, choices: readonly (readonly [label: string, act: () => void])[]): void {
     const dialog = document.createElement('dialog');
     dialog.style.pointerEvents = 'auto';
     // There is no way on without choosing, so Escape does not close it.
     dialog.addEventListener('cancel', (event) => event.preventDefault());
+    const title = document.createElement('h2');
+    title.textContent = notice.title;
     const words = document.createElement('p');
-    words.textContent = text;
-    dialog.append(words);
+    words.textContent = notice.text;
+    dialog.append(title, words);
     for (const [label, act] of choices) {
       const button = document.createElement('button');
       button.type = 'button';

@@ -7,6 +7,7 @@ Read the documents that apply to your task before you start:
 
 - [docs/game-bible.md](docs/game-bible.md): concept, pillars, core loop, progression
 - [docs/art-bible.md](docs/art-bible.md): style rules, palette, proportions
+- [docs/voice.md](docs/voice.md): who speaks, how, and which words we use
 - [docs/technical.md](docs/technical.md): architecture, the strip of land, how the parts talk, budgets
 
 ## Commands
@@ -38,6 +39,7 @@ budget. A pass does not mean that it looks right, so open the pictures.
 | `src/sim` | Simulation | Factory rules, commands, saving. No browser, no three.js. |
 | `src/storage` | Simulation | Keeping the save in the browser: autosave, backup, one tab at a time. |
 | `src/content` | Shared | `manifest.ts`, the list of everything in the game. Edit only the fields you own. |
+| `src/words` | World and writing | Every word the player reads, and what passengers say when. Show text from here, write none elsewhere. |
 | `src/models` | Modeling | One file per model: `<id>.model.ts` |
 | `src/techart` | Technical art | Materials and shaders, effects, `animations/<id>.animation.ts` |
 | `src/render` | Rendering | Scene, camera, input, instancing. Light in `stage.ts` follows art direction. |

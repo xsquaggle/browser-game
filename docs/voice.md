@@ -1,0 +1,62 @@
+# Voice
+
+Owned by world and writing. Every text is in `src/words`, names and descriptions are in the manifest, and the
+checks in `src/words/words.test.ts` enforce the limits below.
+
+The joke is that nobody in the game is joking. The Company is embarrassed and will not say so. The passengers are
+content and will not look down. Say the plain thing about the absurd thing, and stop.
+
+## Who speaks
+
+| Voice | Where | Limit | Sounds like |
+|---|---|---|---|
+| **The Company** | Printed notices | 24 words, two sentences | "A quarter of the ground is left. The Company had understood that there was no end to it." |
+| **Passengers** | Aloud | 6 words | "Shouldn't hills be green?" |
+| **Labels** | Buttons and facts | 24 characters | "Take a seat", "Back to work" |
+| **Names** | Manifest | 16 characters, descriptions 100 | "Shears. In case of arrival." |
+
+The Company regrets, understands, is pleased to. It never exclaims, apologises at length or explains itself. It
+speaks to the player, who is the Superintendent of Scenery. Notices never come in the first minute, two at a
+time, or over the ending.
+
+Passengers believe that they are travelling. They speak only of what they can see from the window, and it is
+always true. They are how a player finds out what is wrong, so a line about a trouble names it:
+
+1. First a passing remark: "Trees, but not many."
+2. Then plain words, from the flat cap, who has farmed: "Trees can't keep up with us."
+3. Then less and less often. Nobody nags.
+
+Labels are plain, because they are read a hundred times. No jokes there.
+
+## The passengers
+
+Twelve hats, one way of looking each. A line should be recognisable by its speaker.
+
+| Hat | Who | For example |
+|---|---|---|
+| Sailor cap | A child. Says what is there | "I waved. They didn't." |
+| Bobble hat | Another child. In competition | "Seen it before you did." |
+| Top hat | Has owned better | "I've owned taller." |
+| Bowler | Counts, and notes it down | "Hill, yes. Grass, no." |
+| Wide brim | High standards | "I prefer my scenery separately." |
+| Flat cap | Knows what land wants | "Wants grass, that hill." |
+| Boater | On holiday | "You don't get hills indoors." |
+| Pillbox | Candid, half listening | "There goes the neighbourhood." |
+| Cornette | A nun, who names the sheep | "Bernard again. Hello, Bernard." |
+| Feather | A hiker | "I could walk alongside." |
+| Turban | Has the guidebook | "The guidebook doesn't mention this." |
+| Headscarf | Washing, weather, lunch | "No washing out. Odd." |
+
+## Words
+
+- **Say** land, ground, country, scenery, section, lap, fares, steam, mph, the shed, the works.
+- **Never say** factory, belt, conveyor, player, click, level. No exclamation marks from the Company.
+- British spelling, sentence case. Titles alone may be set in capitals.
+- No name, slogan or famous phrase of a real railway.
+- The station is called **Nearly**. A child asks "Are we nearly there?" long before anyone says so.
+
+## The ending
+
+The first silence of the game belongs to the player. One word is spoken in it, and nothing answers. From the cut
+until the train moves there is no text on screen at all. The first line of the game, "We're off!", comes back
+without its exclamation mark, because now it is true. The last word is "Nearly."
