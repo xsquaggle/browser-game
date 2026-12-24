@@ -182,7 +182,9 @@ export class Things {
           rises[i] = NaN;
         }
         const into = traits[at]!;
-        const across = (mirrored * (((inSection * 2 + kind.lane) % LANES) - (LANES - 1) / 2) + traits[at + 1]!) * lane;
+        let across = (mirrored * (((inSection * 2 + kind.lane) % LANES) - (LANES - 1) / 2) + traits[at + 1]!) * lane;
+        // On a hill, whatever is tall keeps to the back and the slope in front stays open.
+        if (kind.field !== 'sheep' && land.ground[slot]! > 0) across = across * 0.62 - 1.0;
         if (Number.isNaN(rises[i])) rises[i] = landHeight(strip, slot - into, across);
 
         const pools = this.#poolsOf(kind.field);
