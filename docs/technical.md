@@ -81,7 +81,7 @@ one is missing, so tuning the game never means editing the simulation.
 
 **A tick:** machines charge up. The strips move on. At each step of a strip, land at the turning places turns
 over (snow slides off, whatever has not set falls), hoists empty the nets into the nearest machines that have a use for
-what lies there, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the seventh bay of the stage,
+what lies there, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
 **Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
@@ -412,7 +412,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `lever` (the tension wheel), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `cut`, `doors`, `settle`, `train`, `whistle`, `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
