@@ -21,6 +21,7 @@
     "check:playing": "node scripts/check-playing.ts",
     "shots": "node scripts/screenshot.ts",
     "shots:model": "node scripts/screenshot.ts --model",
+    "shots:review": "node studies/shoot.ts --review",
     "check:audio": "node scripts/check-audio.ts",
     "audio:master": "node scripts/audio/master.ts"
   },

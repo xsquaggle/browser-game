@@ -177,10 +177,12 @@ adds up the fixtures yet.
 ## Before you hand in a model
 
 1. `npm run shots:model -- <id>` and open the sheet. Look from every side, by day, by night and hanging.
-2. Fill the outline with black in your mind. Is it still that thing, and no other thing in the game?
-3. Shrink it to 100 px. Does the eye land on the tool, or on the head of the sheep?
-4. Put it beside `crimper` or `sheep`. Same thickness, same bevels, same amount of plain surface?
+2. `npm run shots:review -- <id>` and open that one too. In black, is it still that thing, and no other thing in the game?
+3. In the last row, at its size in the shed: does the eye land on the tool, or on the head of the sheep?
+4. Beside its neighbour: same thickness, same bevels, same amount of plain surface?
 5. Take one thing away. If it is not missed, leave it out.
+6. Ask the `art-reviewer` agent for a first opinion, act on it, then send both sheets to art direction. A model merges once
+   art direction has approved it.
 
 Concept pictures in `docs/reference/` are for mood and for silhouettes. Where they differ from this document, this document
 is right: they show soft airbrushed shade, worn paper and a peg drum in the wrong place.

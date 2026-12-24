@@ -23,6 +23,7 @@ Read the documents that apply to your task before you start:
 | `npm run check:audio` | Loads and plays every sound in Chrome, and measures loudness, peaks, timing and silence. Add `-- --save <folder>` for WAV files to listen to. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
+| `npm run shots:review -- <id>` | What art review looks at, `review-<id>.png`: outline in black, beside the benchmark, movement, size in the game. |
 | `npm run manifest` | Lists empty content fields by owner. Add `-- --release` to fail on them. |
 
 The listening room plays every sound at any belt speed: `npm start`, then open `/src/audio/bench/index.html`.
@@ -45,6 +46,7 @@ budget. A pass does not mean that it looks right, so open the pictures.
 | `src/audio` | Audio | Sound and music, `sounds/<id>.sound.ts`, `cues/<name>.cue.ts` |
 | `src/app` | Rendering | Page, frame loop, and the wiring between the folders above |
 | `src/dev` | Rendering | Development only: `window.testInterface` |
+| `studies`, `.claude/agents/art-reviewer.md` | Art direction | Scenes behind the art bible's pictures, and the review sheet |
 | `scripts` | Rendering | Checks and screenshots. `scripts/audio` belongs to audio. |
 
 Models, animations, icons and sounds are found by file name. Adding one never means editing a shared list.
@@ -79,3 +81,6 @@ Anything named `test-…` or marked `PLACEHOLDER` is neutral filler. Replace it,
 Work on your own branch from the latest `main` and open a pull request. **Wait for the `check` job to
 pass before you merge.** `main` has no branch protection, so nothing on GitHub stops a broken merge. The
 job keeps its screenshots for a week, under Artifacts on its page.
+
+Anything visible needs art direction's approval first. Before you ask for it, have the `art-reviewer` agent look at your
+work, and act on what it says.
