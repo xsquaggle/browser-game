@@ -3,6 +3,9 @@ import type { Command, CommandResult, ReadonlyState, SimEvent } from '../sim/ind
 /** What the interface may do to the game. */
 export interface InterfaceLink {
   dispatch(command: Command): CommandResult;
+  playCue(name: string): void;
+  /** `volume` from 0 to 1. */
+  setVolume(channel: 'master' | 'music' | 'effects' | 'ambience', volume: number): void;
 }
 
 export interface GameInterface {

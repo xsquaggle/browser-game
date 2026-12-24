@@ -2,7 +2,7 @@
  * Photographs the running game in headless Chrome.
  *
  *   npm run shots                               every viewpoint
- *   npm run shots -- --view close --scenario large
+ *   npm run shots -- --view shed --scenario large
  *   npm run shots:model -- test-machine         one model on a turntable
  *   npm run shots:model -- all                  every model
  *
@@ -19,6 +19,7 @@ import { createServer } from 'vite';
 import type { FrameReport } from '../src/dev/inspect.ts';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
+import { writeSave } from '../src/sim/index.ts';
 import { collectProblems, launchChrome } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
@@ -80,15 +81,17 @@ async function photographWorld(page: Page, out: string): Promise<void> {
     throw new Error(`No viewpoint "${options.view}". There are: ${names.join(', ')}`);
   }
 
-  const refused = await page.evaluate(({ commands, seconds }) => {
+  const { start, commands, seconds } = scenarios[options.scenario]!;
+  const refused = await page.evaluate(({ save, commands, seconds }) => {
     const game = window.testInterface!;
     game.pause();
-    game.reset();
+    const loaded = game.load(save);
+    if (!loaded.ok) return [`the starting state is ${loaded.reason}: ${loaded.detail}`];
     const results = commands.map((command) => game.dispatch(command));
     game.advanceSeconds(seconds);
     return results.flatMap((result) => (result.ok ? [] : [result.reason]));
-  }, scenarios[options.scenario]!);
-  if (refused.length > 0) failures.push(`scenario ${options.scenario}: ${refused.length} commands refused, first: ${refused[0]}`);
+  }, { save: writeSave(start), commands, seconds });
+  if (refused.length > 0) failures.push(`scenario ${options.scenario}: ${refused.length} refused, first: ${refused[0]}`);
 
   for (const name of options.view === undefined ? names : [options.view]) {
     await page.evaluate((view) => window.testInterface!.lookFrom(view), name);
@@ -104,7 +107,8 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     for (const [height, tilt] of Object.entries(TILTS)) {
       for (const turn of TURNS) {
         // Each picture is a different moment, so that together they show the motion too.
-        const animation = { time: turn / 120, progress: turn / 360, activity: 1, phase: 0 };
+        const seconds = turn / 1000;
+        const animation = { time: seconds, travel: seconds * 4, sinceStrike: seconds, charge: 1, phase: 0 };
         await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), {
           id,
           pose: { turn, tilt, animation },

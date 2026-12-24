@@ -30,7 +30,8 @@ jobs:
       - run: npm run build
       - run: npm run check:production
       - run: npm run shots
-      - run: npm run shots -- --scenario large --view overview
+      - run: npm run shots -- --scenario large --view shed
+      - run: npm run shots -- --scenario loop --view window
       - run: npm run shots:model -- all
       - uses: actions/upload-artifact@v7
         if: always()

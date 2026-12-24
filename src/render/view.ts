@@ -1,4 +1,4 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import type { Camera, WebGLRenderer } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { ReadonlyState } from '../sim/index.ts';
@@ -14,7 +14,7 @@ import { World } from './world.ts';
 export class View {
   readonly renderer: WebGLRenderer;
   readonly #world = new World();
-  readonly #camera = new PerspectiveCamera(40, 1, 0.1, 300);
+  readonly #camera = new PerspectiveCamera(40, 1, 0.1, 500);
   readonly #controls: OrbitControls;
   #turntable: Turntable | null = null;
 
@@ -23,7 +23,7 @@ export class View {
     // PLACEHOLDER camera control. The rendering owner designs the real one.
     this.#controls = new OrbitControls(this.#camera, canvas);
     this.#controls.maxPolarAngle = Math.PI * 0.49;
-    this.lookFrom('overview');
+    this.lookFrom('shed');
   }
 
   lookFrom(name: ViewpointName): void {
@@ -58,6 +58,13 @@ export class View {
   /** Draws what is already set up once more. */
   redraw(): void {
     this.renderer.render(this.stage.scene, this.#activeCamera());
+  }
+
+  /** Where sound is heard from. `inside` stays 0 until there is a carriage to be in. */
+  listener(): { inside: number; position: Vector3; right: Vector3 } {
+    this.#camera.updateMatrixWorld();
+    const right = new Vector3().setFromMatrixColumn(this.#camera.matrixWorld, 0);
+    return { inside: 0, position: this.#camera.position, right };
   }
 
   /** The stage on screen now. */

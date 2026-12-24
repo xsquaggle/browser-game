@@ -21,6 +21,8 @@ export class Game {
     this.view = new View(canvas);
     this.#interface = mountInterface(interfaceRoot, {
       dispatch: (command) => this.simulation.dispatch(command),
+      playCue: (name) => this.#audio.playCue(name),
+      setVolume: (channel, volume) => this.#audio.setVolume(channel, volume),
     });
   }
 
@@ -46,9 +48,10 @@ export class Game {
   draw(): void {
     const { state } = this.simulation;
     const events = this.simulation.takeEvents();
-    this.view.render(state, this.#clock.alpha);
+    const { alpha } = this.#clock;
+    this.view.render(state, alpha);
     this.#interface.update(state, events);
-    this.#audio.update(state, events);
+    this.#audio.update(state, events, { alpha, ...this.view.listener() });
   }
 
   readonly #frame = (now: number): void => {

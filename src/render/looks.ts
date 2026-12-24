@@ -5,13 +5,13 @@ export interface Look {
   animation: string | null;
 }
 
-/** PLACEHOLDER: the test kinds have no manifest entry. Delete along with them. */
+/** PLACEHOLDER: these kinds have no manifest entry yet. Delete along with them. */
 const TEST_LOOKS: Readonly<Record<string, Look>> = {
   'test-machine': { model: 'test-machine', animation: 'test-machine' },
-  'test-item': { model: 'test-item', animation: null },
+  tree: { model: 'test-tree', animation: null },
 };
 
-/** Which model and animation the manifest gives to a kind of machine or item. */
+/** Which model and animation the manifest gives to a machine or a thing that stands on land. */
 export function lookOf(kind: string): Look {
   const entry = manifest.find((e) => e.id === kind);
   if (!entry) {

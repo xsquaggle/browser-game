@@ -3,21 +3,23 @@ import { FixedClock, Simulation, createState, hashState, readSave, writeSave } f
 import type { Command, SimState } from './index.ts';
 import { STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
 
-const place = (x: number, z = 0): Command => ({
+const place = (bay: number, strip = 'near'): Command => ({
   type: 'place',
   kind: 'test-machine',
-  position: { x, y: 0, z },
-  turns: 0,
+  strip,
+  run: 'stage',
+  bay,
 });
 
 /** Runs a fixed script of commands and ticks. */
 function scriptedRun(seed: number): Simulation {
   const sim = new Simulation(createState(seed));
   sim.dispatch(place(0));
-  sim.dispatch(place(2, 3));
+  sim.dispatch(place(2, 'far'));
   sim.fastForward(137);
   sim.dispatch(place(4));
   sim.dispatch({ type: 'remove', machineId: 1 });
+  sim.dispatch({ type: 'splice', strip: 'near' });
   sim.fastForward(400);
   return sim;
 }
@@ -43,9 +45,13 @@ describe('determinism', () => {
 
 describe('commands', () => {
   it.each<[string, Command]>([
-    ['an unknown kind', { type: 'place', kind: 'nope', position: { x: 1, y: 0, z: 1 }, turns: 0 }],
-    ['a taken position', place(0)],
-    ['a position that is not finite', place(Number.NaN)],
+    ['an unknown kind', { type: 'place', kind: 'nope', strip: 'near', run: 'stage', bay: 1 }],
+    ['a taken bay', place(0)],
+    ['a bay that does not exist', place(999)],
+    ['a bay that is not a number', place(Number.NaN)],
+    ['an unknown strip', place(1, 'nowhere')],
+    ['a speed that is not finite', { type: 'set-speed', strip: 'near', speed: Number.POSITIVE_INFINITY }],
+    ['cutting what is not spliced', { type: 'cut', strip: 'near' }],
     ['an id that does not exist', { type: 'remove', machineId: 999 }],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
@@ -67,13 +73,27 @@ describe('events', () => {
     expect(sim.takeEvents()).toEqual([]);
   });
 
+  it('reports every cell that passes a machine, struck or missed', () => {
+    const sim = new Simulation();
+    sim.dispatch(place(0));
+    // Ten cells a second, and a test machine recovers in four ticks: it misses every other one.
+    sim.dispatch({ type: 'set-speed', strip: 'near', speed: 10 });
+    sim.takeEvents();
+    for (let i = 0; i < TICKS_PER_SECOND * 2; i++) sim.step();
+    const beats = sim.takeEvents().flatMap((e) => (e.type === 'machine-beat' ? [e] : []));
+    expect(beats).toHaveLength(20);
+    expect(beats.map((b) => b.step)).toEqual(beats.map((_, i) => beats[0]!.step + i));
+    expect(beats.filter((b) => b.outcome === 'struck')).toHaveLength(10);
+    expect(beats.filter((b) => b.outcome === 'busy')).toHaveLength(10);
+  });
+
   it('drops events while fast-forwarding', () => {
     const sim = new Simulation();
     sim.dispatch(place(0));
     sim.takeEvents();
     sim.fastForward(500);
     expect(sim.takeEvents()).toEqual([]);
-    expect(sim.state.delivered['test-item']).toBeGreaterThan(0);
+    expect(sim.state.machines[0]?.struckAt).toBeGreaterThan(0);
   });
 });
 
@@ -98,7 +118,10 @@ describe('saving', () => {
     ['another program\'s JSON', '{"hello":1}'],
     ['a bare null', 'null'],
     ['a missing state', JSON.stringify({ ...good, state: undefined })],
-    ['a missing list', JSON.stringify({ ...good, state: { ...good.state, items: null } })],
+    ['a missing list', JSON.stringify({ ...good, state: { ...good.state, strips: null } })],
+    ['land of the wrong length', JSON.stringify(good).replace('"grass":[', '"grass":[0,')],
+    ['land with a hole in it', JSON.stringify(good).replace(/"grass":\[\d+/, '"grass":[null')],
+    ['a path that does not close', JSON.stringify(good).replace('"sections":18', '"sections":17')],
     ['a broken machine', JSON.stringify({ ...good, state: { ...good.state, machines: [{ id: 1 }] } })],
     ['a number that became null', JSON.stringify({ ...good, state: { ...good.state, tick: Number.NaN } })],
   ])('reports %s as damaged', (_, damaged) => {

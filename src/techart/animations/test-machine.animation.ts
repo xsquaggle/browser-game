@@ -2,8 +2,9 @@
 import type { Animation } from '../animation.ts';
 
 const animation: Animation = {
-  rotor(pose, { time, phase, activity }) {
-    pose.rotation.y = (time * 0.5 + phase) * Math.PI * 2 * activity;
+  hammer(pose, { sinceStrike }) {
+    // Down at the moment of the strike, then back up within a fifth of a second.
+    pose.position.y = -1.6 * Math.max(0, 1 - sinceStrike * 5);
   },
 };
 

@@ -3,109 +3,147 @@
  * have something to run. The simulation owner replaces this file's contents and
  * keeps the three exported functions.
  *
- * What happens here: a test machine makes a test item every second. The item
- * slides five units away from the machine and is counted as delivered.
+ * What happens here: two strips move. A test machine raises the ground, grasses it and
+ * plants trees on the cells that pass under it, and misses some if they come too fast.
  */
+import { bayPlace } from './path.ts';
+import type { StripPath } from './path.ts';
 import { nextRandom } from './random.ts';
-import type { Command, CommandResult, Machine, SimEvent, SimState, Turns, Vec3 } from './types.ts';
+import { cellCount, cellNumber, createStrip, moveStrip, slotAt } from './strip.ts';
+import { TICKS_PER_SECOND } from './types.ts';
+import type { Command, CommandResult, SimEvent, SimState, Strip } from './types.ts';
 
-export const TEST_CYCLE_TICKS = 20;
-const TEST_ITEM_SPEED = 0.025;
-const TEST_ITEM_LIFE_TICKS = 200;
 const TEST_MACHINE = 'test-machine';
-const TEST_ITEM = 'test-item';
+const TEST_CHARGE_PER_TICK = 0.25;
+const TEST_SETTING_TICKS = 200;
 
 type Emit = (event: SimEvent) => void;
 
+/** A run above, a wheel, an inverted run below, and a wheel back up. */
+export function testPath(z: number, runSections: number): StripPath {
+  return {
+    x: runSections * -2,
+    y: 14,
+    z,
+    pieces: [
+      { id: 'stage', kind: 'run', sections: runSections },
+      { id: 'right', kind: 'wheel', sections: 4, turn: -180 },
+      { id: 'home', kind: 'run', sections: runSections },
+      { id: 'left', kind: 'wheel', sections: 4, turn: -180 },
+    ],
+  };
+}
+
 export function createState(seed = 1): SimState {
-  return { tick: 0, random: seed >>> 0, nextId: 1, machines: [], items: [], delivered: {} };
+  const state: SimState = {
+    tick: 0,
+    random: seed >>> 0,
+    nextId: 1,
+    strips: [
+      createStrip({ id: 'near', path: testPath(0, 18), speed: 4, roll: 8000 }),
+      createStrip({ id: 'far', path: testPath(-8, 18), speed: 1.5, roll: 8000 }),
+    ],
+    machines: [],
+  };
+  for (const strip of state.strips) {
+    for (let slot = 0; slot < cellCount(strip); slot++) strip.land.seed[slot] = randomSeed(state);
+  }
+  return state;
 }
 
 /** Applies one command. A rejected command must leave the state untouched. */
 export function applyCommand(state: SimState, command: Command, emit: Emit): CommandResult {
   switch (command.type) {
     case 'place': {
-      const { kind, position, turns } = command;
-      if (kind !== TEST_MACHINE) return { ok: false, reason: `unknown machine kind "${kind}"` };
-      if (![position.x, position.y, position.z].every(Number.isFinite)) {
-        return { ok: false, reason: 'position is not finite' };
+      const { kind, run, bay } = command;
+      const strip = findStrip(state, command.strip);
+      if (kind !== TEST_MACHINE) return refuse(`unknown machine kind "${kind}"`);
+      if (!strip) return refuse(`no strip "${command.strip}"`);
+      if (bayPlace(strip.path, run, bay) === null) return refuse(`no bay ${bay} on run "${run}"`);
+      if (state.machines.some((m) => m.strip === strip.id && m.run === run && m.bay === bay)) {
+        return refuse('the bay is taken');
       }
-      if (![0, 1, 2, 3].includes(turns)) return { ok: false, reason: 'turns is not 0 to 3' };
-      if (state.machines.some((m) => samePlace(m.position, position))) {
-        return { ok: false, reason: 'position is occupied' };
-      }
-      const machine: Machine = {
-        id: state.nextId++,
-        kind,
-        position: { ...position },
-        turns,
-        progress: Math.floor(nextRandom(state) * TEST_CYCLE_TICKS),
-      };
-      state.machines.push(machine);
-      emit({ type: 'machine-placed', machineId: machine.id, kind, position: { ...position } });
+      const id = state.nextId++;
+      state.machines.push({ id, kind, strip: strip.id, run, bay, charge: 1, struckAt: 0 });
+      emit({ type: 'machine-placed', machineId: id, kind });
       return { ok: true };
     }
     case 'remove': {
       const index = state.machines.findIndex((m) => m.id === command.machineId);
       const machine = state.machines[index];
-      if (!machine) return { ok: false, reason: `no machine with id ${command.machineId}` };
+      if (!machine) return refuse(`no machine with id ${command.machineId}`);
       state.machines.splice(index, 1);
-      emit({
-        type: 'machine-removed',
-        machineId: machine.id,
-        kind: machine.kind,
-        position: { ...machine.position },
-      });
+      emit({ type: 'machine-removed', machineId: machine.id, kind: machine.kind });
+      return { ok: true };
+    }
+    case 'set-speed': {
+      const strip = findStrip(state, command.strip);
+      if (!strip) return refuse(`no strip "${command.strip}"`);
+      if (!Number.isFinite(command.speed) || command.speed < 0) return refuse('speed must be zero or more');
+      strip.speed = command.speed;
+      return { ok: true };
+    }
+    case 'splice':
+    case 'cut': {
+      const strip = findStrip(state, command.strip);
+      const join = command.type === 'splice';
+      if (!strip) return refuse(`no strip "${command.strip}"`);
+      if (strip.joined === join) return refuse(join ? 'already spliced' : 'already cut');
+      strip.joined = join;
+      emit({ type: join ? 'spliced' : 'cut', strip: strip.id });
       return { ok: true };
     }
     default:
       // Reached only by untyped callers such as the test interface.
-      return { ok: false, reason: `unknown command "${(command as { type: string }).type}"` };
+      return refuse(`unknown command "${(command as { type: string }).type}"`);
   }
 }
 
 /** Advances the state by exactly one tick. */
 export function tickState(state: SimState, emit: Emit): void {
   state.tick += 1;
+  for (const machine of state.machines) machine.charge = Math.min(1, machine.charge + TEST_CHARGE_PER_TICK);
 
-  let kept = 0;
-  for (const item of state.items) {
-    item.age += 1;
-    item.previous = { ...item.position };
-    const [dx, dz] = direction(item.turns);
-    item.position.x += dx * TEST_ITEM_SPEED;
-    item.position.z += dz * TEST_ITEM_SPEED;
-    if (item.age >= TEST_ITEM_LIFE_TICKS) {
-      state.delivered[item.kind] = (state.delivered[item.kind] ?? 0) + 1;
-      emit({ type: 'item-delivered', itemId: item.id, kind: item.kind, position: item.position });
-    } else {
-      state.items[kept++] = item;
-    }
-  }
-  state.items.length = kept;
-
-  for (const machine of state.machines) {
-    machine.progress += 1;
-    if (machine.progress < TEST_CYCLE_TICKS) continue;
-    machine.progress = 0;
-    const id = state.nextId++;
-    state.items.push({
-      id,
-      kind: TEST_ITEM,
-      position: { ...machine.position },
-      previous: { ...machine.position },
-      age: 0,
-      turns: machine.turns,
+  for (const strip of state.strips) {
+    const hadRoll = strip.roll > 0;
+    moveStrip(strip, strip.speed / TICKS_PER_SECOND, () => {
+      if (!strip.joined) strip.land.seed[slotAt(strip, 0)] = randomSeed(state);
+      strike(state, strip, emit);
     });
-    emit({ type: 'item-made', itemId: id, machineId: machine.id, kind: TEST_ITEM });
+    if (hadRoll && strip.roll === 0) emit({ type: 'roll-empty', strip: strip.id });
   }
 }
 
-function samePlace(a: Vec3, b: Vec3): boolean {
-  return a.x === b.x && a.y === b.y && a.z === b.z;
+function strike(state: SimState, strip: Strip, emit: Emit): void {
+  for (const machine of state.machines) {
+    if (machine.strip !== strip.id) continue;
+    const { id: machineId, kind, run, bay } = machine;
+    const place = bayPlace(strip.path, run, bay);
+    if (place === null) continue;
+    const outcome = machine.charge < 1 ? 'busy' : 'struck';
+    emit({ type: 'machine-beat', outcome, machineId, kind, strip: strip.id, run, bay, place, step: strip.steps });
+    if (outcome === 'busy') continue;
+
+    const slot = slotAt(strip, place);
+    strip.land.ground[slot] = Math.round(45 + 40 * Math.sin(cellNumber(strip, place) / 7));
+    strip.land.grass[slot] = 1;
+    if (nextRandom(state) < 0.4) {
+      strip.land.tree[slot] = 1;
+      strip.land.treeSetAt[slot] = state.tick + TEST_SETTING_TICKS;
+    }
+    machine.charge = 0;
+    machine.struckAt = state.tick;
+  }
 }
 
-/** Turns count counter-clockwise seen from above, matching a rotation around +Y. */
-function direction(turns: Turns): readonly [dx: number, dz: number] {
-  return ([[1, 0], [0, -1], [-1, 0], [0, 1]] as const)[turns];
+function findStrip(state: SimState, id: string): Strip | undefined {
+  return state.strips.find((strip) => strip.id === id);
+}
+
+function randomSeed(state: SimState): number {
+  return Math.floor(nextRandom(state) * 65536);
+}
+
+function refuse(reason: string): CommandResult {
+  return { ok: false, reason };
 }
