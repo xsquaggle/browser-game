@@ -225,8 +225,12 @@ follow from the path. A new one needs a line here first.
 | Wheel stand | On the Great Wheel's axle | not used |
 | Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
+| Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
+| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
+| Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
+A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
 entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
