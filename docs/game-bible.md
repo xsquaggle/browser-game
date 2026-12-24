@@ -253,4 +253,10 @@ It must prove that:
 
 Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits.
 
-@@DEPTH@@
+## Is one belt deep enough?
+
+This was the largest risk, so it was tested before any content was made, with a model of these rules and
+scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice about a
+dozen clearly different layouts earn within 15% of the best one found, just after the splice three, and in the late loop
+four. The best layout changes at every step. No person has played it yet.
+Method, results and limits are in `tools/design/README.md`.
