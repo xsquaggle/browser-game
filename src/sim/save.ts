@@ -93,7 +93,7 @@ function findFault(state: unknown): string | null {
   for (const [i, m] of machines.entries()) {
     const sound =
       isRecord(m) && isCount(m['id']) && isCount(m['struckAt']) && isAmount(m['charge']) &&
-      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) &&
+      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) && typeof m['given'] === 'boolean' &&
       strips.some((strip) => strip.id === m['strip'] && bayPlace(strip.path, m['run'] as string, m['bay'] as number) !== null);
     if (!sound) return `state.machines[${i}]`;
   }
@@ -129,9 +129,7 @@ function stripFault(strip: Record<string, unknown>): string | null {
     if (!isList(values, cells, isCount)) return `land.${field}`;
   }
 
-  for (const key of ['seenLast', 'seenBefore']) {
-    if (!isTextList(strip[key]) || strip[key].length !== cells / CELLS_PER_SECTION) return key;
-  }
+  if (!isTextList(strip['seenLast']) || strip['seenLast'].length !== cells / CELLS_PER_SECTION) return 'seenLast';
   if (!isTextList(strip['passed']) || strip['passed'].length !== 2 || !isAmount(strip['fare'])) return 'passed or fare';
   const { nets } = strip;
   for (const thing of THINGS) {

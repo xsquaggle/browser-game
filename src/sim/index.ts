@@ -2,7 +2,7 @@
 export { FixedClock } from './clock.ts';
 export { canLetGo, cellsToStation, hasArrived, readCountry } from './ending.ts';
 export type { CountryCell } from './ending.ts';
-export { BARE, MUDDLE, SNOW, STATION, backdrop, countrySights, lookAt } from './fares.ts';
+export { BARE, MUDDLE, SNOW, STATION, backdrop, countrySights, lookAt, sceneOf } from './fares.ts';
 export { hashState } from './hash.ts';
 export { outcomeAt } from './land.ts';
 export { stateWith } from './layout.ts';
@@ -13,7 +13,7 @@ export { nextRandom } from './random.ts';
 export { createState } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
 export type { LoadResult } from './save.ts';
-export { MAIN, MOUNTAINS, bayFault, cellsTravelled, isUpright, slackOf } from './shed.ts';
+export { MAIN, MOUNTAINS, bayFault, cellsTravelled, isUpright } from './shed.ts';
 export { Simulation } from './simulation.ts';
 export { cellCount, cellNumber, createStrip, pegAt, placeOf, sectionOf, slotAt } from './strip.ts';
 export {

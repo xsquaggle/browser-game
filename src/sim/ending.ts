@@ -44,19 +44,6 @@ function stationSlot({ land }: DeepReadonly<Strip>): number | null {
   return slot === -1 ? null : slot;
 }
 
-/**
- * Where a length can be taken out of the strip without the station going with it: at the place
- * wanted, or else just before the station.
- */
-export function clearOfStation(strip: DeepReadonly<Strip>, place: number, cells: number): number {
-  const slot = stationSlot(strip);
-  if (slot === null) return place;
-  const last = placeOf(strip, slot);
-  const first = last - (CELLS_PER_SECTION - 1);
-  // What is taken out begins at a section edge, up to seven cells further on.
-  return last >= place && first < place + cells + CELLS_PER_SECTION - 1 ? first - cells : place;
-}
-
 /** Cells until the station stands in the middle of the window. Null before it is begun. */
 export function cellsToStation(state: ReadonlyState): number | null {
   const main = mainStrip(state);
@@ -75,7 +62,7 @@ export function hasArrived(state: ReadonlyState): boolean {
   return state.arrival === 'arrived' || state.arrival === 'cut';
 }
 
-/** Whether the belt runs by itself, so that nobody can change its speed or its length. */
+/** Whether the belt slows down by itself, so that nobody can change its speed. */
 export function isBraking(state: ReadonlyState): boolean {
   return state.arrival === 'braking' || state.arrival === 'letting-go';
 }

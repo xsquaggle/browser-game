@@ -13,6 +13,9 @@ export const MUDDLE = 'muddle';
 export const STATION = 'station';
 export const SNOW = '+snow';
 
+/** A sight without its snow. Passengers have seen a scene before in either weather. */
+export const sceneOf = (sight: Sight): Sight => sight.replace(SNOW, '');
+
 /** The scene that a section shows, its fare per passenger before repeats are marked down, and what covers it. */
 export function lookAt({ land }: { land: DeepReadonly<Land> }, section: number): { sight: Sight; fare: number; cover: Cover } {
   const share = (list: readonly number[]) => {
@@ -62,11 +65,10 @@ function remembered(strip: Strip, section: number, sight: Sight): Pick<SectionSe
   // Everyone wants to see how far the station has got.
   if (sight === STATION) return { because: 'fresh', share: 1 };
   // Bare ground is no worse the second time.
-  const repeats = sight !== BARE && strip.passed.includes(sight);
-  const share = repeats ? fares.repeatedShare : 1;
-  if (sight === strip.seenLast[section]) return { because: 'seen-last-lap', share: share * fares.seenLastLapShare };
-  if (sight === strip.seenBefore[section]) return { because: 'seen-lap-before', share: share * fares.seenLapBeforeShare };
-  return { because: repeats ? 'repeat' : 'fresh', share };
+  const repeats = sight !== BARE && sceneOf(sight) === sceneOf(strip.passed[0]!);
+  const seen = sceneOf(sight) === sceneOf(strip.seenLast[section]!);
+  const share = (repeats ? fares.alreadySeenShare : 1) * (seen ? fares.alreadySeenShare : 1);
+  return { because: seen ? 'seen-last-lap' : repeats ? 'repeat' : 'fresh', share };
 }
 
 /** Call once each time a strip has moved on by one cell, after the machines have worked. */
@@ -79,17 +81,16 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
   const { share, ...memory } = remembered(strip, section, sight);
   let { because } = memory;
   strip.passed = [sight, strip.passed[0]!];
-  strip.seenBefore[section] = strip.seenLast[section]!;
   strip.seenLast[section] = sight;
   strip.fare = fare * share;
 
   let paid = 0;
   if (strip.id === MAIN) {
-    paid = strip.fare * backdrop(state, sight) * UPGRADE_NUMBERS.carriage.levels[state.levels.carriage]!;
+    paid = strip.fare * backdrop(state) * UPGRADE_NUMBERS.carriage.levels[state.levels.carriage]!;
     paid *= countryBonus(state);
     if (strip.joined && lapsSince(strip, state.splicedAt) < 1) paid *= fares.firstLapMultiplier;
     earn(state, paid);
-    const scene = sight.replace(SNOW, '');
+    const scene = sceneOf(sight);
     if (![BARE, MUDDLE, STATION].includes(scene) && !state.postcards.includes(scene)) {
       state.postcards.push(scene);
       because = 'first';
@@ -98,10 +99,10 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
   emit({ type: 'section-seen', strip: strip.id, peg: pegAt(strip, place), sight, cover, because, share, paid });
 }
 
-/** The mountains raise the fare of what passes in front, unless they show the same. */
-export function backdrop(state: DeepReadonly<SimState>, sight: Sight): number {
+/** The mountains raise the fare of what passes in front. */
+export function backdrop(state: DeepReadonly<SimState>): number {
   const mountains = state.strips.find((strip) => strip.id === MOUNTAINS);
-  return !mountains || mountains.passed[0] === sight ? 1 : 1 + fares.backdropPerPoint * mountains.fare;
+  return mountains ? 1 + fares.backdropPerPoint * mountains.fare : 1;
 }
 
 function earn(state: SimState, paid: number): void {

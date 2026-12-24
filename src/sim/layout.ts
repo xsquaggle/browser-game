@@ -19,8 +19,6 @@ export interface Placed {
 export interface Layout {
   phase: 'stage' | 'undercroft' | 'loop';
   sectionsPerMinute: number;
-  /** Extra sections let in by the tension wheel. */
-  slack?: number;
   /** Parts of the station that stand. Only on the loop. */
   stationParts?: number;
   machines: readonly Placed[];
@@ -53,7 +51,6 @@ export function stateWith(layout: Layout, seed = 1): SimState {
     issue({ type: 'splice' });
     // As if it had gone round a few times, so that the first lap's rules no longer apply.
     main.steps += 10 * cellCount(main);
-    issue({ type: 'set-slack', sections: layout.slack ?? 0 });
     for (let i = 0; i < (layout.stationParts ?? 0); i++) issue({ type: 'build-station-part' });
   }
 

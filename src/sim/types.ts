@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -73,9 +73,8 @@ export interface Strip {
   joined: boolean;
   /** Cells of bare ground left on the roll. */
   roll: number;
-  /** How passengers saw each section when it last passed the window, and the time before. */
+  /** How passengers saw each section when it last passed the window. */
   seenLast: Sight[];
-  seenBefore: Sight[];
   /** The last two sections to pass the window, latest first. */
   passed: Sight[];
   /** Fare per passenger for the section now at the window, repeats marked down. */
@@ -92,6 +91,8 @@ export interface Machine {
   /** Id of the run it stands on, and which bay of that run, from 0 at the left end of the shed. */
   run: string;
   bay: number;
+  /** It came with the game and was not bought, so it counts for no price and pays nothing back. */
+  given: boolean;
   /** PEGS of them. Whether it works on the sections that carry each number, see pegAt(). */
   pegs: boolean[];
   /** Cells it could work on right now. It strikes from 1 on and saves up a few when idle. */
@@ -186,8 +187,6 @@ export type Command =
   | { type: 'unlock'; id: string }
   | { type: 'upgrade'; id: string }
   | { type: 'splice' }
-  /** Extra sections let into the loop by the tension wheel. */
-  | { type: 'set-slack'; sections: number }
   | { type: 'build-station-part' }
   /** The Stop notch of the regulator. */
   | { type: 'stop' }
@@ -272,7 +271,7 @@ export interface SectionSeen {
   sight: Sight;
   cover: Cover;
   /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
-  because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
+  because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
   /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */
   share: number;
   /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */
@@ -293,7 +292,6 @@ export type SimEvent =
   /** `warning` counts from 1. The last one means that it is nearly over. */
   | { type: 'roll-low'; warning: number }
   | { type: 'spliced' }
-  | { type: 'slack-set'; sections: number }
   | { type: 'station-part-built'; parts: number }
   /** How far the arrival has got. `running` if the player has called it off. */
   | { type: 'arrival'; now: Arrival }

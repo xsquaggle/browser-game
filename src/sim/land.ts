@@ -1,8 +1,8 @@
 /**
  * What happens to the land each time a strip has moved on by one cell: the strip turns over,
- * grass wears, things fall and machines work. "The belt rules" in docs/game-bible.md.
+ * things fall, hoists lift them out of the nets and machines work. "The belt rules" in docs/game-bible.md.
  */
-import { GRASS_WEAR, HOIST_REACH, MACHINES, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { MACHINES, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { nextRandom } from './random.ts';
 import { shakenLanding, shedOf } from './shed.ts';
@@ -20,7 +20,7 @@ const HILL = [38, 62, 84, 97, 100, 90, 70, 46];
 
 const SET_AT = { tree: 'treeSetAt', house: 'houseSetAt', sheep: 'sheepSetAt' } as const;
 /** What each kind of machine stands on the land. The others work on the land itself. */
-const STANDS: Readonly<Record<string, Thing>> = { planter: 'tree', 'village-press': 'house', shepherd: 'sheep' };
+export const STANDS: Readonly<Record<string, Thing>> = { planter: 'tree', 'village-press': 'house', shepherd: 'sheep' };
 
 /** Seeds of new cells, which only vary their looks and which trees a press spares. */
 export function randomSeed(state: SimState): number {
@@ -37,13 +37,9 @@ export function chargeMachines(state: SimState): void {
 
 /** Call once each time a strip has moved on by one cell. */
 export function landStep(state: SimState, strip: Strip, emit: Emit): void {
-  const { turns, wears } = shedOf(strip);
-  if (strip.joined) {
-    if (wears !== null && nextRandom(state) < GRASS_WEAR) strip.land.grass[slotAt(strip, wears)] = 0;
-  } else {
-    strip.land.seed[slotAt(strip, 0)] = randomSeed(state);
-  }
-  for (const { place, landing } of turns) turnOver(state, strip, place, landing, emit);
+  if (!strip.joined) strip.land.seed[slotAt(strip, 0)] = randomSeed(state);
+  for (const { place, landing } of shedOf(strip).turns) turnOver(state, strip, place, landing, emit);
+  hoist(state, strip);
   for (const machine of state.machines) if (machine.strip === strip.id) work(state, strip, machine, emit);
 }
 
@@ -84,7 +80,6 @@ function stand(state: SimState, strip: Strip, slot: number, thing: Thing): boole
 function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void {
   const { id: machineId, kind, run, bay } = machine;
   const place = bayPlace(strip.path, run, bay)!;
-  hoist(strip, machine);
   const outcome = outcomeAt(strip, machine, place, machine.charge);
   let took = false;
   if (outcome === 'struck') {
@@ -95,17 +90,27 @@ function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void
   emit({ type: 'machine-beat', outcome, took, machineId, kind, strip: strip.id, run, bay, place, step: strip.steps });
 }
 
-/** Lifts things out of the nets nearby to a machine that can use them, as fast as it can. */
-function hoist(strip: Strip, machine: Machine): void {
-  const thing = STANDS[machine.kind];
-  if (!thing) return;
-  const net = strip.nets[thing];
-  for (let bay = Math.max(0, machine.bay - HOIST_REACH); bay <= machine.bay + HOIST_REACH && bay < net.length; bay++) {
-    while (net[bay]! > 0 && machine.charge <= MAX_CHARGE - 1) {
-      net[bay]! -= 1;
-      machine.charge += 1;
+/** Lifts things out of the nets, each to the nearest machine that has a use and room for it. */
+function hoist(state: SimState, strip: Strip): void {
+  for (const thing of THINGS) {
+    for (const [bay, lying] of strip.nets[thing].entries()) {
+      for (let left = lying; left > 0; left--) {
+        const machine = nearest(state, strip, thing, bay);
+        if (!machine) break;
+        strip.nets[thing][bay]! -= 1;
+        machine.charge += 1;
+      }
     }
   }
+}
+
+function nearest(state: SimState, strip: Strip, thing: Thing, bay: number): Machine | null {
+  let best: Machine | null = null;
+  for (const machine of state.machines) {
+    if (machine.strip !== strip.id || STANDS[machine.kind] !== thing || machine.charge > MAX_CHARGE - 1) continue;
+    if (!best || Math.abs(machine.bay - bay) < Math.abs(best.bay - bay)) best = machine;
+  }
+  return best;
 }
 
 /**

@@ -3,18 +3,16 @@
  * words. The land is in land.ts, the passengers in fares.ts, and prices and limits in works.ts.
  */
 import {
-  approach, buildStationPart, canLetGo, clearOfStation, countryOf, drawKeepsakes, hasArrived, isBraking, setArrival,
+  approach, buildStationPart, canLetGo, countryOf, drawKeepsakes, hasArrived, isBraking, setArrival,
 } from './ending.ts';
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
-import { chargeMachines, landStep, randomSeed } from './land.ts';
+import { STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, KEEPSAKES, MACHINES, MAX_SLACK, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, SLACK_AT_SPLICE, STATION_PRICES,
-  tuning,
+  CELLS_PER_CRANK, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
 } from './numbers.ts';
-import { pieceStart } from './path.ts';
 import {
-  MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, lapsSince, loopPath, mountainPath, openPath, slackOf,
+  MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, loopPath, mountainPath, openPath,
 } from './shed.ts';
 import { cellCount, changePath, createStrip, moveStrip } from './strip.ts';
 import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
@@ -57,7 +55,7 @@ function beginRun(kept: Kept): SimState {
     if (!state.keepsakes.includes(id)) continue;
     state.unlocked.push(...opens);
     for (const upgrade of raises) state.levels[upgrade] += 1;
-    if (machine) addMachine(state, machine, { strip: MAIN, run: 'stage', bay: bay - 1 });
+    if (machine) addMachine(state, machine, { strip: MAIN, run: 'stage', bay: bay - 1 }, true);
   }
   return state;
 }
@@ -68,11 +66,25 @@ function beginAnew(state: SimState, emit: Emit): void {
   emit({ type: 'run-began', run: countries.length + 1 });
 }
 
-function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot): number {
+function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, given = false): number {
   const id = state.nextId++;
-  const pegs = new Array<boolean>(PEGS).fill(true);
-  state.machines.push({ id, kind, strip, run, bay, pegs, charge: CELLS_PER_SECTION, struckAt: 0 });
+  const pegs = firstPegs(state, kind, strip);
+  state.machines.push({ id, kind, strip, run, bay, given, pegs, charge: CELLS_PER_SECTION, struckAt: 0 });
   return id;
+}
+
+/**
+ * Once there are peg drums, whatever stands things on the land arrives with every other peg out, on
+ * the side that others like it have left free. With all pegs in, the first Planter would cover
+ * everything and make fares fall.
+ */
+function firstPegs(state: SimState, kind: string, strip: string): boolean[] {
+  const pegs = new Array<boolean>(PEGS).fill(true);
+  if (!STANDS[kind] || !state.unlocked.includes('peg-drums')) return pegs;
+  const others = state.machines.filter((machine) => machine.strip === strip && STANDS[machine.kind]);
+  const taken = (side: number) => others.reduce((sum, m) => sum + m.pegs.filter((on, i) => on && i % 2 === side).length, 0);
+  const side = taken(1) < taken(0) ? 1 : 0;
+  return pegs.map((_, i) => i % 2 === side);
 }
 
 /**
@@ -94,7 +106,7 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (fault) return fault;
       if (machineAt(state, command)) return 'taken';
       if (machinePrice(state, command.kind) > state.money) return 'money';
-      return hasSteamFor(state, { machine: command.kind }) ? null : 'steam';
+      return hasSteamFor(state, command.kind) ? null : 'steam';
     }
     case 'move': {
       const machine = findMachine(state, command.machineId);
@@ -114,14 +126,12 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       const speed = command.sectionsPerMinute;
       if (!Number.isFinite(speed)) return 'invalid';
       if (!state.locomotive || isBraking(state)) return 'locked';
-      if (speed < slowest || speed > fastest) return 'out-of-range';
-      // Slowing down is always allowed.
-      return speed <= state.regulator || hasSteamFor(state, { speed }) ? null : 'steam';
+      return speed < slowest || speed > fastest ? 'out-of-range' : null;
     }
     case 'unlock': {
       if (state.unlocked.includes(command.id)) return 'done';
       const next = nextUnlock(state);
-      if (next?.id !== command.id) return 'locked';
+      if (next?.id !== command.id || next.needs) return 'locked';
       return next.price > state.money ? 'money' : null;
     }
     case 'upgrade': {
@@ -135,13 +145,6 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       const main = mainStrip(state);
       if (main.joined) return 'done';
       return main.roll <= rollCells(state) * tuning.belt.rollWarningShares[0] ? null : 'locked';
-    }
-    case 'set-slack': {
-      const main = mainStrip(state);
-      if (!Number.isInteger(command.sections)) return 'invalid';
-      // The first lap has to come round before the loop can be let out or taken in.
-      if (!main.joined || lapsSince(main, state.splicedAt) < 1 || isBraking(state)) return 'locked';
-      return command.sections < 0 || command.sections > MAX_SLACK ? 'out-of-range' : null;
     }
     case 'build-station-part': {
       if (!isStationOffered(state)) return 'locked';
@@ -197,8 +200,9 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       break;
     }
     case 'remove': {
-      const { id, kind } = findMachine(state, command.machineId)!;
-      state.money += machineRefund(state, kind);
+      const machine = findMachine(state, command.machineId)!;
+      const { id, kind } = machine;
+      state.money += machineRefund(state, machine);
       state.machines = state.machines.filter((machine) => machine.id !== id);
       emit({ type: 'machine-removed', machineId: id, kind });
       break;
@@ -229,16 +233,6 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
     case 'splice':
       splice(state, emit);
       break;
-    case 'set-slack': {
-      const main = mainStrip(state);
-      const path = loopPath(command.sections);
-      const takenOut = Math.max(0, slackOf(main.path) - command.sections) * CELLS_PER_SECTION;
-      if (command.sections !== slackOf(main.path)) {
-        changeLength(state, main, path, clearOfStation(main, endOfReturn(main), takenOut));
-      }
-      emit({ type: 'slack-set', sections: command.sections });
-      break;
-    }
     case 'build-station-part':
       state.money -= stationPartPrice(state)!;
       buildStationPart(state);
@@ -358,11 +352,10 @@ function splice(state: SimState, emit: Emit): void {
   // Whoever has not opened the Undercroft by now gets it with the splice.
   if (!state.unlocked.includes('undercroft')) unlock(state, 'undercroft', emit);
   const main = mainStrip(state);
-  changeLength(state, main, loopPath(SLACK_AT_SPLICE), cellCount(main));
+  changeLength(state, main, loopPath(), cellCount(main));
   main.joined = true;
   main.roll = 0;
   main.seenLast.fill('');
-  main.seenBefore.fill('');
   main.passed = ['', ''];
   state.splicedAt = main.steps;
   emit({ type: 'spliced' });
@@ -373,10 +366,6 @@ function splice(state: SimState, emit: Emit): void {
 function changeLength(state: SimState, strip: Strip, path: Strip['path'], place: number): void {
   changePath(strip, path, place);
   seedNewCells(state, strip);
-}
-
-function endOfReturn(main: Strip): number {
-  return pieceStart(main.path, slackOf(main.path) > 0 ? 'slack-out' : 'tension-wheel')!;
 }
 
 /** Gives cells that have just come into being the seed that varies their looks. */

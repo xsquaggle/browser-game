@@ -82,10 +82,18 @@ export const UPGRADE_NUMBERS = Object.fromEntries(
   }),
 ) as unknown as Record<Upgrade, UpgradeNumbers>;
 
-/** What the player unlocks by paying, one after the other, each under a sheet with its price. */
-export const PAID_UNLOCKS: readonly { id: string; price: number }[] = manifest
+/**
+ * What the player unlocks by paying, one after the other, each under a sheet with its price. What
+ * it needs must have been unlocked before its turn comes.
+ */
+export const PAID_UNLOCKS: readonly { id: string; price: number; needs: string | null }[] = manifest
   .filter(({ design: d }) => d && 'unlockPrice' in d && (d.unlockPrice as number) > 0)
-  .map(({ id }) => ({ id, price: number(id, 'unlockPrice'), order: number(id, 'unlockOrder') }))
+  .map(({ id }) => ({
+    id,
+    price: number(id, 'unlockPrice'),
+    order: number(id, 'unlockOrder'),
+    needs: 'needs' in design(id) ? (list<string>(id, 'needs')[0] ?? null) : null,
+  }))
   .sort((a, b) => a.order - b.order);
 
 export interface Scene {
@@ -120,17 +128,13 @@ export const ARRIVAL = {
   pulledInFaster: number('arrival', 'pulledInFaster'),
 };
 export const FARE_BONUS_PER_COUNTRY = number('arrival', 'fareBonusPerCountry');
-export const GRASS_WEAR = number('grass', 'wearPerLap');
 export const BARE_FARE = number('blank-ground', 'fare');
 export const SNOW_MULTIPLIER = number('snow', 'fareMultiplier');
 export const MONEY_AT_START = number('fares', 'atStart');
 export const CELLS_PER_CRANK = CELLS_PER_SECTION / number('crank', 'turnsPerSection');
 export const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
 export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
-export const HOIST_REACH = number('nets', 'hoistReachBays');
 export const FREE_SHAKERS = number('splice', 'freeShakers');
-export const MAX_SLACK = number('tension-wheel', 'maxSections');
-export const SLACK_AT_SPLICE = number('tension-wheel', 'atSplice');
 
 export interface Keepsake {
   id: string;

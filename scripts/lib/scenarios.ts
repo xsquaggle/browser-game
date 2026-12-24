@@ -46,7 +46,6 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   loop: scenario(200, {
     phase: 'loop',
     sectionsPerMinute: 40,
-    slack: 1,
     machines: [
       ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011', 'shepherd 10010100'),
       ...row('floor', 1, 'flocker', 'village-press 00010001'),
@@ -77,7 +76,6 @@ function arrived(): SimState {
   const sim = new Simulation(stateWith({
     phase: 'loop',
     sectionsPerMinute: 40,
-    slack: 1,
     stationParts: 6,
     machines: [
       ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011', 'shepherd 10010100'),
@@ -94,7 +92,7 @@ function arrived(): SimState {
 
 /** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {
-  const start = stateWith({ phase: 'loop', sectionsPerMinute: 90, slack: 3, machines: [] });
+  const start = stateWith({ phase: 'loop', sectionsPerMinute: 90, machines: [] });
   const kinds = {
     stage: ['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft'],
     return: ['shaker', 'flocker', 'crimper'],

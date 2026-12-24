@@ -2,7 +2,7 @@
  * The paths that the two strips take through the shed at each point of the game, which bays
  * hold machines, and where things land that fall. "The shed" in docs/game-bible.md.
  */
-import { MAX_SLACK, tuning } from './numbers.ts';
+import { tuning } from './numbers.ts';
 import { bayPlace, headsRight, pathSections, pieceStart, turningPlaces } from './path.ts';
 import type { PathPiece, StripPath } from './path.ts';
 import { cellCount } from './strip.ts';
@@ -18,6 +18,8 @@ const STAGE = { x: (-baysPerRun * CELLS_PER_SECTION * CELL_LENGTH) / 2, y: 26 };
 const MOUNTAINS_Z = -8;
 /** Sections that the strip hangs straight down into the Pit, before the splice. */
 const DROP_SECTIONS = 4;
+/** Sections of the straight bits on either side of the last wheel. */
+const TAIL_SECTIONS = 1;
 
 /** The names of the strips. */
 export const MAIN = 'near';
@@ -47,9 +49,8 @@ export function openPath(undercroftOpen: boolean): StripPath {
   return { x: STAGE.x, y: FLOOR_Y, z: 0, pieces: [...undercroft, run('stage'), ...intoPit] };
 }
 
-/** After the splice. The tension wheel lets in `slack` sections by moving out by half of each. */
-export function loopPath(slack: number): StripPath {
-  const slide = (id: string): PathPiece[] => (slack > 0 ? [{ id, kind: 'run', sections: slack / 2 }] : []);
+/** After the splice. The last wheel stands further out than the others, with a straight bit on either side. */
+export function loopPath(): StripPath {
   return {
     x: STAGE.x,
     y: FLOOR_Y,
@@ -59,9 +60,9 @@ export function loopPath(slack: number): StripPath {
       run('stage'),
       wheel('great-wheel', greatWheelSections, -180),
       run('return'),
-      ...slide('slack-out'),
-      wheel('tension-wheel', smallWheelSections, -180),
-      ...slide('slack-back'),
+      { id: 'tail-out', kind: 'run', sections: TAIL_SECTIONS },
+      wheel('tail-wheel', smallWheelSections, -180),
+      { id: 'tail-back', kind: 'run', sections: TAIL_SECTIONS },
     ],
   };
 }
@@ -80,12 +81,7 @@ export function mountainPath(): StripPath {
 export function pathsOf(id: string, joined: boolean): StripPath[] {
   if (id === MOUNTAINS) return joined ? [mountainPath()] : [];
   if (id !== MAIN) return [];
-  if (!joined) return [openPath(false), openPath(true)];
-  return Array.from({ length: MAX_SLACK + 1 }, (_, slack) => loopPath(slack));
-}
-
-export function slackOf(path: DeepReadonly<StripPath>): number {
-  return 2 * (path.pieces.find((piece) => piece.id === 'slack-out')?.sections ?? 0);
+  return joined ? [loopPath()] : [openPath(false), openPath(true)];
 }
 
 /** Where a thing ends up that falls from somewhere: a place on the land, a bay of the net, or the Pit. */
@@ -97,8 +93,6 @@ export interface Shed {
   window: number;
   /** Places at which the strip turns over, and where things land that come loose there. */
   turns: readonly { place: number; landing: Landing }[];
-  /** The place at which grass wears, once a lap, on a loop. */
-  wears: number | null;
 }
 
 const sheds = new WeakMap<DeepReadonly<StripPath>, Shed>();
@@ -110,7 +104,6 @@ export function shedOf(strip: DeepReadonly<Strip>): Shed {
     shed = {
       window: bayPlace(path, 'stage', windowBay - 1)!,
       turns: turningPlaces(path).map((place) => ({ place, landing: turnLanding(path, place) })),
-      wears: pieceStart(path, 'return'),
     };
     sheds.set(path, shed);
   }

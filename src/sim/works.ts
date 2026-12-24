@@ -4,7 +4,7 @@ import {
 } from './numbers.ts';
 import { MAIN, lapsSince } from './shed.ts';
 import { CELLS_PER_SECTION } from './types.ts';
-import type { ReadonlyState, Upgrade } from './types.ts';
+import type { Machine, ReadonlyState, Upgrade } from './types.ts';
 
 export function owned(state: ReadonlyState, kind: string): number {
   return state.machines.filter((machine) => machine.kind === kind).length;
@@ -18,14 +18,18 @@ function priceAfter(kind: string, count: number): number {
   return Math.round(price);
 }
 
-/** What the next machine of a kind costs. */
-export function machinePrice(state: ReadonlyState, kind: string): number {
-  return priceAfter(kind, owned(state, kind));
+function bought(state: ReadonlyState, kind: string): number {
+  return state.machines.filter((machine) => machine.kind === kind && !machine.given).length;
 }
 
-/** What removing a machine of a kind pays back: the price of the last one bought. */
-export function machineRefund(state: ReadonlyState, kind: string): number {
-  return priceAfter(kind, owned(state, kind) - 1);
+/** What the next machine of a kind costs. */
+export function machinePrice(state: ReadonlyState, kind: string): number {
+  return priceAfter(kind, bought(state, kind));
+}
+
+/** What removing a machine pays back: the price of the last one bought of its kind. */
+export function machineRefund(state: ReadonlyState, { kind, given }: Pick<Machine, 'kind' | 'given'>): number {
+  return given ? 0 : priceAfter(kind, bought(state, kind) - 1);
 }
 
 /** The next step of an upgrade. Null once there is none, `needs` if something must be unlocked first. */
@@ -42,9 +46,11 @@ export function upgradeLevel(state: ReadonlyState, id: Upgrade): number {
   return UPGRADE_NUMBERS[id].levels[state.levels[id]]!;
 }
 
-/** The unlock that lies under the next dust sheet, or null after the last. */
-export function nextUnlock(state: ReadonlyState): { id: string; price: number } | null {
-  return PAID_UNLOCKS.find(({ id }) => !state.unlocked.includes(id)) ?? null;
+/** The unlock that lies under the next dust sheet, or null after the last. `needs` if something must happen first. */
+export function nextUnlock(state: ReadonlyState): { id: string; price: number; needs: string | null } | null {
+  const next = PAID_UNLOCKS.find(({ id }) => !state.unlocked.includes(id));
+  if (!next) return null;
+  return { ...next, needs: next.needs && !state.unlocked.includes(next.needs) ? next.needs : null };
 }
 
 /** Price of the next part of the station. Null before it is offered and once it is built. */
@@ -58,23 +64,17 @@ export function isStationOffered(state: ReadonlyState): boolean {
   return main.joined && lapsSince(main, state.splicedAt) >= 2;
 }
 
-/** Steam that machines and belt draw, and what the boiler gives. */
+/** Steam that the machines draw, and what the boiler gives. */
 export function steam(state: ReadonlyState): { used: number; available: number } {
-  let used = steamForSpeed(state.regulator);
+  let used = 0;
   for (const { kind } of state.machines) used += MACHINES.get(kind)!.steam;
   return { used, available: upgradeLevel(state, 'boiler') };
 }
 
-function steamForSpeed(speed: number): number {
-  return speed * tuning.machines.beltSteamPerSectionPerMinute;
-}
-
-/** Whether there is steam for a change. Forgives the rounding of fractions. */
-export function hasSteamFor(state: ReadonlyState, change: { machine?: string; speed?: number }): boolean {
+/** Whether there is steam for one more machine of a kind. */
+export function hasSteamFor(state: ReadonlyState, kind: string): boolean {
   const { used, available } = steam(state);
-  const machine = change.machine ? MACHINES.get(change.machine)!.steam : 0;
-  const speed = change.speed === undefined ? 0 : steamForSpeed(change.speed) - steamForSpeed(state.regulator);
-  return used + machine + speed <= available + 1e-6;
+  return used + MACHINES.get(kind)!.steam <= available;
 }
 
 export function speedLimits(state: ReadonlyState): { slowest: number; fastest: number } {
