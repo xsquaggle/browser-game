@@ -318,6 +318,23 @@ a peg that is off makes flat ground.
 On the loop, the peg of a section changes once a lap, where the strip starts: at the left end of the floor run.
 With 57 sections it is one higher each time, so patterns shift by one section per lap.
 
+## Words
+
+`src/words` holds every text as data. The interface, audio and app folders show it and write none of their own.
+Names and descriptions of things in the game are in the manifest. `fill(text, { n })` puts values into the gaps.
+
+**Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
+speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. Set `hushed`
+during the ending, which has its own lines in `ending.ts`. Nothing about passengers is saved.
+
+- `hearing.ts` turns events into what can be seen from the window. Nothing below the stage gets through.
+- `conditions.ts` says when a line is true. `lines.ts` holds the lines, by condition and by hat.
+- `chatter.ts` picks who speaks. At most one line at a time, news before troubles before small talk, and longer
+  silences the longer nothing changes. The numbers are in `PACE`.
+- `journey.test.ts` plays a whole game on the real rules and fails if a condition never comes true.
+
+To add a line, put it under a condition in `lines.ts`. To add a condition, make the journey reach it.
+
 ## Saving
 
 `src/storage` keeps one game in localStorage, which, unlike IndexedDB, can still be written while a tab
