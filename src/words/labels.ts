@@ -109,7 +109,8 @@ export const pegs = {
   timetable: 'Timetable',
   allIn: 'All in',
   allOut: 'All out',
-  along: 'Move along by one',
+  earlier: 'One section earlier',
+  later: 'One section later',
   crimper: { peg: 'Hill', gap: 'Flat' },
   flocker: { peg: 'Grass', gap: 'Rest' },
   shepherd: { peg: 'Sheep', gap: 'Rest' },
@@ -166,6 +167,8 @@ export const settings = {
 } as const;
 
 export const title = {
+  /** The button in the corner, during the game. */
+  menu: 'Menu',
   name: 'The Stationary Express',
   company: 'The Great Standing Railway Company',
   motto: 'Sit back. The country will be along shortly.',

@@ -110,7 +110,8 @@ export class Chatter {
 
   #choose(condition: Condition): Line | undefined {
     const unheard = this.#lines[condition].filter((line) => this.#now - line.saidAt >= SAME_WORDS_AGAIN);
-    const { manner } = conditions[condition];
+    const { manner, inOrder }: ConditionRule = conditions[condition];
+    if (inOrder) return unheard[0];
     if (manner !== 'once' && manner !== 'remark' && this.#subject(condition).times === 1) {
       const plain = unheard.find((line) => line.voice === 'cap');
       if (plain) return plain;

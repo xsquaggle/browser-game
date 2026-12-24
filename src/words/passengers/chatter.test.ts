@@ -42,7 +42,7 @@ describe('Chatter', () => {
     const chatter = new Chatter();
     const still = outlook([], { mph: 0, secondsHere: 20 });
     const heard = listen(chatter, still, 60, { type: 'second-passed' }).map((r) => r.words);
-    expect(heard.slice(0, 3)).toEqual(['Ahem.', 'Is there a delay?', "What's that handle for?"]);
+    expect(heard).toEqual(['Ahem.', 'Is there a delay?', "What's that handle for?", 'Shall I turn it?']);
   });
 
   it('greets a scene once, the first time it is ever seen', () => {

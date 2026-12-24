@@ -20,6 +20,8 @@ export interface ConditionRule {
   readonly again?: number;
   /** Conditions with the same subject take turns, so that nobody hears about it from all sides. */
   readonly subject?: string;
+  /** Its lines build on each other, so they are spoken exactly as written, one after the other. */
+  readonly inOrder?: true;
   readonly when: (outlook: Outlook, notice: Notice) => boolean;
 }
 
@@ -112,6 +114,7 @@ const poor = (p: Passing): boolean =>
 
 export const conditions = {
   'not-moving': {
+    inOrder: true,
     manner: 'trouble',
     again: 5,
     when: (o, notice) => notice.type === 'second-passed' && o.mph === 0 && o.passed.length === 0 && o.secondsHere > 12,
