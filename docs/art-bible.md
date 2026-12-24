@@ -126,6 +126,20 @@ found at once, even in the view of the whole shed. Set `calls` on a lamp for it.
 The material does these for every model: **pointed at** is lit all over, a **preview** is cream spray where
 it fits and vermilion where it does not, and **snow** lies on whatever faces up. Do not model any of them.
 
+## In the air
+
+![A fall that lands on its feet, and the splice](art/effects.jpg)
+
+Everything that flies is a solid thing made of paper, brass or land, in the same ink as the rest. No smoke, sparks, glow or
+see-through, and nothing fades: it pops up, shrinks, or drops into something. `src/techart/effects/` has all of it.
+
+- **Falling land** slips first and holds on for a third of a second, so that the player sees which one it is. It turns over
+  once. On grass it lands on its feet, squashed. On bare boards it lies on its side long enough to be missed, and then goes.
+- **Fares** are fat coins that hop out one after the other. Eight is a full fare, because more would be a blur.
+- **Snow** is six-pointed paper, slower than anything else that falls.
+- **The splice** is one flash of blank paper, scraps in the air, and red stitches that run across the strip one by one. The
+  stitches stay for the rest of the game.
+
 ## Land and scenery
 
 ![Hanging land](art/hanging.jpg)
