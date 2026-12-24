@@ -42,14 +42,11 @@ function turnOf(input: AnimationInput): number {
 const animation: Animation = {
   disc(pose, input) {
     pose.rotation.z = turnOf(input);
-    // The arrow has said what it had to say. The lever keeps only a boss.
-    const small = 1 - 0.5 * smooth((input.working - 0.4) / 0.5);
-    pose.scale.set(small, small, 1);
   },
   arm(pose, input) {
     const { working } = input;
     pose.rotation.z = turnOf(input);
-    pose.scale.y = 1 + 0.35 * snap((working - 0.55) / 0.45);
+    pose.scale.y = 1 + 0.2 * snap((working - 0.55) / 0.45);
   },
   handle(pose, { working }) {
     // Folds up to stand on the end of the arm, as its knob.

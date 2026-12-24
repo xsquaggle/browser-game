@@ -99,4 +99,4 @@ export function moulding(length: number, height: number, out: number): BufferGeo
 }
 
 /** The crank and the regulator, one thing: from its axle down to the ledge, out to the rim of its disc, along its arm, and out to the notches. */
-export const REGULATOR = { ledge: 0.4, disc: 0.155, arm: 0.27, arc: 0.36 } as const;
+export const REGULATOR = { ledge: 0.4, disc: 0.155, arm: 0.3, arc: 0.36 } as const;
