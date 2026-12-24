@@ -282,12 +282,29 @@ export const beamFragmentShader = /* glsl */ `
   }
 `;
 
+/** The far wall of the light that calls the player. Solid ink that only frays toward the land. */
+export const callFragmentShader = /* glsl */ `
+  uniform sampler2D uGrain;
+  uniform float uDot;
+  uniform vec3 uColor;
+  varying float vDown;
+
+  void main() {
+    float grain = texture2D(uGrain, gl_FragCoord.xy / (uDot * 128.0)).r;
+    if (1.25 - vDown * 0.6 < grain) discard;
+    gl_FragColor = vec4(uColor, 1.0);
+  }
+`;
+
 export const beamVertexShader = /* glsl */ `
   varying float vDown;
   varying float vAcross;
   void main() {
     vDown = 1.0 - uv.y;
-    mat4 model = modelMatrix * instanceMatrix;
+    mat4 model = modelMatrix;
+    #ifdef USE_INSTANCING
+      model = modelMatrix * instanceMatrix;
+    #endif
     vec4 world = model * vec4(position, 1.0);
     vec3 toEye = normalize(cameraPosition - world.xyz);
     vec3 n = normalize(mat3(model) * normal);

@@ -1,0 +1,66 @@
+/** Builds works that are already standing: for tests, screenshots and trying out layouts. */
+import { UPGRADE_NUMBERS } from './numbers.ts';
+import { applyCommand, createState } from './rules.ts';
+import { MAIN, MOUNTAINS } from './shed.ts';
+import { cellCount } from './strip.ts';
+import { PEGS, UPGRADES } from './types.ts';
+import type { Command, SimState, Upgrade } from './types.ts';
+import { mainStrip, nextUnlock } from './works.ts';
+
+export interface Placed {
+  kind: string;
+  run: string;
+  /** From 0 at the left end of the shed. */
+  bay: number;
+  /** Eight characters, 1 for on and 0 for off. All on if left out. */
+  pegs?: string;
+}
+
+export interface Layout {
+  phase: 'stage' | 'undercroft' | 'loop';
+  sectionsPerMinute: number;
+  /** Extra sections let in by the tension wheel. */
+  slack?: number;
+  machines: readonly Placed[];
+  mountains?: readonly Placed[];
+  /** Steps bought of each upgrade, none where it is not named. Everything is bought if this is left out. */
+  levels?: Partial<Record<Upgrade, number>>;
+}
+
+/** A state with these machines in place on bare land. Throws if the rules do not allow it. */
+export function stateWith(layout: Layout, seed = 1): SimState {
+  const state = createState(seed);
+  const issue = (command: Command) => {
+    const result = applyCommand(state, command, () => {});
+    if (!result.ok) throw new Error(`${JSON.stringify(command)}: ${result.reason}`);
+  };
+
+  state.money = 1e12;
+  state.locomotive = true;
+  state.unlocked.push('crimper', 'flocker');
+  for (const id of UPGRADES) state.levels[id] = layout.levels ? (layout.levels[id] ?? 0) : UPGRADE_NUMBERS[id].prices.length;
+  if (layout.phase === 'stage') {
+    // The Undercroft changes the path, so everything else is unlocked around it.
+    state.unlocked.push('shepherd', 'planter', 'peg-drums', 'village-press', 'weather-loft');
+  } else {
+    for (let next = nextUnlock(state); next; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
+  }
+  if (layout.phase === 'loop') {
+    const main = mainStrip(state);
+    main.roll = 0;
+    issue({ type: 'splice' });
+    // As if it had gone round a few times, so that the first lap's rules no longer apply.
+    main.steps += 2 * cellCount(main);
+    issue({ type: 'set-slack', sections: layout.slack ?? 0 });
+  }
+
+  issue({ type: 'set-speed', sectionsPerMinute: layout.sectionsPerMinute });
+  for (const [strip, machines] of [[MAIN, layout.machines], [MOUNTAINS, layout.mountains ?? []]] as const) {
+    for (const { kind, run, bay, pegs = '1'.repeat(PEGS) } of machines) {
+      issue({ type: 'place', kind, strip, run, bay });
+      issue({ type: 'set-pegs', machineId: state.nextId - 1, pegs: [...pegs].map((peg) => peg === '1') });
+    }
+  }
+  state.money = 0;
+  return state;
+}

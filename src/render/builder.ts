@@ -89,9 +89,9 @@ export class Builder {
 
   /** Kinds of machine in the order of the number keys. */
   static kinds(): string[] {
-    const kinds = manifest.filter((entry) => entry.kind === 'machine').map((entry) => entry.id);
-    // PLACEHOLDER: something to place while the manifest is empty.
-    return kinds.length > 0 ? kinds : ['test-machine'];
+    return manifest
+      .filter(({ design }) => design && 'placeable' in design && design.placeable)
+      .map((entry) => entry.id);
   }
 
   /** Takes a kind of machine in hand. The same kind again puts it away. */
@@ -119,7 +119,7 @@ export class Builder {
   /** Removes the machine under the pointer, or else the selected one. */
   remove(): CommandResult {
     const machineId = this.#hovered ?? this.#selected;
-    if (machineId === null) return { ok: false, reason: 'no machine is selected' };
+    if (machineId === null) return { ok: false, reason: 'invalid' };
     this.#tool = { type: 'hand' };
     return this.#link.dispatch({ type: 'remove', machineId });
   }
