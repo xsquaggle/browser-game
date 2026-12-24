@@ -89,9 +89,13 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 
 `src/render/shed-light.ts` sets all of these for the real shed, from `worksOf(state)` and the machines at work.
 
-**Hills** are instances of a few shapes in three staggered rows (`src/models/parts/hills.ts`). `landHeight(strip, at, across)`
-in `src/render/land.ts` gives the height of the land under anything that stands on it. Hills and slats bend with the
-wheels (`bent` in `strip-placement.ts`), and everything else stays rigid.
+**Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
+section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
+ones is seen to be flat. `hills.ts` is the relief so far, and another strip can have its own (`reliefOf` in
+`src/render/land.ts`). Every shape comes bare and with grass, near and far. `landHeight(strip, at, across)` in `land.ts`
+gives the height of the land under anything that stands on it, and a hill reaches at most `HILL_REACH` cells. Fields and hedges
+on flat land are in `fields.ts`. Hills and slats bend with the wheels (`bent` in `strip-placement.ts`), and everything else
+stays rigid.
 
 ## Models
 
@@ -310,8 +314,8 @@ changes views over and over, and fails if anything is left behind on the graphic
 
 | | Budget | `full`: 60 machines, 736 cells | `large`: 40 machines, 4,800 cells |
 |---|---|---|---|
-| Draw calls | 250 | 44 | 35 |
-| Triangles | 2,500,000 | 1,106,120 | 2,435,704 |
+| Draw calls | 250 | 56 | 47 |
+| Triangles | 2,500,000 | 1,247,094 | 1,948,382 |
 | Simulation, per tick | 4 ms | 0.1 ms | 0.1 ms |
 | Preparing a frame, on the CPU | 4 ms | 2.3 ms | 3.2 ms |
 | Size of a save | 500 kB | | 127 kB |

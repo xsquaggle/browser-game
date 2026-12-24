@@ -22,11 +22,13 @@ export class Strips {
     this.#things = new Things(parent, this.#placement);
   }
 
-  /** `eye` is where the camera is. Things near it are drawn in full. */
+  /** `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. */
   sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }): void {
     const { strips } = state;
     for (const [index, strip] of strips.entries()) this.#placement.sync(index, strip, alpha);
-    this.#things.sync(strips, eye, moment, this.#syncGround(state));
+    const stirred = this.#syncGround(state);
+    this.#ground.raise(strips, eye);
+    this.#things.sync(strips, eye, moment, stirred);
   }
 
   /** Returns true if any land has changed since the last frame. */
