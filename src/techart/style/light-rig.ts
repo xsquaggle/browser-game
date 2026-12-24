@@ -145,7 +145,7 @@ export class LightRig {
   #createShafts(capacity: number): InstancedMesh {
     const spread = look.uLampRows.value.z;
     const geometry = new ConeGeometry(spread * SHAFT, SHAFT, 40, 1, true).translate(0, -SHAFT / 2, 0);
-    const [r, g, b] = parse(inks.glow.day[0]);
+    const [r, g, b] = parse(inks.glow.day[2]);
     const material = new ShaderMaterial({
       name: 'lamp shaft',
       vertexShader: beamVertexShader,
@@ -154,7 +154,7 @@ export class LightRig {
         uGrain: look.uGrain,
         uDot: look.uDot,
         uColor: { value: new Vector3(r / 255, g / 255, b / 255) },
-        uDensity: { value: 0.2 },
+        uDensity: { value: 0.8 },
       },
       side: DoubleSide,
       transparent: true,

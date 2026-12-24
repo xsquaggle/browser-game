@@ -261,7 +261,10 @@ export const shadowFragmentShader = /* glsl */ `
   }
 `;
 
-/** A visible shaft of light, one instance per lamp: a tint, sprayed thinner as it falls. */
+/**
+ * A visible shaft of light, one instance per lamp: strong dots, sprayed thinner as they fall.
+ * A thin even tint would mix with the blue of the shed to grey.
+ */
 export const beamFragmentShader = /* glsl */ `
   uniform sampler2D uGrain;
   uniform float uDot;
@@ -272,8 +275,8 @@ export const beamFragmentShader = /* glsl */ `
 
   void main() {
     float grain = texture2D(uGrain, gl_FragCoord.xy / (uDot * 128.0)).r;
-    float density = (1.0 - vDown) * smoothstep(0.05, 0.6, abs(vAcross)) * 1.15;
-    float ink = clamp((density - grain) / 0.25 + 0.5, 0.0, 1.0);
+    float density = (1.0 - vDown) * smoothstep(0.05, 0.6, abs(vAcross)) * 0.5;
+    float ink = clamp((density - grain) / 0.2, 0.0, 1.0);
     if (ink <= 0.0) discard;
     gl_FragColor = vec4(uColor, ink * uDensity);
   }

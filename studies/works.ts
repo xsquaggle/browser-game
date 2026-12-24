@@ -1,5 +1,5 @@
 /** Wheel, train, people and shed for the studies. */
-import { BufferGeometry, CylinderGeometry, Path, Shape, SphereGeometry, Vector3 } from 'three';
+import { BufferGeometry, Path, Shape, SphereGeometry, Vector3 } from 'three';
 import { around, block, crease, curve, ink, join, plate, rod, turned } from '../src/models/kit.ts';
 import type { InkName, LiveryName } from '../src/techart/style/inks.ts';
 import { sheet } from './land.ts';

@@ -1,11 +1,16 @@
 /** Style studies: the key views, built from stand-ins and the real shared look. */
-import { BufferGeometry, Color, DoubleSide, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer } from 'three';
-import type { Material } from 'three';
+import { BufferGeometry, Color, DoubleSide, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer } from 'three';
+import type { Group, Material } from 'three';
 import { block, ink, join, plate } from '../src/models/kit.ts';
-import crimperModel from '../src/models/crimper.model.ts';
 import drumModel from '../src/models/peg-drum.model.ts';
 import sheepModel from '../src/models/sheep.model.ts';
-import { PEG_DRUM, WORK_LAMP } from '../src/models/parts/machine-parts.ts';
+import { FITTINGS, WHEEL_RADIUS } from '../src/models/measures.ts';
+import { InstancePool } from '../src/render/instance-pool.ts';
+import { getAnimation } from '../src/techart/animation.ts';
+import { demoInput } from '../src/render/demo.ts';
+import { ModelBatch } from '../src/render/model-batch.ts';
+import workLampModel from '../src/models/work-lamp.model.ts';
+import type { SceneryModel } from '../src/models/types.ts';
 import type { InkName } from '../src/techart/style/inks.ts';
 import { materialFor } from '../src/techart/materials.ts';
 import { LightRig } from '../src/techart/style/light-rig.ts';
@@ -29,8 +34,8 @@ scene.background = new Color('#0b1a44');
 const poster = materialFor('solid').surface;
 const both = poster.clone(); both.side = DoubleSide; Object.assign((both as ShaderMaterial).uniforms, look);
 
-const GREAT = 28 / Math.PI, INNER = 12 / Math.PI, SMALL = 8 / Math.PI;
-const RUN = 40, CEILING = -2 * SMALL, FLOOR = CEILING - 2 * INNER, HOME = FLOOR - 2 * SMALL, SHED = HOME - 3.6;
+const { great: GREAT, inner: INNER, small: SMALL } = WHEEL_RADIUS;
+const RUN = 40, CEILING = -2 * SMALL, FLOOR = CEILING - 2 * INNER, HOME = FLOOR - 2 * SMALL, SHED = HOME - 5.2;
 const CENTER = -GREAT;
 export const add = (g: BufferGeometry, x = 0, y = 0, z = 0, turn = 0, material: Material = poster, parent: Group | Scene = scene): Mesh => {
   const m = new Mesh(g, material); m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; parent.add(m); return m;
@@ -103,7 +108,7 @@ main.scatter(pine(), clumps(44, PLANT, 5, [-2.6, 0.6], 1.9, [0.7, 1.1]));
 main.scatter(poplar(), clumps(20, PLANT, 4, [-2.6, 0.2], 1.6, [0.7, 1.0]));
 main.scatter(roundTree('rust'), clumps(26, PLANT, 1, [-2.4, 1.6], 1, [0.7, 1.0]));
 main.scatter(roundTree('pine'), clumps(24, PLANT, 1, [-2.4, 2.2], 1, [0.6, 0.9]));
-main.scatter(sheepModel()[0]!.geometry, clumps(26, PRESS + 4, 5, [0.2, 2.2], 2.1, [0.8, 1.0]).map((s) => ({ ...s, turn: (rnd() - 0.5) * 1.4 + (rnd() > 0.5 ? Math.PI : 0) })));
+main.scatter((sheepModel() as SceneryModel).parts[0].geometry, clumps(26, PRESS + 4, 5, [0.2, 2.2], 2.1, [0.8, 1.0]).map((s) => ({ ...s, turn: (rnd() - 0.5) * 1.4 + (rnd() > 0.5 ? Math.PI : 0) })));
 const homes = clumps(17, PRESS, 3, [-1.8, 0.4], 3.4, [0.95, 1.15]).map((s) => ({ ...s, turn: (rnd() - 0.5) * 0.8, lift: s.lift! - 0.05 }));
 main.scatter(cottage(), homes);
 main.scatter(church(), homes.filter((_, i) => i % 7 === 0).map((s) => on(s.along + 1.6, s.across - 0.4, 1, 0, 0.12)));
@@ -136,6 +141,7 @@ add(wheel(GREAT - 0.62, 2.1, 12), RUN, CENTER - 0.2, FAR_Z);
   const posts: BufferGeometry[] = [];
   for (let i = 0; i <= 5; i++) for (const z of [-3.85]) {
     posts.push(ink(block(0.34, -SHED - 0.6, 0.34, { bevel: 0.07 }).translate(i * 8, SHED, z), 'bottle', { tone: -0.1 }));
+    posts.push(ink(block(1.1, 0.34, 1.1, { bevel: 0.1 }).translate(i * 8, SHED, z), 'bottle', { tone: 0.2 }));
   }
   for (const y of [0, CEILING, FLOOR, HOME]) for (const z of [-3.62, 3.62]) posts.push(ink(block(RUN + 0.8, 0.26, 0.2, { bevel: 0.05 }).translate(RUN / 2, y - (y === CEILING || y === HOME ? -0.28 : 0.68), z), 'bottle', { tone: 0.1 }));
   add(join(...posts));
@@ -176,29 +182,35 @@ const CYC = { bottom: -2.4, top: 11.5 };
 add(cyclorama(14.5, 4, CYC.bottom, CYC.top, -12.6, [2.6, 5.4], 1.7), 31.5, 0, 0, 0, both);
 
 // ---- machines
-interface Placed { x: number; y: number; up: number }
+interface Placed { x: number; y: number; up: 1 | -1 }
 const lamps: Lamp[] = [];
-const stand = (parts: { geometry: BufferGeometry; position?: Vector3; spin?: number; drop?: number }[], at: Placed, working = true, pegs = 0b10110111) => {
-  const group = new Group();
-  group.position.set(at.x, at.y, 0);
-  if (at.up < 0) group.rotation.z = Math.PI;
-  scene.add(group);
-  for (const p of parts) { const m = add(p.geometry, p.position?.x ?? 0, (p.position?.y ?? 0) + (p.drop ?? 0), p.position?.z ?? 0, 0, poster, group); m.rotation.z = p.spin ?? 0; }
-  const drum = new Group(); drum.position.set(PEG_DRUM.x, PEG_DRUM.y, PEG_DRUM.z); drum.rotation.z = Math.floor(rnd() * 8) * (Math.PI / 4); group.add(drum);
-  add(drumG, 0, 0, 0, 0, poster, drum);
-  for (let i = 0; i < 8; i++) if (pegs & (1 << i)) add(pegG, Math.sin((i / 8) * Math.PI * 2) * PEG_DRUM.pegRing, Math.cos((i / 8) * Math.PI * 2) * PEG_DRUM.pegRing, 0.05, 0, poster, drum);
-  scene.traverse(() => {});
-  if (working) lamps.push({ x: at.x + WORK_LAMP.x * at.up, y: at.y + WORK_LAMP.y * at.up, z: WORK_LAMP.z, power: 1, up: at.up < 0 });
+const plain = { glow: 0, snow: 0, highlight: 0, seed: 0.5 };
+const drumParts = drumModel().parts, lampPart = workLampModel().parts[0]!;
+const pools = { drum: new InstancePool(scene, drumParts[0]!.geometry, poster), peg: new InstancePool(scene, drumParts[1]!.geometry, poster, false), lamp: new InstancePool(scene, lampPart.geometry, poster) };
+const crimpers = new ModelBatch(scene, 'crimper', getAnimation('crimper'));
+for (const pool of Object.values(pools)) pool.begin();
+crimpers.begin();
+const at3 = (v: { x: number; y: number; z: number }) => new Matrix4().makeTranslation(v.x, v.y, v.z);
+const machine = (geometry: BufferGeometry | 'crimper', at: Placed, working = true, pegs = 0b10110111) => {
+  const place = new Matrix4().makeRotationZ(at.up < 0 ? Math.PI : 0).setPosition(at.x, at.y, 0);
+  if (geometry === 'crimper') crimpers.add(place, working ? demoInput(0.34) : { ...demoInput(0), cellsSinceStrike: 99, striking: 0 }, plain);
+  else { const m = add(geometry); m.position.set(at.x, at.y, 0); m.rotation.z = at.up < 0 ? Math.PI : 0; }
+  pools.lamp.add(place.clone().multiply(at3(FITTINGS['work-lamp'])), { ...plain, glow: working ? 1 : 0 });
+  const drum = place.clone().multiply(at3(FITTINGS['peg-drum'])).multiply(new Matrix4().makeRotationZ(Math.floor(rnd() * 8) * (Math.PI / 4)));
+  pools.drum.add(drum, plain);
+  for (let i = 0; i < 8; i++) if (pegs & (1 << i)) pools.peg.add(drum.clone().multiply(new Matrix4().makeRotationZ(i * Math.PI / 4)).multiply(at3(drumParts[1]!.position!)), plain);
+  if (working) { const l = new Vector3().copy(FITTINGS['work-lamp']).applyMatrix4(place); lamps.push({ x: l.x, y: l.y, z: l.z, power: 1, up: at.up < 0 }); }
 };
-const [drumG, pegG] = drumModel().map((p) => p.geometry) as [BufferGeometry, BufferGeometry];
-const crimperParts = crimperModel().map((p) => ({ geometry: p.geometry, ...(p.position ? { position: p.position } : {}), spin: p.name === 'upper-roller' ? 0.35 : p.name === 'lower-roller' ? -0.35 : 0 }));
-stand(crimperParts, { x: CRIMP, y: FLOOR, up: 1 });
-stand([{ geometry: flocker() }], { x: FLOCK, y: FLOOR, up: 1 }, true, 0b11111111);
-stand([{ geometry: planter() }], { x: PLANT, y: FLOOR, up: 1 }, true, 0b01010111);
-stand([{ geometry: press() }], { x: PRESS, y: FLOOR, up: 1 }, true, 0b00010011);
-stand([{ geometry: planter() }], { x: 2, y: 0, up: 1 }, true, 0b01000100);
-stand([{ geometry: flocker() }], { x: 10, y: 0, up: 1 }, false, 0b00001111);
-light.setLamps(lamps, [CEILING / 2, (CEILING + FLOOR) / 2 + 0.8, (FLOOR + HOME) / 2], -10, 60);
+machine('crimper', { x: CRIMP, y: FLOOR, up: 1 });
+machine(flocker(), { x: FLOCK, y: FLOOR, up: 1 }, true, 0b11111111);
+machine(planter(), { x: PLANT, y: FLOOR, up: 1 }, true, 0b01010111);
+machine(press(), { x: PRESS, y: FLOOR, up: 1 }, true, 0b00010011);
+machine(planter(), { x: 2, y: 0, up: 1 }, true, 0b01000100);
+machine('crimper', { x: 10, y: 0, up: 1 }, false, 0b00001111);
+machine(flocker(), { x: 14, y: CEILING, up: -1 }, true, 0b01100110);
+for (const pool of Object.values(pools)) pool.end();
+crimpers.end();
+light.setLamps(lamps, [CEILING / 2, (CEILING + FLOOR) / 2, (FLOOR + HOME) / 2], -10, 60);
 add(roll(2.5), -1.6, FLOOR + 2.75, 0);
 add(rollStand(FLOOR + 2.75 - SHED), -1.6, FLOOR + 2.75, 0);
 
@@ -207,12 +219,12 @@ export { STAGE_AT, both, far, main, renderer, scene };
 // ---- views
 interface ViewDef { at: [number, number, number]; to: [number, number, number]; fov: number }
 const views: Record<string, ViewDef> = {
-  thumb: { at: [57, 0.4, 23], to: [37.2, -6.7, 0], fov: 45 },
+  thumb: { at: [58, 0.6, 25], to: [37.2, -7.6, 0], fov: 46 },
   cabin: { at: [CAR_X, CAR_Y + 1.72, CAR_Z + 1.36], to: [CAR_X, CAR_Y + 1.6, -8], fov: 54 },
-  shed: { at: [19, -3, 50], to: [20.5, -6.6, 0], fov: 36 },
-  works: { at: [13, -8.6, 17], to: [15.6, -10.8, 0], fov: 46 },
-  night: { at: [30, -12.6, 15], to: [26, -6.2, 0], fov: 46 },
-  crimper: { at: [15.5, -8.6, 13], to: [10.4, -10.8, 0.6], fov: 34 },
+  shed: { at: [19, -3, 56], to: [20.6, -7.6, 0], fov: 41 },
+  works: { at: [13, -10.6, 17], to: [15.4, -12.2, 0], fov: 46 },
+  night: { at: [27, -13.2, 17], to: [21, -7, 0], fov: 46 },
+  crimper: { at: [16.5, -11, 13], to: [10.4, -13.2, 0.6], fov: 34 },
 };
 const size = (params.get('size') ?? '1920x1080').split('x').map(Number) as [number, number];
 renderer.setPixelRatio(1);

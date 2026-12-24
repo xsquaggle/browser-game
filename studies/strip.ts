@@ -40,7 +40,9 @@ export class Strip {
   readonly uniforms;
   readonly #id: string;
   readonly #at: (d: number) => [number, number, number];
-  constructor(readonly parent: Object3D, id: string, start: [number, number], pieces: Piece[]) {
+  readonly parent: Object3D;
+  constructor(parent: Object3D, id: string, start: [number, number], pieces: Piece[]) {
+    this.parent = parent;
     this.#id = id;
     const lengths = pieces.map((p) => ('run' in p ? p.run : Math.PI * p.wheel));
     this.length = lengths.reduce((a, b) => a + b, 0);

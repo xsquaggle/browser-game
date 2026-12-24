@@ -1,25 +1,27 @@
 /** Rough stand-ins for machines other modelers will own. They only show colour code, size and silhouette. */
 import type { BufferGeometry } from 'three';
 import { around, block, curve, ink, join, plate, rod, turned } from '../src/models/kit.ts';
-import { BAY, handWheel, lampBulb, pegDrumMount, workLamp } from '../src/models/parts/machine-parts.ts';
-import type { InkName } from '../src/techart/style/inks.ts';
+import { FITTINGS, RAIL } from '../src/models/measures.ts';
+import { handWheel, pegDrumMount } from '../src/models/parts/machine-parts.ts';
 import { pine } from './land.ts';
 
-const foot = (z: number, w = 3.4) => ink(block(w, 0.44, 0.7, { bevel: 0.08, taper: [0.94, 0.8] }).translate(0, BAY.footing, z), 'bottle', { tone: -0.12 });
+const foot = (z: number, w = 3.4) => ink(block(w, 0.44, 0.7, { bevel: 0.08, taper: [0.94, 0.8] }).translate(0, RAIL.foot, z), 'bottle', { tone: -0.12 });
+const lampArm = () => { const { x, y, z } = FITTINGS['work-lamp']; return ink(rod([[0, 3.5, z], [0.7, 4.3, z], [x, y + 0.85, z], [x, y + 0.36, z]], 0.06, { bend: true, sides: 7 }), 'bottle'); };
+const clockPost = () => ink(block(0.4, 1.6, 0.3, { bevel: 0.06 }).translate(0, 2.7, RAIL.z), 'bottle');
 /** Portal: two tapered legs a side and a beam across. */
 function portal(top: number, spread: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    const z = s * BAY.rail;
-    for (const x of [-1, 1]) out.push(ink(plate(curve([[x * spread - 0.24, BAY.footing + 0.4], [x * spread * 0.62 - 0.2, 1.6], [x * 0.2 - 0.22, top], [x * 0.2 + 0.22, top], [x * spread * 0.62 + 0.2, 1.6], [x * spread + 0.24, BAY.footing + 0.4]], 1), 0.32, { bevel: 0.07 }).translate(0, 0, z), 'bottle', { tone: (p) => (p.y - 1.4) * 0.12 }));
+    const z = s * RAIL.z;
+    for (const x of [-1, 1]) out.push(ink(plate(curve([[x * spread - 0.24, RAIL.foot + 0.4], [x * spread * 0.62 - 0.2, 1.6], [x * 0.2 - 0.22, top], [x * 0.2 + 0.22, top], [x * spread * 0.62 + 0.2, 1.6], [x * spread + 0.24, RAIL.foot + 0.4]], 1), 0.32, { bevel: 0.07 }).translate(0, 0, z), 'bottle', { tone: (p) => (p.y - 1.4) * 0.12 }));
     out.push(foot(z));
   }
   return out;
 }
 export function flocker(): BufferGeometry {
   return join(
-    ...portal(3.4, 1.35), ...pegDrumMount(), ...workLamp([0.2, 3.7, 0.9]), lampBulb(),
-    ink(block(0.55, 0.42, BAY.rail * 2 - 0.1, { bevel: 0.08 }).translate(0, 3.3, 0), 'bottle', { tone: 0.1 }),
+    ...portal(3.4, 1.35), ...pegDrumMount(), clockPost(), lampArm(),
+    ink(block(0.55, 0.42, RAIL.z * 2 - 0.1, { bevel: 0.08 }).translate(0, 3.3, 0), 'bottle', { tone: 0.1 }),
     ink(turned([[1.72, 0.7], [1.78, 0.78], [1.7, 0.9], ...curve([[1.55, 0.98], [1.18, 1.3], [0.92, 1.9], [0.78, 2.35], [0.4, 2.62], [0.2, 2.68]], 4), [0.2, 3.3]], 40), 'brass', { tone: (p) => (p.y - 1.4) * 0.16 }),
     ink(turned([[1.6, 0.72], [1.4, 0.98], [0, 1.3]], 32), 'plum'),
     ...[2.92, 3.08].map((y) => ink(turned([[0.2, y], [0.46, y], [0.46, y + 0.08], [0.2, y + 0.08]], 24), 'vermilion')),
@@ -37,23 +39,23 @@ export function planter(): BufferGeometry {
     ]));
   }, 'z');
   return join(
-    ...portal(2.6, 1.5), ...pegDrumMount(), ...workLamp([0.2, 3.6, 0.9]), lampBulb(),
+    ...portal(2.6, 1.5), ...pegDrumMount(), clockPost(), lampArm(),
     ...[-1, 1].flatMap((s) => [
-      ink(plate([[-0.3, 2.3], [0.3, 2.3], [0.2, 3.7], [-0.2, 3.7]], 0.3, { bevel: 0.06 }).translate(0, 0, s * BAY.rail), 'bottle'),
-      ink(turned([[0.44, 0], [0.44, 0.12], [0.3, 0.2], [0, 0.22]], 26).rotateX((s * Math.PI) / 2).translate(0, hub, s * (BAY.rail + 0.14)), 'brass')]),
+      ink(plate([[-0.3, 2.3], [0.3, 2.3], [0.2, 3.7], [-0.2, 3.7]], 0.3, { bevel: 0.06 }).translate(0, 0, s * RAIL.z), 'bottle'),
+      ink(turned([[0.44, 0], [0.44, 0.12], [0.3, 0.2], [0, 0.22]], 26).rotateX((s * Math.PI) / 2).translate(0, hub, s * (RAIL.z + 0.14)), 'brass')]),
     ...arms.map((a) => a.translate(0, hub, 0)),
     ink(turned([[0.32, -2.7], [0.32, 2.7]], 20).rotateX(Math.PI / 2).translate(0, hub, 0), 'vermilion'),
-    ink(turned([[0.14, -BAY.rail], [0.14, BAY.rail]], 12).rotateX(Math.PI / 2).translate(0, hub, 0), 'bottle'),
+    ink(turned([[0.14, -RAIL.z], [0.14, RAIL.z]], 12).rotateX(Math.PI / 2).translate(0, hub, 0), 'bottle'),
   );
 }
 export function press(): BufferGeometry {
   const y = 1.75;
   return join(
     ...[-1, 1].flatMap((s) => [
-      ...[-1, 1].map((x) => ink(block(0.42, 4.1, 0.42, { bevel: 0.08, taper: 0.8, lean: [-x * 0.3, 0] }).translate(x * 1.35, BAY.footing + 0.2, s * BAY.rail), 'bottle', { tone: (p) => (p.y - 1.4) * 0.12 })), foot(s * BAY.rail, 3.7),
-      ink(block(2.5, 0.4, 0.5, { bevel: 0.07 }).translate(0, 3.2, s * BAY.rail), 'bottle')]),
-    ...pegDrumMount(), ...workLamp([0.2, 3.7, 0.9]), lampBulb(),
-    ink(block(0.6, 0.44, BAY.rail * 2 - 0.1, { bevel: 0.08 }).translate(0, 3.2, 0), 'bottle', { tone: 0.1 }),
+      ...[-1, 1].map((x) => ink(block(0.42, 4.1, 0.42, { bevel: 0.08, taper: 0.8, lean: [-x * 0.3, 0] }).translate(x * 1.35, RAIL.foot + 0.2, s * RAIL.z), 'bottle', { tone: (p) => (p.y - 1.4) * 0.12 })), foot(s * RAIL.z, 3.7),
+      ink(block(2.5, 0.4, 0.5, { bevel: 0.07 }).translate(0, 3.2, s * RAIL.z), 'bottle')]),
+    ...pegDrumMount(), clockPost(), lampArm(),
+    ink(block(0.6, 0.44, RAIL.z * 2 - 0.1, { bevel: 0.08 }).translate(0, 3.2, 0), 'bottle', { tone: 0.1 }),
     // The hammer is a street of roofs, upside down: what it stamps is what it leaves.
     ink(block(2.5, 0.8, 5.5, { bevel: 0.1, taper: [0.72, 0.94] }).translate(0, y, 0), 'vermilion'),
     ink(block(2.6, 0.2, 5.6, { bevel: 0.05 }).translate(0, y - 0.18, 0), 'brass'),
@@ -80,4 +82,3 @@ export function rollStand(h: number): BufferGeometry {
     ...[-1, 1].map((x) => ink(plate([[x * 2.0 - 0.3, -h], [x * 2.0 + 0.3, -h], [x * 0.12 + 0.24, 0.1], [x * 0.12 - 0.24, 0.1]], 0.36, { bevel: 0.07 }).translate(0, 0, s * 3.7), 'bottle', { tone: (p) => p.y / h * 0.5 + 0.2 })),
     ink(turned([[0.46, 0], [0.46, 0.2], [0.3, 0.3], [0, 0.32]], 24).rotateX((s * Math.PI) / 2).translate(0, 0, s * 3.75), 'brass')]));
 }
-export const unusedInks: InkName[] = []; void rod;
