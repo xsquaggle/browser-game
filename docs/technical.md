@@ -156,6 +156,63 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
 }
 ```
 
+## The camera
+
+`view.director` owns the camera, and everything that moves it goes through there. It has three modes.
+
+- **`carriage`**: seated at the middle window, leaning a little after the pointer. A and D walk to the
+  next window.
+- **`shed`**: the player's own camera. It looks at a point on the works, which stand like a wall in the
+  plane z = 0, open towards the audience. That point cannot leave the strips, and the camera cannot
+  leave the front. So the player cannot get lost, or into anything.
+- **`shot`**: a scripted move. A **shot** is a length in seconds and a function from time to a pose, so
+  that any moment of it can be drawn and looked at.
+
+```ts
+const shot = throughKeys([
+  { at: 0, eye: [-30, 12, 40], target: [-20, 9, 0] },
+  { at: 2.5, eye: [0, 14, 25], target: [4, 9, 0], fov: 32 },
+  { at: 6, eye: [18, 10, 16], target: [22, 9, 0] },
+]);
+director.play(shot, { then: 'hold', onEnd: () => {} });
+```
+
+`throughKeys()` rests at the first and last stop and passes through the others. Write a `Shot` by hand for
+one that follows something. The camera glides into the first frame, unless `cut` is set. Afterwards the
+player has it back, `then: 'hold'` waits for them to take it, and `skip()` jumps to the end. For players
+who asked their system for less motion, moves become cuts.
+
+`leaveCarriage({ reveal: true })` is the slow first pull-back through the window. Without `reveal` it is
+the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `works.ts` says where
+the carriage stands and what the camera keeps out of, all of it worked out from the path. Add anything
+that stands in front of the strips to its `solids`. `npm run shots -- --guides` draws them.
+
+`view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
+
+## Building
+
+`view.builder` holds the player's tools. The mouse and the interface use the same calls: `choose(kind)`,
+`pickUp()`, `select()`, `cancel()`, `remove()`. `status` says which tool is in hand, what the pointer is
+over, and the bay it aims at with the rules' own reason if the machine does not fit. Everything that
+changes the factory is a command, and the preview asks `check()`, so it never disagrees with the rules.
+
+| Input | In the shed |
+|---|---|
+| Left drag | Moves along the works. On a machine: carries it to another bay |
+| Left click | Selects, places what is in hand, turns a peg, or sits down in the carriage |
+| Right or middle drag | Swings around |
+| Right click, Escape | Puts the tool away |
+| Wheel, pinch, + and − | Nearer and further, at the pointer |
+| Double click | Goes to look at that place |
+| W A S D, arrows, Q and E | Slide and swing |
+| 1 to 9 | Takes a machine in hand, in the order of the manifest. Shift keeps it for the next |
+| M, V, Delete or X | Moves, copies the kind of, or removes the machine pointed at |
+| H or Home | Shows the whole works |
+| C | Into the carriage and out. Escape and scrolling back leave it too |
+
+`npm run check:playing` goes through all of this with a real mouse and keyboard, then handles the camera
+roughly at random and fails if the works are ever out of view.
+
 ## Events
 
 | Event | Carries | State |

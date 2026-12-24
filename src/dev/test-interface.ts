@@ -1,11 +1,17 @@
+import { Vector3 } from 'three';
+import type { Group } from 'three';
 import type { Game } from '../app/game.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import type { Model } from '../models/types.ts';
+import { baysOf } from '../render/bays.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
-import type { TurntablePose, ViewpointName } from '../render/index.ts';
-import { TICKS_PER_SECOND, createState, hashState, readSave, writeSave } from '../sim/index.ts';
+import type { BuildStatus, CameraMode, TurntablePose, ViewpointName } from '../render/index.ts';
+import { TICKS_PER_SECOND, createState, hashState, pathPoints, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
 import type { SaveStatus } from '../storage/index.ts';
+import { clearDepth } from '../render/camera/keep-clear.ts';
+import { worksOf } from '../render/works.ts';
+import { createGuides } from './guides.ts';
 import { inspectFrame, thumbnailOfPng } from './inspect.ts';
 import type { FrameReport } from './inspect.ts';
 
@@ -42,6 +48,24 @@ export interface TestInterface {
   /** Whether saving in the browser works, and why a stored game was refused. */
   saving(): { status: SaveStatus; refusal: string | null };
 
+  /** Where the camera is, and whether the player or a scripted move has it. */
+  camera(): { mode: CameraMode; inside: number; eye: number[]; clearance: number; seen: number };
+  /**
+   * Starts a camera move: `sit` cuts to the carriage, `reveal` is the first pull-back through
+   * the window, `leave` and `enter` are the short trips. Follow with advanceCamera().
+   */
+  moveCamera(move: 'sit' | 'reveal' | 'leave' | 'enter'): void;
+  /** Lets real time pass for the camera and the tools, but not for the factory. */
+  advanceCamera(seconds: number): void;
+
+  /** What the player's tools are doing. */
+  building(): BuildStatus;
+  /** Every bay, with the spot on the page that points at it. */
+  bays(): { strip: string; run: string; bay: number; x: number; y: number }[];
+
+  /** Shows or hides the outlines of the carriage and of what the camera keeps out of. */
+  showGuides(shown: boolean): void;
+
   viewpoints(): string[];
   lookFrom(name: string): void;
   models(): { id: string; class: Model['class'] }[];
@@ -63,6 +87,8 @@ declare global {
 export function installTestInterface(game: Game): void {
   let shown: { id: string; pose: (pose: TurntablePose) => void } | null = null;
 
+  let guides: Group | null = null;
+
   const api: TestInterface = {
     state: () => structuredClone(game.simulation.state) as SimState,
     hash: () => hashState(game.simulation.state),
@@ -75,7 +101,7 @@ export function installTestInterface(game: Game): void {
     },
     advanceTicks: (ticks) => {
       game.simulation.fastForward(ticks);
-      game.draw();
+      game.draw(ticks / TICKS_PER_SECOND);
     },
     advanceSeconds: (seconds) => api.advanceTicks(Math.round(seconds * TICKS_PER_SECOND)),
 
@@ -95,6 +121,46 @@ export function installTestInterface(game: Game): void {
 
     storeNow: () => game.saving.save(),
     saving: () => ({ status: game.saving.status, refusal: game.saving.refusal }),
+
+    camera: () => {
+      const { inside, position } = game.view.listener();
+      // Metres to spare in front of the works. Below 0 the camera is too close to something.
+      const clearance = position.z - clearDepth(worksOf(game.simulation.state), position.x, position.y);
+      // How many sections of strip are in the picture. With none, the player is lost.
+      const page = game.view.renderer.domElement.getBoundingClientRect();
+      const seen = game.simulation.state.strips
+        .flatMap((strip) => pathPoints(strip.path).map(({ x, y }) => new Vector3(x, y, strip.path.z)))
+        .map((point) => game.view.toScreen(point))
+        .filter(({ x, y }) => x > page.left && x < page.right && y > page.top && y < page.bottom).length;
+      return { mode: game.view.director.mode, inside, eye: position.toArray(), clearance, seen };
+    },
+    moveCamera: (move) => {
+      const { director } = game.view;
+      if (move === 'sit') director.startInCarriage();
+      else if (move === 'enter') director.enterCarriage();
+      else director.leaveCarriage({ reveal: move === 'reveal' });
+      game.draw();
+    },
+    advanceCamera: (seconds) => {
+      const frames = Math.max(1, Math.round(seconds * 60));
+      for (let i = 0; i < frames; i++) game.view.advance(game.simulation.state, seconds / frames);
+      game.draw();
+    },
+
+    building: () => game.view.builder.status,
+    bays: () =>
+      game.simulation.state.strips.flatMap((strip) =>
+        baysOf(strip).map(({ strip, run, bay, matrix }) => ({
+          strip, run, bay, ...game.view.toScreen(new Vector3(0, 1.5, 0).applyMatrix4(matrix)),
+        })),
+      ),
+
+    showGuides: (shown) => {
+      guides?.removeFromParent();
+      guides = shown ? createGuides(worksOf(game.simulation.state)) : null;
+      if (guides) game.view.stage.scene.add(guides);
+      game.draw();
+    },
 
     viewpoints: () => Object.keys(viewpoints),
     lookFrom: (name) => {

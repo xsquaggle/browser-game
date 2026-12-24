@@ -1,5 +1,12 @@
 /** The public face of rendering. Other folders import from here only. */
 export { BUDGETS } from './budgets.ts';
+export { Builder } from './builder.ts';
+export type { BuildLink, BuildStatus } from './builder.ts';
+export { CameraDirector } from './camera/director.ts';
+export type { CameraMode, ShotOptions } from './camera/director.ts';
+export type { CameraPose } from './camera/pose.ts';
+export { throughKeys } from './camera/shots.ts';
+export type { Key, Shot } from './camera/shots.ts';
 export type { TurntablePose } from './turntable.ts';
 export { View } from './view.ts';
 export { viewpoints } from './viewpoints.ts';

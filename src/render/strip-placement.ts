@@ -3,7 +3,8 @@ import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount, pa
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Placement } from '../techart/materials.ts';
 
-const MAX_CELLS = MAX_SECTIONS * CELLS_PER_SECTION;
+/** One point more than there are cells, because an open strip does not end where it starts. */
+const MAX_POINTS = MAX_SECTIONS * CELLS_PER_SECTION + 1;
 
 const LOOKUP = /* glsl */ `
     uniform highp sampler2D stripPath;
@@ -28,10 +29,9 @@ const LOOKUP = /* glsl */ `
       #endif
       float along = mod(reached, cells);
       float cell = min(floor(along), cells - 1.0);
-      int next = cell + 1.5 > cells ? 0 : int(cell) + 1;
       vec4 frame = mix(
         texelFetch(stripPath, ivec2(int(cell), row), 0),
-        texelFetch(stripPath, ivec2(next, row), 0),
+        texelFetch(stripPath, ivec2(int(cell) + 1, row), 0),
         along - cell);
       vec2 ahead = normalize(frame.zw);
       vec2 up = vec2(-ahead.y, ahead.x);
@@ -99,14 +99,14 @@ const LIFE = /* glsl */ `
 export class StripPlacement implements Placement {
   readonly name = 'strip';
   readonly #texture = new DataTexture(
-    new Float32Array(MAX_CELLS * MAX_STRIPS * 4),
-    MAX_CELLS,
+    new Float32Array(MAX_POINTS * MAX_STRIPS * 4),
+    MAX_POINTS,
     MAX_STRIPS,
     RGBAFormat,
     FloatType,
   );
   readonly uniforms = {
-    /** One texel per cell of path: x, y, and the direction of travel. One row per strip. */
+    /** One texel per point of the path: x, y, and the direction of travel. One row per strip. */
     stripPath: { value: this.#texture },
     /** Cells travelled, modulo the strip's length. The number that moves a strip. */
     stripTravel: { value: new Float32Array(MAX_STRIPS) },
@@ -130,8 +130,8 @@ export class StripPlacement implements Placement {
     if (this.#paths[index] === strip.path) return;
     this.#paths[index] = strip.path;
     const data = this.#texture.image.data as Float32Array;
-    for (const [i, { x, y, angle }] of pathPoints(strip.path).slice(0, cells).entries()) {
-      data.set([x, y, Math.cos(angle), Math.sin(angle)], (index * MAX_CELLS + i) * 4);
+    for (const [i, { x, y, angle }] of pathPoints(strip.path).entries()) {
+      data.set([x, y, Math.cos(angle), Math.sin(angle)], (index * MAX_POINTS + i) * 4);
     }
     this.#texture.needsUpdate = true;
   }

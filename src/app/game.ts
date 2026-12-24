@@ -2,7 +2,7 @@ import { createAudio } from '../audio/index.ts';
 import { mountInterface } from '../interface/index.ts';
 import { View } from '../render/index.ts';
 import { FixedClock, Simulation, TICKS_PER_SECOND } from '../sim/index.ts';
-import type { SimState } from '../sim/index.ts';
+import type { Command, SimState } from '../sim/index.ts';
 import { Autosave } from '../storage/index.ts';
 import type { SaveStore } from '../storage/index.ts';
 import { newGame } from './new-game.ts';
@@ -22,7 +22,11 @@ export class Game {
   #lastFrame: number | null = null;
 
   constructor(canvas: HTMLCanvasElement, interfaceRoot: HTMLElement, store: SaveStore) {
-    this.view = new View(canvas);
+    const build = {
+      dispatch: (command: Command) => this.simulation.dispatch(command),
+      check: (command: Command) => this.simulation.check(command),
+    };
+    this.view = new View(canvas, build);
     this.saving = new Autosave(store, {
       state: () => this.simulation.state,
       replace: (state) => this.load(state),
@@ -31,6 +35,7 @@ export class Game {
     });
     this.#interface = mountInterface(interfaceRoot, {
       dispatch: (command) => this.simulation.dispatch(command),
+      view: this.view,
       playCue: (name) => this.#audio.playCue(name),
       setVolume: (channel, volume) => this.#audio.setVolume(channel, volume),
       saving: this.saving,
@@ -55,12 +60,12 @@ export class Game {
     this.#running = false;
   }
 
-  /** Draws the current state once and hands out pending events. */
-  draw(): void {
+  /** Draws the current state once and hands out pending events. `seconds` is real time since the last. */
+  draw(seconds = 0): void {
     const { state } = this.simulation;
     const events = this.simulation.takeEvents();
     const { alpha } = this.#clock;
-    this.view.render(state, alpha);
+    this.view.render(state, alpha, seconds);
     this.#interface.update(state, events);
     this.#audio.update(state, events, { alpha, ...this.view.listener() });
     this.saving.update();
@@ -74,6 +79,6 @@ export class Game {
     const seconds = this.#lastFrame === null ? 0 : (now - this.#lastFrame) / 1000;
     this.#lastFrame = now;
     for (let ticks = this.#clock.push(seconds * this.speed); ticks > 0; ticks--) this.simulation.step();
-    this.draw();
+    this.draw(seconds);
   };
 }
