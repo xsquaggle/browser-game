@@ -1,4 +1,5 @@
 import { manifest } from '../content/manifest.ts';
+import type { ManifestEntry } from '../content/schema.ts';
 
 export interface Look {
   model: string;
@@ -7,28 +8,35 @@ export interface Look {
   strikeAt: number;
 }
 
-/** PLACEHOLDER: these kinds have no manifest entry yet. Delete along with them. */
+const NO_MOVEMENT = { animation: null, strikeAt: 0 };
+const TEST_MACHINE: Look = { model: 'test-machine', animation: 'test-machine', strikeAt: 0 };
+
+/** PLACEHOLDER: what stands in until the manifest names a model. Delete once every entry does. */
 const TEST_LOOKS: Readonly<Record<string, Look>> = {
-  'test-machine': { model: 'test-machine', animation: 'test-machine', strikeAt: 0 },
-  tree: { model: 'test-tree', animation: null, strikeAt: 0 },
-  house: { model: 'test-tree', animation: null, strikeAt: 0 },
-  sheep: { model: 'test-tree', animation: null, strikeAt: 0 },
+  'test-machine': TEST_MACHINE,
+  tree: { model: 'test-tree', ...NO_MOVEMENT },
+  house: { model: 'test-tree', ...NO_MOVEMENT },
+  sheep: { model: 'test-tree', ...NO_MOVEMENT },
 };
 
 /** What the manifest says of how a machine, or a thing that stands on land, looks and moves. */
-export function lookOf(kind: string): Look {
-  const entry = manifest.find((e) => e.id === kind);
+export function lookOf(kind: string, entries: readonly ManifestEntry[] = manifest): Look {
+  const entry = entries.find((e) => e.id === kind);
+  const test = TEST_LOOKS[kind] ?? (entry?.kind === 'machine' ? TEST_MACHINE : undefined);
   if (!entry) {
-    const test = TEST_LOOKS[kind];
     if (test) return test;
     throw new Error(`"${kind}" is in the simulation but not in the content manifest`);
   }
-  if (typeof entry.model !== 'string') throw new Error(`Manifest entry "${kind}" has no model yet`);
   const strikeAt = entry.design && 'strikeAt' in entry.design ? entry.design['strikeAt'] : 0;
+  const design = { strikeAt: typeof strikeAt === 'number' ? strikeAt : 0 };
+  if (typeof entry.model !== 'string') {
+    if (test) return { ...test, ...design };
+    throw new Error(`Manifest entry "${kind}" has no model yet`);
+  }
   return {
     model: entry.model,
     animation: typeof entry.animation === 'string' ? entry.animation : null,
-    strikeAt: typeof strikeAt === 'number' ? strikeAt : 0,
+    ...design,
   };
 }
 
@@ -36,5 +44,5 @@ export function lookOf(kind: string): Look {
 export function lookForModel(model: string): Look {
   const entry = manifest.find((e) => e.model === model);
   if (entry) return lookOf(entry.id);
-  return Object.values(TEST_LOOKS).find((look) => look.model === model) ?? { model, animation: null, strikeAt: 0 };
+  return Object.values(TEST_LOOKS).find((look) => look.model === model) ?? { model, ...NO_MOVEMENT };
 }
