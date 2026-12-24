@@ -89,18 +89,17 @@ function cloth(): BufferGeometry[] {
 /** Height of the wire over a spot along the strip. */
 const wire = (x: number): number => WIRE.from[1] + ((x - WIRE.from[0]) / (WIRE.to[0] - WIRE.from[0])) * (WIRE.to[1] - WIRE.from[1]);
 
-/** Thin painted board with two hooks. Nobody was meant to see it from the side. */
+/** A thin painted board on one hook. Nobody was meant to see it from the side. */
 function sun(): BufferGeometry {
-  const { radius } = SUN;
-  const hooks = [-0.55, 0.55].map((x) => {
-    const top = wire(SUN.x + x) - SUN.y;
-    return ink(rod([[x, radius * 0.8, 0], [x, top - 0.04, 0]], 0.035, { sides: 5 }), 'timber');
-  });
+  const { x, y, radius } = SUN;
+  const top = wire(x) - y;
   return join(
     ink(turned([[radius, -0.05], [radius, 0.05], [0, 0.05]], 48).rotateX(Math.PI / 2), 'glow'),
     ink(sheet(arc(0, 0, radius, 0, 360, 24).slice(0, -1)).rotateY(Math.PI).translate(0, 0, -0.05), 'timber'),
-    ...hooks,
-    ...[-0.55, 0.55].map((x) => ink(turned([[0.13, -0.05], [0.13, 0.05], [0, 0.05]], 12).rotateX(Math.PI / 2).translate(x, wire(SUN.x + x) - SUN.y + 0.08, 0.02), 'brass')),
+    ink(rod([[0, radius - 0.12, 0], [0, top - 0.24, 0]], 0.04, { sides: 5 }), 'brass'),
+    // The hook goes over the wire and ends in the open.
+    ink(rod(arc(0, top - 0.06, 0.17, -90, 150, 8).map(([a, b]) => [a, b, 0] as const), 0.045, { sides: 5 }), 'brass'),
+    ink(turned([[0.16, -0.06], [0.16, 0.06], [0, 0.06]], 12).rotateX(Math.PI / 2).translate(0, radius - 0.2, 0), 'brass'),
   );
 }
 
@@ -115,7 +114,14 @@ function rigging(): BufferGeometry[] {
     ink(slab(length, 0.09, 0.09).translate(MIDDLE, y + 1.05, z + 0.78), 'navy', { tone: 0.5 }),
     ink(slab(length, 0.07, 0.07).translate(MIDDLE, y + 0.52, z + 0.78), 'navy', { tone: 0.4 }),
   ];
-  pieces.push(ink(rod([[WIRE.from[0], WIRE.from[1], SUN.z], [WIRE.to[0], WIRE.to[1], SUN.z]], 0.03, { sides: 5 }), 'timber'));
+  pieces.push(ink(rod([[WIRE.from[0], WIRE.from[1], SUN.z], [WIRE.to[0], WIRE.to[1], SUN.z]], 0.045, { sides: 5 }), 'bottle'));
+  // It is stretched between two pulleys, each let down from the gallery on a rope of its own.
+  for (const [x, low] of [WIRE.from, WIRE.to]) {
+    pieces.push(
+      ink(rod([[x, low + 0.1, SUN.z], [x, y, SUN.z]], 0.045, { sides: 5 }), 'bottle'),
+      ink(turned([[0.34, -0.07], [0.28, -0.03], [0.28, 0.03], [0.34, 0.07], [0.1, 0.09], [0, 0.09]], 18).rotateX(Math.PI / 2).translate(x, low, SUN.z + 0.05), 'bottle'),
+    );
+  }
   for (let i = 0; i <= 14; i++) pieces.push(ink(slab(0.09, 1.1, 0.09).translate(from + (length * i) / 14, y, z + 0.78), 'navy', { tone: 0.4 }));
   // Hangers up into the dark.
   for (let i = 0; i <= 4; i++) pieces.push(ink(slab(0.16, 18, 0.16).translate(from + (length * i) / 4, y, z - 0.7), 'navy', { tone: 0.1 }));

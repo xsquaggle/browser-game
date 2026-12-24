@@ -15,8 +15,8 @@ const BAYS = 5;
 const PITCH = (right - left) / BAYS;
 const HALF = PITCH / 2 - 1.05;
 const SPRING = -13.6;
-/** A tone lighter than the stone behind it, and flat. */
-const STONE = -0.2;
+/** Just lighter than the stone behind it, and flat. The machines are what one should look at. */
+const STONE = -0.55;
 
 type Points = [number, number][];
 const opening = (grow: number): Points => [[HALF + grow, cellar], ...arc(0, SPRING, HALF + grow, 0, 180, 16), [-HALF - grow, cellar]];
@@ -28,7 +28,7 @@ function arcade(): BufferGeometry[] {
     pieces.push(
       ink(sheet([[-PITCH / 2, cellar], [PITCH / 2, cellar], [PITCH / 2, ground - 1.2], [-PITCH / 2, ground - 1.2]], [pathOf(opening(0).reverse())]).translate(x, 0, face), 'dusk', { tone: STONE }),
       // The bays are closed, a metre back. A lower arch in each of them, bricked up long ago.
-      ink(sheet(opening(0)).translate(x, 0, face - 1), 'dusk', { tone: -0.55 }),
+      ink(sheet(opening(0)).translate(x, 0, face - 1), 'navy', { tone: -0.5 }),
       ink(plate(opening(0.34), 0.24, { bevel: 0, holes: [pathOf(opening(0.01).reverse())] }).translate(x, 0, face + 0.1), 'dusk', { tone: 0.1 }),
       ...opening(0).slice(1).map(([x1, y1], i) => {
         const [x0, y0] = opening(0)[i]!;
@@ -58,6 +58,8 @@ function cornice(): BufferGeometry[] {
     ink(at(block(length + 0.3, 0.5, 1.5, { bevel: 0.12 }), ground - 0.5, face - 0.1), 'dusk', { tone: 0.16 }),
     // The yard behind it, which is the floor under the stage.
     ink(span([left, ground - 0.6, OPENING.back], [right, ground, face - 0.6]), 'dusk', { tone: -0.3 }),
+    // Slots in the yard for the wheel at the strip's left end.
+    ...[-1, 1].map((side) => ink(sheet([[-2.95, -0.42], [2.95, -0.42], [2.95, 0.42], [-2.95, 0.42]]).rotateX(-Math.PI / 2).translate(0, ground + 0.02, side * 3.45), 'navy', { tone: -0.55 })),
     // The side of the yard, seen past the Great Wheel.
     ink(sheet([[-face, cellar], [-OPENING.back, cellar], [-OPENING.back, ground - 0.6], [-face, ground - 0.6]]).rotateY(Math.PI / 2).translate(right, 0, 0), 'navy', { tone: 0.3 }),
   ];
@@ -75,8 +77,8 @@ function traces(): BufferGeometry[] {
   }
   const drain = left + PITCH * 2 + 1.05;
   pieces.push(
-    ink(rod([[drain, cellar + 0.4, face + 0.35], [drain, ground - 2, face + 0.35], [drain, ground - 1.3, face + 0.7]], 0.17, { sides: 6 }), 'navy', { tone: 0.3 }),
-    ink(turned([[0.2, 0], [0.42, 0.55], [0.42, 0.7], [0, 0.7]], 8).translate(drain, ground - 1.75, face + 0.45), 'navy', { tone: 0.35 }),
+    ink(rod([[drain, cellar + 0.4, face + 0.35], [drain, ground - 2, face + 0.35], [drain, ground - 1.3, face + 0.7]], 0.17, { sides: 4 }), 'navy', { tone: -0.3 }),
+    ink(turned([[0.2, 0], [0.42, 0.55], [0.42, 0.7], [0, 0.7]], 8).translate(drain, ground - 1.75, face + 0.45), 'navy', { tone: -0.3 }),
   );
   return pieces;
 }

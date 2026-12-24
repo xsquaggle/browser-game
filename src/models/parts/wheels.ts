@@ -18,6 +18,8 @@ export interface WheelShape {
   spokes: number;
   /** Cells between two dogs, the brass blocks that grip the strip's edge. */
   dogs: number;
+  /** The passengers must not see that the land goes round a wheel: this keeps the far half, or both, below the strip. */
+  hidden?: 'far' | 'both';
   /** Thickness of the rim, seen from the front. */
   rim: number;
   hub: number;
@@ -80,9 +82,12 @@ function spoke(hub: number, inner: number, radius: number): BufferGeometry {
 
 /** Both halves on one axle, seen from the front and from behind. */
 export function drivingWheel(shape: WheelShape): BufferGeometry {
-  const front = join(...half(shape)).translate(0, 0, shape.half);
+  // How far the grips stand over the strip, and as much again below it.
+  const low = (shape.radius - 0.05) / (shape.radius + 0.24);
+  const shrink = (hidden: boolean) => (hidden ? low : 1);
+  const front = join(...half(shape)).scale(shrink(shape.hidden === 'both'), shrink(shape.hidden === 'both'), 1).translate(0, 0, shape.half);
   // Turned around rather than mirrored, so that the crescents stay level with one another.
-  const behind = join(...half(shape)).rotateY(Math.PI).translate(0, 0, -shape.half);
+  const behind = join(...half(shape)).scale(shrink(shape.hidden !== undefined), shrink(shape.hidden !== undefined), 1).rotateY(Math.PI).translate(0, 0, -shape.half);
   const axle = shape.hub * 0.42;
   return join(front, behind, ink(turned([[axle, -shape.half - 0.05], [axle, shape.half + 0.05]], 20).rotateX(Math.PI / 2), 'bottle', { tone: -0.1 }));
 }

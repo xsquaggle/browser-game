@@ -11,7 +11,7 @@ import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { RAIL, STRIP_THICKNESS, STRIP_WIDTH } from './measures.ts';
 import { bolts } from './parts/machine-parts.ts';
-import { pathOf, slab, surface } from './parts/ironwork.ts';
+import { pathOf, sheet, slab, surface } from './parts/ironwork.ts';
 import { ROLL, rollRadius } from './parts/roll-measures.ts';
 import { LEVEL, SHED } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
@@ -103,6 +103,8 @@ function table(): BufferGeometry {
   const y = RAIL.foot;
   return join(
     ink(block(length + 0.3, STRIP_THICKNESS, STRIP_WIDTH, { bevel: 0.015 }).translate(length / 2 - 0.15, -STRIP_THICKNESS, 0), 'paper'),
+    // It laps over the first slats, which start underneath.
+    ink(sheet([[0, -STRIP_WIDTH / 2], [length + 0.6, -STRIP_WIDTH / 2], [length + 0.6, STRIP_WIDTH / 2], [0, STRIP_WIDTH / 2]]).rotateX(-Math.PI / 2).translate(0, 0.03, 0), 'paper'),
     ink(block(length, 0.24, STRIP_WIDTH + 0.3, { bevel: 0.06 }).translate(length / 2 - 0.2, -STRIP_THICKNESS - 0.24, 0), 'bottle', { tone: 0.1 }),
     // The lift: a platform on one great column.
     ink(block(6.9, 0.44, 8.7, { bevel: 0.1 }).translate(-0.15, y - 0.44, 0), 'bottle', { tone: 0 }),

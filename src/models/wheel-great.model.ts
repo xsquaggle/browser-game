@@ -8,7 +8,14 @@ import type { BuildModel } from './types.ts';
 
 const build: BuildModel = () => ({
   class: 'fixture',
-  parts: [{ name: 'wheel', material: 'solid', geometry: drivingWheel({ radius: WHEEL_RADIUS.great, half: 3.18, spokes: 15, dogs: 2, rim: 0.62, hub: 1.15 }) }],
+  parts: [
+    {
+      name: 'wheel',
+      material: 'solid',
+      // The game begins with the weight to the right, where the train does not cover it.
+      geometry: drivingWheel({ radius: WHEEL_RADIUS.great, half: 3.18, spokes: 15, dogs: 2, rim: 0.62, hub: 1.15, hidden: 'far' }).rotateZ(-Math.PI / 2),
+    },
+  ],
 });
 
 export default build;

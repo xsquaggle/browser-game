@@ -3,7 +3,7 @@
  * Great Wheel and folds itself up in a heap, land and all. The kerb hides where it ends.
  */
 import type { BufferGeometry } from 'three';
-import { block, ink, join } from './kit.ts';
+import { block, ink, join, plate } from './kit.ts';
 import type { InkName } from '../techart/style/inks.ts';
 import { STRIP_WIDTH } from './measures.ts';
 import { shuffled, surface } from './parts/ironwork.ts';
@@ -11,7 +11,9 @@ import type { BuildModel } from './types.ts';
 
 /** Half the kerb's inner size, its height over the floor, and how far its middle is from the strip. */
 const PIT = { x: 4.1, z: 4.7, kerb: 1.5, aside: 0.75 } as const;
-const HALF = STRIP_WIDTH / 2;
+/** A little wider than the strip that hangs into it, which must not show. */
+const WIDTH = STRIP_WIDTH + 0.6;
+const HALF = WIDTH / 2;
 /** Radius of a fold, which is half the distance between two layers. */
 const FOLD = 0.3;
 const LAYERS = 17;
@@ -52,7 +54,7 @@ function heap(): BufferGeometry {
   const last = folds.length - 1;
   const pieces: BufferGeometry[] = [];
   // Always a little towards the audience, so that the strip goes in behind the front edge.
-  const wander = (i: number) => 0.75 + Math.sin(i * 0.13) * 0.25 + Math.sin(i * 0.047 + 2) * 0.25;
+  const wander = (i: number) => 0.35 + Math.sin(i * 0.13) * 0.14 + Math.sin(i * 0.047 + 2) * 0.14;
   const at = (i: number, off: number, z: number): [number, number, number] => {
     const { x, y, angle } = folds[i]!;
     return [x - Math.sin(angle) * off, y + Math.cos(angle) * off, z + wander(i)];
@@ -61,12 +63,20 @@ function heap(): BufferGeometry {
   // Lengths of different country, one after another.
   for (let start = 0, n = 0; start < last; n++) {
     const end = Math.min(last, start + 5 + ((n * 5) % 7));
-    const name = inksOf[n % inksOf.length]!;
-    const band = (off: number, up: boolean) => surface(end - start, 1, (u, v) => at(start + Math.round(u * (end - start)), off, up ? HALF - v * STRIP_WIDTH : -HALF + v * STRIP_WIDTH));
+    // What fell last is on top, and in the first minutes that is bare paper.
+    const name = start > last - 34 ? 'paper' : inksOf[n % inksOf.length]!;
+    const band = (off: number, up: boolean) => surface(end - start, 1, (u, v) => at(start + Math.round(u * (end - start)), off, up ? HALF - v * WIDTH : -HALF + v * WIDTH));
     const edge = (z: number, front: boolean) => surface(end - start, 1, (u, v) => at(start + Math.round(u * (end - start)), (front ? v : 1 - v) * 0.2 - 0.1, z));
     pieces.push(ink(band(0.1, true), name), ink(band(-0.1, false), 'timber', { tone: -0.1 }), ink(edge(HALF, true), 'plum', { tone: 0.3 }), ink(edge(-HALF, false), 'plum'));
     start = end;
   }
+  // Dark between the folds, so that the strip inside does not show.
+  const core = Array.from({ length: LAYERS }, (_, layer) => {
+    const own = folds.slice(layer * 15, layer * 15 + 10).map(({ x }) => x);
+    return [Math.min(...own) + 0.3, Math.max(...own) - 0.3, layer * FOLD * 2] as const;
+  });
+  const outline = [...core.map(([, right, y]) => [right, y] as [number, number]), ...core.map(([left, , y]) => [left, y] as [number, number]).reverse()];
+  pieces.push(ink(plate(outline, STRIP_WIDTH + 0.36, { bevel: 0 }).translate(0, 0, 0.05), 'plum', { tone: -0.4 }));
   return join(...pieces);
 }
 
