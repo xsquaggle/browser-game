@@ -113,6 +113,25 @@ surface and its matching shadow material. A placement brings its own uniforms, a
 Without one, the mesh is a three.js `InstancedMesh`, and a custom shader must apply `instanceMatrix`.
 Shared style code goes in `src/techart/style/`.
 
+**One material draws everything** (`solid`). `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
+and vermilion at 0. A vertex has no colour. Its attribute
+`ink` holds four bytes: an ink, a tone (128 is none), a second ink, and how far to blend to it. The shader looks the
+ink up in a small palette texture and picks one of seven plates by light and by place. The rules are in
+[the art bible](art-bible.md).
+
+**`LightRig`** (`src/techart/style/light-rig.ts`) holds all the light in one scene, and `Stage` has one.
+
+- `setDay(min, max)` is the box in which the sun shines. Without arguments it is day everywhere. `setNight()` is the opposite.
+- `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
+- `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
+  changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
+- `setCabin(min, max)` is the inside of the carriage.
+- `use(canvasHeight)` makes this the light to draw in. Call it before each render, because all scenes share the material.
+
+**Hills** are instances of a few shapes in three staggered rows (`src/models/parts/hills.ts`). `landHeight(strip, at, across)`
+in `src/render/land.ts` gives the height of the land under anything that stands on it. Hills and slats bend with the
+wheels (`bent` in `strip-placement.ts`), and everything else stays rigid.
+
 ## Models
 
 A model is a file `src/models/<id>.model.ts`. Its default export builds a list of rigid **parts**, and a
@@ -127,17 +146,17 @@ audience. Every model has one of three classes.
 |---|---|---|---|
 | What | Fills a bay, placed by the player | Stands on the land and rides with it | Everything else |
 | Parts | 6 at most | 1, plus a far shape | 8 at most |
-| Triangles | 9,000 | 300, far shape 80 | 20,000, and 400,000 for all together |
+| Triangles | 9,000 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | Where it touches the land | See the table below |
 
 **Machines** straddle the strip on legs outside z = ±3 and stay inside `MACHINE_SPACE` at rest. Leave the
 space up to `LAND_TOP` open for the land to pass, apart from the tool. The same model hangs upside down on
-the hanging runs, so finish it from below too. Do not model the peg drum or the work lamp: they are
-models of their own, and the renderer hangs them on every machine at the spots in `FITTINGS`. Give them
-something to hang from.
+the hanging runs, so finish it from below too. They stand on the rails, see `RAIL`.
+Do not model the peg drum or the work lamp: they are models of their own, and the renderer hangs them on every
+machine at the spots in `FITTINGS`. `pegDrumMount()` and `lampBeam()` in `src/models/parts/machine-parts.ts` hold them.
 
 **Scenery** spends half its life upside down and sometimes falls, so close its underside. Keep its good
-side towards +Z. `far` replaces it from 60 m away and in every shadow: the same outline and colours, with
+side towards +Z. `far` replaces it from 26 m away and in every shadow: the same outline and colours, with
 no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
 `tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
 
@@ -351,13 +370,13 @@ Triangles per model, as proposed by art direction, with the numbers they allow f
 | | Each | Count | With shadow |
 |---|---|---|---|
 | Machine | 9,000 | 40 | 720,000 |
-| Scenery object, near | 300 | 1,200 | 360,000 |
-| Scenery object, far | 80 | 4,800 | 384,000 |
-| Shadows of near objects, drawn from the far version | 80 | 1,200 | 96,000 |
+| Scenery object, near | 900 | 500 | 450,000 |
+| Scenery object, far | 100 | 5,500 | 550,000 |
+| Shadows of near objects, drawn from the far version | 100 | 500 | 50,000 |
 | Ground, shed, carriage, passengers | | | 700,000 |
 
-That comes to about 2.3 million. `src/render/near-sections.ts` picks the near ones, section by section: at
-most 1,200 things, none further than 60 m away.
+That comes to about 2.5 million. `src/render/near-sections.ts` picks the near ones, section by section: at
+most 500 things, none further than 26 m away.
 
 The largest factory the rules allow is smaller than that: two strips with 760 cells together, each of which
 can carry a tree, a house and a sheep, and 48 machines. It is the scenario `large`.

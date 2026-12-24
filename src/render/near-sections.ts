@@ -2,9 +2,9 @@ import { CELLS_PER_SECTION, cellCount, pathPoints, placeOf } from '../sim/index.
 import type { DeepReadonly, PathPoint, Strip } from '../sim/index.ts';
 
 /** Beyond this many metres a thing on the land is drawn in its far shape. */
-export const NEAR_DISTANCE = 60;
+export const NEAR_DISTANCE = 26;
 /** At most this many are drawn in full, the nearest first. */
-export const MAX_NEAR_THINGS = 1200;
+export const MAX_NEAR_THINGS = 500;
 /** A section that is near stays so until it is this much further away, so that it cannot flicker. */
 const STAY = 1.08;
 

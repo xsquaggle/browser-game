@@ -1,5 +1,5 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
-import { CELLS_PER_SECTION, MAX_SECTIONS, MAX_STRIPS, cellCount, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount, pathPoints } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Placement } from '../techart/materials.ts';
 
@@ -16,7 +16,18 @@ const LOOKUP = /* glsl */ `
     void placeOnStrip(inout vec3 position, inout vec3 normal) {
       int row = int(stripBase.x + 0.5);
       float cells = stripCells[row];
-      float along = mod(stripTravel[row] - onStrip.x, cells);
+      float c = cos(onStrip.z);
+      float s = sin(onStrip.z);
+      vec3 p = position * onStrip.w;
+      p = vec3(c * p.x + s * p.z, p.y + stripBase.y, c * p.z - s * p.x);
+      vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
+
+      float reached = stripTravel[row] - onStrip.x;
+      #ifdef BENT
+        reached += p.x / float(${CELL_LENGTH});
+        p.x = 0.0;
+      #endif
+      float along = mod(reached, cells);
       float cell = min(floor(along), cells - 1.0);
       vec4 frame = mix(
         texelFetch(stripPath, ivec2(int(cell), row), 0),
@@ -24,12 +35,6 @@ const LOOKUP = /* glsl */ `
         along - cell);
       vec2 ahead = normalize(frame.zw);
       vec2 up = vec2(-ahead.y, ahead.x);
-
-      float c = cos(onStrip.z);
-      float s = sin(onStrip.z);
-      vec3 p = position * onStrip.w;
-      p = vec3(c * p.x + s * p.z, p.y + stripBase.y, c * p.z - s * p.x);
-      vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
 
       position = vec3(frame.xy + ahead * p.x + up * p.y, onStrip.y + p.z);
       normal = vec3(ahead * n.x + up * n.y, n.z);
@@ -146,6 +151,12 @@ export class StripPlacement implements Placement {
       placeOnStrip(position, normal);
     }
   `;
+
+  /**
+   * For what is too long to stand stiffly on a wheel, such as hills. Each vertex finds its
+   * own spot on the path, so the whole thing curls with the strip.
+   */
+  readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
 
   /** For what stands on the ground. It also pops up, wobbles until it has set, and goes. */
   readonly things: Placement = {

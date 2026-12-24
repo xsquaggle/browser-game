@@ -1,10 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage } from 'three';
 import type { Object3D } from 'three';
-import { STRIP_THICKNESS } from '../models/measures.ts';
-import { CELLS_PER_SECTION, LAND_FIELDS, cellCount } from '../sim/index.ts';
+import { LAND_FIELDS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
-import { materialFor } from '../techart/materials.ts';
-import { addToStrip, groundHeight, stripWidth } from './land.ts';
+import { Ground } from './ground.ts';
 import type { Moment } from './motion.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
@@ -70,91 +67,5 @@ class DrawnLand {
       }
     }
     return fresh ? 'all' : [...changed];
-  }
-}
-
-const VERTICES_PER_CELL = 24;
-
-/**
- * PLACEHOLDER surface: a flat-shaded block per cell. The strip attributes, the
- * one-mesh-for-all-strips layout and the rewriting of changed cells only are meant to
- * stay. The shape and color are not.
- */
-class Ground {
-  readonly #geometry = new BufferGeometry();
-  readonly #bare = [new Color('#7b6f63'), new Color('#85796c')] as const;
-  readonly #grass = [new Color('#8f9a86'), new Color('#99a48f')] as const;
-  /** Vertex at which each strip begins. */
-  #starts: number[] = [];
-
-  constructor(parent: Object3D, placement: StripPlacement) {
-    addToStrip(parent, this.#geometry, materialFor('solid', placement));
-  }
-
-  rebuild(strips: readonly ReadonlyStrip[]): void {
-    let vertices = 0;
-    this.#starts = strips.map((strip) => {
-      const start = vertices;
-      vertices += cellCount(strip) * VERTICES_PER_CELL;
-      return start;
-    });
-    // Three.js cannot resize a buffer. Disposing frees the old ones.
-    this.#geometry.dispose();
-    for (const [name, size] of Object.entries({ position: 3, normal: 3, color: 3, onStrip: 4, stripBase: 2 })) {
-      const attribute = new BufferAttribute(new Float32Array(vertices * size), size);
-      this.#geometry.setAttribute(name, attribute.setUsage(DynamicDrawUsage));
-    }
-    for (const [index, strip] of strips.entries()) {
-      for (let slot = 0; slot < cellCount(strip); slot++) this.#write(index, strip, slot);
-    }
-  }
-
-  update(strips: readonly ReadonlyStrip[], changes: readonly (readonly number[])[]): void {
-    const attributes = Object.values(this.#geometry.attributes) as BufferAttribute[];
-    for (const attribute of attributes) attribute.clearUpdateRanges();
-    for (const [index, strip] of strips.entries()) {
-      const cells = cellCount(strip);
-      // Heights are shared with the neighbours, so those change shape too.
-      const slots = new Set(changes[index]!.flatMap((slot) => [(slot + cells - 1) % cells, slot, (slot + 1) % cells]));
-      for (const slot of slots) {
-        this.#write(index, strip, slot);
-        const first = this.#starts[index]! + slot * VERTICES_PER_CELL;
-        for (const attribute of attributes) {
-          attribute.addUpdateRange(first * attribute.itemSize, VERTICES_PER_CELL * attribute.itemSize);
-          attribute.needsUpdate = true;
-        }
-      }
-    }
-  }
-
-  #write(index: number, strip: ReadonlyStrip, slot: number): void {
-    const { position, normal, color, onStrip, stripBase } = this.#geometry.attributes as Record<string, BufferAttribute>;
-    const shades = strip.land.grass[slot]! > 0 ? this.#grass : this.#bare;
-    const { r, g, b } = shades[Math.floor(slot / CELLS_PER_SECTION) % 2]!;
-    let v = this.#starts[index]! + slot * VERTICES_PER_CELL;
-    const vertex = (into: number, height: number, side: number) => {
-      position!.setXYZ(v, 0, height, side);
-      normal!.setXYZ(v, 0, 1, 0);
-      color!.setXYZ(v, r, g, b);
-      onStrip!.setXYZW(v, slot - into, strip.path.z, 0, 1);
-      stripBase!.setXY(v, index, 0);
-      v += 1;
-    };
-    const quad = (rearA: number, frontA: number, sideA: number, rearB: number, frontB: number, sideB: number) => {
-      vertex(0, rearA, sideA);
-      vertex(1, frontA, sideA);
-      vertex(1, frontB, sideB);
-      vertex(0, rearA, sideA);
-      vertex(1, frontB, sideB);
-      vertex(0, rearB, sideB);
-    };
-    const front = groundHeight(strip, slot);
-    const rear = groundHeight(strip, slot + 1);
-    const half = stripWidth(strip.id) / 2;
-    const under = -STRIP_THICKNESS;
-    quad(rear, front, half, rear, front, -half);
-    quad(under, under, -half, under, under, half);
-    quad(under, under, half, rear, front, half);
-    quad(rear, front, -half, under, under, -half);
   }
 }

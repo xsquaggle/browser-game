@@ -69,6 +69,10 @@ for (const [path, animation] of Object.entries(files)) {
   animations.set(id, animation);
 }
 
+export function hasAnimation(id: string): boolean {
+  return animations.has(id);
+}
+
 export function getAnimation(id: string): Animation {
   const animation = animations.get(id);
   if (!animation) {

@@ -55,7 +55,7 @@ function checkParts(id: string, parts: readonly ModelPart[]): void {
 }
 
 function checkGeometry(label: string, geometry: ModelPart['geometry']): void {
-  for (const attribute of ['position', 'normal', 'color']) {
+  for (const attribute of ['position', 'normal', 'ink']) {
     if (!geometry.hasAttribute(attribute)) throw new Error(`${label}: no ${attribute} attribute`);
   }
 }

@@ -1,10 +1,11 @@
-import { BoxGeometry, Color, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { boundsOf } from '../models/bounds.ts';
-import { paint } from '../models/kit.ts';
-import { BAY, MACHINE_SPACE, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
+import { block, ink } from '../models/kit.ts';
+import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
+import { inks } from '../techart/style/inks.ts';
 import { demoInput } from './demo.ts';
 import { InstancePool } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -23,6 +24,8 @@ export interface TurntablePose {
   hanging?: boolean;
   /** Shows the far shape of a scenery model. */
   far?: boolean;
+  /** `day` is the light on the stage. `night` is backstage, where machines have their lamp on. */
+  light?: 'day' | 'night';
 }
 
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
@@ -35,36 +38,37 @@ export class Turntable {
   readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
   readonly #strip: Mesh | null = null;
-  /** How far the model is raised, so that a machine's feet clear the ground. */
+  /** How far the model is raised, so that what a machine has below the strip clears the floor. */
   readonly #lift: number;
 
   constructor(modelId: string) {
     const model = getModel(modelId);
     const { animation } = lookForModel(modelId);
     this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
-    this.#lift = model.class === 'machine' ? -MACHINE_SPACE.bottom : 0;
+    this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
     this.#bounds = sphereAround(modelId);
     this.#bounds.center.y += this.#lift;
-    this.stage.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
+    this.stage.light.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
 
     if (model.class === 'scenery') {
       this.#far = new InstancePool(this.stage.content, model.far, materialFor(model.parts[0].material).surface);
     }
     if (model.class === 'machine') {
       // A bay of bare strip, to show what the machine stands over.
-      const bay = paint(new BoxGeometry(BAY, STRIP_THICKNESS, STRIP_WIDTH), new Color('#7b6f63'));
-      this.#strip = new Mesh(bay.translate(0, -STRIP_THICKNESS / 2, 0), materialFor('solid').surface);
+      const bay = ink(block(BAY, STRIP_THICKNESS, STRIP_WIDTH, { bevel: 0.01 }), 'paper');
+      this.#strip = new Mesh(bay.translate(0, -STRIP_THICKNESS, 0), materialFor('solid').surface);
       this.#strip.matrixAutoUpdate = false;
       this.#strip.castShadow = this.#strip.receiveShadow = true;
       this.stage.backdrop.add(this.#strip);
     }
   }
 
-  pose({ turn, tilt, seconds, hanging = false, far = false }: TurntablePose, aspect: number): void {
+  pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number): void {
     const { center, radius } = this.#bounds;
     const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0);
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
     this.#strip?.matrix.copy(place);
+    this.#switchTo(light, place);
 
     this.#batch.begin();
     this.#far?.begin();
@@ -89,6 +93,22 @@ export class Turntable {
     camera.far = distance * 20;
     camera.lookAt(center);
     camera.updateProjectionMatrix();
+  }
+
+  #switchTo(light: 'day' | 'night', place: Matrix4): void {
+    const rig = this.stage.light;
+    if (light === 'day') {
+      this.stage.setFloor('lilac', inks.lilac.day[0]);
+      rig.setDay();
+      rig.setLamps([], [], 0, 1);
+      return;
+    }
+    this.stage.setFloor('navy', inks.navy.night[1]);
+    rig.setNight();
+    // Only machines have a lamp. Everything else is seen by the light of the moon.
+    const { x, y, z } = new Vector3().copy(FITTINGS['work-lamp']).applyMatrix4(place);
+    const up = place.elements[5]! < 0;
+    rig.setLamps(this.#strip ? [{ x, y, z, power: 1, up }] : [], [], x - 50, 100);
   }
 
   /** Frees what this turntable put on the graphics card. The models themselves stay. */
