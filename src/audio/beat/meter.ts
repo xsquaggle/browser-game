@@ -44,6 +44,15 @@ export class Meter {
     this.#next = null;
   }
 
+  /** Starts the tune from its first bar, on the section that `cell` lies in. For the first movement of a new game. */
+  begin(cell: number, cellsPerSecond: number): void {
+    this.restart(cell, cellsPerSecond);
+    const line = Math.floor(cell / CELLS_PER_SECTION) * CELLS_PER_SECTION;
+    // The widest bars are longer than a section, and must stay on the lines that all gears share.
+    if (this.#cellsPerBar <= CELLS_PER_SECTION) this.#cell = line;
+    this.#bar = 0;
+  }
+
   /**
    * Call before planning ahead of `cell`. Plans a gear change if the speed asks for one
    * and carries out one that is due.

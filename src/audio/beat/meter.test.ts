@@ -52,4 +52,17 @@ describe('Meter', () => {
     expect(changed).toBe(1);
     expect(meter.cellsPerBeat).toBe(4);
   });
+
+  it('begins a new game with the first note of the tune, wherever the strip starts', () => {
+    for (const start of [0, 144, 152]) {
+      for (const speed of [1.6, 4, 12]) {
+        const meter = new Meter();
+        meter.begin(start + 0.1, speed);
+        expect(meter.beatAt(start + 0.1)).toBeGreaterThanOrEqual(0);
+        expect(meter.beatAt(start + 0.1)).toBeLessThan(BEATS_PER_BAR);
+        for (let cell = start; cell < start + 200; cell++) meter.follow(cell, 12);
+        expect(meter.beatAt(Math.ceil((start + 200) / 16) * 16) % BEATS_PER_BAR).toBeCloseTo(0, 9);
+      }
+    }
+  });
 });
