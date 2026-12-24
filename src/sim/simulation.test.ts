@@ -1,5 +1,3 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FixedClock, Simulation, createState, hashState, outcomeAt, readSave, stateWith, writeSave } from './index.ts';
 import type { Command, SimState } from './index.ts';
@@ -54,16 +52,6 @@ describe('determinism', () => {
     for (let i = 0; i < 500; i++) slow.step();
     fast.fastForward(500);
     expect(slow.state).toEqual(fast.state);
-  });
-
-  // Browsers may round these differently in the last digit, and that would part two runs for good.
-  it('uses no mathematics that differs between browsers', () => {
-    const files = readdirSync(import.meta.dirname).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
-    // Geometry may use them, because it is compared with a margin and never saved.
-    for (const name of files.filter((file) => file !== 'path.ts')) {
-      const code = readFileSync(join(import.meta.dirname, name), 'utf8').replace(/\/\*.*?\*\//gs, '');
-      expect(code.match(/Math\.(sin|cos|tan|exp|log|pow|hypot|cbrt)|\*\*/g), name).toBeNull();
-    }
   });
 });
 

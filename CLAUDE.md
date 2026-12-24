@@ -52,7 +52,8 @@ Models, animations, icons and sounds are found by file name. Adding one never me
 ## Rules that a check enforces
 
 - Which folder may import which is written in `scripts/lib/boundaries.ts`.
-- `src/sim` and `src/content` cannot use the browser, three.js, `Math.random` or `Date`.
+- `src/sim` and `src/content` cannot use the browser, three.js, `Math.random` or `Date`, nor powers, sines and
+  logarithms, which browsers round differently.
 - Imports carry the `.ts` ending, and TypeScript that needs compiling (`enum`, constructor
   parameter properties) is off, because Node runs the scripts and the simulation directly.
 
