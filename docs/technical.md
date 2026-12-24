@@ -353,8 +353,9 @@ With 58 sections it is two higher each time, so patterns shift by two sections p
 Names and descriptions of things in the game are in the manifest. `fill(text, { n })` puts values into the gaps.
 
 **Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
-speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. Set `hushed`
-during the ending, which has its own lines in `ending.ts`. Nothing about passengers is saved.
+speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `braking`
+on they fall silent by themselves, because the ending has its own lines in `ending.ts`, and after `run-began` they
+start afresh. `hushed` silences them at any other time. Nothing about passengers is saved.
 
 - `hearing.ts` turns events into what can be seen from the window. Nothing below the stage gets through.
 - `conditions.ts` says when a line is true. `lines.ts` holds the lines, by condition and by hat.
