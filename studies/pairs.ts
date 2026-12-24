@@ -4,7 +4,8 @@ import type { BufferGeometry } from 'three';
 import { block, ink, join } from '../src/models/kit.ts';
 import { getModel } from '../src/models/registry.ts';
 import { demoInput } from '../src/render/demo.ts';
-import { InstancePool } from '../src/render/instance-pool.ts';
+import { InstancePool, PLAIN_LOOK } from '../src/render/instance-pool.ts';
+import type { InstanceLook } from '../src/render/instance-pool.ts';
 import { ModelBatch } from '../src/render/model-batch.ts';
 import { Stage } from '../src/render/stage.ts';
 import { getAnimation } from '../src/techart/animation.ts';
@@ -88,6 +89,22 @@ const pictures: Record<string, Picture> = {
     put(stage, join(...bits));
     put(stage, ink(block(4, 0.16, 6, { bevel: 0.01 }).translate(0, -0.16, 0), 'paper'));
   } },
+  // What the renderer can ask of any copy: snow, pointed at, and the preview of a placement.
+  states: { at: [9, 6.2, 21], to: [0, 0.5, 0], fov: 34, floor: 'lilac', build(stage) {
+    const copies = (x: number, look: Partial<InstanceLook>, material = poster) => {
+      for (const part of getModel('crimper').parts) {
+        const pool = new InstancePool(stage.content, part.geometry, material);
+        const lift = part.parent ? getModel('crimper').parts.find((p) => p.name === part.parent)!.position! : new Vector3();
+        pool.begin(); pool.add(new Matrix4().makeTranslation(lift.clone().add(part.position ?? new Vector3()).add(new Vector3(x, 0, 0))), { ...PLAIN_LOOK, seed: 0.5, ...look }); pool.end();
+      }
+    };
+    copies(-5.4, {}); copies(-0.4, { highlight: 1 }); copies(4.6, {}, materialFor('ghost').surface);
+    const snowy = (geometry: BufferGeometry, x: number, z: number) => {
+      const pool = new InstancePool(stage.content, geometry, poster);
+      pool.begin(); pool.add(new Matrix4().makeTranslation(x, -2.4, z), { ...PLAIN_LOOK, seed: 0.5, snow: 1 }); pool.end();
+    };
+    snowy(cottage(), -4.6, 7); snowy(pine(14), -3.2, 6.6); snowy(roundTree('rust'), -2, 7); snowy(getModel('sheep').parts[0]!.geometry, -0.6, 7.4);
+  } },
   'people-right': { ...people, at: [...people.at], to: [...people.to], build(stage) {
     put(stage, person('bowler', 'fair', 'bottle', 'paper', 'timber', 0), -0.85, 0, -0.5); put(stage, person('cloche', 'tan', 'vermilion', 'wheat', 'plum', 0.05), 0, 0, -0.9); put(stage, person('topper', 'umber', 'plum', 'paper', 'plum', 0), 0.85, 0, -1.3);
   } },
@@ -106,9 +123,9 @@ const shoot = (name: string) => {
   const { build, at, to, fov, floor = 'lilac' } = pictures[name]!;
   const stage = new Stage(60);
   stage.setFloor(floor, inks[floor].day[0]);
-  stage.light.aimSun(new Vector3(...to), name.startsWith('machine') ? 9 : 3.4);
+  stage.light.aimSun(new Vector3(...to), name.startsWith('machine') ? 9 : name === 'states' ? 16 : 3.4);
   // Machines have a second tool below the strip, so the floor lies deeper.
-  if (name.startsWith('machine')) stage.backdrop.position.y = -2.4;
+  if (name.startsWith('machine') || name === 'states') stage.backdrop.position.y = -2.4;
   build(stage);
   if (name === 'land-wrong') { stage.scene.background = new Color('#8bc34a'); stage.backdrop.visible = false; put(stage, new BoxGeometry(60, 0.1, 60).translate(0, -0.05, 0), 0, 0, 0, new MeshLambertMaterial({ color: '#8bc34a' })); }
   stage.light.use(height);

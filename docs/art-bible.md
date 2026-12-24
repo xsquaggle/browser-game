@@ -1,3 +1,189 @@
 # Art bible
 
-Not written yet. Art direction owns this file.
+The Stationary Express is a railway poster that you can walk around in. Owned by art direction. Read all of
+it before you make anything visible. The palette is in `src/techart/style/inks.ts`, sizes and limits are in
+`src/models/measures.ts`, and those files win over this one.
+
+![The selling view](art/thumbnail.jpg)
+
+## The style in eight rules
+
+1. **Print, don't paint.** Every surface has one ink. The ink is printed in three flat steps: light, body,
+   shade. No gradients, textures, gloss, reflections, outlines or fog.
+2. **Shade changes hue.** Greens go to teal, warm inks to plum, white to lilac. Nothing goes to grey or black.
+3. **Grain only at the edge of shade.** It looks sprayed on. Plain areas stay plain. The material does this.
+4. **Smooth curves, crisp folds.** This is not low-poly. A round thing has a round outline, and a fold is one
+   sharp line. Every cut edge has a bevel that catches the light.
+5. **Day above, night below.** The stage is sunlit. Everything else is deep blue, with a pool of true colour
+   under every lamp that is lit. Land that hangs is lit from below by moonlight.
+6. **Colour is a code.** Bottle green stands still. Vermilion moves. Brass touches the land. The land has all
+   the other colours. The train is the one big red thing that does not move.
+7. **One idea per silhouette.** If the black outline does not say what it is, detail will not help.
+8. **It is all a stage set, and proud of it.** The sky is a painted cloth with an edge you can see. From the
+   carriage, that edge must never show.
+
+| From the carriage | From the shed |
+|---|---|
+| ![A real journey](art/carriage.jpg) | ![A mad machine](art/shed.jpg) |
+
+## Right and wrong
+
+Right is on the left.
+
+![Land](art/right-wrong-land.jpg)
+
+**Land.** Wrong: facets, grey shade, a colour per part, legs like table legs. Right: fat simple masses with one
+bend in them, thin dark legs and trunks, shade in another hue.
+
+![Machines](art/right-wrong-machine.jpg)
+
+**Machines.** Same shape, twice. Wrong: colours that mean nothing, small detail along the frame, where nothing
+happens. Right: the eye goes to the tool, then to the drum. Detail sits only where something turns, joins or bites.
+
+![People](art/right-wrong-people.jpg)
+
+**People.** Wrong: a face to read, a small head, arms like planks. Right: hat, egg, coat.
+
+## Palette
+
+![All inks with their values](art/palette.svg)
+
+A model names an ink, never a colour: `ink(shape, 'bottle')`. The material picks the plate by light and by place,
+so nobody models a night version. Need another colour? Ask art direction. Do not mix one in.
+
+- **Land:** `lime` and `meadow` for grass, `wheat` for fields, `pine` for conifers, `rust` for autumn trees,
+  `lilac` for mountains, `paper` for wool, walls and snow. Bare land is `paper` too: a page not printed yet.
+- **Works:** `bottle`, `vermilion` and `brass` by rule 6. `timber` for boards and slats, `navy` for drum faces and holes.
+- **`dusk` is for the shed itself** and nothing else. It keeps the background quiet.
+- **`signal` is for marks the player must read**, such as pegs. It looks the same everywhere.
+- `tone` pushes a surface towards light or shade, and sprays grain if it varies over a face. Use it to darken
+  hollows and to lift a tool off its frame, by 0.5 at most.
+- `liveryA` and `liveryB` are filled in for each copy. They only exist where the renderer supports them: the hills so far.
+
+## Sizes
+
+In metres. The land is a model railway and the people are life-size, which nobody notices through a window.
+
+| | | | |
+|---|---|---|---|
+| Section, bay | 4 long, 6 across | Machine | up to 4.6 tall, rests above 3.45 |
+| Hill | 1.1 high | Carriage | 13.4 long, windows 2.0 × 1.2 |
+| Sheep | 0.9 high, 1.2 long | Passenger, seated | 1.35 with a hat, head 0.36 |
+| Tree | 1.3 to 1.9 | Small, inner and Great Wheel | 2.55, 5.09 and 10.19 in radius |
+| House | 1.5 to 1.7 | Thinnest part | 0.06 on land, 0.12 on machines |
+| Church | 2.1 with its spire | Bevel | 0.02 on land, 0.05 to 0.1 on machines |
+
+Chunky beats correct. If a part would be thinner than the table says, leave it out or make it fatter.
+
+## Machines
+
+![The Crimper at work](art/crimper.jpg)
+
+`crimper.model.ts` is the benchmark. Open it next to yours.
+
+- **A quiet green frame with one oversized tool in it.** The tool fills at least half the width of the bay and
+  the full 6 m of the strip. Three to five big shapes, then stop.
+- **The tool looks like what it makes.** The Crimper's lobes are its hills.
+- **The frame stands on the rails** in front of and behind the strip, on the shared `sill`. The front must stay
+  open, so that the land can be seen passing through.
+- **At rest the tool is lifted clear** of anything standing on the land. When it works, it comes down.
+- **Built by one maker:** use `src/models/parts/machine-parts.ts` for sills, axle caps, bolts, hand wheels, the lamp beam and
+  the drum mount. If two machines need a piece, move it there.
+- **Finished from below and behind.** It may hang upside down.
+
+Each has its own outline. These are starting points for the modelers, and the first column is fixed.
+
+| Machine | One idea | Frame |
+|---|---|---|
+| Crimper | a flower rolled along the ground | round gateway |
+| Flocker | a brass bell that rings grass onto the hills | tall A-frame |
+| Shepherd | a carousel that lowers sheep on hooks | one central mast with a round roof |
+| Planter | a star-shaped wheel holding a tree on each point | low A-frame, wheel higher than the frame |
+| Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
+| Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
+| Shaker | a carpet beater the size of a door | hangs, one crooked arm |
+
+**How a machine shows that it works**, readable from the far end of the shed:
+
+1. Its **lamp** is on only while it works. A dark machine is idle, waiting, or switched off for this section.
+2. The **tool strikes**: a slow lift, a fast fall, a small jolt at contact, and a slower way back.
+3. The **peg drum** is the same on every machine and in the same place. The peg under the brass pointer is the one
+   that counts now. A missing peg is a dark hole.
+4. What it makes **pops up at contact**, past its full size and back. No smoke, sparks or numbers in the air.
+
+![At rest, pointed at, preview, and snow](art/states.jpg)
+
+The material does these for every model: **pointed at** is lit all over, a **preview** is vermilion spray, and **snow** lies on
+whatever faces up. Do not model any of them.
+
+## Land and scenery
+
+![Hanging land](art/hanging.jpg)
+
+- **It hangs for half its life, so the outline has to work upside down.** Give everything a heavy end and a light
+  end: roof and walls, crown and trunk, wool and legs. No scenery that is the same both ways up.
+- **What hangs is pale.** Moonlight lifts wool, walls and tree crowns off the dark. Never put important things
+  in `navy` or `plum` on land.
+- **Contrast sits at the feet.** Dark legs on pale grass, pale walls on green. That is how a fallen thing reads as missing.
+- Hills are broad overlapping domes in three rows, never spikes. Only mountains and spires are pointed.
+- Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
+- Three houses make a section of village. A church turns up in about every seventh group.
+- Windows are `litPane`: they show sky by day and lamplight below.
+
+## People
+
+Everyone is a **hat, an egg and a coat**: a wedge of a nose, two ears, no eyes, no mouth. Mood is posture. They lean
+towards the window, turn to a neighbour, nod off, or throw up a hat. Faces turned to the view are seen from behind
+in the carriage, so **the hat and the hair are the character**: no two neighbours share one.
+
+- They sit on one long bench facing the window, so the player looks at the view past their shoulders.
+- Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
+- The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
+- 3,000 triangles each near the camera, 400 seen from outside.
+
+## Interface
+
+![A sample of the style, not a layout](art/interface.jpg)
+
+Everything on screen is **railway paper laid on the picture**: the board for standing facts, a luggage label for the
+thing you chose, a ticket for anything you can press, a red notice when the Company speaks, a paper slip for a passenger.
+
+- **Flat paper, one hard shadow** down and to the right. No blur, glass, glow, gradient or rounded box. Corners are square or cut.
+- **Type is Jost**, weights 500 to 700, for everything. Capitals with a little space for titles only. Passengers speak in italics.
+  Nothing smaller than 15 px at 900 px height. Numbers use `font-variant-numeric: tabular-nums`, so that they do not jump.
+- **Text colours on paper `#fff4da`:** `#0f1f48` for text (14.7:1), `#5b5a9c` for labels (5.7:1). On red, use `#c9341f` with
+  paper text (4.8:1). The vermilion ink itself is too light for small text.
+- **Red is the one thing to do next.** One red ticket on screen at a time. What can't be afforded is lilac paper, not faded.
+- **Icons are the machine's silhouette** in two or three inks from the palette, drawn in code, readable at 32 px. No outlines.
+- State never depends on colour alone: a peg that is off is a hole, a chosen ticket stands higher and has a red edge.
+
+Jost is by the Jost Project Authors, under the SIL Open Font License 1.1. It is installed as `@fontsource-variable/jost`.
+Credit it, and ship its `LICENSE` with the game.
+
+## Budgets
+
+Triangles, checked by `npm run check`. Spend them on round outlines, never on detail inside.
+
+| Machine | Scenery, near | Scenery, far | Passenger | All fixtures together |
+|---|---|---|---|---|
+| 9,000 | 900 | 100 | 3,000 | 400,000 |
+
+## Before you hand in a model
+
+1. `npm run shots:model -- <id>` and open the sheet. Look from every side, by day, by night and hanging.
+2. Fill the outline with black in your mind. Is it still that thing, and no other thing in the game?
+3. Shrink it to 100 px. Does the eye land on the tool, or on the head of the sheep?
+4. Put it beside `crimper` or `sheep`. Same thickness, same bevels, same amount of plain surface?
+5. Take one thing away. If it is not missed, leave it out.
+
+Concept pictures in `docs/reference/` are for mood. Where they differ from this document, this document is right.
+No lettering, emblem, artwork or layout may be copied from a real poster, railway company or game.
+
+## Not settled yet
+
+- Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
+- The look of the station, and of the last scene outdoors.
+- How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
+  size in steps to stay the same size on screen. Look at it in motion on a real screen.
+- In these pictures only the Crimper, the sheep, the drum, the lamp and the hills are final. The rest are stand-ins from
+  `studies/`, and `studies/land.ts` is a fair start for trees, houses and mountains.
