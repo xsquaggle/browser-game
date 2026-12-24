@@ -1,8 +1,8 @@
-import { ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, ShaderMaterial, Vector3 } from 'three';
+import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
 import type { DataTexture } from 'three';
 import { inks, parse } from './inks.ts';
 import { LAMP_CELLS, LAMP_ROWS, createLampTexture, look } from './poster-material.ts';
-import { beamFragmentShader, beamVertexShader } from './poster-shader.ts';
+import { beamFragmentShader, beamVertexShader, callFragmentShader } from './poster-shader.ts';
 
 export interface Lamp {
   x: number;
@@ -12,6 +12,11 @@ export interface Lamp {
   power: number;
   /** Shines up, at land that hangs from the run above. */
   up?: boolean;
+  /**
+   * Calls the player to its bay. A flat cone of light stands behind whatever is there, so that
+   * a machine is dark against it and an empty bay is an open stage. One at a time.
+   */
+  calls?: boolean;
 }
 
 /** How far a lamp is aimed. Decides which run of the strip it belongs to. */
@@ -24,6 +29,27 @@ const DOT = 0.8;
 
 const NOWHERE = new Vector3(1e6, 1e6, 1e6);
 const EVERYWHERE = new Vector3(-1e6, -1e6, -1e6);
+
+/** From the calling lamp to the land. Hang it over the middle of the bay, with this much power. */
+export const CALL_HEIGHT = 6;
+export const CALL_POWER = 1.25;
+
+/** The far wall of a cone, printed solid. */
+function createCall(): Mesh<ConeGeometry, ShaderMaterial> {
+  const radius = look.uLampRows.value.z * CALL_HEIGHT;
+  const [r, g, b] = parse(inks.glow.day[1]);
+  const material = new ShaderMaterial({
+    name: 'calling light',
+    vertexShader: beamVertexShader,
+    fragmentShader: callFragmentShader,
+    uniforms: { uGrain: look.uGrain, uDot: look.uDot, uColor: { value: new Vector3(r / 255, g / 255, b / 255) } },
+    side: BackSide,
+  });
+  const mesh = new Mesh(new ConeGeometry(radius, CALL_HEIGHT, 48, 1, true).translate(0, -CALL_HEIGHT / 2, 0), material);
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
 
 /**
  * All the light in one scene: a sun that shines only inside the stage, work lamps
@@ -42,11 +68,12 @@ export class LightRig {
   readonly #levels = EVERYWHERE.clone();
   readonly #rows = { left: 0, length: 1 };
   #shafts: InstancedMesh;
+  readonly #call = createCall();
 
   constructor() {
     this.#sun.castShadow = true;
     this.#shafts = this.#createShafts(16);
-    this.group.add(this.#sun, this.#sun.target);
+    this.group.add(this.#sun, this.#sun.target, this.#call);
   }
 
   /** Points the shadow map at the part of the scene that the sun reaches. */
@@ -110,7 +137,13 @@ export class LightRig {
       }
     }
     this.#lamps.needsUpdate = true;
-    this.#placeShafts(lit);
+    this.#placeShafts(lit.filter((lamp) => !lamp.calls));
+    const call = lit.find((lamp) => lamp.calls);
+    this.#call.visible = call !== undefined;
+    if (call) {
+      this.#call.position.copy(call);
+      this.#call.scale.set(call.power, call.up ? -1 : 1, call.power);
+    }
   }
 
   /** Makes this the light that everything is drawn in. Call it before each render. */
@@ -131,6 +164,8 @@ export class LightRig {
     this.#sun.dispose();
     this.#lamps.dispose();
     this.#disposeShafts();
+    this.#call.geometry.dispose();
+    this.#call.material.dispose();
     this.group.removeFromParent();
   }
 

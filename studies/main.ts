@@ -13,7 +13,7 @@ import workLampModel from '../src/models/work-lamp.model.ts';
 import type { SceneryModel } from '../src/models/types.ts';
 import type { InkName } from '../src/techart/style/inks.ts';
 import { materialFor } from '../src/techart/materials.ts';
-import { LightRig } from '../src/techart/style/light-rig.ts';
+import { CALL_HEIGHT, CALL_POWER, LightRig } from '../src/techart/style/light-rig.ts';
 import type { Lamp } from '../src/techart/style/light-rig.ts';
 import { look } from '../src/techart/style/poster-material.ts';
 import { church, cottage, ground, hill, hillHeight, mountain, pine, poplar, roundTree } from './land.ts';
@@ -210,6 +210,13 @@ machine('crimper', { x: 10, y: 0, up: 1 }, false, 0b00001111);
 machine(flocker(), { x: 14, y: CEILING, up: -1 }, true, 0b01100110);
 for (const pool of Object.values(pools)) pool.end();
 crimpers.end();
+// ?call=18 calls the player to a bay on the floor run, with a machine in it or without. &up=1 takes the run that hangs above.
+if (params.has('call')) {
+  const x = Number(params.get('call')), up = params.has('up');
+  const own = lamps.findIndex((l) => Math.abs(l.x - x - FITTINGS['work-lamp'].x) < 0.1 && l.y > FLOOR && l.y < CEILING && Boolean(l.up) === up);
+  if (own >= 0) lamps.splice(own, 1);
+  lamps.push({ x, y: up ? CEILING - CALL_HEIGHT : FLOOR + CALL_HEIGHT, z: 0, power: CALL_POWER, up, calls: true });
+}
 light.setLamps(lamps, [CEILING / 2, (CEILING + FLOOR) / 2, (FLOOR + HOME) / 2], -10, 60);
 add(roll(2.5), -1.6, FLOOR + 2.75, 0);
 add(rollStand(FLOOR + 2.75 - SHED), -1.6, FLOOR + 2.75, 0);
@@ -239,7 +246,7 @@ const camera = new PerspectiveCamera(40, size[0] / size[1], 0.05, 400);
 declare global { interface Window { shoot(name: string, change?: Partial<ViewDef> & { travel?: number }): { calls: number; triangles: number } ; ready: boolean } }
 window.shoot = (name, change = {}) => {
   const v = { ...views[name]!, ...change };
-  main.uniforms.uTravel.value = change.travel ?? 0;
+  main.uniforms.uTravel.value = (change as { travel?: number }).travel ?? 0;
   camera.position.set(...v.at); camera.fov = v.fov; camera.lookAt(new Vector3(...v.to)); camera.updateProjectionMatrix();
   renderer.render(scene, camera);
   return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
