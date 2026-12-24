@@ -15,8 +15,8 @@ import type { BuildModel } from './types.ts';
 
 /** Top of the table. */
 const TABLE = 1.86;
-/** The shaft that the crook turns on. */
-const PIVOT = new Vector3(-1.5, 2.44, 0);
+/** The shaft that the crook turns on, and where on it: far enough back for the lamp to hang clear of the sling. */
+const PIVOT = new Vector3(-1.5, 2.44, -1.5);
 /** The eye at the tip of the crook, seen from the shaft. The sling hangs from it. */
 const EYE = new Vector3(2.68, 0.7, 0);
 /** From the eye down to the feet of the sheep. */

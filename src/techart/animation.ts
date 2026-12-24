@@ -31,9 +31,11 @@ export interface AnimationInput {
   working: number;
 
   /**
-   * Machines: how high the land lies over the bare strip under the tool, at the last contact or, as
-   * soon as that is known, at the next one. Tools that come down stop short by this much.
+   * Machines: the spot of what this machine makes, at the last contact or, as soon as that is known,
+   * at the next one. `across` is its z over the strip, `rise` how high the land lies there. Tools
+   * that come down stop short by `rise`. Both stay 0 until the renderer fills them.
    */
+  across: number;
   rise: number;
 
   /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */
