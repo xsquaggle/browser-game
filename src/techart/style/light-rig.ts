@@ -65,8 +65,8 @@ export class LightRig {
     camera.updateProjectionMatrix();
   }
 
-  /** The sunlit box. Everything outside it is printed with the night plates. */
-  setDay(min: Vector3, max: Vector3): void {
+  /** The sunlit box. Everything outside it is printed with the night plates. No box: day everywhere. */
+  setDay(min = EVERYWHERE, max = NOWHERE): void {
     this.#dayMin.copy(min);
     this.#dayMax.copy(max);
   }

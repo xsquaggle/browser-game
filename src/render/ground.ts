@@ -1,25 +1,21 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry } from 'three';
 import type { Mesh, Object3D } from 'three';
 import { block, ink } from '../models/kit.ts';
-import { HILL_ROWS, hillGeometry, hillHeight } from '../models/parts/hills.ts';
-import { CELLS_PER_SECTION, CELL_LENGTH, cellCount, nextRandom, placeOf } from '../sim/index.ts';
+import { STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
+import { HILL_ROWS, hillGeometry } from '../models/parts/hills.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
 import { inkNumber } from '../techart/style/inks.ts';
 import type { InkName } from '../techart/style/inks.ts';
-import { GrowingAttribute, addToStrip } from './strip-mesh.ts';
+import { GrowingAttribute } from './growing-attribute.ts';
+import { addToStrip, hillsOn, isHidden } from './land.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
-/** Metres across the strip. */
-export const STRIP_WIDTH = 6;
 const HALF = STRIP_WIDTH / 2;
-/** Cells between two hills of a row: one lobe of the Crimper. */
-const HILL_PITCH = 4;
-/** Cells from the middle of a hill to where it certainly ends. */
-const HILL_REACH = 5;
 
 /** Fields next to each other never share an ink, so their hedge line always shows. */
 const FIELDS: readonly { ink: InkName; furrowed: boolean }[] = [
@@ -29,67 +25,6 @@ const FIELDS: readonly { ink: InkName; furrowed: boolean }[] = [
   { ink: 'meadow', furrowed: false },
   { ink: 'lime', furrowed: true },
 ];
-/** The two fields that meet on a hill. */
-const HILL_INKS: readonly (readonly [InkName, InkName])[] = [
-  ['meadow', 'lime'],
-  ['lime', 'meadow'],
-  ['meadow', 'wheat'],
-  ['wheat', 'lime'],
-  ['meadow', 'meadow'],
-  ['lime', 'wheat'],
-  ['meadow', 'lime'],
-];
-
-interface Hill {
-  row: number;
-  shape: number;
-  size: number;
-  inks: readonly [InkName, InkName];
-}
-
-const NO_HILLS: readonly Hill[] = [];
-
-/** The hills whose middle lies on this cell. What they look like follows from its seed. */
-function hillsOn(strip: ReadonlyStrip, slot: number): readonly Hill[] {
-  const raised = strip.land.ground[slot]!;
-  if (raised === 0 || slot % 2 !== 0) return NO_HILLS;
-  const random = { random: strip.land.seed[slot]! * 8 + 5 };
-  return HILL_ROWS.flatMap(({ offset, shapes }, row) => {
-    if (slot % HILL_PITCH !== offset) return [];
-    const shape = Math.floor(nextRandom(random) * shapes.length);
-    const size = (raised / 100) * (0.88 + nextRandom(random) * 0.24);
-    return [{ row, shape, size, inks: HILL_INKS[Math.floor(nextRandom(random) * HILL_INKS.length)]! }];
-  });
-}
-
-/**
- * Metres from flat ground to the surface, hills included. `at` counts in slots like the
- * attribute `onStrip`: the slot minus how far into the cell. Use it for all that stands
- * on land.
- */
-export function landHeight(strip: ReadonlyStrip, at: number, across: number): number {
-  const cells = cellCount(strip);
-  let height = 0;
-  const middle = Math.round(at);
-  for (let slot = middle - HILL_REACH; slot <= middle + HILL_REACH; slot++) {
-    for (const { row, shape, size } of hillsOn(strip, (slot + cells) % cells)) {
-      const { across: z, shapes } = HILL_ROWS[row]!;
-      // Slots count backwards along the strip.
-      const ahead = (slot - 0.5 - at) * CELL_LENGTH;
-      height = Math.max(height, size * hillHeight(shapes[shape]!, ahead / size, (across - z) / size));
-    }
-  }
-  return height;
-}
-
-/**
- * While a strip is open its last cell runs into the roll on its way to being wiped, so
- * nothing that stands on it is drawn.
- */
-export function isHidden(strip: ReadonlyStrip, slot: number): boolean {
-  return !strip.joined && placeOf(strip, slot) >= cellCount(strip) - 1;
-}
-
 /** The surface of every strip: a printed sheet on wooden slats, with hills on top. */
 export class Ground {
   readonly #sheet: Sheet;
@@ -142,10 +77,10 @@ export class Ground {
 
 /** Every copy of one thing that belongs to the land itself. One draw call. */
 class LandPool {
-  readonly #onStrip = new GrowingAttribute(4);
-  readonly #stripBase = new GrowingAttribute(2);
-  readonly #livery = new GrowingAttribute(2);
-  readonly #look = new GrowingAttribute(4);
+  readonly #onStrip = new GrowingAttribute('onStrip', 4);
+  readonly #stripBase = new GrowingAttribute('stripBase', 2);
+  readonly #livery = new GrowingAttribute('livery', 2);
+  readonly #look = new GrowingAttribute('instanceLook', 4);
   readonly #geometry = new InstancedBufferGeometry();
   readonly #mesh: Mesh;
 
@@ -156,7 +91,7 @@ class LandPool {
   }
 
   begin(): void {
-    for (const attribute of [this.#onStrip, this.#stripBase, this.#livery, this.#look]) attribute.begin();
+    for (const attribute of this.#attributes()) attribute.begin();
   }
 
   add(strip: number, along: number, z: number, size = 1, inkA = 0, inkB = 0, snow = 0): void {
@@ -167,12 +102,13 @@ class LandPool {
   }
 
   end(): void {
-    this.#onStrip.end(this.#geometry, 'onStrip');
-    this.#stripBase.end(this.#geometry, 'stripBase');
-    this.#livery.end(this.#geometry, 'livery');
-    this.#look.end(this.#geometry, 'instanceLook');
+    for (const attribute of this.#attributes()) attribute.end(this.#geometry);
     this.#geometry.instanceCount = this.#onStrip.count;
     this.#mesh.visible = this.#onStrip.count > 0;
+  }
+
+  #attributes(): GrowingAttribute[] {
+    return [this.#onStrip, this.#stripBase, this.#livery, this.#look];
   }
 }
 
@@ -219,7 +155,7 @@ function sheetCell(): { vertices: SheetVertex[]; index: number[] } {
   for (const side of [1, -1]) {
     grid(1, 1, (column, row) => ({
       into: side > 0 ? column : 1 - column,
-      height: row === 0 ? 0 : -0.16,
+      height: row === 0 ? 0 : -STRIP_THICKNESS,
       across: side * HALF,
       normal: [0, 0, side],
       tone: 0,

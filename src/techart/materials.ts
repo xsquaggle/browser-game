@@ -1,5 +1,5 @@
 import type { IUniform, Material } from 'three';
-import { createPosterMaterial, createPosterShadowMaterial } from './style/poster-material.ts';
+import { createGhostMaterial, createPosterMaterial, createPosterShadowMaterial } from './style/poster-material.ts';
 
 /**
  * A way of putting vertices somewhere other than where their mesh is. The surface and
@@ -25,11 +25,12 @@ export interface DrawMaterials {
 }
 
 /**
- * Every material that models may use. There is one, and a second one needs a reason:
- * each extra key adds draw calls to every model that mixes it in.
+ * Models use `solid`, all of them. A second material needs a reason: each extra key adds
+ * draw calls to every model that mixes it in. `ghost` is for the renderer's placement preview.
  */
 const makers = {
   solid: (placement?: Placement) => createPosterMaterial(placement),
+  ghost: (placement?: Placement) => createGhostMaterial(placement),
 } satisfies Record<string, (placement?: Placement) => Material>;
 
 export type MaterialKey = keyof typeof makers;

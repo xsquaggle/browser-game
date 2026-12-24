@@ -28,7 +28,7 @@ export class View {
 
   lookFrom(name: ViewpointName): void {
     const { position, target } = viewpoints[name];
-    this.#turntable = null;
+    this.#leaveTurntable();
     this.#controls.enabled = true;
     this.#camera.position.set(...position);
     this.#controls.target.set(...target);
@@ -37,6 +37,7 @@ export class View {
 
   /** Swaps the world for a single model. lookFrom() swaps it back. */
   showModel(modelId: string): (pose: TurntablePose) => void {
+    this.#leaveTurntable();
     const turntable = new Turntable(modelId);
     this.#turntable = turntable;
     this.#controls.enabled = false;
@@ -51,7 +52,7 @@ export class View {
       this.#camera.aspect = this.#aspect();
       this.#camera.updateProjectionMatrix();
     }
-    if (!this.#turntable) this.#world.sync(state, alpha);
+    if (!this.#turntable) this.#world.sync(state, alpha, this.#camera.position);
     this.redraw();
   }
 
@@ -71,6 +72,11 @@ export class View {
   /** The stage on screen now. */
   get stage(): Stage {
     return (this.#turntable ?? this.#world).stage;
+  }
+
+  #leaveTurntable(): void {
+    this.#turntable?.dispose();
+    this.#turntable = null;
   }
 
   #activeCamera(): Camera {

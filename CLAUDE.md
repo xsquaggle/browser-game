@@ -20,7 +20,7 @@ Read the documents that apply to your task before you start:
 | `npm run check:production` | Runs `dist/` under a sub-path in Chrome and checks that no development code is in it. |
 | `npm run check:saving` | Closes and reopens the game in Chrome, and tries damaged saves and two tabs. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
-| `npm run shots:model -- <id>` | One model from eight angles on a turntable. `all` does every model. |
+| `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
 | `npm run manifest` | Lists empty content fields by owner. Add `-- --release` to fail on them. |
 
 The screenshot scripts use the Chrome at `CHROME_PATH`, or the installed one. They render without a

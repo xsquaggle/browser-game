@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -20,6 +20,8 @@ export const CELL_LENGTH = 0.5;
 export const CELLS_PER_SECTION = 8;
 export const MAX_SECTIONS = 200;
 export const MAX_STRIPS = 4;
+/** Pegs on every machine. Each switches it on or off for one section in this many. */
+export const PEGS = 8;
 
 /**
  * What each cell remembers, as whole numbers from zero up. Zero always means bare.
@@ -64,7 +66,7 @@ export interface Strip {
   roll: number;
 }
 
-/** PLACEHOLDER fields apart from its place. */
+/** PLACEHOLDER fields apart from its place and pegs. */
 export interface Machine {
   id: number;
   kind: string;
@@ -72,6 +74,8 @@ export interface Machine {
   /** Id of the run it stands on, and which bay of that run, from 0. */
   run: string;
   bay: number;
+  /** PEGS of them. Whether it works on the sections that carry each number, see pegAt(). */
+  pegs: boolean[];
   /** 0 to 1. The machine can act once it is 1. */
   charge: number;
   /** Tick of its last strike, or 0. */
@@ -97,6 +101,8 @@ export type Command =
   /** Keeps the machine as it is and only changes where it stands. */
   | { type: 'move'; machineId: number; strip: string; run: string; bay: number }
   | { type: 'remove'; machineId: number }
+  /** All of the machine's pegs at once. */
+  | { type: 'set-pegs'; machineId: number; pegs: readonly boolean[] }
   /** The player was gone for this many whole seconds: closed the game, or hid its tab. */
   | { type: 'time-away'; seconds: number }
   /** PLACEHOLDER commands, so that tools can reach every state of a strip. */
@@ -127,6 +133,7 @@ export type SimEvent =
   | { type: 'machine-placed'; machineId: number; kind: string }
   | { type: 'machine-moved'; machineId: number; kind: string }
   | { type: 'machine-removed'; machineId: number; kind: string }
+  | { type: 'pegs-set'; machineId: number; kind: string }
   | MachineBeat
   | { type: 'roll-empty'; strip: string }
   | { type: 'spliced'; strip: string }

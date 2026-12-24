@@ -5,6 +5,91 @@ import type { Placement } from '../techart/materials.ts';
 
 const MAX_CELLS = MAX_SECTIONS * CELLS_PER_SECTION;
 
+const LOOKUP = /* glsl */ `
+    uniform highp sampler2D stripPath;
+    uniform float stripTravel[${MAX_STRIPS}];
+    uniform float stripCells[${MAX_STRIPS}];
+    attribute vec4 onStrip;
+    attribute vec2 stripBase;
+
+    void placeOnStrip(inout vec3 position, inout vec3 normal) {
+      int row = int(stripBase.x + 0.5);
+      float cells = stripCells[row];
+      float c = cos(onStrip.z);
+      float s = sin(onStrip.z);
+      vec3 p = position * onStrip.w;
+      p = vec3(c * p.x + s * p.z, p.y + stripBase.y, c * p.z - s * p.x);
+      vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
+
+      float reached = stripTravel[row] - onStrip.x;
+      #ifdef BENT
+        reached += p.x / float(${CELL_LENGTH});
+        p.x = 0.0;
+      #endif
+      float along = mod(reached, cells);
+      float cell = min(floor(along), cells - 1.0);
+      int next = cell + 1.5 > cells ? 0 : int(cell) + 1;
+      vec4 frame = mix(
+        texelFetch(stripPath, ivec2(int(cell), row), 0),
+        texelFetch(stripPath, ivec2(next, row), 0),
+        along - cell);
+      vec2 ahead = normalize(frame.zw);
+      vec2 up = vec2(-ahead.y, ahead.x);
+
+      position = vec3(frame.xy + ahead * p.x + up * p.y, onStrip.y + p.z);
+      normal = vec3(ahead * n.x + up * n.y, n.z);
+    }
+`;
+
+/**
+ * thingLife.x  when it came up, in seconds on thingClock
+ * thingLife.y  when it sets. Until then it wobbles, because turning it over would drop it.
+ * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from above
+ * thingLife.w  when it goes. Far in the future for all but the few that are going.
+ */
+const LIFE = /* glsl */ `
+    attribute vec4 thingLife;
+    uniform float thingClock;
+
+    /** 0 to 1 with a little overshoot, so that things arrive with a bounce. */
+    float springUp(float t) {
+      t = clamp(t, 0.0, 1.0) - 1.0;
+      return 1.0 + t * t * (2.6 * t + 1.6);
+    }
+
+    void live(inout vec3 position, inout vec3 normal) {
+      float age = thingClock - thingLife.x;
+      vec2 size = vec2(springUp(age / 0.35));
+      float lift = 0.0;
+      if (thingLife.z > 1.5) {
+        float fall = clamp(age / 0.4, 0.0, 1.0);
+        lift = 1.4 * (1.0 - fall * fall);
+        float land = clamp((age - 0.4) / 0.25, 0.0, 1.0);
+        float squash = 0.25 * sin(land * 3.1416) * (1.0 - land);
+        size = vec2(1.0 + squash, 1.0 - squash) * smoothstep(0.0, 0.1, age);
+      } else if (thingLife.z > 0.5) {
+        size = vec2(springUp(age / 0.2), springUp((age - 0.08) / 0.3));
+      }
+
+      // The moment it sets, it stamps its foot.
+      float set = thingClock - thingLife.y;
+      if (set > 0.0 && set < 0.5) size.y *= 1.0 - 0.16 * exp(-set * 9.0) * cos(set * 30.0);
+
+      float gone = clamp((thingClock - thingLife.w) / 0.22, 0.0, 1.0);
+      size *= vec2(1.0 + 0.4 * gone, 1.0 - gone);
+      if (age < 0.0 || gone >= 1.0) size = vec2(0.0);
+
+      position = vec3(position.x * size.x, position.y * size.y + lift, position.z * size.x);
+
+      float restless = clamp(-set * 2.0, 0.0, 1.0);
+      float sway = 0.11 * restless * sin(thingClock * 9.0 + onStrip.z * 3.0 + onStrip.y * 5.0);
+      float c = cos(sway);
+      float s = sin(sway);
+      position.xy = vec2(c * position.x + s * position.y, c * position.y - s * position.x);
+      normal.xy = vec2(c * normal.x + s * normal.y, c * normal.y - s * normal.x);
+    }
+`;
+
 /**
  * Lays vertices along the moving strips. Everything on a strip carries the slot it
  * belongs to and never changes when the strip moves. The shader adds how far the strip
@@ -52,56 +137,36 @@ export class StripPlacement implements Placement {
   }
 
   /**
+   * For the ground.
    * onStrip.x  where along the strip: the slot, minus how far into the cell (0 to 1)
    * onStrip.y  world z
    * onStrip.z  turn around the strip's upward direction, in radians
    * onStrip.w  scale
    * stripBase.x  which strip
    * stripBase.y  metres above the belt
-   * Per vertex for the ground, per instance for what stands on it.
+   * Per vertex here, per instance for what stands on the ground.
    */
-  readonly glsl = /* glsl */ `
-    uniform highp sampler2D stripPath;
-    uniform float stripTravel[${MAX_STRIPS}];
-    uniform float stripCells[${MAX_STRIPS}];
-    attribute vec4 onStrip;
-    attribute vec2 stripBase;
-
+  readonly glsl = /* glsl */ `${LOOKUP}
     void place(inout vec3 position, inout vec3 normal) {
-      int row = int(stripBase.x + 0.5);
-      float cells = stripCells[row];
-      float c = cos(onStrip.z);
-      float s = sin(onStrip.z);
-      vec3 p = position * onStrip.w;
-      p = vec3(c * p.x + s * p.z, p.y + stripBase.y, c * p.z - s * p.x);
-      vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
-      float moved = stripTravel[row] - onStrip.x;
-      #ifdef BENT
-        moved += p.x / float(${CELL_LENGTH});
-        p.x = 0.0;
-      #endif
-      float along = mod(moved, cells);
-      float cell = min(floor(along), cells - 1.0);
-      int next = cell + 1.5 > cells ? 0 : int(cell) + 1;
-      vec4 frame = mix(
-        texelFetch(stripPath, ivec2(int(cell), row), 0),
-        texelFetch(stripPath, ivec2(next, row), 0),
-        along - cell);
-      vec2 ahead = normalize(frame.zw);
-      vec2 up = vec2(-ahead.y, ahead.x);
-
-      position = vec3(frame.xy + ahead * p.x + up * p.y, onStrip.y + p.z);
-      normal = vec3(ahead * n.x + up * n.y, n.z);
+      placeOnStrip(position, normal);
     }
   `;
 
   /**
-   * For things too long to stand stiffly on a wheel, such as hills. Each vertex finds
-   * its own spot on the path, so the whole thing curls with the strip.
+   * For what is too long to stand stiffly on a wheel, such as hills. Each vertex finds its
+   * own spot on the path, so the whole thing curls with the strip.
    */
-  readonly bent: Placement = {
-    name: `${this.name}-bent`,
-    uniforms: this.uniforms,
-    glsl: `#define BENT\n${this.glsl}`,
+  readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
+
+  /** For what stands on the ground. It also pops up, wobbles until it has set, and goes. */
+  readonly things: Placement = {
+    name: 'strip-things',
+    uniforms: { ...this.uniforms, thingClock: { value: 0 } },
+    glsl: /* glsl */ `${LOOKUP}${LIFE}
+      void place(inout vec3 position, inout vec3 normal) {
+        live(position, normal);
+        placeOnStrip(position, normal);
+      }
+    `,
   };
 }

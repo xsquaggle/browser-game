@@ -1,56 +1,40 @@
 /** Pieces that every machine shares, so that the shed reads as the work of one maker. */
 import type { BufferGeometry } from 'three';
-import { around, block, curve, ink, join, plate, rod, turned } from '../kit.ts';
+import { around, block, ink, join, plate, rod, turned } from '../kit.ts';
+import { FITTINGS, RAIL } from '../measures.ts';
+
+/** Radius of the peg drum. The pointer of every machine hangs over its rim. */
+export const DRUM_RADIUS = 0.82;
 
 /**
- * Where the strip of land runs through a machine. The origin is the surface of flat
- * ground in the middle of a bay, +x is the way the land moves, and +z faces the player.
+ * Holds the peg drum in front of the machine: a boss for its axle on something that
+ * stands at RAIL.z, and an arm that brings the pointer over the rim to the top peg.
  */
-export const BAY = {
-  /** One bay, along the strip. Nothing sticks out further than half of it. */
-  length: 4,
-  /** Land reaches this far to each side. */
-  halfStrip: 3,
-  /** Feet stand on the rails that carry the strip, this far out and this far down. */
-  rail: 3.45,
-  footing: -0.62,
-  /** Nothing is taller, or land hanging from the run above would hit it. */
-  ceiling: 4.6,
-  /** A tool must clear this much standing land when it is not working. */
-  headroom: 2.1,
-} as const;
-
-/** Every machine carries its peg drum at the same place, so the shed reads as a row of clocks. */
-export const PEG_DRUM = { x: 0, y: 3.68, z: 3.78, radius: 0.9, pegRing: 0.6, pegs: 8 } as const;
-
-/** Every machine lights its own work. The light rig puts the cone at this lamp. */
-export const WORK_LAMP = { x: 1.2, y: 4.2, z: 0.9 } as const;
-
-/** Bracket, axle and pointer for the peg drum. Belongs to the part that stands still. */
 export function pegDrumMount(): BufferGeometry[] {
-  const { x, y, z, radius } = PEG_DRUM;
+  const { x, y, z } = FITTINGS['peg-drum'];
+  const over = y + DRUM_RADIUS + 0.1;
   return [
-    ink(turned([[0.34, -0.36], [0.34, -0.12], [0.22, -0.08], [0, -0.08]], 20).rotateX(Math.PI / 2).translate(x, y, z), 'bottle'),
-    // The pointer hangs over the peg that is being read.
-    ink(plate([[-0.17, 0.12], [0.17, 0.12], [0.13, -0.04], [0, -0.3], [-0.13, -0.04]], 0.12, { bevel: 0.025 }).translate(x, y + radius + 0.02, z + 0.2), 'brass'),
-    // Up behind the drum from the machine's own frame, then forward over the rim.
-    ink(rod([[x, y, BAY.rail], [x, y + radius - 0.1, BAY.rail], [x, y + radius + 0.08, BAY.rail + 0.18], [x, y + radius + 0.08, z + 0.2]], 0.075, { bend: true, sides: 8, steps: 12 }), 'bottle'),
+    ink(turned([[0.3, RAIL.z - z], [0.3, -0.06], [0.2, 0], [0, 0]], 20).rotateX(Math.PI / 2).translate(x, y, z), 'bottle'),
+    ink(rod([[x, over - 0.34, RAIL.z], [x, over - 0.04, RAIL.z + 0.06], [x, over, RAIL.z + 0.2], [x, over, z + 0.24]], 0.065, { bend: true, sides: 8, steps: 10 }), 'bottle'),
+    ink(plate([[-0.17, 0.1], [0.17, 0.1], [0.13, -0.04], [0, -0.28], [-0.13, -0.04]], 0.1, { bevel: 0.025 }).translate(x, over, z + 0.24), 'brass'),
   ];
 }
 
-/** Hood of the work lamp with its bracket. The bulb is separate, because it goes out. */
-export function workLamp(from: readonly [number, number, number]): BufferGeometry[] {
-  const { x, y, z } = WORK_LAMP;
-  return [
-    ink(turned([[0.46, -0.02], [0.47, 0.02], ...curve([[0.42, 0.08], [0.3, 0.2], [0.14, 0.27], [0.1, 0.36]], 3), [0, 0.38]], 22).translate(x, y, z), 'bottle', { tone: 0.15 }),
-    ink(turned([[0.13, 0.33], [0.15, 0.36], [0.13, 0.4]], 14).translate(x, y, z), 'brass'),
-    ink(rod([from, [x, y + 0.62, z], [x, y + 0.36, z]], 0.05, { bend: true, sides: 7 }), 'bottle'),
-  ];
+/** A beam across the strip, high enough for all land to pass. The work lamp hangs from it. */
+export function lampBeam(): BufferGeometry {
+  const { x, y } = FITTINGS['work-lamp'];
+  return ink(block(0.3, 0.3, RAIL.z * 2, { bevel: 0.07 }).translate(x, y + 0.36, 0), 'bottle', { tone: 0.12 });
 }
 
-export function lampBulb(): BufferGeometry {
-  const { x, y, z } = WORK_LAMP;
-  return ink(turned([[0, -0.1], [0.12, -0.08], [0.2, 0.02], [0.4, 0.03], [0, 0.05]], 16).translate(x, y, z), 'bulb');
+/** The foot of a side frame, flat on the rail. */
+export function sill(side: 1 | -1): BufferGeometry {
+  return ink(block(3.86, 0.44, 0.7, { bevel: 0.08, taper: [0.95, 0.8] }).translate(0, RAIL.foot, side * RAIL.z), 'bottle', { tone: -0.12 });
+}
+
+/** A brass cap on the end of an axle, facing the audience or away from it. */
+export function axleCap(radius: number, side: 1 | -1): BufferGeometry {
+  const profile = [[1, 0], [1, 0.24], [0.84, 0.38], [0.6, 0.38], [0.52, 0.28], [0.4, 0.28], [0.34, 0.52], [0, 0.56]] as const;
+  return ink(turned(profile.map(([r, y]) => [r * radius, y * radius] as const), 24).rotateX((side * Math.PI) / 2), 'brass');
 }
 
 /** A cast hand wheel lying flat, for screws and brakes. */

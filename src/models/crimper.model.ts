@@ -1,115 +1,116 @@
 /**
- * Crimper: two lobed rollers that chew flat ground into hills, like a mangle.
+ * Crimper: a four-lobed roller that comes down on flat ground and leaves it in hills.
  *
- * What the silhouette says: a flower-shaped roller too big for its frame. The lobes are
- * the shape of the hills they leave behind, and one lobe passes for each hill.
+ * What the silhouette says: one big flower in a green gateway, and the lobes are the shape
+ * of the hills. At rest two red arms hold the roller up, out of the way of the land. To
+ * work they swing it down. The benchmark for all machines, see docs/art-bible.md.
  */
 import { Shape, Vector2, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate, turned } from './kit.ts';
-import { BAY, bolts, handWheel, lampBulb, pegDrumMount, workLamp } from './parts/machine-parts.ts';
+import { RAIL, STRIP_WIDTH } from './measures.ts';
+import { axleCap, bolts, lampBeam, pegDrumMount, sill } from './parts/machine-parts.ts';
 import type { BuildModel } from './types.ts';
 
-export const LOBES = 5;
-const UPPER = { y: 1.86, core: 1.24, lobe: 0.44 };
-const LOWER = { y: -1.58, core: 0.76, lobe: 0.24 };
-const BANDS = 3;
+const LOBES = 4;
+const ROWS = 3;
+const UPPER = { core: 0.8, lobe: 0.45 };
+const LOWER = { y: -1.32, core: 0.62, lobe: 0.2 };
+/** Where the arms turn, and where they hold the roller at rest, seen from there. */
+const PIVOT = new Vector3(-1.62, 2.35, 0);
+const HELD = new Vector3(1.62, 1.0, 0);
 
-/** A lobed disc. The tops are broad and the valleys narrow, as hills are. */
-function lobedOutline(core: number, lobe: number, count: number): Shape {
-  const steps = count * 10;
+/** A lobed disc with one lobe pointing down. The tops are broad and the valleys narrow, as hills are. */
+function lobed(core: number, lobe: number): Shape {
+  const steps = LOBES * 10;
   return new Shape(
     Array.from({ length: steps }, (_, i) => {
       const angle = (i / steps) * Math.PI * 2;
-      const wave = 0.5 + 0.5 * Math.cos(angle * count);
-      const radius = core + lobe * Math.pow(wave, 0.72);
+      const radius = core + lobe * (0.5 + 0.5 * Math.cos(angle * LOBES)) ** 0.72;
       return new Vector2(Math.sin(angle) * radius, -Math.cos(angle) * radius);
     }),
   );
 }
 
-/** Three lobed bands side by side. The middle one is half a lobe out, which staggers the hills. */
-function roller(core: number, lobe: number, count: number): BufferGeometry {
-  const pieces: BufferGeometry[] = [];
-  const width = (BAY.halfStrip * 2 - 0.1) / BANDS;
-  for (let band = 0; band < BANDS; band++) {
-    const z = (band - (BANDS - 1) / 2) * width;
-    const turn = band % 2 === 0 ? 0 : Math.PI / count;
-    const cam = plate(lobedOutline(core, lobe, count), width - 0.3, { bevel: 0.08 }).rotateZ(turn).translate(0, 0, z);
+/** Three lobed cams on one red drum. The middle one is half a lobe out, which staggers the hills. */
+function roller({ core, lobe }: { core: number; lobe: number }): BufferGeometry {
+  const pitch = (STRIP_WIDTH - 0.1) / ROWS;
+  const pieces = Array.from({ length: ROWS }, (_, row) => {
+    const cam = plate(lobed(core, lobe), pitch - 0.26, { bevel: 0.08 }).rotateZ(row % 2 === 0 ? 0 : Math.PI / LOBES);
     // The valleys are sprayed darker, so that the lobes stand out head-on too.
-    pieces.push(ink(cam, 'brass', { tone: ({ x, y }) => ((Math.hypot(x, y) - core) / lobe) * 0.5 - 0.3 }));
-  }
-  // The drum that the cams sit on shows between them as a red band.
-  const drum = core - lobe * 0.25;
-  pieces.push(ink(turned([[drum, -BAY.halfStrip + 0.2], [drum, BAY.halfStrip - 0.2]], 30).rotateX(Math.PI / 2), 'vermilion'));
-  // The end that faces the player: a red dish set into the brass.
+    return ink(cam.translate(0, 0, (row - 1) * pitch), 'brass', { tone: ({ x, y }) => ((Math.hypot(x, y) - core) / lobe) * 0.6 - 0.35 });
+  });
+  const drum = core - lobe * 0.3;
+  const reach = STRIP_WIDTH / 2 - 0.3;
+  pieces.push(ink(turned([[drum, -reach], [drum, reach]], 28).rotateX(Math.PI / 2), 'vermilion'));
   for (const side of [-1, 1]) {
-    const face = (g: BufferGeometry) => g.rotateX((side * Math.PI) / 2).translate(0, 0, side * (BAY.halfStrip - 0.12));
-    pieces.push(
-      ink(face(turned([[core * 0.94, 0], [core * 0.94, 0.05], [core * 0.86, 0.08], [core * 0.78, 0.02], [core * 0.42, 0.02], [core * 0.36, 0.1], [0, 0.12]], 36)), 'vermilion'),
-    );
+    // The end that faces the player: a red dish with a raised rim, and four holes for lightness.
+    const dish = [[core * 0.9, 0], [core * 0.9, 0.05], [core * 0.82, 0.08], [core * 0.76, 0.02], [core * 0.44, 0.02], [core * 0.38, 0.09], [0, 0.09]] as const;
+    pieces.push(ink(turned(dish, 32).rotateX((side * Math.PI) / 2).translate(0, 0, side * (STRIP_WIDTH / 2 - 0.19)), 'vermilion'));
   }
-  pieces.push(ink(turned([[0.17, -BAY.rail - 0.3], [0.17, BAY.rail + 0.3]], 14).rotateX(Math.PI / 2), 'bottle'));
+  pieces.push(ink(turned([[0.13, -RAIL.z + 0.1], [0.13, RAIL.z - 0.1]], 14).rotateX(Math.PI / 2), 'bottle'));
   return join(...pieces);
 }
 
-/** Cast side frame: legs that spread like a mangle's, a waist at the axle, a neck for the clock. */
-function cheek(side: number): BufferGeometry[] {
-  const foot = BAY.footing + 0.42;
-  const neck = 3.9;
-  const right = curve([[1.62, foot], [1.18, 0.35], [0.6, 1.1], [0.5, UPPER.y], [0.36, 2.7], [0.3, neck]], 5);
-  const left = [...right].reverse().map(([x, y]) => [-x, y] as [number, number]);
-  // The arch between the legs. It opens downward, so it belongs to the outline.
-  const arch = curve([[-1.04, foot], [-0.7, 0.3], [0, 0.78], [0.7, 0.3], [1.04, foot]], 5);
-  const outline = new Shape([...right, ...left, ...arch].map(([x, y]) => new Vector2(x, y)));
-  const z = side * BAY.rail;
+/** The gateway on each side: broad legs that run into a round arch. */
+function gateway(side: 1 | -1): BufferGeometry[] {
+  const foot = RAIL.foot + 0.4;
+  const outer = curve([[1.86, foot], [1.82, 2], [1.76, 3.35], [1.52, 4.0], [0.95, 4.35], [0, 4.44]], 5);
+  const inner = curve([[1.24, foot], [1.3, 2], [1.24, 2.95], [0.98, 3.52], [0.5, 3.8], [0, 3.86]], 5);
+  const mirrored = (points: [number, number][]) => points.map(([x, y]) => [-x, y] as [number, number]);
+  // Up the right side and down the left, then back through the arch the other way.
+  const outline = [...outer, ...mirrored(outer).reverse().slice(1), ...mirrored(inner), ...[...inner].reverse().slice(1)];
+  const z = side * RAIL.z;
   return [
-    ink(plate(outline, 0.3, { bevel: 0.07 }).translate(0, 0, z), 'bottle', { tone: (at) => (at.y - 1.2) * 0.13 }),
-    ink(block(3.7, 0.44, 0.7, { bevel: 0.08, taper: [0.94, 0.8] }).translate(0, BAY.footing, z), 'bottle', { tone: -0.12 }),
-    // Bearing: the one place where something red goes through something green.
-    ink(turned([[0.5, 0], [0.5, 0.12], [0.42, 0.19], [0.3, 0.19], [0.26, 0.14], [0.2, 0.14], [0.17, 0.26], [0, 0.28]], 28).rotateX((side * Math.PI) / 2).translate(0, UPPER.y, z + side * 0.14), 'brass'),
-    bolts(6, 0.36, 0.045, 0.19).rotateY(side > 0 ? 0 : Math.PI).translate(0, UPPER.y, z + side * 0.14),
-    // Hangers that carry the lower roller under the strip.
-    ink(plate(curve([[0.52, 0], [0.42, -0.6], [0.3, -1.02], [0, -1.2], [-0.3, -1.02], [-0.42, -0.6], [-0.52, 0]], 3), 0.24, { bevel: 0.05 }).translate(0, BAY.footing + 0.05, z), 'bottle', { tone: -0.1 }),
+    ink(plate(new Shape(outline.map(([x, y]) => new Vector2(x, y))), 0.36, { bevel: 0.09 }).translate(0, 0, z), 'bottle', { tone: ({ y }) => (y - 1.6) * 0.12 }),
+    sill(side),
+    // A post behind the clock carries it, and bolts show what is fixed to what.
+    ink(block(0.34, 1.25, 0.2, { bevel: 0.05 }).translate(0, 2.98, z), 'bottle', { tone: 0.05 }),
+    axleCap(0.3, side).translate(PIVOT.x, PIVOT.y, z + side * 0.17),
+    ...[-1.62, 1.62].map((x) => bolts(3, 0.13, 0.05, 0.18).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.25, z)),
+    // A hanger that carries the lower roller under the strip.
+    ink(plate(curve([[0.62, 0], [0.5, -0.4], [0.32, -0.78], [0, -0.94], [-0.32, -0.78], [-0.5, -0.4], [-0.62, 0]], 3), 0.22, { bevel: 0.05 }).translate(0, RAIL.foot + 0.05, z), 'bottle', { tone: -0.1 }),
+    axleCap(0.2, side).translate(0, LOWER.y, z + side * 0.1),
   ];
 }
 
-/** The press on top: a beam, two screws and a stack of leaf springs, as on a mangle. */
-function crown(): BufferGeometry[] {
-  const y = 3.72;
-  const pieces = [
-    ink(block(0.62, 0.42, BAY.rail * 2 - 0.1, { bevel: 0.08, taper: [0.78, 1] }).translate(0, y, 0), 'bottle', { tone: 0.12 }),
-  ];
-  for (const side of [-1, 1]) {
-    pieces.push(ink(turned([[0.13, 0], [0.13, 0.5]], 12).translate(0, y + 0.36, side * 1.55), 'brass'));
-    pieces.push(ink(turned([[0.3, 0], [0.26, 0.1], [0.16, 0.14]], 18).translate(0, y + 0.4, side * 1.55), 'brass'));
-  }
-  return pieces;
+/** Both arms with the cross tube that makes them move as one. Turns around the pivot. */
+function arms(): BufferGeometry {
+  const length = Math.hypot(HELD.x, HELD.y);
+  const angle = Math.atan2(HELD.y, HELD.x);
+  const top = curve([[0, 0.24], [length * 0.5, 0.15], [length, 0.3]], 6);
+  const outline = [...top, ...curve([[length, 0.3], [length + 0.3, 0], [length, -0.3]], 5).slice(1, -1), ...[...top].reverse().map(([x, y]) => [x, -y] as [number, number]), ...curve([[0, -0.24], [-0.24, 0], [0, 0.24]], 5).slice(1, -1)];
+  return join(
+    ...([-1, 1] as const).flatMap((side) => {
+      const z = side * (RAIL.z - 0.31);
+      return [
+        ink(plate(outline, 0.18, { bevel: 0.04 }).rotateZ(angle).translate(0, 0, z), 'vermilion'),
+        axleCap(0.24, side).translate(HELD.x, HELD.y, z + side * 0.07),
+      ];
+    }),
+    ink(turned([[0.12, -RAIL.z + 0.2], [0.12, RAIL.z - 0.2]], 12).rotateX(Math.PI / 2), 'vermilion'),
+  );
 }
 
-const build: BuildModel = () => {
-  // Leaves of the spring get shorter toward the top. They ride on the yoke and bounce.
-  const springs = [0, 1, 2].map((i) => {
-    const half = 2.05 - i * 0.5;
-    const lift = i * 0.085;
-    const line = curve([[-half, -0.16 * (half / 2.05) ** 2], [0, 0.06], [half, -0.16 * (half / 2.05) ** 2]], 6);
-    const shape = [...line.map(([x, y]) => [x, y + lift] as [number, number]), ...[...line].reverse().map(([x, y]) => [x, y + lift - 0.065] as [number, number])];
-    return ink(plate(shape, 0.36, { bevel: 0.012 }).rotateY(Math.PI / 2), i === 1 ? 'brass' : 'vermilion');
-  });
-
-  return [
+const build: BuildModel = () => ({
+  class: 'machine',
+  parts: [
     {
       name: 'frame',
       material: 'solid',
-      geometry: join(...cheek(1), ...cheek(-1), ...crown(), ...pegDrumMount(), ...workLamp([0.2, 4.02, 0.9])),
+      geometry: join(
+        ...gateway(1),
+        ...gateway(-1),
+        ...pegDrumMount(),
+        lampBeam(),
+        // Its twin on the other side squares the frame and stops the arms.
+        lampBeam().rotateY(Math.PI),
+      ),
     },
-    { name: 'bulb', material: 'solid', geometry: lampBulb() },
-    { name: 'upper-roller', material: 'solid', position: new Vector3(0, UPPER.y, 0), geometry: roller(UPPER.core, UPPER.lobe, LOBES) },
-    { name: 'lower-roller', material: 'solid', position: new Vector3(0, LOWER.y, 0), geometry: roller(LOWER.core, LOWER.lobe, LOBES) },
-    { name: 'spring', material: 'solid', position: new Vector3(0, 3.52, 0), geometry: join(...springs) },
-    { name: 'front-screw', material: 'solid', position: new Vector3(0, 4.28, 1.55), geometry: join(...handWheel(0.52)) },
-    { name: 'back-screw', material: 'solid', position: new Vector3(0, 4.28, -1.55), geometry: join(...handWheel(0.52)) },
-  ];
-};
+    { name: 'arms', material: 'solid', position: PIVOT, geometry: arms() },
+    { name: 'upper-roller', material: 'solid', parent: 'arms', position: HELD, geometry: roller(UPPER) },
+    { name: 'lower-roller', material: 'solid', position: new Vector3(0, LOWER.y, 0), geometry: roller(LOWER) },
+  ],
+});
 
 export default build;

@@ -96,6 +96,17 @@ export function createPosterMaterial(placement?: Placement): ShaderMaterial {
   return material;
 }
 
+/**
+ * Shows where something would stand: a sprayed outline in cream, or in red where it cannot
+ * go. `highlight` in instanceLook says which, 1 for fits and 0 for does not.
+ */
+export function createGhostMaterial(placement?: Placement): ShaderMaterial {
+  const material = createPosterMaterial(placement);
+  material.name = 'poster ghost';
+  Object.assign(material.defines, { GHOST: '', GHOST_FITS: inkNumber('signal'), GHOST_BLOCKED: inkNumber('vermilion') });
+  return material;
+}
+
 /** Goes on `mesh.customDepthMaterial` wherever the mesh's material has the same placement. */
 export function createPosterShadowMaterial(placement: Placement): ShaderMaterial {
   return new ShaderMaterial({

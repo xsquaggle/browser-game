@@ -1,6 +1,7 @@
 /** The hills that the Crimper leaves. Three rows of round domes that overlap like waves. */
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { ink } from '../kit.ts';
+import { HILL } from '../measures.ts';
 
 export interface HillShape {
   /** Half its length along the strip and half its width across, in metres. */
@@ -17,16 +18,16 @@ export interface HillShape {
  */
 export const HILL_ROWS: readonly { across: number; offset: 0 | 2; shapes: readonly HillShape[] }[] = [
   { across: -1.65, offset: 0, shapes: [
-    { length: 1.75, width: 1.5, height: 1.3, skew: 0.2 },
-    { length: 2.05, width: 1.5, height: 0.95, skew: -0.15 },
+    { length: 1.75, width: 1.5, height: HILL, skew: 0.2 },
+    { length: 2.05, width: 1.5, height: HILL * 0.8, skew: -0.15 },
   ] },
   { across: 0.2, offset: 2, shapes: [
-    { length: 1.85, width: 1.75, height: 0.85, skew: -0.12 },
-    { length: 1.5, width: 1.6, height: 0.62, skew: 0.25 },
+    { length: 1.85, width: 1.75, height: HILL * 0.7, skew: -0.12 },
+    { length: 1.5, width: 1.6, height: HILL * 0.52, skew: 0.25 },
   ] },
   { across: 1.8, offset: 0, shapes: [
-    { length: 1.9, width: 1.15, height: 0.46, skew: 0.15 },
-    { length: 1.45, width: 1.1, height: 0.34, skew: -0.1 },
+    { length: 1.9, width: 1.15, height: HILL * 0.4, skew: 0.15 },
+    { length: 1.45, width: 1.1, height: HILL * 0.3, skew: -0.1 },
   ] },
 ];
 

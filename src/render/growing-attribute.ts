@@ -1,25 +1,15 @@
-import { DynamicDrawUsage, InstancedBufferAttribute, Mesh } from 'three';
-import type { BufferAttribute, BufferGeometry, Object3D } from 'three';
-import type { DrawMaterials } from '../techart/materials.ts';
-
-/** Adds something that the strip's shader puts in place. */
-export function addToStrip(parent: Object3D, geometry: BufferGeometry, { surface, shadow }: DrawMaterials): Mesh {
-  const mesh = new Mesh(geometry, surface);
-  if (shadow) mesh.customDepthMaterial = shadow;
-  mesh.castShadow = mesh.receiveShadow = true;
-  // The shader decides where this is, so three.js cannot know whether it is in view.
-  mesh.frustumCulled = false;
-  parent.add(mesh);
-  return mesh;
-}
+import { DynamicDrawUsage, InstancedBufferAttribute } from 'three';
+import type { BufferAttribute, BufferGeometry } from 'three';
 
 /** An instance attribute refilled from scratch, which doubles in size when it is full. */
 export class GrowingAttribute {
+  readonly #name: string;
   readonly #size: 2 | 4;
   #array: Float32Array<ArrayBuffer>;
   #length = 0;
 
-  constructor(size: 2 | 4) {
+  constructor(name: string, size: 2 | 4) {
+    this.#name = name;
     this.#size = size;
     this.#array = new Float32Array(size * 256);
   }
@@ -33,11 +23,7 @@ export class GrowingAttribute {
   }
 
   push(x: number, y: number, z = 0, w = 0): void {
-    if (this.#length + this.#size > this.#array.length) {
-      const larger = new Float32Array(this.#array.length * 2);
-      larger.set(this.#array);
-      this.#array = larger;
-    }
+    this.#reserve(this.#size);
     this.#array[this.#length] = x;
     this.#array[this.#length + 1] = y;
     if (this.#size > 2) {
@@ -47,18 +33,33 @@ export class GrowingAttribute {
     this.#length += this.#size;
   }
 
+  append(other: GrowingAttribute): void {
+    this.#reserve(other.#length);
+    this.#array.set(other.#array.subarray(0, other.#length), this.#length);
+    this.#length += other.#length;
+  }
+
   /** Hands the values to the geometry, uploading only the part in use. */
-  end(geometry: BufferGeometry, name: string): void {
-    let attribute = geometry.getAttribute(name) as BufferAttribute | undefined;
+  end(geometry: BufferGeometry): void {
+    let attribute = geometry.getAttribute(this.#name) as BufferAttribute | undefined;
     if (attribute?.array !== this.#array) {
       // Three.js cannot resize a buffer. Disposing frees the old ones and uploads all again.
       if (attribute) geometry.dispose();
       attribute = new InstancedBufferAttribute(this.#array, this.#size);
       attribute.setUsage(DynamicDrawUsage);
-      geometry.setAttribute(name, attribute);
+      geometry.setAttribute(this.#name, attribute);
     }
     attribute.clearUpdateRanges();
     attribute.addUpdateRange(0, this.#length);
     attribute.needsUpdate = true;
+  }
+
+  #reserve(more: number): void {
+    let size = this.#array.length;
+    while (this.#length + more > size) size *= 2;
+    if (size === this.#array.length) return;
+    const larger = new Float32Array(size);
+    larger.set(this.#array);
+    this.#array = larger;
   }
 }

@@ -8,7 +8,7 @@
  */
 import { pathFault, pathSections } from './path.ts';
 import type { StripPath } from './path.ts';
-import { CELLS_PER_SECTION, LAND_FIELDS } from './types.ts';
+import { CELLS_PER_SECTION, LAND_FIELDS, PEGS } from './types.ts';
 import type { CommandResult, DeepReadonly, Land, Strip } from './types.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -32,6 +32,14 @@ export function cellCount(strip: ReadonlyStrip): number {
  */
 export function cellNumber(strip: ReadonlyStrip, place: number): number {
   return strip.steps - place;
+}
+
+/**
+ * Which peg counts for the section lying at a place, 0 to PEGS - 1. Every machine reads the
+ * same number off the same section, so machines with equal pegs work on the same sections.
+ */
+export function pegAt(strip: ReadonlyStrip, place: number): number {
+  return Math.floor(cellNumber(strip, place) / CELLS_PER_SECTION) % PEGS;
 }
 
 /** Which slot of `land` holds the cell lying at a place, counted in cells from the start. */

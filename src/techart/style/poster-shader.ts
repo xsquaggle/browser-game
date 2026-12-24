@@ -149,6 +149,15 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     vec2 grain = grainHere();
     float tone = vToneBlend.x;
 
+    #ifdef GHOST
+      // Dots of a single ink, close together at the outline and thin inside. The gaps are
+      // real holes, so a ghost needs no blending and never has to be sorted.
+      float turned = 1.0 - abs(dot(n, normalize(cameraPosition - vWorld)));
+      if (grain.x + 0.5 > 0.3 + 0.65 * turned * turned) discard;
+      gl_FragColor = vec4(plate(vLook.z > 0.5 ? GHOST_FITS : GHOST_BLOCKED, LIGHT), 1.0);
+      return;
+    #endif
+
     float open = 1.0;
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vec2 texel = 1.0 / vec2(textureSize(directionalShadowMap[0], 0));

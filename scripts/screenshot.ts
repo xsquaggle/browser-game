@@ -6,6 +6,8 @@
  *   npm run shots:model -- test-machine         one model on a turntable
  *   npm run shots:model -- all                  every model
  *
+ * A model gets one picture per angle, and model-<id>.png with all of them on one sheet.
+ *
  * Options: --view <name>, --scenario <name>, --out <folder>, --size <width>x<height>
  *
  * Fails, with the reason, if a frame is blank, shows only the backdrop, differs from
@@ -17,6 +19,7 @@ import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
 import type { FrameReport } from '../src/dev/inspect.ts';
+import type { TurntablePose } from '../src/render/index.ts';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { writeSave } from '../src/sim/index.ts';
@@ -36,12 +39,7 @@ const { values: options, positionals } = parseArgs({
 });
 
 const TURNS = [0, 90, 180, 270];
-/** Every model is judged in both of the game's lights. */
-const ANGLES = [
-  { name: 'side', tilt: 12, light: 'day' },
-  { name: 'high', tilt: 50, light: 'day' },
-  { name: 'night', tilt: 20, light: 'night' },
-] as const;
+const TILTS = { side: 12, high: 50 };
 /** Below this share of the frame, whatever is there is too small to be the subject. */
 const MIN_COVERAGE = { world: 0.01, model: 0.04 };
 
@@ -105,26 +103,66 @@ async function photographWorld(page: Page, out: string): Promise<void> {
 }
 
 async function photographModels(page: Page, out: string, wanted: string[]): Promise<void> {
-  const ids = await page.evaluate(() => window.testInterface!.models());
+  const ids = await page.evaluate(() => window.testInterface!.models().map(({ id }) => id));
+  const classes = await page.evaluate(() => Object.fromEntries(window.testInterface!.models().map((m) => [m.id, m.class])));
   const chosen = wanted.length === 0 || wanted.includes('all') ? ids : wanted;
   for (const id of chosen) {
     if (!ids.includes(id)) throw new Error(`No model "${id}". There are: ${ids.join(', ')}`);
-    for (const { name, tilt, light } of ANGLES) {
-      for (const turn of TURNS) {
-        // Each picture is a different moment, so that together they show the motion too.
-        const seconds = turn / 1000;
-        const animation = { time: seconds, travel: seconds * 4, sinceStrike: seconds, charge: 1, phase: 0 };
-        await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), {
-          id,
-          pose: { turn, tilt, animation, light },
-        });
-        await photograph(page, join(out, `model-${id}-${name}-${turn}.png`), MIN_COVERAGE.model, true);
-      }
+    const sheet: string[] = [];
+    for (const [name, pose] of modelPoses(classes[id]!)) {
+      await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
+      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), MIN_COVERAGE.model, true));
     }
+    const file = join(out, `model-${id}.png`);
+    await writeFile(file, Buffer.from(await contactSheet(page, sheet), 'base64'));
+    console.log(`${relative(ROOT, file)}  all of the above on one sheet`);
   }
 }
 
-async function photograph(page: Page, file: string, minCoverage: number, mustFit = false): Promise<void> {
+/** Each picture is another moment, a quarter of a cell on, so that together they show the motion. */
+function modelPoses(modelClass: string): [name: string, pose: TurntablePose][] {
+  const poses: [string, TurntablePose][] = [];
+  for (const [height, tilt] of Object.entries(TILTS)) {
+    for (const turn of TURNS) poses.push([`${height}-${turn}`, { turn, tilt, seconds: poses.length / 32 }]);
+  }
+  // Machines hang from the strip on half of its way, and so does all scenery.
+  if (modelClass !== 'fixture') {
+    for (const turn of [0, 270]) poses.push([`hanging-${turn}`, { turn, tilt: -20, seconds: 0, hanging: true }]);
+  }
+  if (modelClass === 'scenery') {
+    for (const turn of [0, 270]) poses.push([`far-${turn}`, { turn, tilt: TILTS.side, seconds: 0, far: true }]);
+  }
+  // And in the game's other light, backstage, where most scenery hangs in the moonlight.
+  const hanging = modelClass === 'scenery';
+  for (const turn of [0, 270]) poses.push([`night-${turn}`, { turn, tilt: hanging ? -20 : TILTS.side, seconds: 0.2, light: 'night', hanging }]);
+
+  return poses;
+}
+
+/** Puts the middle square of each picture side by side. Runs in the page, which can handle images. */
+function contactSheet(page: Page, pictures: string[]): Promise<string> {
+  return page.evaluate(async (data) => {
+    const bitmaps = await Promise.all(
+      data.map(async (text) => createImageBitmap(await (await fetch(`data:image/png;base64,${text}`)).blob())),
+    );
+    const size = 440;
+    const columns = 4;
+    const canvas = document.createElement('canvas');
+    canvas.width = size * columns;
+    canvas.height = size * Math.ceil(bitmaps.length / columns);
+    const context = canvas.getContext('2d')!;
+    context.imageSmoothingQuality = 'high';
+    for (const [i, bitmap] of bitmaps.entries()) {
+      const square = Math.min(bitmap.width, bitmap.height);
+      const [left, top] = [(bitmap.width - square) / 2, (bitmap.height - square) / 2];
+      context.drawImage(bitmap, left, top, square, square, (i % columns) * size, Math.floor(i / columns) * size, size, size);
+    }
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }, pictures);
+}
+
+/** Returns the picture as base64, after writing it to the file. */
+async function photograph(page: Page, file: string, minCoverage: number, mustFit = false): Promise<string> {
   const report = await page.evaluate(() => window.testInterface!.inspectFrame());
   // Two frames, so that the browser has put the last render on screen.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -147,6 +185,7 @@ async function photograph(page: Page, file: string, minCoverage: number, mustFit
     `${name}  content ${percent(report.coverage)}, ${report.colors} colors, ` +
       `${report.drawCalls} draw calls, ${report.triangles.toLocaleString('en')} triangles`,
   );
+  return image.toString('base64');
 }
 
 /** The share of thumbnail cells that agree. Interface drawn over the canvas costs a few. */
