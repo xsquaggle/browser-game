@@ -1,3 +1,4 @@
+import { tuning } from '../../content/tuning.ts';
 import type { Mood } from './cast.ts';
 import { MEMORY } from './outlook.ts';
 import type { Notice, Outlook, Passing, Scene, Thing } from './outlook.ts';
@@ -25,8 +26,8 @@ export interface ConditionRule {
   readonly when: (outlook: Outlook, notice: Notice) => boolean;
 }
 
-/** From this share on, a thing is part of the scene (fares.presentShare in tuning.ts). */
-const PRESENT = 0.35;
+/** From this share on, a thing is part of the scene. */
+const PRESENT = tuning.fares.presentShare;
 /** Below this it has visible gaps. */
 const FULL = 0.75;
 
@@ -74,8 +75,9 @@ const gapsIn = (thing: Thing, here: Passing, o: Outlook): boolean => {
 };
 const thin = (thing: Thing): ConditionRule =>
   about('gaps', passing('trouble', (here, o) =>
-    gapsIn(thing, here, o) && !o.outpaced.has(thing) && !(thing === 'grass' && o.looped)));
-const tooFastFor = (thing: Thing): ConditionRule =>
+    gapsIn(thing, here, o) && !o.outpaced.has(thing)));
+/** The same, because one machine cannot make it as fast as the land goes by. */
+const late = (thing: Thing): ConditionRule =>
   about('gaps', passing('trouble', (here, o) => gapsIn(thing, here, o) && o.outpaced.has(thing)));
 
 /** The same scene in the same place as a lap ago. */
@@ -160,13 +162,11 @@ export const conditions = {
   'thin-trees': thin('trees'),
   'thin-sheep': thin('sheep'),
   'thin-houses': thin('houses'),
-  'too-fast-for-hills': tooFastFor('hill'),
-  'too-fast-for-grass': tooFastFor('grass'),
-  'too-fast-for-trees': tooFastFor('trees'),
-  'too-fast-for-sheep': tooFastFor('sheep'),
-  'too-fast-for-houses': tooFastFor('houses'),
-  'worn-grass': about('gaps', passing('trouble', (here, o) =>
-    o.looped && gapsIn('grass', here, o) && !o.outpaced.has('grass'))),
+  'late-hills': late('hill'),
+  'late-grass': late('grass'),
+  'late-trees': late('trees'),
+  'late-sheep': late('sheep'),
+  'late-houses': late('houses'),
   muddle: passing('trouble', (here, o) => here.scene === 'muddle' && o.passed.slice(1, 8).some((p) => p.scene === 'muddle')),
   /** Snow has just covered land that had sheep on it a moment ago. */
   'hidden-sheep': passing('trouble', (here, o) =>
@@ -178,9 +178,6 @@ export const conditions = {
     && o.passed.slice(8).some((p) => p.cover.hill >= PRESENT)),
 
   'bare-mountains': behind('trouble', (there) => there.scene === 'bare', 100),
-  /** They only add to the scene in front if they show another one. */
-  'mountains-match': passing('trouble', (here, o) =>
-    here.scene !== 'bare' && here.scene === o.behind?.scene && here.snowy === o.behind.snowy),
 
   same: about('sameness', passing('trouble', (here, o) =>
     repeats(here, o) && here.scene !== 'bare' && here.scene !== 'muddle')),
@@ -223,12 +220,14 @@ export const conditions = {
 
   faster: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by > 0 },
   slower: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by < 0 },
+  /** Only while every machine keeps up. Otherwise going slowly is wise. */
   crawling: {
     manner: 'trouble',
     when: (o, notice) =>
-      notice.type === 'second-passed' && o.mph > 0 && o.mph <= 15 && o.mph <= o.topMph / 2 && o.secondsAtThisSpeed > 45,
+      notice.type === 'second-passed' && o.mph > 0 && o.mph <= 18 && o.mph <= o.topMph / 2
+      && o.outpaced.size === 0 && o.secondsAtThisSpeed > 45,
   },
-  flying: passing('remark', (_, o) => o.mph >= 55),
+  flying: passing('remark', (_, o) => o.mph >= 45),
 
   mended: passing('at-once', (here, o) =>
     !poor(here) && o.passed.length >= 8

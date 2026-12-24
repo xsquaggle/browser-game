@@ -67,7 +67,7 @@ export class Hearing {
         this.#passed.unshift(passing(event));
         this.#passed.length = Math.min(this.#passed.length, MAX_SECTIONS + 1);
         this.#passedInLoop++;
-        return { type: 'land-passed' };
+        return { type: event.sight === 'station' ? 'station-passed' : 'land-passed' };
       case 'machine-beat': {
         const thing = MADE_BY[event.kind];
         if (thing && event.outcome === 'busy' && event.strip === MAIN) this.#outpaced.set(thing, this.#seconds);

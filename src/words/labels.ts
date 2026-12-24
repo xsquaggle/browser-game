@@ -52,7 +52,7 @@ export const ticketReasons = {
   'thin-trees': 'The trees have gaps. They pay for what they see.',
   'thin-sheep': 'The flock has gaps. They pay for what they see.',
   'thin-houses': 'The houses have gaps. They pay for what they see.',
-  muddle: 'Too much at once. Nobody could say what it was.',
+  muddle: 'Too much at once. Two things make a view.',
   bare: 'No grass. Hardly a view at all.',
 } as const;
 

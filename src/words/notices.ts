@@ -20,11 +20,11 @@ export const notices = {
   },
   'platform-full': {
     when: 'The second carriage can be afforded for the first time.',
-    text: 'People are waiting on the platform. They have been told the train is full, which is true.',
+    text: 'People are waiting on the platform. They have been told that the train is full, though nobody has tried the roof.',
   },
   'no-steam': {
-    when: 'A machine or more speed is refused for want of steam, the first time.',
-    text: 'All the steam is spoken for. Slow the train, or consider a larger boiler.',
+    when: 'A machine is refused for want of steam, the first time.',
+    text: 'All the steam is spoken for. The Company suggests a larger boiler, or fewer machines.',
   },
   'first-fall': {
     when: 'Something falls anywhere in the works because it had not set, the first time.',
@@ -56,7 +56,7 @@ export const notices = {
   },
   'second-lap': {
     when: 'The first lap after the splice is over.',
-    text: 'The land is coming back as it left. The Company would prefer that nobody recognised it.',
+    text: 'The land is coming back with everything still on it. The Shaker removes it, and the Company will say it was never there.',
   },
   'station-offered': {
     when: 'Two laps after the splice, once the child has asked.',
@@ -115,7 +115,7 @@ export const saveChoices = {
 /** Asked before a new game replaces the present one. */
 export const newJourney = {
   title: 'Begin again?',
-  text: 'This gives up the journey in progress. The Company will not be able to find it afterwards.',
+  text: 'This gives up the journey in progress, and nobody will find it afterwards. Countries on the map stay where they are.',
   confirm: 'Begin again',
   cancel: 'Stay aboard',
 } as const;

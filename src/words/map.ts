@@ -6,20 +6,15 @@ export const map = {
   fares: 'Every country on the map adds {n}% to all fares.',
 } as const;
 
-/** The lines, by the shed that a run is played in. */
-export const lines = {
-  inland: 'The Inland Line',
-  coast: 'The Coast Line',
-} as const;
-
-/** The station that each run ends at, in order. After the last, the last again. */
+/** What the map calls the country of each run, in order. After the last, the last again. The board on
+ * the platform says Nearly every time, and none of these makes it wrong. */
 export const stations = [
   'Nearly',
-  'Nearly-on-Sea',
+  'Also Nearly',
+  'Nearly Again',
+  'The Other Nearly',
+  'Still Nearly',
+  'Nearly Nearly',
   'Very Nearly',
-  'Almost-on-Sea',
-  'Not Far Now',
-  'Next-to-the-Sea',
-  'Any Minute',
-  'There',
+  'Nearly There',
 ] as const;

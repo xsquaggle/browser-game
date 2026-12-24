@@ -7,7 +7,7 @@ export { arrivalCard, endingLines, keepsakes, signs } from './ending.ts';
 export type { EndingLine } from './ending.ts';
 export { fill } from './fill.ts';
 export * as labels from './labels.ts';
-export { lines as railwayLines, map, stations } from './map.ts';
+export { map, stations } from './map.ts';
 export { newJourney, noWebGL, notices, saveChoices, saveNotices } from './notices.ts';
 export type { Notice, NoticeId } from './notices.ts';
 export { CAST } from './passengers/cast.ts';

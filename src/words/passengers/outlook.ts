@@ -16,7 +16,7 @@ export type Thing = (typeof THINGS)[number];
 
 /** One section of land that has just passed the window. */
 export interface Passing {
-  readonly scene: Scene | 'bare' | 'muddle';
+  readonly scene: Scene | 'bare' | 'muddle' | 'station';
   readonly snowy: boolean;
   /** Share of the section each thing covers, 0 to 1. Sheep under snow count as 0. */
   readonly cover: Readonly<Record<Thing | 'snow', number>>;
