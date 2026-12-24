@@ -1,0 +1,36 @@
+/**
+ * A carriage from outside: body, roof, platforms and the frame that they stand on.
+ *
+ * Its origin is the top of the rails at mid-length, with windows towards the land at -z and towards the
+ * audience. The wheels are the model `carriage-wheels`, because a carriage that stands on another's roof has none.
+ */
+import { Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
+import { block, ink, join } from './kit.ts';
+import { carriageBody } from './parts/carriage-body.ts';
+import { CARRIAGE_SIZE, TRAIN, buffer } from './parts/train-parts.ts';
+import type { BuildModel } from './types.ts';
+
+/** Two long sills and what holds them apart. It is open between them, so that the vents of a roof below fit in. */
+function frame(): BufferGeometry {
+  const { body, width } = CARRIAGE_SIZE;
+  const long = body + 0.9;
+  return join(
+    ...[-1, 1].map((side) => ink(block(long, 0.24, 0.22, { bevel: 0.05 }).translate(0, -0.3, side * (width * 0.37 - 0.11)), 'bottle')),
+    ...[-1, 1].map((end) => ink(block(0.2, 0.24, width * 0.74, { bevel: 0.05 }).translate(end * (long / 2 - 0.1), -0.3, 0), 'bottle')),
+    ...([-1, 1] as const).flatMap((end) => [-1, 1].map((side) => buffer(end).translate(end * (body / 2 + 0.42), -0.19, side * 0.76))),
+  );
+}
+
+const build: BuildModel = () => {
+  const position = new Vector3(0, TRAIN.floor, 0);
+  return {
+    class: 'fixture',
+    parts: [
+      { name: 'frame', material: 'solid', position, geometry: frame() },
+      { name: 'body', material: 'solid', position, geometry: carriageBody() },
+    ],
+  };
+};
+
+export default build;
