@@ -1,0 +1,254 @@
+/**
+ * Plays the game in Chrome with a real mouse and keyboard: moves the camera, and places, moves
+ * and removes machines. Fails if the outcome is not what the player would expect.
+ */
+import type { Page } from 'playwright-core';
+import { createServer } from 'vite';
+// Brings in the type of window.testInterface.
+import type {} from '../src/dev/test-interface.ts';
+import { writeSave } from '../src/sim/index.ts';
+import { collectProblems, launchChrome } from './lib/browser.ts';
+import { ROOT } from './lib/paths.ts';
+import { scenarios } from './lib/scenarios.ts';
+
+const SIZE = { width: 1280, height: 720 };
+const failures: string[] = [];
+let checks = 0;
+
+function expect(what: string, held: boolean, detail: unknown = ''): void {
+  checks += 1;
+  if (!held) failures.push(`${what}${detail === '' ? '' : `: ${JSON.stringify(detail)}`}`);
+}
+
+async function main(): Promise<void> {
+  const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
+  await server.listen();
+  const browser = await launchChrome();
+  try {
+    const page = await browser.newPage({ viewport: SIZE });
+    const problems = collectProblems(page);
+    await page.goto(server.resolvedUrls!.local[0]!);
+    await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
+    await start(page);
+    await building(page);
+    await cameraByHand(page);
+    await carriage(page);
+    await wildInput(page);
+    failures.push(...problems.map((problem) => `page: ${problem}`));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+
+  for (const failure of failures) console.error(`ERROR ${failure}`);
+  console.log(`Playing by hand: ${checks} checks, ${failures.length} failed.`);
+  process.exitCode = failures.length > 0 ? 1 : 0;
+}
+
+async function start(page: Page): Promise<void> {
+  const { start, commands } = scenarios['whole']!;
+  await page.evaluate(({ save, commands }) => {
+    const game = window.testInterface!;
+    game.pause();
+    game.load(save);
+    for (const command of commands) game.dispatch(command);
+    game.advanceSeconds(1);
+  }, { save: writeSave(start), commands });
+  await wait(page, 2);
+}
+
+/** Lets real time pass for the camera, in a game that stands still. */
+function wait(page: Page, seconds: number): Promise<void> {
+  return page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
+}
+
+const camera = (page: Page) => page.evaluate(() => window.testInterface!.camera());
+const tools = (page: Page) => page.evaluate(() => window.testInterface!.building());
+const machines = (page: Page) => page.evaluate(() => window.testInterface!.state().machines);
+
+async function at(page: Page, run: string, bay: number): Promise<{ x: number; y: number }> {
+  const bays = await page.evaluate(() => window.testInterface!.bays());
+  const found = bays.find((b) => b.strip === 'near' && b.run === run && b.bay === bay);
+  if (!found) throw new Error(`No bay ${bay} on ${run}`);
+  return found;
+}
+
+async function moveTo(page: Page, { x, y }: { x: number; y: number }): Promise<void> {
+  await page.mouse.move(x, y);
+  await wait(page, 0.05);
+}
+
+async function building(page: Page): Promise<void> {
+  const before = await machines(page);
+
+  // Every run can be pointed at from the view the game opens with.
+  await page.keyboard.press('1');
+  for (const [run, bay] of [['stage', 0], ['ceiling', 2], ['floor', 0], ['floor', 8], ['return', 5]] as const) {
+    await moveTo(page, await at(page, run, bay));
+    const { tool, spot } = await tools(page);
+    expect(`pointing at bay ${bay} of ${run}`, tool === 'place' && spot?.run === run && spot.bay === bay && spot.fits, spot);
+  }
+
+  await moveTo(page, await at(page, 'floor', 0));
+  await page.mouse.down();
+  await page.mouse.up();
+  await wait(page, 0.05);
+  const placed = (await machines(page)).filter((m) => !before.some((b) => b.id === m.id));
+  expect('a click places one machine in the bay pointed at', placed.length === 1 && placed[0]!.run === 'floor' && placed[0]!.bay === 0, placed);
+  expect('the tool is put away after placing', (await tools(page)).tool === 'hand');
+
+  await page.keyboard.press('1');
+  await moveTo(page, await at(page, 'floor', 2));
+  const taken = (await tools(page)).spot;
+  expect('a taken bay is refused with a reason', taken?.fits === false && !!taken.reason, taken);
+  await page.mouse.down();
+  await page.mouse.up();
+  expect('a click on a taken bay places nothing', (await machines(page)).length === before.length + 1);
+  await page.keyboard.press('Escape');
+  await wait(page, 0.05);
+  expect('Escape puts the tool away', (await tools(page)).tool === 'hand');
+
+  await page.keyboard.press('1');
+  await page.keyboard.down('Shift');
+  for (const bay of [6, 7]) {
+    await moveTo(page, await at(page, 'ceiling', bay));
+    await page.mouse.down();
+    await page.mouse.up();
+  }
+  await page.keyboard.up('Shift');
+  expect('Shift keeps the tool for another machine', (await tools(page)).tool === 'place');
+  expect('and both were placed', (await machines(page)).filter((m) => m.run === 'ceiling' && m.bay >= 6).length === 2);
+  const spot = await at(page, 'ceiling', 7);
+  await page.mouse.click(spot.x, spot.y, { button: 'right' });
+  await wait(page, 0.05);
+  expect('a right click puts the tool away', (await tools(page)).tool === 'hand');
+
+  // Dragging a machine carries it to another bay.
+  const [carried] = placed;
+  await moveTo(page, await at(page, 'floor', 0));
+  expect('the pointer finds the machine', (await tools(page)).hovered === carried?.id, await tools(page));
+  const eye = (await camera(page)).eye;
+  await page.mouse.down();
+  const goal = await at(page, 'floor', 4);
+  await page.mouse.move(goal.x, goal.y, { steps: 8 });
+  await wait(page, 0.05);
+  expect('dragging carries the machine', (await tools(page)).tool === 'move');
+  await page.mouse.up();
+  const moved = (await machines(page)).find((m) => m.id === carried?.id);
+  expect('it is put down in the new bay and is the same machine', moved?.run === 'floor' && moved.bay === 4, moved);
+  await wait(page, 0.5);
+  expect('carrying does not move the camera', distance(eye, (await camera(page)).eye) < 0.01);
+
+  await moveTo(page, await at(page, 'floor', 4));
+  await page.mouse.down();
+  const full = await at(page, 'floor', 6);
+  await page.mouse.move(full.x, full.y, { steps: 8 });
+  await page.mouse.up();
+  expect('dropped on a taken bay it stays where it was', (await machines(page)).find((m) => m.id === carried?.id)?.bay === 4);
+
+  await moveTo(page, await at(page, 'floor', 4));
+  await page.keyboard.press('Delete');
+  expect('Delete removes the machine pointed at', !(await machines(page)).some((m) => m.id === carried?.id));
+}
+
+async function cameraByHand(page: Page): Promise<void> {
+  // The point under the mouse stays under it while zooming.
+  const start = await at(page, 'floor', 3);
+  await page.mouse.move(start.x, start.y);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -120);
+  await wait(page, 1.5);
+  const zoomed = await at(page, 'floor', 3);
+  const slip = Math.hypot(zoomed.x - start.x, zoomed.y - start.y);
+  expect('zooming keeps the place under the mouse', slip < 6, slip);
+
+  // Dragging moves the works exactly with the mouse.
+  await page.mouse.move(640, 700);
+  await wait(page, 0.05);
+  await page.mouse.down();
+  await page.mouse.move(700, 670, { steps: 6 });
+  await wait(page, 0.02);
+  const dragged = await at(page, 'floor', 3);
+  const lag = Math.hypot(dragged.x - zoomed.x - 60, dragged.y - zoomed.y + 30);
+  expect('dragging holds the works under the mouse', lag < 8, lag);
+  await page.waitForTimeout(100);
+  await page.mouse.up();
+
+  const before = await camera(page);
+  await page.keyboard.down('KeyD');
+  await wait(page, 0.4);
+  await page.keyboard.up('KeyD');
+  expect('D slides to the right', (await camera(page)).eye[0]! > before.eye[0]! + 1);
+
+  await page.keyboard.press('Home');
+  await wait(page, 2);
+  const all = await page.evaluate(() => window.testInterface!.bays());
+  expect('Home shows every bay', all.every(onScreen), all.filter((bay) => !onScreen(bay)));
+}
+
+async function carriage(page: Page): Promise<void> {
+  await page.keyboard.press('KeyC');
+  let last = (await camera(page)).eye;
+  let longest = 0;
+  for (let i = 0; i < 40; i++) {
+    await wait(page, 0.1);
+    const { eye } = await camera(page);
+    longest = Math.max(longest, distance(last, eye));
+    last = eye;
+  }
+  const seated = await camera(page);
+  expect('C sits down in the carriage', seated.mode === 'carriage' && seated.inside === 1, seated);
+  expect('on the way in, the camera never jumps', longest < 12, longest);
+
+  await page.keyboard.press('Escape');
+  await wait(page, 4);
+  const out = await camera(page);
+  expect('Escape goes back out to the shed', out.mode === 'shed' && out.inside === 0 && out.clearance >= -0.01, out);
+
+  // Clicking the carriage is the other way in.
+  const window = await at(page, 'stage', 8);
+  await moveTo(page, window);
+  await page.mouse.down();
+  await page.mouse.up();
+  await wait(page, 4);
+  expect('a click on the carriage sits down in it', (await camera(page)).mode === 'carriage');
+  await page.mouse.wheel(0, 240);
+  await wait(page, 4);
+  expect('scrolling back leaves it', (await camera(page)).mode === 'shed');
+}
+
+/** Shoves the camera about at random. It must never lose the works or go into them. */
+async function wildInput(page: Page): Promise<void> {
+  let seed = 12345;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const lost: unknown[] = [];
+  for (let i = 0; i < 120; i++) {
+    const [x, y] = [100 + random() * 1080, 60 + random() * 600];
+    await page.mouse.move(x, y);
+    if (random() < 0.45) await page.mouse.wheel(0, (random() - 0.55) * 1500);
+    else {
+      const button = random() < 0.5 ? 'left' : 'right';
+      await page.mouse.down({ button });
+      await page.mouse.move(random() * 1280, random() * 720, { steps: 3 });
+      await page.mouse.up({ button });
+    }
+    await page.keyboard.press('Escape');
+    await wait(page, 0.25);
+    const { clearance, mode, seen } = await camera(page);
+    if (mode !== 'shed') {
+      await wait(page, 4);
+      continue;
+    }
+    if (clearance < -0.01 || seen < 4) lost.push({ i, clearance, seen });
+  }
+  expect('after rough handling the works are in view and the camera is outside them', lost.length === 0, lost.slice(0, 3));
+}
+
+function onScreen({ x, y }: { x: number; y: number }): boolean {
+  return x > 0 && y > 0 && x < SIZE.width && y < SIZE.height;
+}
+
+function distance(a: number[], b: number[]): number {
+  return Math.hypot(...a.map((value, i) => value - b[i]!));
+}
+
+await main();

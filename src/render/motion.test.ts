@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Simulation } from '../sim/index.ts';
+import { Simulation, bayPlace } from '../sim/index.ts';
 import { MachineMotions } from './motion.ts';
 
 /** Runs a machine for a while and samples its stroke several times per tick, as a screen would. */
-function record(speed: number, strikeAt: number, seconds = 10) {
+function record(speed: number, strikeAt: number, seconds = 16) {
   const simulation = new Simulation();
   simulation.dispatch({ type: 'set-speed', strip: 'near', speed });
   simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
+  simulation.dispatch({ type: 'set-pegs', machineId: 1, pegs: [true, false, true, true, false, false, true, false] });
+  const place = bayPlace(simulation.state.strips[0]!.path, 'stage', 1)!;
   const motions = new MachineMotions();
   const frames = [];
   let last = -1;
@@ -16,7 +18,7 @@ function record(speed: number, strikeAt: number, seconds = 10) {
       const { state } = simulation;
       const now = state.tick - 1 + alpha;
       motions.sync(state);
-      frames.push({ now, ...motions.input(state.machines[0]!, state.strips[0]!, state.tick, alpha, { now, passed: now - last }, strikeAt) });
+      frames.push({ now, ...motions.input(state.machines[0]!, state.strips[0]!, place, state.tick, alpha, { now, passed: now - last }, strikeAt) });
       last = now;
     }
   }
@@ -51,13 +53,16 @@ describe.each([
 
   it('knows before each contact whether it will strike', () => {
     let contacts = 0;
+    let strikes = 0;
     for (const [i, frame] of frames.entries()) {
       const before = frames[i - 1];
       if (!before || Math.floor(frame.travel - strikeAt) === Math.floor(before.travel - strikeAt)) continue;
       contacts += 1;
+      strikes += before.striking;
       expect(before.striking, `frame ${i}`).toBe(frame.cellsSinceStrike < 1 ? 1 : 0);
     }
-    expect(contacts).toBeGreaterThan(5);
+    expect(strikes).toBeGreaterThan(4);
+    expect(strikes).toBeLessThan(contacts);
   });
 });
 
@@ -69,7 +74,7 @@ it('forgets everything when a save is loaded', () => {
     simulation.fastForward(seconds * 20);
     const { state } = simulation;
     motions.sync(state);
-    const input = motions.input(state.machines[0]!, state.strips[0]!, state.tick, 1, { now: state.tick, passed: 1e6 }, 0);
+    const input = motions.input(state.machines[0]!, state.strips[0]!, 12, state.tick, 1, { now: state.tick, passed: 1e6 }, 0);
     expect(input.sinceStrike).toBeGreaterThanOrEqual(0);
     expect(input.sinceStrike).toBeLessThan(1);
   }
