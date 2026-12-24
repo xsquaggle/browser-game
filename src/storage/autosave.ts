@@ -22,7 +22,8 @@ export class Autosave {
   readonly #store: SaveStore;
   readonly #game: SavedGame;
   #lastSave = performance.now();
-  #hiddenSince: number | null = null;
+  /** When the tab was hidden. A hidden tab draws no frames, so the game stands still from then on. */
+  #hiddenSince = document.visibilityState === 'hidden' ? Date.now() : null;
 
   constructor(store: SaveStore, game: SavedGame) {
     this.#store = store;
@@ -33,19 +34,11 @@ export class Autosave {
     if (opening.kind === 'continue') game.timeAway(opening.awaySeconds);
     if (opening.kind === 'refused') this.refusal = opening.reason;
 
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        this.save();
-        this.#hiddenSince = Date.now();
-      } else if (this.#hiddenSince !== null) {
-        // A hidden tab draws no frames, so the game stood still. That is time away too.
-        const seconds = Math.floor((Date.now() - this.#hiddenSince) / 1000);
-        this.#hiddenSince = null;
-        if (seconds > 0) this.#game.timeAway(seconds);
-      }
-    });
-    // Closing a tab does not always hide it first.
-    window.addEventListener('pagehide', () => this.save());
+    const look = () => (document.visibilityState === 'hidden' ? this.#hide() : this.#show());
+    document.addEventListener('visibilitychange', look);
+    // Closing a tab, or leaving for another page and coming back, does not always change its visibility.
+    window.addEventListener('pagehide', () => this.#hide());
+    window.addEventListener('pageshow', look);
   }
 
   get status(): SaveStatus {
@@ -68,5 +61,19 @@ export class Autosave {
     this.refusal = null;
     this.#game.replace(this.#game.begin());
     this.save();
+  }
+
+  /** Saves once. A second save with a later time would swallow the time spent hidden. */
+  #hide(): void {
+    if (this.#hiddenSince !== null) return;
+    this.save();
+    this.#hiddenSince = Date.now();
+  }
+
+  #show(): void {
+    if (this.#hiddenSince === null) return;
+    const seconds = Math.floor((Date.now() - this.#hiddenSince) / 1000);
+    this.#hiddenSince = null;
+    if (seconds > 0) this.#game.timeAway(seconds);
   }
 }

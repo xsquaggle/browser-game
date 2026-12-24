@@ -65,6 +65,18 @@ try {
   );
   expect('it saves by itself while playing', true);
 
+  // Hidden for a while and then closed, without being shown again in between.
+  const hiddenAt = await page.evaluate((key) => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return Number.parseInt(localStorage.getItem(key) ?? '');
+  }, KEYS.current);
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await ready(page);
+  const leftAt = await page.evaluate(() => Number.parseInt((window as { found?: string | null }).found ?? ''));
+  expect('time in a hidden tab still counts when the tab is then closed', leftAt === hiddenAt, { hiddenAt, leftAt });
+
   // Two tabs.
   const second = await openGame(context);
   await page.bringToFront();
@@ -78,12 +90,16 @@ try {
   expect('the newer tab saves', await second.evaluate(() => window.testInterface!.storeNow()));
   await second.close();
 
-  // Saves that cannot be used. Planted from a plain file, because leaving the game saves it.
+  // Saves that cannot be used. Planted from an empty page, because leaving the game saves it. The
+  // page names an icon, or Chrome asks for one and the missing file is reported on the next page.
   const newer = (await stored(page)).replace(`"version":${STATE_VERSION}`, `"version":${STATE_VERSION + 1}`);
   await page.close();
   for (const [name, save] of [['damaged', '1000\n{"broken'], ['too-new', newer]] as const) {
     page = await context.newPage();
-    await page.goto(`${url}src/app/page.css`);
+    await page.route(`${url}empty`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
+    );
+    await page.goto(`${url}empty`);
     await page.evaluate(([keys, text]) => {
       localStorage.setItem(keys.current, text);
       localStorage.setItem(keys.previous, text);
