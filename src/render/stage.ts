@@ -38,6 +38,12 @@ export class Stage {
     for (const other of this.#floors.values()) other.visible = other === floor;
     this.scene.background = new Color(background);
   }
+
+  /** Frees what the set itself holds on the graphics card. */
+  dispose(): void {
+    this.light.dispose();
+    for (const floor of this.#floors.values()) floor.geometry.dispose();
+  }
 }
 
 /** What lies behind the shed's own walls, wherever they leave a gap. */

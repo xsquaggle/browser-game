@@ -19,7 +19,8 @@ Read the documents that apply to your task before you start:
 | `npm run build` | Static production build in `dist/`. |
 | `npm run check:production` | Runs `dist/` under a sub-path in Chrome and checks that no development code is in it. |
 | `npm run check:saving` | Closes and reopens the game in Chrome, and tries damaged saves and two tabs. |
-| `npm run check:playing` | Plays in Chrome with a real mouse and keyboard: camera, placing, moving and removing machines. |
+| `npm run check:playing` | Plays in the browser with a real mouse and keyboard: camera, placing, moving and removing machines. |
+| `npm run check:budgets` | Holds the fullest factories to the budgets: draw calls, triangles, our own time per frame, memory. |
 | `npm run check:audio` | Loads and plays every sound in Chrome, and measures loudness, peaks, timing and silence. Add `-- --save <folder>` for WAV files to listen to. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
@@ -27,7 +28,8 @@ Read the documents that apply to your task before you start:
 
 The listening room plays every sound at any belt speed: `npm start`, then open `/src/audio/bench/index.html`.
 
-The screenshot scripts use the Chrome at `CHROME_PATH`, or the installed one. They render without a
+The browser scripts use the Chrome at `CHROME_PATH`, or the installed one. With `FIREFOX_PATH` set, all but
+`check:saving` and `check:audio` run in that Firefox, which needs a screen: `xvfb-run -a npm run check:playing`. They render without a
 GPU, so never quote a frame rate from them. They fail on a blank frame, a page error or a frame over
 budget. A pass does not mean that it looks right, so open the pictures.
 
@@ -76,6 +78,6 @@ Anything named `test-…` or marked `PLACEHOLDER` is neutral filler. Replace it,
 
 ## Landing work
 
-Work on your own branch from the latest `main` and open a pull request. **Wait for the `check` job to
-pass before you merge.** `main` has no branch protection, so nothing on GitHub stops a broken merge. The
+Work on your own branch from the latest `main` and open a pull request. **Wait for the `check` and `firefox`
+jobs to pass before you merge.** `main` has no branch protection, so nothing on GitHub stops a broken merge. The
 job keeps its screenshots for a week, under Artifacts on its page.

@@ -1,7 +1,7 @@
 /** What the ground and the things that stand on it both need to know. */
 import { Mesh } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
-import { STRIP_WIDTH } from '../models/measures.ts';
+import { MOUNTAIN_WIDTH, STRIP_WIDTH } from '../models/measures.ts';
 import { HILL_ROWS, hillHeight } from '../models/parts/hills.ts';
 import { CELL_LENGTH, cellCount, nextRandom, placeOf } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
@@ -10,15 +10,15 @@ import type { InkName } from '../techart/style/inks.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
-/** Metres across a strip. */
-export function stripWidth(_id: string): number {
-  return STRIP_WIDTH;
+/** Metres across a strip. The mountains behind the main one ride on a narrower strip. */
+export function stripWidth(id: string): number {
+  return id === 'far' ? MOUNTAIN_WIDTH : STRIP_WIDTH;
 }
 
 /** Cells between two hills of a row: one lobe of the Crimper. */
 const HILL_PITCH = 4;
 /** Cells from the middle of a hill to where it certainly ends. */
-const HILL_REACH = 5;
+export const HILL_REACH = 5;
 
 /** The two fields that meet on a hill. */
 const HILL_INKS: readonly (readonly [InkName, InkName])[] = [
@@ -62,12 +62,13 @@ export function landHeight(strip: ReadonlyStrip, at: number, across: number): nu
   const cells = cellCount(strip);
   let height = 0;
   const middle = Math.round(at);
+  const narrow = stripWidth(strip.id) / STRIP_WIDTH;
   for (let slot = middle - HILL_REACH; slot <= middle + HILL_REACH; slot++) {
     for (const { row, shape, size } of hillsOn(strip, (slot + cells) % cells)) {
       const { across: z, shapes } = HILL_ROWS[row]!;
       // Slots count backwards along the strip.
       const ahead = (slot - 0.5 - at) * CELL_LENGTH;
-      height = Math.max(height, size * hillHeight(shapes[shape]!, ahead / size, (across - z) / size));
+      height = Math.max(height, size * hillHeight(shapes[shape]!, ahead / size, (across - z * narrow) / size));
     }
   }
   return height;
