@@ -1,4 +1,5 @@
 /** The public face of the simulation. Other folders import from here only. */
+export { isIdleSpot } from './advice.ts';
 export { FixedClock } from './clock.ts';
 export { canLetGo, cellsToStation, hasArrived, readCountry } from './ending.ts';
 export type { CountryCell } from './ending.ts';

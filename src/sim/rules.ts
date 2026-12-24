@@ -79,12 +79,11 @@ function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, gi
  * everything and make fares fall.
  */
 function firstPegs(state: SimState, kind: string, strip: string): boolean[] {
-  const pegs = new Array<boolean>(PEGS).fill(true);
-  if (!STANDS[kind] || !state.unlocked.includes('peg-drums')) return pegs;
+  if (!STANDS[kind] || !state.unlocked.includes('peg-drums')) return new Array<boolean>(PEGS).fill(true);
+  const usual = Array.from(tuning.machines.arrivalPegs, (peg) => peg === '1');
   const others = state.machines.filter((machine) => machine.strip === strip && STANDS[machine.kind]);
-  const taken = (side: number) => others.reduce((sum, m) => sum + m.pegs.filter((on, i) => on && i % 2 === side).length, 0);
-  const side = taken(1) < taken(0) ? 1 : 0;
-  return pegs.map((_, i) => i % 2 === side);
+  const inUse = (side: boolean) => others.reduce((sum, m) => sum + m.pegs.filter((on, i) => on && usual[i] === side).length, 0);
+  return inUse(false) < inUse(true) ? usual.map((on) => !on) : usual;
 }
 
 /**

@@ -1,14 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`has the shape recorded for state version 4 1`] = `
+exports[`has the shape recorded for state version 5 1`] = `
 {
   "paths": [
     "{"x":-20,"y":26,"z":0,"pieces":[{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":4,"turn":-90},{"id":"drop","kind":"run","sections":4}]}",
     "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":4,"turn":-90},{"id":"drop","kind":"run","sections":4}]}",
-    "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"tension-wheel","kind":"wheel","sections":2,"turn":-180}]}",
-    "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"slack-out","kind":"run","sections":0.5},{"id":"tension-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"slack-back","kind":"run","sections":0.5}]}",
-    "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"slack-out","kind":"run","sections":1},{"id":"tension-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"slack-back","kind":"run","sections":1}]}",
-    "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"slack-out","kind":"run","sections":1.5},{"id":"tension-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"slack-back","kind":"run","sections":1.5}]}",
+    "{"x":-20,"y":10.721125463178046,"z":0,"pieces":[{"id":"floor","kind":"run","sections":10},{"id":"inner-wheel","kind":"wheel","sections":4,"turn":180},{"id":"ceiling","kind":"run","sections":10},{"id":"upper-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"tail-out","kind":"run","sections":1},{"id":"tail-wheel","kind":"wheel","sections":2,"turn":-180},{"id":"tail-back","kind":"run","sections":1}]}",
     "{"x":-20,"y":26,"z":-8,"pieces":[{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":8,"turn":-180},{"id":"return","kind":"run","sections":10},{"id":"left-wheel","kind":"wheel","sections":8,"turn":-180}]}",
   ],
   "shape": {
@@ -38,11 +35,11 @@ exports[`has the shape recorded for state version 4 1`] = `
     "splicedAt": "number",
     "stationParts": "number",
     "strips": [
-      "{"fare":"number","id":"string","joined":"boolean","land":{"grass":["\\"number\\""],"ground":["\\"number\\""],"house":["\\"number\\""],"houseSetAt":["\\"number\\""],"seed":["\\"number\\""],"sheep":["\\"number\\""],"sheepSetAt":["\\"number\\""],"snow":["\\"number\\""],"station":["\\"number\\""],"tree":["\\"number\\""],"treeSetAt":["\\"number\\""]},"moved":"number","nets":{"house":["\\"number\\""],"sheep":["\\"number\\""],"tree":["\\"number\\""]},"passed":["\\"string\\""],"path":{"pieces":["{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\",\\"turn\\":\\"number\\"}","{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\"}"],"x":"number","y":"number","z":"number"},"phase":"number","roll":"number","seenBefore":["\\"string\\""],"seenLast":["\\"string\\""],"speed":"number","steps":"number"}",
+      "{"fare":"number","id":"string","joined":"boolean","land":{"grass":["\\"number\\""],"ground":["\\"number\\""],"house":["\\"number\\""],"houseSetAt":["\\"number\\""],"seed":["\\"number\\""],"sheep":["\\"number\\""],"sheepSetAt":["\\"number\\""],"snow":["\\"number\\""],"station":["\\"number\\""],"tree":["\\"number\\""],"treeSetAt":["\\"number\\""]},"moved":"number","nets":{"house":["\\"number\\""],"sheep":["\\"number\\""],"tree":["\\"number\\""]},"passed":["\\"string\\""],"path":{"pieces":["{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\",\\"turn\\":\\"number\\"}","{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\"}"],"x":"number","y":"number","z":"number"},"phase":"number","roll":"number","seenLast":["\\"string\\""],"speed":"number","steps":"number"}",
     ],
     "tick": "number",
     "unlocked": [],
   },
-  "version": 4,
+  "version": 5,
 }
 `;

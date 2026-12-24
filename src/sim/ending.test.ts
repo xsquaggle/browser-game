@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, canLetGo, cellCount, cellNumber, cellsToStation, cellsTravelled,
-  countrySights, createState, lookAt, machinePrice, mainStrip, nextUnlock, nextUpgrade, pieceStart, placeOf, readCountry, readSave, rollCells, sectionOf, slotAt,
+  countrySights, createState, lookAt, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, pieceStart, placeOf, readCountry, readSave, rollCells, sectionOf, slotAt,
   stateWith, writeSave,
 } from './index.ts';
 import type { Arrival, Command, Layout, SimEvent, SimState } from './index.ts';
@@ -11,7 +11,7 @@ const PARTS = 6;
 
 /** A finished loop on which everything is grown over. */
 function loop(layout: Partial<Layout> = {}, change?: (state: SimState) => void): Simulation {
-  const state = stateWith({ phase: 'loop', slack: 1, sectionsPerMinute: 40, machines: [], ...layout });
+  const state = stateWith({ phase: 'loop', sectionsPerMinute: 40, machines: [], ...layout });
   state.money = 1e9;
   change?.(state);
   return new Simulation(state);
@@ -81,7 +81,7 @@ describe('the station', () => {
     order(sim, { type: 'build-station-part' });
     const slots = stationSlots(sim);
     const from = main(sim).steps;
-    const laps = run(sim, () => main(sim).steps > from + 2 * 57 * CELLS_PER_SECTION);
+    const laps = run(sim, () => main(sim).steps > from + 2 * 58 * CELLS_PER_SECTION);
     order(sim, { type: 'build-station-part' }, { type: 'build-station-part' });
     expect(stationSlots(sim)).toEqual(slots);
     const { land } = main(sim);
@@ -111,19 +111,6 @@ describe('the station', () => {
     expect(paid.map((coins) => Math.round(coins / 10.2))).toEqual([3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8]);
     expect(sim.state.postcards).not.toContain('station');
   });
-
-  it('never goes when the tension wheel takes the loop in', () => {
-    for (let cells = 0; cells < 60 * CELLS_PER_SECTION; cells += 3) {
-      const sim = loop({ slack: 3, stationParts: 1 }, (state) => { mainStrip(state).steps += cells; });
-      const before = placeOf(main(sim), stationSlots(sim)[0]!);
-      order(sim, { type: 'set-slack', sections: 1 });
-      const slots = stationSlots(sim);
-      expect(slots).toHaveLength(CELLS_PER_SECTION);
-      expect(slots[0]! % CELLS_PER_SECTION).toBe(0);
-      expect(cellCount(main(sim))).toBe(57 * CELLS_PER_SECTION);
-      expect([before, before - 2 * CELLS_PER_SECTION]).toContain(placeOf(main(sim), slots[0]!));
-    }
-  });
 });
 
 describe('the arrival', () => {
@@ -137,8 +124,8 @@ describe('the arrival', () => {
   });
 
   it('stops by itself with the station in the middle of the window, from anywhere and at any speed', () => {
-    for (const sectionsPerMinute of [10, 13.7, 40, 90]) {
-      for (let cells = 0; cells < 57 * CELLS_PER_SECTION; cells += 41) {
+    for (const sectionsPerMinute of [10, 13.7, 40, 54]) {
+      for (let cells = 0; cells < 58 * CELLS_PER_SECTION; cells += 41) {
         const sim = loop({ ...layout, sectionsPerMinute }, (state) => {
           mainStrip(state).steps += cells;
           mainStrip(state).phase = 0.37;
@@ -155,7 +142,7 @@ describe('the arrival', () => {
   });
 
   it('brakes evenly for 20 seconds and then crawls', () => {
-    const sim = loop({ ...layout, sectionsPerMinute: 60 });
+    const sim = loop({ ...layout, sectionsPerMinute: 54 });
     order(sim, { type: 'stop' });
     run(sim, reaches('braking'));
     const speeds: number[] = [];
@@ -164,11 +151,11 @@ describe('the arrival', () => {
       speeds.push(main(sim).speed);
     }
     expect(speeds.length / TICKS_PER_SECOND).toBeCloseTo(20, 0);
-    expect(speeds[0]).toBeCloseTo(8, 1);
+    expect(speeds[0]).toBeCloseTo(7.2, 1);
     expect(speeds.at(-1)).toBeCloseTo(0.8, 1);
     for (let i = 1; i < speeds.length; i++) expect(speeds[i]!).toBeLessThanOrEqual(speeds[i - 1]!);
     // Halfway through the time, half of the speed is gone.
-    expect(speeds[speeds.length / 2 | 0]).toBeCloseTo(4.4, 1);
+    expect(speeds[speeds.length / 2 | 0]).toBeCloseTo(4, 1);
     const crawl = run(sim, reaches('arrived'));
     expect(crawl.length).toBeGreaterThan(0);
   });
@@ -181,9 +168,7 @@ describe('the arrival', () => {
 
     order(sim, { type: 'stop' });
     run(sim, reaches('braking'));
-    for (const command of [{ type: 'set-speed', sectionsPerMinute: 20 }, { type: 'set-slack', sections: 2 }] as const) {
-      expect(sim.dispatch(command)).toEqual({ ok: false, reason: 'locked' });
-    }
+    expect(sim.dispatch({ type: 'set-speed', sectionsPerMinute: 20 })).toEqual({ ok: false, reason: 'locked' });
     order(sim, { type: 'let-go' });
     expect(sim.state.arrival).toBe('running');
     sim.step();
@@ -259,7 +244,7 @@ describe('the arrival', () => {
 
 describe('the next run', () => {
   it('begins like the first, but keeps the country, the postcards and one keepsake of three', () => {
-    const sim = finished({ sectionsPerMinute: 60 }, (state) => { state.postcards = ['scene-downs']; });
+    const sim = finished({ sectionsPerMinute: 54 }, (state) => { state.postcards = ['scene-downs']; });
     const { offered, tick } = sim.state;
     expect(new Set(offered).size).toBe(3);
     const missing = KEEPSAKES.find(({ id }) => !offered.includes(id))!.id;
@@ -295,9 +280,9 @@ describe('the next run', () => {
     });
     order(sim, { type: 'next-run', keepsake: sim.state.offered[0]! });
     const [country] = sim.state.countries;
-    expect(countrySights(country!)).toMatchObject({ 0: 'station', 1: 'scene-hanger', 2: 'scene-cottages', 3: 'bare', length: 57 });
+    expect(countrySights(country!)).toMatchObject({ 0: 'station', 1: 'scene-hanger', 2: 'scene-cottages', 3: 'bare', length: 58 });
     const cells = readCountry(country!);
-    expect(cells).toHaveLength(57 * CELLS_PER_SECTION);
+    expect(cells).toHaveLength(58 * CELLS_PER_SECTION);
     const none = { ground: false, grass: false, snow: false, tree: false, house: false, sheep: false };
     expect(cells[0]).toEqual(none);
     for (const i of [8, 15]) expect(cells[i]).toEqual({ ...none, grass: true, tree: true, ground: true });
@@ -319,13 +304,11 @@ describe('the next run', () => {
       expect(cellsTravelled(main(sim)) + main(sim).phase).toBeCloseTo(moved, 5);
     };
     roll(20);
-    while (nextUnlock(sim.state)) order(sim, { type: 'unlock', id: nextUnlock(sim.state)!.id });
+    while (nextUnlock(sim.state)?.needs === null) order(sim, { type: 'unlock', id: nextUnlock(sim.state)!.id });
     expect(sim.state.unlocked).toContain('undercroft');
     roll(20);
     order(sim, { type: 'splice' });
     roll(200);
-    order(sim, { type: 'set-slack', sections: 3 });
-    roll(20);
   });
 
   it('can start this run over, without losing what earlier runs have left', () => {
@@ -371,12 +354,15 @@ describe('the next run', () => {
 
   it('gives what each keepsake promises, and they add up', () => {
     const { state } = withAll();
-    expect(mainStrip(state).roll).toBe(525 * CELLS_PER_SECTION);
-    expect(rollCells(state)).toBe(525 * CELLS_PER_SECTION);
+    expect(rollCells(state)).toBe(rollCells(createState()) * 1.25);
+    expect(mainStrip(state).roll).toBe(rollCells(state));
     expect(state.levels).toEqual({ carriage: 1, boiler: 1, gearing: 0, oil: 0, paste: 1 });
     expect(state.unlocked).toEqual(['peg-drums']);
     expect(state.machines).toMatchObject([{ kind: 'shepherd', strip: 'near', run: 'stage', bay: 2 }]);
-    expect(nextUpgrade(state, 'carriage')).toMatchObject({ level: 35 });
+    // It was given, so it is no money in hand and makes the next one no dearer.
+    expect(machineRefund(state, state.machines[0]!)).toBe(0);
+    expect(machinePrice(state, 'shepherd')).toBe(machinePrice(createState(), 'shepherd'));
+    expect(nextUpgrade(state, 'carriage')).toMatchObject({ level: 30 });
   });
 
   it('still opens with the Crimper, then the Flocker, when a Shepherd stands there already', () => {

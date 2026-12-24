@@ -64,6 +64,7 @@ export class PretendFactory {
       strip: 'main',
       run: i < BAYS_PER_RUN || !undercroft ? 'stage' : 'floor',
       bay: i % BAYS_PER_RUN,
+      given: false,
       pegs: [...pegs],
       charge: 1,
       struckAt: 0,

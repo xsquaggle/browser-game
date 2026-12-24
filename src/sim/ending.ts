@@ -7,7 +7,7 @@ import { ARRIVAL, FARE_BONUS_PER_COUNTRY, KEEPSAKES, KEEPSAKES_OFFERED } from '.
 import { pieceStart } from './path.ts';
 import { nextRandom } from './random.ts';
 import { cellsTravelled, shedOf } from './shed.ts';
-import { cellCount, cellNumber, clearCell, placeOf, slotAt } from './strip.ts';
+import { cellCount, cellNumber, clearCell, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
 import type { Arrival, Country, DeepReadonly, ReadonlyState, SimState, Strip } from './types.ts';
 import { mainStrip } from './works.ts';

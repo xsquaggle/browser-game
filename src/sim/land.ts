@@ -2,7 +2,7 @@
  * What happens to the land each time a strip has moved on by one cell: the strip turns over,
  * things fall, hoists lift them out of the nets and machines work. "The belt rules" in docs/game-bible.md.
  */
-import { MACHINES, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { HOIST_REACH, MACHINES, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { nextRandom } from './random.ts';
 import { shakenLanding, shedOf } from './shed.ts';
@@ -106,9 +106,11 @@ function hoist(state: SimState, strip: Strip): void {
 
 function nearest(state: SimState, strip: Strip, thing: Thing, bay: number): Machine | null {
   let best: Machine | null = null;
+  let nearer = HOIST_REACH + 1;
   for (const machine of state.machines) {
     if (machine.strip !== strip.id || STANDS[machine.kind] !== thing || machine.charge > MAX_CHARGE - 1) continue;
-    if (!best || Math.abs(machine.bay - bay) < Math.abs(best.bay - bay)) best = machine;
+    const away = Math.abs(machine.bay - bay);
+    if (away < nearer) [best, nearer] = [machine, away];
   }
   return best;
 }

@@ -9,8 +9,9 @@ import { cellCount } from './strip.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH } from './types.ts';
 import type { DeepReadonly, Strip } from './types.ts';
 
-const { baysPerRun, stageBaysBeforeWindow, windowBay, smallWheelSections, innerWheelSections, greatWheelSections } =
-  tuning.shed;
+const {
+  baysPerRun, stageBaysBeforeWindow, windowBay, smallWheelSections, innerWheelSections, greatWheelSections, lastWheelSections,
+} = tuning.shed;
 
 /** The left end of the stage, in metres. All runs lie above one another. */
 const STAGE = { x: (-baysPerRun * CELLS_PER_SECTION * CELL_LENGTH) / 2, y: 26 };
@@ -18,8 +19,8 @@ const STAGE = { x: (-baysPerRun * CELLS_PER_SECTION * CELL_LENGTH) / 2, y: 26 };
 const MOUNTAINS_Z = -8;
 /** Sections that the strip hangs straight down into the Pit, before the splice. */
 const DROP_SECTIONS = 4;
-/** Sections of the straight bits on either side of the last wheel. */
-const TAIL_SECTIONS = 1;
+/** Sections of the straight bits on either side of the last wheel, which make up its length. */
+const TAIL_SECTIONS = (lastWheelSections - smallWheelSections) / 2;
 
 /** The names of the strips. */
 export const MAIN = 'near';

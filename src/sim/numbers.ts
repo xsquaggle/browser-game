@@ -30,7 +30,8 @@ function list<T extends string | number>(id: string, key: string): readonly T[] 
 
 export interface MachineNumbers {
   id: string;
-  /** Cells it can work on per tick, before oil. */
+  /** What it covers, before oil: sections a minute, and cells a tick. */
+  sectionsPerMinute: number;
   cellsPerTick: number;
   steam: number;
   price: number;
@@ -46,6 +47,7 @@ export const MACHINES: ReadonlyMap<string, MachineNumbers> = new Map(
       const runs = list<string>(id, 'worksOnRuns');
       return [id, {
         id,
+        sectionsPerMinute: number(id, 'paceSectionsPerMinute'),
         cellsPerTick: (number(id, 'paceSectionsPerMinute') * CELLS_PER_SECTION) / TICKS_PER_MINUTE,
         steam: number(id, 'steam'),
         price: number(id, 'price'),
@@ -134,6 +136,7 @@ export const MONEY_AT_START = number('fares', 'atStart');
 export const CELLS_PER_CRANK = CELLS_PER_SECTION / number('crank', 'turnsPerSection');
 export const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
 export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
+export const HOIST_REACH = number('nets', 'hoistReachBays');
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 
 export interface Keepsake {
@@ -162,6 +165,6 @@ export const KEEPSAKES: readonly Keepsake[] = manifest
       bay: has('bay') ? number(id, 'bay') : 0,
     };
   });
-export const KEEPSAKES_OFFERED = number('coast-line', 'keepsakesOffered');
+export const KEEPSAKES_OFFERED = number('next-run', 'keepsakesOffered');
 
 export { tuning };

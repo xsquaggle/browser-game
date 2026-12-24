@@ -38,7 +38,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     machines: [
       ...row('floor', 0, 'crimper 11001100', 'flocker', 'flocker'),
       ...row('floor', 5, 'village-press 00100010', 'planter 11011101'),
-      ...row('stage', 1, 'shepherd 10010000', 'weather-loft 00001111'),
+      ...row('stage', 1, 'shepherd 10010000'),
     ],
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
   }),
@@ -92,7 +92,7 @@ function arrived(): SimState {
 
 /** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {
-  const start = stateWith({ phase: 'loop', sectionsPerMinute: 90, machines: [] });
+  const start = stateWith({ phase: 'loop', sectionsPerMinute: 54, machines: [] });
   const kinds = {
     stage: ['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft'],
     return: ['shaker', 'flocker', 'crimper'],
@@ -102,7 +102,7 @@ function largest(): SimState {
       const bays = run === 'stage' ? 4 : strip.path.pieces.some((piece) => piece.id === run) ? 10 : 0;
       for (let bay = 0; bay < bays; bay++) {
         start.machines.push({
-          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay,
+          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay, given: false,
           pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, struckAt: 0,
         });
       }
