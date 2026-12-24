@@ -370,7 +370,7 @@ export const manifest: readonly ManifestEntry[] = [
     id: 'nets',
     kind: 'machine',
     name: 'Nets',
-    description: 'Catch what falls and hand it to a machine of its kind, if one hangs near enough.',
+    description: 'Catch what falls and hand it back to a machine of its kind, if there is one.',
     design: { placeable: false, hoistReachBays: 1 },
     introducedBy: 'They drop open under the return run at the splice.',
     model: null,
