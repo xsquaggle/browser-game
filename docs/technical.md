@@ -56,25 +56,87 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 - Ground vertices and planted objects carry their slot in the attributes `onStrip` and `stripBase`. The
   GLSL function `place()` adds the strip's travel, looks up the path and puts the vertex there. Ground
   has these attributes per vertex, objects have them per instance.
-- After a tick, only ground cells that changed are rewritten. The list of objects is rebuilt then, too.
+- After a tick, only ground cells that changed are rewritten. The list of objects is rebuilt then, too,
+  and whenever a section of land passes between near and far.
 - Between ticks the renderer blends: travel = `steps + phase - moved * (1 - alpha)`. The picture runs up
   to one tick behind the simulation. Audio uses the same formula and stays in time with it.
-- What a cell looks like follows from its contents and its `seed`, so it survives saving.
+- What a cell looks like follows from its contents and its `seed`, so it survives saving. Things stand in
+  five lanes, picked by the cell's number within its section, so that neighbours never touch.
+- The renderer remembers only what is in motion: what has just come up or gone, and where each machine
+  is in its stroke. A loaded save starts without that, at rest.
 
 **Materials** come from `materialFor(key, placement?)` in `src/techart/materials.ts`, which returns the
 surface and its matching shadow material. A placement brings its own uniforms, attributes and `place()`.
 Without one, the mesh is a three.js `InstancedMesh`, and a custom shader must apply `instanceMatrix`.
 Shared style code goes in `src/techart/style/`.
 
-## Models and animation
+## Models
 
-A model is a list of rigid parts, and a part is one draw call for all its copies. Merge everything that
-moves together. +Y is up, +X is the way the strip travels, 1 unit is 1 m. A machine's origin is on the
-belt surface under the middle of its cell. `src/models/types.ts` has the details.
+A model is a file `src/models/<id>.model.ts`. Its default export builds a list of rigid **parts**, and a
+part is one draw call for all its copies, plus one for its shadow. Merge everything that moves together.
+The gallery, the renderer and the screenshot script find it by its file name. `types.ts` has the exact
+shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks the limits.
 
-An animation gives each part's movement from the game time, the strip's travel, the time since the last
-strike and the machine's charge. The whole part of `travel` goes up at the moment machines strike, so
-its fraction counts up to the next strike, and a wheel turned by it never slips on the strip.
+Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
+audience. Every model has one of three classes.
+
+| | Machine | Scenery | Fixture |
+|---|---|---|---|
+| What | Fills a bay, placed by the player | Stands on the land and rides with it | Everything else |
+| Parts | 6 at most | 1, plus a far shape | 8 at most |
+| Triangles | 9,000 | 300, far shape 80 | 20,000, and 400,000 for all together |
+| Origin | On the bare strip, middle of the bay | Where it touches the land | See the table below |
+
+**Machines** straddle the strip on legs outside z = ±3 and stay inside `MACHINE_SPACE` at rest. Leave the
+space up to `LAND_TOP` open for the land to pass, apart from the tool. The same model hangs upside down on
+the hanging runs, so finish it from below too. Do not model the peg drum or the work lamp: they are
+models of their own, and the renderer hangs them on every machine at the spots in `FITTINGS`. Give them
+something to hang from.
+
+**Scenery** spends half its life upside down and sometimes falls, so close its underside. Keep its good
+side towards +Z. `far` replaces it from 60 m away and in every shadow: the same outline and colours, with
+no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
+`tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
+
+**Fixtures** are placed by the renderer, once it knows them. A new one needs a line here first.
+
+| Fixture | Origin | `amount` in its animation |
+|---|---|---|
+| Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
+| Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
+| Roll | On its axle | what is left on it, 1 to 0 |
+| Locomotive, carriage | On the rails, under the middle | not used |
+| Regulator | Where its lever turns | how far it is open |
+| Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+
+**Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
+(lamps and windows lit), y snow, z highlight (pointed at or chosen), w a constant for small differences in
+tone. All go from 0 to 1.
+
+**Checking a model.** `npm run shots:model -- <id>` writes every angle, and `model-<id>.png` with all of
+them on one sheet: from the side, from above, hanging, and the far shape.
+
+## Animation
+
+An animation is a file `src/techart/animations/<id>.animation.ts` that names parts of the model and writes
+their movement away from rest, from an `AnimationInput` and nothing else.
+
+- **What the strip drives:** `travel` in cells, and `rolled(travel, radius)` for the angle of anything that
+  rolls on it. `speed` is in cells per second.
+- **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
+  `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
+  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
+  strike again. `working` fades the lamp and anything that runs while the machine is on.
+- Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
+  renderer has worked it in already, and what a machine makes appears at its contact.
+
+```ts
+hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
+  const fall = striking * Math.max(0, (beat - 0.7) / 0.3) ** 2;             // down just before contact
+  const back = Math.min(1, Math.max(sinceStrike / 0.3, cellsSinceStrike / 0.6)); // up again, whatever the speed
+  pose.position.y = -1.6 * Math.max(fall, 1 - back);
+}
+```
 
 ## Events
 
@@ -148,8 +210,8 @@ Triangles per model, as proposed by art direction, with the numbers they allow f
 | Shadows of near objects, drawn from the far version | 80 | 1,200 | 96,000 |
 | Ground, shed, carriage, passengers | | | 700,000 |
 
-That comes to about 2.3 million. Near and far versions of a model are not built yet. The place to choose
-between them is where the object list is rebuilt, in `src/render/strips.ts`.
+That comes to about 2.3 million. `src/render/near-sections.ts` picks the near ones, section by section: at
+most 1,200 things, none further than 60 m away.
 
 ## Decisions
 

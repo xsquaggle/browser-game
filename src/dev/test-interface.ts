@@ -1,5 +1,6 @@
 import type { Game } from '../app/game.ts';
-import { modelIds } from '../models/registry.ts';
+import { getModel, modelIds } from '../models/registry.ts';
+import type { Model } from '../models/types.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
 import type { TurntablePose, ViewpointName } from '../render/index.ts';
 import { TICKS_PER_SECOND, createState, hashState, readSave, writeSave } from '../sim/index.ts';
@@ -43,7 +44,7 @@ export interface TestInterface {
 
   viewpoints(): string[];
   lookFrom(name: string): void;
-  models(): string[];
+  models(): { id: string; class: Model['class'] }[];
   /** Pauses, and shows one model on a turntable until lookFrom() is called. */
   showModel(id: string, pose: TurntablePose): void;
 
@@ -102,7 +103,7 @@ export function installTestInterface(game: Game): void {
       game.view.lookFrom(name as ViewpointName);
       game.draw();
     },
-    models: modelIds,
+    models: () => modelIds().map((id) => ({ id, class: getModel(id).class })),
     showModel: (id, pose) => {
       game.stop();
       if (shown?.id !== id) shown = { id, pose: game.view.showModel(id) };

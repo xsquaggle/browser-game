@@ -1,4 +1,4 @@
-import type { BuildModel, ModelPart } from './types.ts';
+import type { BuildModel, Model, ModelPart } from './types.ts';
 
 // Adding a model is adding a file. There is no list to edit, so authors never collide.
 const files = import.meta.glob<BuildModel>('./**/*.model.ts', { eager: true, import: 'default' });
@@ -10,23 +10,33 @@ for (const [path, build] of Object.entries(files)) {
   builders.set(id, build);
 }
 
-const built = new Map<string, readonly ModelPart[]>();
+const built = new Map<string, Model>();
 
 export function modelIds(): string[] {
   return [...builders.keys()].sort();
 }
 
-/** Builds a model the first time it is asked for, then returns the same parts. */
-export function getModel(id: string): readonly ModelPart[] {
-  let parts = built.get(id);
-  if (!parts) {
+/**
+ * A model and its varieties: `tree` finds tree.model.ts, tree-2.model.ts, tree-3.model.ts and
+ * so on. The renderer mixes them, so a new variety is only a new file.
+ */
+export function varietiesOf(id: string): string[] {
+  const variety = new RegExp(`^${id}(-\\d+)?$`);
+  return modelIds().filter((other) => variety.test(other));
+}
+
+/** Builds a model the first time it is asked for, then returns the same one. */
+export function getModel(id: string): Model {
+  let model = built.get(id);
+  if (!model) {
     const build = builders.get(id);
     if (!build) throw new Error(`No model "${id}". Expected src/models/${id}.model.ts`);
-    parts = build();
-    checkParts(id, parts);
-    built.set(id, parts);
+    model = build();
+    checkParts(id, model.parts);
+    if (model.class === 'scenery') checkGeometry(`Model "${id}", far shape`, model.far);
+    built.set(id, model);
   }
-  return parts;
+  return model;
 }
 
 /** Catches the mistakes that would otherwise show up as a black or missing part. */
@@ -39,9 +49,13 @@ function checkParts(id: string, parts: readonly ModelPart[]): void {
     if (part.parent !== undefined && !names.has(part.parent)) {
       throw new Error(`${label}: parent "${part.parent}" must be listed before it`);
     }
-    for (const attribute of ['position', 'normal', 'color']) {
-      if (!part.geometry.hasAttribute(attribute)) throw new Error(`${label}: no ${attribute} attribute`);
-    }
+    checkGeometry(label, part.geometry);
     names.add(part.name);
+  }
+}
+
+function checkGeometry(label: string, geometry: ModelPart['geometry']): void {
+  for (const attribute of ['position', 'normal', 'color']) {
+    if (!geometry.hasAttribute(attribute)) throw new Error(`${label}: no ${attribute} attribute`);
   }
 }
