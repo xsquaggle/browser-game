@@ -99,7 +99,7 @@ Each has its own outline. These are starting points for the modelers, and the fi
 |---|---|---|
 | Crimper | a flower rolled along the ground | round gateway |
 | Flocker | a brass bell that rings grass onto the hills | tall A-frame |
-| Shepherd | a carousel that lowers sheep on hooks | one central mast with a round roof |
+| Shepherd | a giant crook used as a crane, with a sheep in its sling | low table on four legs, a round weight on the short end |
 | Planter | a star-shaped wheel holding a tree on each point | low A-frame, wheel higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
@@ -122,6 +122,8 @@ it fits and vermilion where it does not, and **snow** lies on whatever faces up.
 
 ![Hanging land](art/hanging.jpg)
 
+- **What is not made yet is blank paper.** That holds for the roll, for bare land, and for the last scene: beyond the shed
+  doors lies cream paper to the horizon, and the finished strip is the only printed thing on it.
 - **It hangs for half its life, so the outline has to work upside down.** Give everything a heavy end and a light
   end: roof and walls, crown and trunk, wool and legs. No scenery that is the same both ways up.
 - **What hangs is pale.** Moonlight lifts wool, walls and tree crowns off the dark. Never put important things
@@ -179,7 +181,8 @@ adds up the fixtures yet.
 4. Put it beside `crimper` or `sheep`. Same thickness, same bevels, same amount of plain surface?
 5. Take one thing away. If it is not missed, leave it out.
 
-Concept pictures in `docs/reference/` are for mood. Where they differ from this document, this document is right.
+Concept pictures in `docs/reference/` are for mood and for silhouettes. Where they differ from this document, this document
+is right: they show soft airbrushed shade, worn paper and a peg drum in the wrong place.
 No lettering, emblem, artwork or layout may be copied from a real poster, railway company or game.
 
 ## Not settled yet
