@@ -39,7 +39,7 @@ that number modulo the number of cells. Moving the strip therefore changes one n
 
 **Open, spliced, cut.** The ring is the same. While `joined` is false, each cell that arrives at place 0
 is wiped bare and takes one cell off the `roll`, and an empty roll stops the strip dead. Splicing stops
-the wiping and cutting starts it again. The last cell of an open strip runs into the roll before it is
+the wiping. The last cell of an open strip runs into the roll before it is
 wiped, so the roll and the tail must hide the seam.
 
 **Path.** A list of runs and wheels, each with an id and a length. Only a loop has to end where it starts:
@@ -73,6 +73,7 @@ one is missing, so tuning the game never means editing the simulation.
 | `land.ts` | What happens to the land at each step: turning over, wear, falling, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
 | `works.ts` | Prices, unlocks, upgrades, steam, speed limits |
+| `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
 | `strip.ts`, `path.ts` | How land is stored and moved, and geometry. No rules |
 
@@ -85,7 +86,31 @@ passengers look at that section and pay.
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
 
-**Randomness** is used for grass that wears and for the `seed` of new cells, and is part of the state.
+**Randomness** is used for grass that wears, for the `seed` of new cells and for the keepsakes on offer, and is part of
+the state.
+
+**The station** is on the land: the field `station` holds the number of parts on the eight cells that carry it, and 0
+everywhere else. The first part takes the section that is about to come onto the stage. Machines spare it, and the tension
+wheel takes out other land instead. `cellsToStation()` says how far it is from the window.
+
+**The arrival** goes through the states in `state.arrival`, and `arrivalSince` is the tick at which the latest began.
+
+| `arrival` | What happens | Left by |
+|---|---|---|
+| `running` | The usual | the command `stop`, once the station has all of its parts |
+| `stopping` | The belt runs on until the station is as far from the window as braking takes | `let-go` calls it off |
+| `braking` | Even braking for 20 seconds, then a crawl of a section and a half. Speed and length cannot be changed | `let-go`: near the station (`canLetGo()`) it pulls the train in, and before that it calls the stop off |
+| `letting-go` | The last bit, at twice the crawl | itself |
+| `arrived` | The belt stands with the station in the middle of the window. All other rules have ended | the command `cut` |
+| `cut` | The same, for as long as the last scene takes. `offered` holds three keepsakes | the command `next-run` with one of them |
+
+Whoever never lets go arrives all the same. A game saved at any of these points opens there again, so the last scene can be
+played from `arrivalSince`, or from its beginning.
+
+**The next run** starts over with a new strip, but keeps `countries`, `keepsakes`, `postcards` and the count of ticks.
+`state.strips` is a new list then, as after loading. `countrySights()` gives the sights of a finished country in the order in
+which they passed the window, station first, and `readCountry()` gives its cells. `begin-again` gives a run up and starts it
+over, also without losing those. Everything that a keepsake gives is in its manifest entry.
 
 **Standing works for tests and pictures** come from `stateWith({ phase, sectionsPerMinute, machines, … })`. It
 issues the same commands as a player, so it cannot build what the rules forbid. A simulation of the largest
@@ -273,12 +298,14 @@ roughly at random and fails if the works are ever out of view.
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
 | `spliced`, `slack-set`, `station-part-built` | sections let in, parts that stand |
+| `arrival` | `now`: the state it has got to. `running` if the player has called it off |
+| `run-began` | which run it is, counted from 1 |
 | `time-away-paid` | seconds, coins |
 
-A **sight** is `bare`, `muddle` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
+A **sight** is `bare`, `muddle`, `station` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
 fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat`, `seen-last-lap`
-or `seen-lap-before`. The mountains send sights too, and pay nothing themselves. Cutting the belt and the
-arrival are not built yet and will add events.
+or `seen-lap-before`. The mountains send sights too, and pay nothing themselves. The station is always
+`fresh`, and has no postcard.
 
 ## Commands
 
@@ -293,6 +320,7 @@ the same answer without doing it. Previews ask it, so they never disagree with t
 | `set-speed` | Sections per minute, once the locomotive runs |
 | `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next and its price |
 | `splice`, `set-slack`, `build-station-part` | From the first bell on, after the first lap, two laps after the splice |
+| `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |
 
 A reason is one of a few codes, listed at `Refusal` in `types.ts`, which the interface puts into words:

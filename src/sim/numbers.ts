@@ -112,6 +112,14 @@ export const SET_TICKS = Object.fromEntries(
 
 export const ROLL_CELLS = number('roll', 'sections') * CELLS_PER_SECTION;
 export const STATION_PRICES = list<number>('station', 'partPrices');
+export const STATION_FARE = { first: number('station', 'fare'), perPart: number('station', 'farePerPart') };
+export const ARRIVAL = {
+  brakeSeconds: number('arrival', 'brakeSeconds'),
+  crawlSectionsPerMinute: number('arrival', 'crawlSectionsPerMinute'),
+  letGoWithinSections: number('arrival', 'letGoWithinSections'),
+  pulledInFaster: number('arrival', 'pulledInFaster'),
+};
+export const FARE_BONUS_PER_COUNTRY = number('arrival', 'fareBonusPerCountry');
 export const GRASS_WEAR = number('grass', 'wearPerLap');
 export const BARE_FARE = number('blank-ground', 'fare');
 export const SNOW_MULTIPLIER = number('snow', 'fareMultiplier');
@@ -123,5 +131,33 @@ export const HOIST_REACH = number('nets', 'hoistReachBays');
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 export const MAX_SLACK = number('tension-wheel', 'maxSections');
 export const SLACK_AT_SPLICE = number('tension-wheel', 'atSplice');
+
+export interface Keepsake {
+  id: string;
+  /** Unlocked from the start. */
+  opens: readonly string[];
+  /** Upgrades that begin one step up. */
+  raises: readonly Upgrade[];
+  /** How much longer the roll is. */
+  rollMultiplier: number;
+  /** A machine that stands on the stage from the start, and its bay, counted from 1. */
+  machine: string | null;
+  bay: number;
+}
+
+export const KEEPSAKES: readonly Keepsake[] = manifest
+  .filter((entry) => entry.design && 'keepsake' in entry.design)
+  .map(({ id }) => {
+    const has = (key: string) => key in design(id);
+    return {
+      id,
+      opens: has('opens') ? list<string>(id, 'opens') : [],
+      raises: has('raises') ? list<Upgrade>(id, 'raises') : [],
+      rollMultiplier: has('rollMultiplier') ? number(id, 'rollMultiplier') : 1,
+      machine: has('machine') ? String(design(id)['machine']) : null,
+      bay: has('bay') ? number(id, 'bay') : 0,
+    };
+  });
+export const KEEPSAKES_OFFERED = number('coast-line', 'keepsakesOffered');
 
 export { tuning };

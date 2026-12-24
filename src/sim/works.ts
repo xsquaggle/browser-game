@@ -1,8 +1,9 @@
 /** What things cost, what the player can have next, and how steam and speed limit it. */
 import {
-  FREE_SHAKERS, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
+  FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
 } from './numbers.ts';
 import { MAIN, lapsSince } from './shed.ts';
+import { CELLS_PER_SECTION } from './types.ts';
 import type { ReadonlyState, Upgrade } from './types.ts';
 
 export function owned(state: ReadonlyState, kind: string): number {
@@ -80,9 +81,16 @@ export function speedLimits(state: ReadonlyState): { slowest: number; fastest: n
   return { slowest: SLOWEST, fastest: upgradeLevel(state, 'gearing') };
 }
 
+/** Cells on a full roll, in whole sections. */
+export function rollCells({ keepsakes }: Pick<ReadonlyState, 'keepsakes'>): number {
+  let cells = ROLL_CELLS;
+  for (const { id, rollMultiplier } of KEEPSAKES) if (keepsakes.includes(id)) cells *= rollMultiplier;
+  return Math.round(cells / CELLS_PER_SECTION) * CELLS_PER_SECTION;
+}
+
 /** What is left on the roll, 1 to 0. */
 export function rollShare(state: ReadonlyState): number {
-  return mainStrip(state).roll / ROLL_CELLS;
+  return mainStrip(state).roll / rollCells(state);
 }
 
 export function mainStrip<S extends ReadonlyState>(state: S): S['strips'][number] {

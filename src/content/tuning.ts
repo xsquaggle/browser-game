@@ -15,7 +15,7 @@ export const tuning = {
     baysPerRun: 10,
     stageBaysBeforeWindow: 4,
     /** The bay, counted from 1, in front of which passengers judge a section. */
-    windowBay: 7,
+    windowBay: 9,
     /** Lengths of the wheels between the runs. The Great Wheel is two small ones plus the inner one,
      *  which gives it the same centre as the inner wheel. */
     smallWheelSections: 2,

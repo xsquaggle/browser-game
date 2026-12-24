@@ -3,7 +3,7 @@
  * hold machines, and where things land that fall. "The shed" in docs/game-bible.md.
  */
 import { MAX_SLACK, tuning } from './numbers.ts';
-import { bayPlace, headsRight, pieceStart, turningPlaces } from './path.ts';
+import { bayPlace, headsRight, pathSections, pieceStart, turningPlaces } from './path.ts';
 import type { PathPiece, StripPath } from './path.ts';
 import { cellCount } from './strip.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH } from './types.ts';
@@ -144,6 +144,12 @@ export const isUpright = headsRight;
 export function emptyNets(): Strip['nets'] {
   const net = () => new Array<number>(baysPerRun).fill(0);
   return { tree: net(), house: net(), sheep: net() };
+}
+
+/** How far the main strip has moved since the start of the run, in cells. */
+export function cellsTravelled(main: DeepReadonly<Strip>): number {
+  // The count of steps starts at the length of the open strip, and grew by the same when the Undercroft opened.
+  return main.steps - (main.joined ? pathSections(openPath(true)) * CELLS_PER_SECTION : cellCount(main));
 }
 
 /** Whole laps that a loop has made since its `steps` were at `since`. */

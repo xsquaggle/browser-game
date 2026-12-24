@@ -1,4 +1,4 @@
-import { CELLS_PER_SECTION, stateWith } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, stateWith } from '../../src/sim/index.ts';
 import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
 
 /** A factory to photograph: a state to start from, then time to pass. */
@@ -67,9 +67,30 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     ],
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
   }),
+  /** The belt stands, with the finished station at the window. */
+  arrival: { start: arrived(), seconds: 1 },
   /** The most that a player could ever fill it with. */
   large: { start: largest(), seconds: 5 },
 };
+
+function arrived(): SimState {
+  const sim = new Simulation(stateWith({
+    phase: 'loop',
+    sectionsPerMinute: 40,
+    slack: 1,
+    stationParts: 6,
+    machines: [
+      ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011', 'shepherd 10010100'),
+      ...row('floor', 1, 'flocker', 'village-press 00010001'),
+      ...row('return', 1, 'shaker 10101010', 'shaker 01010101'),
+    ],
+    mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
+  }));
+  sim.fastForward(200 * TICKS_PER_SECOND);
+  sim.dispatch({ type: 'stop' });
+  while (!hasArrived(sim.state)) sim.step();
+  return structuredClone(sim.state) as SimState;
+}
 
 /** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {

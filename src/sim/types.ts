@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -38,6 +38,8 @@ export const LAND_FIELDS = [
   'houseSetAt',
   'sheep',
   'sheepSetAt',
+  /** The number of parts built, on the one section that carries the station. */
+  'station',
 ] as const;
 export type LandField = (typeof LAND_FIELDS)[number];
 
@@ -49,8 +51,8 @@ export const THINGS = ['tree', 'house', 'sheep'] as const;
 export type Thing = (typeof THINGS)[number];
 
 /**
- * What passengers make of a section: `bare`, `muddle`, or the manifest id of a scene, with
- * `+snow` after it when snow lies on it. Empty for a section they have not seen.
+ * What passengers make of a section: `bare`, `muddle`, `station`, or the manifest id of a scene,
+ * with `+snow` after it when snow lies on it. Empty for a section they have not seen.
  */
 export type Sight = string;
 
@@ -103,6 +105,23 @@ export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'paste'] as con
 export type Upgrade = (typeof UPGRADES)[number];
 
 /**
+ * How far the last journey has got. `running`: the belt runs. `stopping`: it runs on until the
+ * station is close enough. `braking`: it slows down for the station. `letting-go`: the player has let
+ * go in time, and the last bit goes quicker. `arrived`: the belt stands, with the station at the
+ * window. `cut`: the strip is cut, and the train leaves. Nothing moves in the last two.
+ */
+export const ARRIVALS = ['running', 'stopping', 'braking', 'letting-go', 'arrived', 'cut'] as const;
+export type Arrival = (typeof ARRIVALS)[number];
+
+/** A country that a train has crossed, for the map. */
+export interface Country {
+  /** One character per cell, beginning at the station. Read it with readCountry() or countrySights(). */
+  land: string;
+  /** How far the belt moved during that run, in cells. */
+  cells: number;
+}
+
+/**
  * Everything the simulation knows. Plain JSON data only: no classes, functions,
  * Maps, undefined, NaN or Infinity, because a save is this object written out.
  */
@@ -123,6 +142,14 @@ export interface SimState {
   splicedAt: number;
   /** Parts of the station that stand. */
   stationParts: number;
+  arrival: Arrival;
+  /** Tick at which that began. */
+  arrivalSince: number;
+  /** Every run that has been finished, oldest first. */
+  countries: Country[];
+  /** Keepsakes brought along from earlier runs, and those to choose from at the end of this one. */
+  keepsakes: string[];
+  offered: string[];
   /** Sections per minute at which the belt runs, by crank or by locomotive. */
   regulator: number;
   /** Whether the locomotive turns the belt. Until then it takes the crank. */
@@ -162,6 +189,16 @@ export type Command =
   /** Extra sections let into the loop by the tension wheel. */
   | { type: 'set-slack'; sections: number }
   | { type: 'build-station-part' }
+  /** The Stop notch of the regulator. */
+  | { type: 'stop' }
+  /** Lets go of it. Near the station that ends the braking, and before that it calls it off. */
+  | { type: 'let-go' }
+  /** Cuts the strip, once the train stands at the station. */
+  | { type: 'cut' }
+  /** Begins the next run with one of the keepsakes on offer. Null once there are none left. */
+  | { type: 'next-run'; keepsake: string | null }
+  /** Gives this run up and starts it over. Everything from finished runs stays. */
+  | { type: 'begin-again' }
   /** The player was gone for this many whole seconds: closed the game, or hid its tab. */
   | { type: 'time-away'; seconds: number };
 
@@ -258,6 +295,9 @@ export type SimEvent =
   | { type: 'spliced' }
   | { type: 'slack-set'; sections: number }
   | { type: 'station-part-built'; parts: number }
+  /** How far the arrival has got. `running` if the player has called it off. */
+  | { type: 'arrival'; now: Arrival }
+  | { type: 'run-began'; run: number }
   | { type: 'time-away-paid'; seconds: number; paid: number };
 
 export type DeepReadonly<T> = T extends (infer U)[]

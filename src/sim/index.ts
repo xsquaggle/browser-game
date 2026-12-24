@@ -1,6 +1,8 @@
 /** The public face of the simulation. Other folders import from here only. */
 export { FixedClock } from './clock.ts';
-export { BARE, MUDDLE, SNOW, backdrop, lookAt } from './fares.ts';
+export { canLetGo, cellsToStation, hasArrived, readCountry } from './ending.ts';
+export type { CountryCell } from './ending.ts';
+export { BARE, MUDDLE, SNOW, STATION, backdrop, countrySights, lookAt } from './fares.ts';
 export { hashState } from './hash.ts';
 export { outcomeAt } from './land.ts';
 export { stateWith } from './layout.ts';
@@ -11,7 +13,7 @@ export { nextRandom } from './random.ts';
 export { createState } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
 export type { LoadResult } from './save.ts';
-export { MAIN, MOUNTAINS, bayFault, isUpright, slackOf } from './shed.ts';
+export { MAIN, MOUNTAINS, bayFault, cellsTravelled, isUpright, slackOf } from './shed.ts';
 export { Simulation } from './simulation.ts';
 export { cellCount, cellNumber, createStrip, pegAt, placeOf, sectionOf, slotAt } from './strip.ts';
 export {
@@ -27,8 +29,10 @@ export {
   UPGRADES,
 } from './types.ts';
 export type {
+  Arrival,
   Command,
   CommandResult,
+  Country,
   Cover,
   DeepReadonly,
   Land,
@@ -55,6 +59,7 @@ export {
   mainStrip,
   nextUnlock,
   nextUpgrade,
+  rollCells,
   rollShare,
   speedLimits,
   stationPartPrice,

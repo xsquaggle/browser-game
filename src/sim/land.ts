@@ -122,6 +122,7 @@ export function outcomeAt(strip: DeepReadonly<Strip>, machine: DeepReadonly<Mach
 
 /** Whether a machine would change anything on a cell. If not, it saves the stroke. */
 function hasWork({ land }: DeepReadonly<Strip>, kind: string, slot: number): boolean {
+  if (land.station[slot] !== 0) return false;
   const stands = land.tree[slot] !== 0 || land.house[slot] !== 0 || land.sheep[slot] !== 0;
   switch (kind) {
     case 'crimper':
