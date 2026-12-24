@@ -4,6 +4,7 @@ import { BUDGETS, viewpoints } from '../render/index.ts';
 import type { TurntablePose, ViewpointName } from '../render/index.ts';
 import { TICKS_PER_SECOND, createState, hashState, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
+import type { SaveStatus } from '../storage/index.ts';
 import { inspectFrame, thumbnailOfPng } from './inspect.ts';
 import type { FrameReport } from './inspect.ts';
 
@@ -34,6 +35,11 @@ export interface TestInterface {
   save(): string;
   /** Loads a save. A refused save leaves the running factory as it was. */
   load(text: string): LoadResult;
+
+  /** Stores the game in the browser now, as autosave would. True if that worked. */
+  storeNow(): boolean;
+  /** Whether saving in the browser works, and why a stored game was refused. */
+  saving(): { status: SaveStatus; refusal: string | null };
 
   viewpoints(): string[];
   lookFrom(name: string): void;
@@ -85,6 +91,9 @@ export function installTestInterface(game: Game): void {
       }
       return result;
     },
+
+    storeNow: () => game.saving.save(),
+    saving: () => ({ status: game.saving.status, refusal: game.saving.refusal }),
 
     viewpoints: () => Object.keys(viewpoints),
     lookFrom: (name) => {

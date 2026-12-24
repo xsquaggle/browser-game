@@ -80,7 +80,7 @@ its fraction counts up to the next strike, and a wheel turned by it never slips 
 
 | Event | Carries | State |
 |---|---|---|
-| `machine-placed`, `machine-removed` | machine, kind | exists |
+| `machine-placed`, `machine-moved`, `machine-removed` | machine, kind | exists |
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome (`struck`, `busy`, `off`) | exists |
 | `roll-empty`, `spliced`, `cut` | strip | exists |
 | what the machine did (kind of land, amount) | on `machine-beat` | simulation owner |
@@ -91,12 +91,29 @@ its fraction counts up to the next strike, and a wheel turned by it never slips 
 The simulation owner also adds the last two scenes that passengers saw of each section, as a second,
 shorter list beside `land`. Sections keep their identity when the path changes, so it stays valid.
 
+## Commands
+
+`simulation.dispatch(command)` changes the state or refuses with a reason. `simulation.check(command)` gives
+the same answer without doing it. Previews ask it, so they never disagree with the rules. `move` keeps a
+machine's id and everything about it.
+
 ## Saving
 
-`writeSave()` and `readSave()` turn a state into text and back. `readSave()` never throws: it returns a
-sound state, or `damaged`, `too-old` or `too-new`, and the game offers a fresh start. When the state
-changes shape, raise `STATE_VERSION`, add a migration and extend the checks in `save.ts`. Storing the
-text in the browser, and handling time away, are not built.
+`src/storage` keeps one game in localStorage, which, unlike IndexedDB, can still be written while a tab
+is closing. The game is stored every 5 seconds, and when the tab is hidden or closes.
+
+- A save is read back before it is stored. One that cannot be read is never written.
+- The save before the latest is kept too, and is used if the latest is damaged.
+- A save that is `damaged`, `too-old` or `too-new` stays untouched until the player chooses to start
+  again. It is then put aside, not erased.
+- The tab opened last owns the save. An older tab stops and says so.
+- Where the browser blocks storage, the game runs without saving. `saving.status` tells the interface.
+
+**When the state changes shape**, `src/sim/shape.test.ts` fails. Raise `STATE_VERSION`, extend the checks in
+`save.ts`, and update the snapshot. Until release, old saves may be refused. After it, write a migration.
+
+**Time away.** When a stored game is opened, or a hidden tab is shown again, the simulation receives the
+command `{ type: 'time-away', seconds }`. The rules decide what it does. For now it does nothing.
 
 ## Budgets
 
