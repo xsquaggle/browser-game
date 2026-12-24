@@ -1,0 +1,127 @@
+/**
+ * Reads the design numbers that the rules need out of the content manifest, once. The rules
+ * hold no numbers of their own, so game design can tune everything in src/content.
+ */
+import { manifest } from '../content/manifest.ts';
+import type { DesignNumbers } from '../content/schema.ts';
+import { tuning } from '../content/tuning.ts';
+import { CELLS_PER_SECTION, THINGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
+import type { Thing, Upgrade } from './types.ts';
+
+const TICKS_PER_MINUTE = TICKS_PER_SECOND * 60;
+
+function design(id: string): DesignNumbers {
+  const numbers = manifest.find((entry) => entry.id === id)?.design;
+  if (!numbers || 'notNeeded' in numbers) throw new Error(`the manifest has no design numbers for "${id}"`);
+  return numbers as DesignNumbers;
+}
+
+function number(id: string, key: string): number {
+  const value = design(id)[key];
+  if (typeof value !== 'number') throw new Error(`"${id}" in the manifest needs a number called ${key}`);
+  return value;
+}
+
+function list<T extends string | number>(id: string, key: string): readonly T[] {
+  const value = design(id)[key];
+  if (!Array.isArray(value)) throw new Error(`"${id}" in the manifest needs a list called ${key}`);
+  return value as readonly T[];
+}
+
+export interface MachineNumbers {
+  id: string;
+  /** Cells it can work on per tick, before oil. */
+  cellsPerTick: number;
+  steam: number;
+  price: number;
+  upright: boolean;
+  hanging: boolean;
+}
+
+/** The machines a player can place, by id. */
+export const MACHINES: ReadonlyMap<string, MachineNumbers> = new Map(
+  manifest
+    .filter((entry) => entry.kind === 'machine' && entry.design && 'placeable' in entry.design && entry.design.placeable)
+    .map(({ id }) => {
+      const runs = list<string>(id, 'worksOnRuns');
+      return [id, {
+        id,
+        cellsPerTick: (number(id, 'paceSectionsPerMinute') * CELLS_PER_SECTION) / TICKS_PER_MINUTE,
+        steam: number(id, 'steam'),
+        price: number(id, 'price'),
+        upright: runs.includes('upright'),
+        hanging: runs.includes('hanging'),
+      }];
+    }),
+);
+
+export interface UpgradeNumbers {
+  prices: readonly number[];
+  /** What each level gives, beginning with the one the player starts on. */
+  levels: readonly number[];
+  /** What must be unlocked before each step. */
+  needs: readonly (string | null)[];
+}
+
+const LEVELS: Record<Upgrade, string> = {
+  carriage: 'passengers',
+  boiler: 'steam',
+  gearing: 'fastestSectionsPerMinute',
+  oil: 'paceMultiplier',
+  paste: 'setSecondsMultiplier',
+};
+
+export const UPGRADE_NUMBERS = Object.fromEntries(
+  UPGRADES.map((id) => {
+    const prices = list<number>(id, 'prices');
+    const levels = list<number>(id, LEVELS[id]);
+    if (levels.length !== prices.length + 1) throw new Error(`"${id}" needs one level more than it has prices`);
+    // A single need covers every step.
+    const needs = 'needs' in design(id) ? list<string>(id, 'needs') : [];
+    return [id, { prices, levels, needs: prices.map((_, step) => needs[step] ?? needs[0] ?? null) }];
+  }),
+) as unknown as Record<Upgrade, UpgradeNumbers>;
+
+/** What the player unlocks by paying, one after the other, each under a sheet with its price. */
+export const PAID_UNLOCKS: readonly { id: string; price: number }[] = manifest
+  .filter(({ design: d }) => d && 'unlockPrice' in d && (d.unlockPrice as number) > 0)
+  .map(({ id }) => ({ id, price: number(id, 'unlockPrice'), order: number(id, 'unlockOrder') }))
+  .sort((a, b) => a.order - b.order);
+
+export interface Scene {
+  id: string;
+  fare: number;
+  shows: { hill: boolean; trees: boolean; houses: boolean; sheep: boolean };
+}
+
+export const SCENES: readonly Scene[] = manifest
+  .filter((entry) => entry.id.startsWith('scene-'))
+  .map(({ id }) => {
+    const shows = list<string>(id, 'shows');
+    const has = (thing: string) => shows.includes(thing);
+    return {
+      id,
+      fare: number(id, 'fare'),
+      shows: { hill: has('hill'), trees: has('trees'), houses: has('houses'), sheep: has('sheep') },
+    };
+  });
+
+export const SET_TICKS = Object.fromEntries(
+  THINGS.map((thing) => [thing, number(thing, 'setSeconds') * TICKS_PER_SECOND]),
+) as Record<Thing, number>;
+
+export const ROLL_CELLS = number('roll', 'sections') * CELLS_PER_SECTION;
+export const STATION_PRICES = list<number>('station', 'partPrices');
+export const GRASS_WEAR = number('grass', 'wearPerLap');
+export const BARE_FARE = number('blank-ground', 'fare');
+export const SNOW_MULTIPLIER = number('snow', 'fareMultiplier');
+export const MONEY_AT_START = number('fares', 'atStart');
+export const CELLS_PER_CRANK = CELLS_PER_SECTION / number('crank', 'turnsPerSection');
+export const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
+export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
+export const HOIST_REACH = number('nets', 'hoistReachBays');
+export const FREE_SHAKERS = number('splice', 'freeShakers');
+export const MAX_SLACK = number('tension-wheel', 'maxSections');
+export const SLACK_AT_SPLICE = number('tension-wheel', 'atSplice');
+
+export { tuning };

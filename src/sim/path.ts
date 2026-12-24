@@ -18,7 +18,7 @@ export interface StripPath {
   x: number;
   y: number;
   z: number;
-  /** Must end where it starts. pathGap() measures how far it misses. */
+  /** The path of a loop must end where it starts. pathGap() measures how far it misses. */
   pieces: PathPiece[];
 }
 
@@ -65,15 +65,16 @@ export function pathGap(path: ReadonlyPath): number {
   return Math.hypot(end.x - path.x, end.y - path.y);
 }
 
-/** What is wrong with a path, or null if a strip can run on it. */
-export function pathFault(path: ReadonlyPath): string | null {
+/** What is wrong with a path, or null if a strip can run on it. `joined` if it is a loop. */
+export function pathFault(path: ReadonlyPath, joined: boolean): string | null {
   const sections = pathSections(path);
-  if (!path.pieces.every((piece) => Number.isInteger(piece.sections) && piece.sections > 0)) {
-    return 'every piece of a path needs a whole number of sections';
+  if (!path.pieces.every(({ sections: s }) => Number.isInteger(s * CELLS_PER_SECTION) && s > 0)) {
+    return 'every piece of a path needs a whole number of cells';
   }
+  if (!Number.isInteger(sections)) return 'a path needs a whole number of sections';
   if (sections === 0 || sections > MAX_SECTIONS) return `a path has 1 to ${MAX_SECTIONS} sections`;
   if (new Set(path.pieces.map((piece) => piece.id)).size !== path.pieces.length) return 'two pieces share an id';
-  if (pathGap(path) > 0.01) return `the path ends ${pathGap(path).toFixed(2)} m away from its start`;
+  if (joined && pathGap(path) > 0.01) return `the path ends ${pathGap(path).toFixed(2)} m away from its start`;
   return null;
 }
 
@@ -87,35 +88,40 @@ export function pieceStart(path: ReadonlyPath, id: string): number | null {
   return null;
 }
 
-/** The place at the middle of a bay, where its machine acts. Null if there is no such bay. */
+/** Whether the strip crosses a run from left to right, which is also whether the land is on top. */
+export function headsRight(path: ReadonlyPath, run: string): boolean {
+  let turned = 0;
+  for (const piece of path.pieces) {
+    if (piece.id === run) break;
+    if (piece.kind === 'wheel') turned += piece.turn;
+  }
+  return Math.cos((turned * Math.PI) / 180) > 0;
+}
+
+/**
+ * The place at the middle of a bay, where its machine acts. Null if there is no such bay.
+ * Bays count from the left end of the shed on every run, whichever way the strip travels.
+ */
 export function bayPlace(path: ReadonlyPath, run: string, bay: number): number | null {
   const piece = path.pieces.find((p) => p.id === run);
   const start = pieceStart(path, run);
   if (piece?.kind !== 'run' || start === null) return null;
   if (!Number.isInteger(bay) || bay < 0 || bay >= piece.sections) return null;
-  return start + bay * CELLS_PER_SECTION + CELLS_PER_SECTION / 2;
+  const along = headsRight(path, run) ? bay : piece.sections - 1 - bay;
+  return start + along * CELLS_PER_SECTION + CELLS_PER_SECTION / 2;
 }
 
 /**
- * For every place, the place on the nearest upright run directly beneath it, or -1.
- * Only places on inverted runs have one. Work it out once per path.
+ * The places at which the strip turns over, coming from upright: halfway round a wheel that
+ * takes it down or back. Whatever has not set comes loose there.
  */
-export function placesBeneath(path: ReadonlyPath): number[] {
-  const points = pathPoints(path);
-  const middles = points.slice(1).map((end, place) => {
-    const start = points[place]!;
-    const facing = Math.cos((start.angle + end.angle) / 2);
-    return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2, facing };
+export function turningPlaces(path: ReadonlyPath): number[] {
+  const upright = pathPoints(path).slice(1).map((end, place, ends) => {
+    const start = place === 0 ? { angle: 0 } : ends[place - 1]!;
+    // Hanging straight down counts as turned.
+    return Math.cos((start.angle + end.angle) / 2) > 0.01;
   });
-  return middles.map((from) => {
-    let best = -1;
-    if (from.facing > -0.999) return best;
-    for (const [place, to] of middles.entries()) {
-      if (to.facing < 0.999 || to.y >= from.y || Math.abs(to.x - from.x) > CELL_LENGTH / 2 + 1e-6) continue;
-      if (best < 0 || to.y > middles[best]!.y) best = place;
-    }
-    return best;
-  });
+  return upright.flatMap((up, place) => (!up && upright[(place || upright.length) - 1] ? [place] : []));
 }
 
 function along(start: PathPoint, piece: DeepReadonly<PathPiece>, cells: number): PathPoint {

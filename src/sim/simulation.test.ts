@@ -1,26 +1,41 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FixedClock, Simulation, createState, hashState, readSave, writeSave } from './index.ts';
+import { FixedClock, Simulation, createState, hashState, outcomeAt, readSave, stateWith, writeSave } from './index.ts';
 import type { Command, SimState } from './index.ts';
 import { CELLS_PER_SECTION, PEGS, STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
 
-const place = (bay: number, strip = 'near'): Command => ({
-  type: 'place',
-  kind: 'test-machine',
-  strip,
-  run: 'stage',
-  bay,
-});
+const place = (bay: number, kind = 'crimper', strip = 'near', run = 'stage'): Command => ({ type: 'place', kind, strip, run, bay });
 
-/** Runs a fixed script of commands and ticks. */
+/** A small open belt that has just started, with money to spend. */
+function started(seed = 1): Simulation {
+  const state = stateWith({ phase: 'stage', sectionsPerMinute: 10, machines: [], levels: { gearing: 2, boiler: 1 } }, seed);
+  state.money = 1e6;
+  return new Simulation(state);
+}
+
+/** Every machine, both strips, and most commands, from the open belt to the third lap of the loop. */
 function scriptedRun(seed: number): Simulation {
-  const sim = new Simulation(createState(seed));
-  sim.dispatch(place(0));
-  sim.dispatch(place(2, 'far'));
+  const all = (runs: Record<string, string[]>) =>
+    Object.entries(runs).flatMap(([run, kinds]) => kinds.map((kind, bay) => ({ kind, run, bay, pegs: '11011010' })));
+  const state = stateWith({
+    phase: 'undercroft',
+    sectionsPerMinute: 60,
+    machines: all({ floor: ['flocker', 'flocker', 'planter', 'village-press'], stage: ['crimper', 'flocker', 'shepherd', 'planter'] }),
+    mountains: all({ stage: ['crimper', 'flocker'], return: ['flocker'] }),
+  }, seed);
+  state.money = 1e6;
+  state.strips[0]!.roll = 900;
+  const sim = new Simulation(state);
   sim.fastForward(137);
-  sim.dispatch(place(4));
   sim.dispatch({ type: 'remove', machineId: 1 });
-  sim.dispatch({ type: 'splice', strip: 'near' });
-  sim.fastForward(400);
+  sim.dispatch({ type: 'splice' });
+  sim.fastForward(1100);
+  sim.dispatch({ type: 'set-slack', sections: 2 });
+  sim.dispatch(place(4, 'shaker', 'near', 'return'));
+  sim.dispatch(place(5, 'weather-loft', 'near', 'floor'));
+  sim.dispatch({ type: 'time-away', seconds: 100 });
+  sim.fastForward(1700);
   return sim;
 }
 
@@ -34,34 +49,45 @@ describe('determinism', () => {
   });
 
   it('reaches the same state tick by tick and in one fast-forward', () => {
-    const slow = new Simulation(createState(3));
-    const fast = new Simulation(createState(3));
-    for (const sim of [slow, fast]) sim.dispatch(place(0));
+    const [slow, fast] = [started(3), started(3)];
+    for (const sim of [slow, fast]) for (const [bay, kind] of ['crimper', 'flocker', 'planter'].entries()) sim.dispatch(place(bay, kind));
     for (let i = 0; i < 500; i++) slow.step();
     fast.fastForward(500);
     expect(slow.state).toEqual(fast.state);
+  });
+
+  // Browsers may round these differently in the last digit, and that would part two runs for good.
+  it('uses no mathematics that differs between browsers', () => {
+    const files = readdirSync(import.meta.dirname).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
+    // Geometry may use them, because it is compared with a margin and never saved.
+    for (const name of files.filter((file) => file !== 'path.ts')) {
+      const code = readFileSync(join(import.meta.dirname, name), 'utf8').replace(/\/\*.*?\*\//gs, '');
+      expect(code.match(/Math\.(sin|cos|tan|exp|log|pow|hypot|cbrt)|\*\*/g), name).toBeNull();
+    }
   });
 });
 
 describe('commands', () => {
   it.each<[string, Command]>([
-    ['an unknown kind', { type: 'place', kind: 'nope', strip: 'near', run: 'stage', bay: 1 }],
+    ['an unknown kind', place(1, 'nope')],
     ['a taken bay', place(0)],
     ['a bay that does not exist', place(999)],
     ['a bay that is not a number', place(Number.NaN)],
-    ['an unknown strip', place(1, 'nowhere')],
-    ['a speed that is not finite', { type: 'set-speed', strip: 'near', speed: Number.POSITIVE_INFINITY }],
-    ['cutting what is not spliced', { type: 'cut', strip: 'near' }],
+    ['an unknown strip', place(1, 'crimper', 'nowhere')],
+    ['a speed that is not finite', { type: 'set-speed', sectionsPerMinute: Number.POSITIVE_INFINITY }],
     ['an id that does not exist', { type: 'remove', machineId: 999 }],
     ['moving a machine that does not exist', { type: 'move', machineId: 999, strip: 'near', run: 'stage', bay: 3 }],
-    ['moving a machine off the strip', { type: 'move', machineId: 1, strip: 'near', run: 'right', bay: 0 }],
+    ['moving a machine onto a wheel', { type: 'move', machineId: 1, strip: 'near', run: 'great-wheel', bay: 0 }],
     ['pegs for a machine that does not exist', { type: 'set-pegs', machineId: 999, pegs: Array(PEGS).fill(true) }],
     ['too few pegs', { type: 'set-pegs', machineId: 1, pegs: [true, false] }],
     ['pegs that are not true or false', { type: 'set-pegs', machineId: 1, pegs: Array(PEGS).fill(1) }],
+    ['an unlock that does not exist', { type: 'unlock', id: 'nope' }],
+    ['an upgrade that is no upgrade', { type: 'upgrade', id: 'constructor' }],
+    ['half a section of slack', { type: 'set-slack', sections: 0.5 }],
     ['an absence that is not whole seconds', { type: 'time-away', seconds: 1.5 }],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
-    const sim = new Simulation();
+    const sim = started();
     sim.dispatch(place(0));
     sim.takeEvents();
     const before = hashState(sim.state);
@@ -73,7 +99,7 @@ describe('commands', () => {
   });
 
   it('checks a command without doing it', () => {
-    const sim = new Simulation();
+    const sim = started();
     const before = hashState(sim.state);
     expect(sim.check(place(0))).toEqual({ ok: true });
     expect(hashState(sim.state)).toBe(before);
@@ -81,15 +107,14 @@ describe('commands', () => {
   });
 
   it('moves a machine and keeps everything else about it', () => {
-    const sim = new Simulation();
+    const sim = started();
     sim.dispatch(place(0));
-    sim.dispatch(place(1));
+    sim.dispatch({ type: 'set-pegs', machineId: 1, pegs: [true, false, true, true, true, true, false, true] });
     sim.fastForward(43);
-    const { bay: _, strip: __, ...rest } = sim.state.machines[0]!;
-    const to = { strip: 'far', run: 'home', bay: 5 };
+    const { bay: _, ...rest } = sim.state.machines[0]!;
+    const to = { strip: 'near', run: 'stage', bay: 3 };
     expect(sim.dispatch({ type: 'move', machineId: 1, ...to })).toEqual({ ok: true });
     expect(sim.state.machines[0]).toEqual({ ...rest, ...to });
-    expect(sim.check({ type: 'move', machineId: 1, strip: 'near', run: 'stage', bay: 1 })).toMatchObject({ ok: false });
     // Dropping it where it already stands is allowed.
     expect(sim.check({ type: 'move', machineId: 1, ...to })).toEqual({ ok: true });
   });
@@ -97,36 +122,37 @@ describe('commands', () => {
 
 describe('events', () => {
   it('hands each event over once', () => {
-    const sim = new Simulation();
+    const sim = started();
     sim.dispatch(place(0));
     expect(sim.takeEvents().map((e) => e.type)).toEqual(['machine-placed']);
     expect(sim.takeEvents()).toEqual([]);
   });
 
-  it('reports every cell that passes a machine, struck or missed', () => {
-    const sim = new Simulation();
+  it('reports every cell that passes a machine', () => {
+    const sim = started();
     sim.dispatch(place(0));
-    // Ten cells a second, and a test machine recovers in four ticks: it misses every other one.
-    sim.dispatch({ type: 'set-speed', strip: 'near', speed: 10 });
+    sim.dispatch({ type: 'set-speed', sectionsPerMinute: 32 });
     sim.takeEvents();
-    for (let i = 0; i < TICKS_PER_SECOND * 2; i++) sim.step();
+    const { steps } = sim.state.strips[0]!;
+    for (let i = 0; i < TICKS_PER_SECOND * 60; i++) sim.step();
     const beats = sim.takeEvents().flatMap((e) => (e.type === 'machine-beat' ? [e] : []));
-    expect(beats).toHaveLength(20);
-    expect(beats.map((b) => b.step)).toEqual(beats.map((_, i) => beats[0]!.step + i));
-    expect(beats.filter((b) => b.outcome === 'struck')).toHaveLength(10);
-    expect(beats.filter((b) => b.outcome === 'busy')).toHaveLength(10);
+    expect(beats).toHaveLength(sim.state.strips[0]!.steps - steps);
+    expect(beats.map((b) => b.step)).toEqual(beats.map((_, i) => steps + 1 + i));
+    // A Crimper covers 16 sections a minute, and here come 32.
+    expect(beats.filter((b) => b.outcome === 'struck').length / beats.length).toBeCloseTo(0.5, 1);
+    expect(beats.filter((b) => b.outcome === 'busy').length / beats.length).toBeCloseTo(0.5, 1);
   });
 
   it('works only on the sections whose peg is on', () => {
-    const sim = new Simulation();
-    sim.dispatch(place(0));
+    const sim = started();
+    sim.dispatch(place(0, 'flocker'));
     const pegs = [true, false, false, true, false, true, true, false];
     expect(sim.dispatch({ type: 'set-pegs', machineId: 1, pegs })).toEqual({ ok: true });
-    expect(sim.takeEvents().at(-1)).toEqual({ type: 'pegs-set', machineId: 1, kind: 'test-machine' });
-    // Two whole turns of the drum, at a pace the machine can keep up with.
-    sim.dispatch({ type: 'set-speed', strip: 'near', speed: 4 });
+    expect(sim.takeEvents().at(-1)).toEqual({ type: 'pegs-set', machineId: 1, kind: 'flocker' });
+    // Two whole turns of the drum.
     const cells = 2 * PEGS * CELLS_PER_SECTION;
-    for (let i = 0; i < (cells / 4) * TICKS_PER_SECOND; i++) sim.step();
+    const end = sim.state.strips[0]!.steps + cells;
+    while (sim.state.strips[0]!.steps < end) sim.step();
     const beats = sim.takeEvents().flatMap((e) => (e.type === 'machine-beat' ? [e] : []));
     expect(beats).toHaveLength(cells);
     for (const beat of beats) {
@@ -135,8 +161,29 @@ describe('events', () => {
     }
   });
 
+  it('can tell the next beat beforehand', () => {
+    const sim = scriptedRun(2);
+    let told = 0;
+    for (let i = 0; i < 600; i++) {
+      const before = structuredClone(sim.state);
+      sim.takeEvents();
+      sim.step();
+      for (const beat of sim.takeEvents()) {
+        const strip = before.strips.find((s) => beat.type === 'machine-beat' && s.id === beat.strip);
+        // Another machine may have worked on the same tick, but never on the same cell.
+        if (beat.type !== 'machine-beat' || !strip || strip.steps + 1 !== beat.step) continue;
+        const machine = before.machines.find((m) => m.id === beat.machineId)!;
+        const now = sim.state.machines.find((m) => m.id === beat.machineId)!;
+        const charge = beat.outcome === 'struck' ? now.charge + 1 : now.charge;
+        expect(outcomeAt(strip, machine, beat.place - 1, charge)).toBe(beat.outcome);
+        told += 1;
+      }
+    }
+    expect(told).toBeGreaterThan(500);
+  });
+
   it('drops events while fast-forwarding', () => {
-    const sim = new Simulation();
+    const sim = started();
     sim.dispatch(place(0));
     sim.takeEvents();
     sim.fastForward(500);
@@ -157,8 +204,23 @@ describe('saving', () => {
     expect(hashState(resumed.state)).toBe(hashState(original.state));
   });
 
+  it('accepts the state at every point of the game', () => {
+    for (const state of [
+      createState(),
+      stateWith({ phase: 'stage', sectionsPerMinute: 10, machines: [] }),
+      stateWith({ phase: 'undercroft', sectionsPerMinute: 10, machines: [] }),
+      ...[0, 1, 2, 3].map((slack) => stateWith({ phase: 'loop', sectionsPerMinute: 10, machines: [], slack })),
+    ]) expect(readSave(writeSave(state))).toEqual({ ok: true, state });
+  });
+
   const good = JSON.parse(writeSave(scriptedRun(5).state)) as { version: number; state: SimState };
   const text = JSON.stringify(good);
+  const changed = (change: Partial<Record<keyof SimState, unknown>>) => JSON.stringify({ ...good, state: { ...good.state, ...change } });
+  const replaced = (from: string | RegExp, to: string) => {
+    const result = text.replace(from, to);
+    if (result === text) throw new Error(`no ${from} in the save`);
+    return result;
+  };
 
   it.each<[string, string]>([
     ['an empty string', ''],
@@ -166,13 +228,20 @@ describe('saving', () => {
     ['another program\'s JSON', '{"hello":1}'],
     ['a bare null', 'null'],
     ['a missing state', JSON.stringify({ ...good, state: undefined })],
-    ['a missing list', JSON.stringify({ ...good, state: { ...good.state, strips: null } })],
-    ['land of the wrong length', JSON.stringify(good).replace('"grass":[', '"grass":[0,')],
-    ['land with a hole in it', JSON.stringify(good).replace(/"grass":\[\d+/, '"grass":[null')],
-    ['a path that does not close', JSON.stringify(good).replace('"sections":18', '"sections":17')],
-    ['a broken machine', JSON.stringify({ ...good, state: { ...good.state, machines: [{ id: 1 }] } })],
-    ['a machine with a missing peg', JSON.stringify(good).replace('"pegs":[true,', '"pegs":[')],
-    ['a number that became null', JSON.stringify({ ...good, state: { ...good.state, tick: Number.NaN } })],
+    ['a missing list', changed({ strips: null })],
+    ['land of the wrong length', replaced('"grass":[', '"grass":[0,')],
+    ['land with a hole in it', replaced(/"grass":\[\d+/, '"grass":[null')],
+    ['a path that does not close', replaced('"id":"great-wheel","kind":"wheel","sections":8', '"id":"great-wheel","kind":"wheel","sections":7')],
+    ['a strip without its stage', replaced('"id":"stage"', '"id":"stairs"')],
+    ['a broken machine', changed({ machines: [{ id: 1 }] })],
+    ['a machine of an unknown kind', replaced('"kind":"crimper"', '"kind":"windmill"')],
+    ['a machine with a missing peg', replaced('"pegs":[true,', '"pegs":[')],
+    ['a machine where there is no bay', replaced('"run":"stage","bay":0', '"run":"stage","bay":77')],
+    ['a number that became null', changed({ tick: Number.NaN })],
+    ['money that is no number', changed({ money: '12' })],
+    ['an upgrade beyond the last', changed({ levels: { ...good.state.levels, oil: 9 } })],
+    ['a missing upgrade', changed({ levels: {} })],
+    ['no main strip', changed({ strips: good.state.strips.slice(1), machines: [] })],
   ])('reports %s as damaged', (_, damaged) => {
     expect(readSave(damaged)).toMatchObject({ ok: false, reason: 'damaged' });
   });
