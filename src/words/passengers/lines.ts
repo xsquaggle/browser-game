@@ -319,34 +319,34 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     cap: ['They want more houses there.'],
   },
   // The land goes by faster than one machine can make it. Slowing down is not the only cure, so nobody
-  // blames the speed. The cap asks for a second pair of hands.
+  // blames the speed. The cap asks for more hands.
   'late-hills': {
     pillbox: ["Hills can't keep up with us."],
-    cap: ['Wants two on the hills.'],
+    cap: ['Wants more hands on the hills.'],
     bowler: ['The hills are running late.'],
     sailor: ["The hills can't catch us!"],
   },
   'late-grass': {
     pillbox: ["Grass can't keep up with us."],
-    cap: ['Wants two on the grass.'],
+    cap: ['Wants more hands on the grass.'],
     bowler: ['The grass is running late.'],
     sailor: ["We've overtaken the grass!"],
   },
   'late-trees': {
     pillbox: ["Trees can't keep up with us."],
-    cap: ['Wants two on the trees.'],
+    cap: ['Wants more hands on the trees.'],
     bowler: ['The trees are running late.'],
     sailor: ['The trees are out of breath!'],
   },
   'late-sheep': {
     pillbox: ["Sheep can't keep up with us."],
-    cap: ['Wants a second shepherd, this.'],
+    cap: ['Wants another shepherd, this.'],
     bowler: ['The sheep are running late.'],
     sailor: ['We overtook the sheep!'],
   },
   'late-houses': {
     pillbox: ["Houses can't keep up with us."],
-    cap: ['Wants two on the houses.'],
+    cap: ['Wants more hands on the houses.'],
     bowler: ['The houses are running late.'],
     sailor: ["They can't build that fast!"],
   },
@@ -490,20 +490,13 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
   },
 
   // ─── Things that leave ───────────────────────────────────────────────────────────────
-  'tree-falls': {
-    pillbox: ['That tree just left.'],
-    sailor: ['That tree fell over!'],
-    bowler: ['One tree fewer. Noted.'],
-    'wide-brim': ['Should trees do that?'],
-    topper: ['Timber, I suppose.'],
-    cap: ["That one hadn't taken root.", 'Planted too late, that one.'],
-  },
   'houses-fall': {
     pillbox: ['There goes the neighbourhood.'],
     'wide-brim': ['I do hope it was empty.'],
     sailor: ['That house fell off!'],
     bowler: ['That was somebody\'s address.'],
     cap: ["Foundations hadn't set."],
+    scarf: ["They'd just done the windows, too."],
   },
 
   // ─── Speed ───────────────────────────────────────────────────────────────────────────

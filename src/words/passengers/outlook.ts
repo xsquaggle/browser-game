@@ -21,7 +21,7 @@ export interface Passing {
   /** Share of the section each thing covers, 0 to 1. Sheep under snow count as 0. */
   readonly cover: Readonly<Record<Thing | 'snow', number>>;
   /** Why it pays what it pays. `first`: nobody has ever seen this scene before. */
-  readonly because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
+  readonly because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
 }
 
 /** Something passengers notice. Conditions are asked once for each. */

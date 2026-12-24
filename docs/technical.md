@@ -39,7 +39,7 @@ that number modulo the number of cells. Moving the strip therefore changes one n
 
 **Open, spliced, cut.** The ring is the same. While `joined` is false, each cell that arrives at place 0
 is wiped bare and takes one cell off the `roll`, and an empty roll stops the strip dead. Splicing stops
-the wiping and cutting starts it again. The last cell of an open strip runs into the roll before it is
+the wiping. The last cell of an open strip runs into the roll before it is
 wiped, so the roll and the tail must hide the seam.
 
 **Path.** A list of runs and wheels, each with an id and a length. Only a loop has to end where it starts:
@@ -50,11 +50,12 @@ the open strip runs from the roll into the Pit, so its last point is not its fir
 |---|---|---|
 | At the start | `stage`, half of `great-wheel`, `drop` | 18 |
 | With the Undercroft | `floor`, `inner-wheel`, `ceiling`, `upper-wheel`, then as above | 44 |
-| After the splice | `floor`, `inner-wheel`, `ceiling`, `upper-wheel`, `stage`, `great-wheel`, `return`, `tension-wheel` | 56 to 59 |
+| After the splice | `floor`, `inner-wheel`, `ceiling`, `upper-wheel`, `stage`, `great-wheel`, `return`, `tail-out`, `tail-wheel`, `tail-back` | 58 |
 | Mountains | `stage`, `great-wheel`, `return`, `left-wheel` | 36 |
 
 Runs stay where they are when the path grows. The stage lies at y = 26, every run is 10 bays long, and
-the wheels are 2, 4 and 8 sections long. **Bays count from the left end of the shed on every run**, also where
+the wheels are 2, 4 and 8 sections long. The last wheel of the loop is a small one that stands one section further out,
+with a straight bit of a section on either side (`tail-out`, `tail-back`). **Bays count from the left end of the shed on every run**, also where
 the strip goes from right to left, so bays with the same number lie above one another. `changePath()` makes a
 strip longer or shorter at one place without splitting a section. What it takes out is gone, with all that
 stands on it.
@@ -70,22 +71,52 @@ one is missing, so tuning the game never means editing the simulation.
 | File in `src/sim` | Holds |
 |---|---|
 | `rules.ts` | What each command does, and the order of a tick |
-| `land.ts` | What happens to the land at each step: turning over, wear, falling, machines |
+| `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
 | `works.ts` | Prices, unlocks, upgrades, steam, speed limits |
+| `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
+| `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
 | `strip.ts`, `path.ts` | How land is stored and moved, and geometry. No rules |
 
 **A tick:** machines charge up. The strips move on. At each step of a strip, land at the turning places turns
-over (snow slides off, whatever has not set falls), then every machine works on the cell that has arrived under
-it, in the order the machines were bought. When the last cell of a section reaches the seventh bay of the stage,
+over (snow slides off, whatever has not set falls), hoists empty the nets into the nearest machines that have a use for
+what lies there, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the seventh bay of the stage,
 passengers look at that section and pay.
 
 **Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
 
-**Randomness** is used for grass that wears and for the `seed` of new cells, and is part of the state.
+**Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
+the thing is loose, and falls if the strip turns over.
+
+**A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
+peg out, on the side that others like it on the same strip have left free.
+
+**Randomness** is used for the `seed` of new cells and for the keepsakes on offer, and is part of the state.
+
+**The station** is on the land: the field `station` holds the number of parts on the eight cells that carry it, and 0
+everywhere else. The first part takes the section that is about to come onto the stage, and machines spare it. `cellsToStation()` says how far it is from the window.
+
+**The arrival** goes through the states in `state.arrival`, and `arrivalSince` is the tick at which the latest began.
+
+| `arrival` | What happens | Left by |
+|---|---|---|
+| `running` | The usual | the command `stop`, once the station has all of its parts |
+| `stopping` | The belt runs on until the station is as far from the window as braking takes | `let-go` calls it off |
+| `braking` | Even braking for 20 seconds, then a crawl of a section and a half. The speed cannot be changed | `let-go`: near the station (`canLetGo()`) it pulls the train in, and before that it calls the stop off |
+| `letting-go` | The last bit, at twice the crawl | itself |
+| `arrived` | The belt stands with the station in the middle of the window. All other rules have ended | the command `cut` |
+| `cut` | The same, for as long as the last scene takes. `offered` holds three keepsakes | the command `next-run` with one of them |
+
+Whoever never lets go arrives all the same. A game saved at any of these points opens there again, so the last scene can be
+played from `arrivalSince`, or from its beginning.
+
+**The next run** starts over with a new strip, but keeps `countries`, `keepsakes`, `postcards` and the count of ticks.
+`state.strips` is a new list then, as after loading. `countrySights()` gives the sights of a finished country in the order in
+which they passed the window, station first, and `readCountry()` gives its cells. `begin-again` gives a run up and starts it
+over, also without losing those. Everything that a keepsake gives is in its manifest entry.
 
 **Standing works for tests and pictures** come from `stateWith({ phase, sectionsPerMinute, machines, … })`. It
 issues the same commands as a player, so it cannot build what the rules forbid. A simulation of the largest
@@ -272,18 +303,21 @@ roughly at random and fails if the works are ever out of view.
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
-| `spliced`, `slack-set`, `station-part-built` | sections let in, parts that stand |
+| `spliced`, `station-part-built` | parts that stand |
+| `arrival` | `now`: the state it has got to. `running` if the player has called it off |
+| `run-began` | which run it is, counted from 1 |
 | `time-away-paid` | seconds, coins |
 
-A **sight** is `bare`, `muddle` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
-fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat`, `seen-last-lap`
-or `seen-lap-before`. The mountains send sights too, and pay nothing themselves. Cutting the belt and the
-arrival are not built yet and will add events.
+A **sight** is `bare`, `muddle`, `station` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
+fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat` (like the section before
+it) or `seen-last-lap`, which may be a repeat as well. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
+`fresh`, and has no postcard.
 
 ## Commands
 
 `simulation.dispatch(command)` changes the state or refuses with a reason. `simulation.check(command)` gives
-the same answer without doing it. Previews ask it, so they never disagree with the rules.
+the same answer without doing it. Previews ask it, so they never disagree with the rules. `isIdleSpot()` says whether a
+machine that fits in a bay would achieve nothing there.
 
 | Command | Notes |
 |---|---|
@@ -291,8 +325,9 @@ the same answer without doing it. Previews ask it, so they never disagree with t
 | `set-pegs` | All eight at once |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
-| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next and its price |
-| `splice`, `set-slack`, `build-station-part` | From the first bell on, after the first lap, two laps after the splice |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first |
+| `splice`, `build-station-part` | From the first bell on, and two laps after the splice |
+| `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |
 
 A reason is one of a few codes, listed at `Refusal` in `types.ts`, which the interface puts into words:
@@ -302,7 +337,7 @@ showing prices, steam and limits, `src/sim/index.ts` exports the functions that 
 ## Pegs
 
 Every machine has `pegs`, eight times true or false, set all at once by the command `set-pegs`. A new
-machine has them all on. `pegAt(strip, place)` says which peg counts for the section at a place: sections
+machine has them all on, see [the rules](#rules) for the exception. `pegAt(strip, place)` says which peg counts for the section at a place: sections
 are numbered in the order they left the roll, and the number carries on lap after lap across the splice.
 The peg to show under a machine's pointer is therefore `pegAt(strip, bayPlace(path, run, bay))`. All
 machines read the same number off the same section, so equal pegs meet on the same land. While that peg
@@ -310,7 +345,7 @@ is off, the machine's beats have the outcome `off`. The Crimper is the exception
 a peg that is off makes flat ground.
 
 On the loop, the peg of a section changes once a lap, where the strip starts: at the left end of the floor run.
-With 57 sections it is one higher each time, so patterns shift by one section per lap.
+With 58 sections it is two higher each time, so patterns shift by two sections per lap.
 
 ## Words
 
@@ -318,8 +353,9 @@ With 57 sections it is one higher each time, so patterns shift by one section pe
 Names and descriptions of things in the game are in the manifest. `fill(text, { n })` puts values into the gaps.
 
 **Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
-speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. Set `hushed`
-during the ending, which has its own lines in `ending.ts`. Nothing about passengers is saved.
+speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `braking`
+on they fall silent by themselves, because the ending has its own lines in `ending.ts`, and after `run-began` they
+start afresh. `hushed` silences them at any other time. Nothing about passengers is saved.
 
 - `hearing.ts` turns events into what can be seen from the window. Nothing below the stage gets through.
 - `conditions.ts` says when a line is true. `lines.ts` holds the lines, by condition and by hat.
@@ -357,18 +393,18 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   picture, so that a blow is known about before it is due. Four, two or one cells make a beat, depending
   on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
   No belt, no beat.
-- **Machines** sound on every `machine-beat`: a blow for `struck`, a dry click for `busy`, nothing for
-  `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
+- **Machines** sound on every `machine-beat`: a blow for `struck`, without its note if nothing took, a dry
+  click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
-  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
-  sets the volumes. Audio does not store them.
+  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
+- **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
   strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
-- **The first lap** after the `spliced` event is played a whole tone higher, with brass.
+- **The first lap** after the splice is played a whole tone higher, with brass.
 - Browsers start no sound before the first click or key. The sounds load with the page, a little over
   1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
@@ -376,9 +412,11 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from state and events | `jolt` and `applause` at the first movement, `place` (also for a move), `remove`, `cut`, and `splice` with `nets` and `ovation` |
-| audio, once the simulation has the events | `fare`, `delight` (new scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `warning` (one stroke of the roll bell) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse`, `buy`, `unlock`, `stamp`, `peg-in`, `peg-out`, `lever`, `crank` (each click of the ratchet), `crane`, `engine`, `undercroft`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `lever` (the tension wheel), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `cut`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+
+Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
+only the first time. The interface should not play a cue from the first row, or it is heard twice.
 
 ## Budgets
 

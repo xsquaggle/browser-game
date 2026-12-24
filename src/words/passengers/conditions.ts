@@ -60,7 +60,7 @@ const wellMade = (here: Passing): boolean =>
 const enjoying = (scene: Scene): ConditionRule =>
   passing('remark', (here) => here.scene === scene && !here.snowy && wellMade(here));
 
-/** The section repeats one of the two before it, and the player has the pegs to change that. */
+/** The section repeats the one before it, and the player has the pegs to change that, or could buy them next. */
 const repeats = (here: Passing, o: Outlook): boolean => o.canVary && here.because === 'repeat';
 const same = (scene: Scene): ConditionRule =>
   about('sameness', passing('trouble', (here, o) => repeats(here, o) && here.scene === scene));
@@ -103,11 +103,6 @@ const stationWith = (parts: number): ConditionRule => ({
   manner: 'at-once',
   again: 40,
   when: (o, notice) => notice.type === 'station-passed' && o.stationParts === parts,
-});
-
-const falls = (thing: 'tree' | 'house'): ConditionRule => ({
-  manner: 'at-once',
-  when: (_, notice) => notice.type === 'fell' && notice.thing === thing,
 });
 
 /** Something is wrong with it that passengers would remark on. */
@@ -214,9 +209,8 @@ export const conditions = {
   'sheep-new': unlikeLastLap('sheep', true),
   'houses-new': unlikeLastLap('houses', true),
 
-  /** A sheep sets long before it reaches the Great Wheel, so passengers never see one fall. */
-  'tree-falls': falls('tree'),
-  'houses-fall': falls('house'),
+  /** Sheep and trees set before they reach the Great Wheel, so houses are all that passengers ever see fall. */
+  'houses-fall': { manner: 'at-once', when: (_, notice) => notice.type === 'fell' && notice.thing === 'house' },
 
   faster: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by > 0 },
   slower: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by < 0 },

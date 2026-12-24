@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 5;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -38,6 +38,8 @@ export const LAND_FIELDS = [
   'houseSetAt',
   'sheep',
   'sheepSetAt',
+  /** The number of parts built, on the one section that carries the station. */
+  'station',
 ] as const;
 export type LandField = (typeof LAND_FIELDS)[number];
 
@@ -49,8 +51,8 @@ export const THINGS = ['tree', 'house', 'sheep'] as const;
 export type Thing = (typeof THINGS)[number];
 
 /**
- * What passengers make of a section: `bare`, `muddle`, or the manifest id of a scene, with
- * `+snow` after it when snow lies on it. Empty for a section they have not seen.
+ * What passengers make of a section: `bare`, `muddle`, `station`, or the manifest id of a scene,
+ * with `+snow` after it when snow lies on it. Empty for a section they have not seen.
  */
 export type Sight = string;
 
@@ -71,9 +73,8 @@ export interface Strip {
   joined: boolean;
   /** Cells of bare ground left on the roll. */
   roll: number;
-  /** How passengers saw each section when it last passed the window, and the time before. */
+  /** How passengers saw each section when it last passed the window. */
   seenLast: Sight[];
-  seenBefore: Sight[];
   /** The last two sections to pass the window, latest first. */
   passed: Sight[];
   /** Fare per passenger for the section now at the window, repeats marked down. */
@@ -90,6 +91,8 @@ export interface Machine {
   /** Id of the run it stands on, and which bay of that run, from 0 at the left end of the shed. */
   run: string;
   bay: number;
+  /** It came with the game and was not bought, so it counts for no price and pays nothing back. */
+  given: boolean;
   /** PEGS of them. Whether it works on the sections that carry each number, see pegAt(). */
   pegs: boolean[];
   /** Cells it could work on right now. It strikes from 1 on and saves up a few when idle. */
@@ -101,6 +104,23 @@ export interface Machine {
 /** Everything bought in steps. Each number is an index into the levels in the manifest. */
 export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'paste'] as const;
 export type Upgrade = (typeof UPGRADES)[number];
+
+/**
+ * How far the last journey has got. `running`: the belt runs. `stopping`: it runs on until the
+ * station is close enough. `braking`: it slows down for the station. `letting-go`: the player has let
+ * go in time, and the last bit goes quicker. `arrived`: the belt stands, with the station at the
+ * window. `cut`: the strip is cut, and the train leaves. Nothing moves in the last two.
+ */
+export const ARRIVALS = ['running', 'stopping', 'braking', 'letting-go', 'arrived', 'cut'] as const;
+export type Arrival = (typeof ARRIVALS)[number];
+
+/** A country that a train has crossed, for the map. */
+export interface Country {
+  /** One character per cell, beginning at the station. Read it with readCountry() or countrySights(). */
+  land: string;
+  /** How far the belt moved during that run, in cells. */
+  cells: number;
+}
 
 /**
  * Everything the simulation knows. Plain JSON data only: no classes, functions,
@@ -123,6 +143,14 @@ export interface SimState {
   splicedAt: number;
   /** Parts of the station that stand. */
   stationParts: number;
+  arrival: Arrival;
+  /** Tick at which that began. */
+  arrivalSince: number;
+  /** Every run that has been finished, oldest first. */
+  countries: Country[];
+  /** Keepsakes brought along from earlier runs, and those to choose from at the end of this one. */
+  keepsakes: string[];
+  offered: string[];
   /** Sections per minute at which the belt runs, by crank or by locomotive. */
   regulator: number;
   /** Whether the locomotive turns the belt. Until then it takes the crank. */
@@ -159,9 +187,17 @@ export type Command =
   | { type: 'unlock'; id: string }
   | { type: 'upgrade'; id: string }
   | { type: 'splice' }
-  /** Extra sections let into the loop by the tension wheel. */
-  | { type: 'set-slack'; sections: number }
   | { type: 'build-station-part' }
+  /** The Stop notch of the regulator. */
+  | { type: 'stop' }
+  /** Lets go of it. Near the station that ends the braking, and before that it calls it off. */
+  | { type: 'let-go' }
+  /** Cuts the strip, once the train stands at the station. */
+  | { type: 'cut' }
+  /** Begins the next run with one of the keepsakes on offer. Null once there are none left. */
+  | { type: 'next-run'; keepsake: string | null }
+  /** Gives this run up and starts it over. Everything from finished runs stays. */
+  | { type: 'begin-again' }
   /** The player was gone for this many whole seconds: closed the game, or hid its tab. */
   | { type: 'time-away'; seconds: number };
 
@@ -235,7 +271,7 @@ export interface SectionSeen {
   sight: Sight;
   cover: Cover;
   /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
-  because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
+  because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
   /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */
   share: number;
   /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */
@@ -256,8 +292,10 @@ export type SimEvent =
   /** `warning` counts from 1. The last one means that it is nearly over. */
   | { type: 'roll-low'; warning: number }
   | { type: 'spliced' }
-  | { type: 'slack-set'; sections: number }
   | { type: 'station-part-built'; parts: number }
+  /** How far the arrival has got. `running` if the player has called it off. */
+  | { type: 'arrival'; now: Arrival }
+  | { type: 'run-began'; run: number }
   | { type: 'time-away-paid'; seconds: number; paid: number };
 
 export type DeepReadonly<T> = T extends (infer U)[]

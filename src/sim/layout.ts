@@ -19,8 +19,8 @@ export interface Placed {
 export interface Layout {
   phase: 'stage' | 'undercroft' | 'loop';
   sectionsPerMinute: number;
-  /** Extra sections let in by the tension wheel. */
-  slack?: number;
+  /** Parts of the station that stand. Only on the loop. */
+  stationParts?: number;
   machines: readonly Placed[];
   mountains?: readonly Placed[];
   /** Steps bought of each upgrade, none where it is not named. Everything is bought if this is left out. */
@@ -35,23 +35,28 @@ export function stateWith(layout: Layout, seed = 1): SimState {
     if (!result.ok) throw new Error(`${JSON.stringify(command)}: ${result.reason}`);
   };
 
+  const unlockAll = () => {
+    for (let next = nextUnlock(state); next && !next.needs; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
+  };
+
   state.money = 1e12;
   state.locomotive = true;
   state.unlocked.push('crimper', 'flocker');
   for (const id of UPGRADES) state.levels[id] = layout.levels ? (layout.levels[id] ?? 0) : UPGRADE_NUMBERS[id].prices.length;
   if (layout.phase === 'stage') {
     // The Undercroft changes the path, so everything else is unlocked around it.
-    state.unlocked.push('shepherd', 'planter', 'peg-drums', 'village-press', 'weather-loft');
+    state.unlocked.push('shepherd', 'peg-drums', 'planter', 'village-press');
   } else {
-    for (let next = nextUnlock(state); next; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
+    unlockAll();
   }
   if (layout.phase === 'loop') {
     const main = mainStrip(state);
     main.roll = 0;
     issue({ type: 'splice' });
+    unlockAll();
     // As if it had gone round a few times, so that the first lap's rules no longer apply.
-    main.steps += 2 * cellCount(main);
-    issue({ type: 'set-slack', sections: layout.slack ?? 0 });
+    main.steps += 10 * cellCount(main);
+    for (let i = 0; i < (layout.stationParts ?? 0); i++) issue({ type: 'build-station-part' });
   }
 
   issue({ type: 'set-speed', sectionsPerMinute: layout.sectionsPerMinute });

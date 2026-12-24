@@ -38,6 +38,7 @@ export const regulator = {
   faster: 'Faster',
   /** The last notch, once the station is finished. */
   stop: 'Stop',
+  letGo: 'Let go',
 } as const;
 
 /** Under the picture on a ticket: why that section paid what it did. */
@@ -45,8 +46,9 @@ export const ticketReasons = {
   first: 'Never seen before. Postcard stamped.',
   fresh: 'A fresh view. Full fare.',
   repeat: 'Same view as just before. Half fare.',
-  'seen-last-lap': 'Seen here last time round. Quarter fare.',
-  'seen-lap-before': 'Seen here the time before last. Half fare.',
+  'seen-last-lap': 'Seen here last time round. Half fare.',
+  /** Both at once: the reason is `seen-last-lap`, and the share is a quarter. */
+  'seen-and-repeated': 'Seen last time round, and just before. Quarter fare.',
   'thin-hill': 'The hill has gaps. They pay for what they see.',
   'thin-grass': 'The grass has gaps. They pay for what they see.',
   'thin-trees': 'The trees have gaps. They pay for what they see.',
@@ -60,7 +62,6 @@ export const ticketReasons = {
 export const losses = {
   repeat: 'Repeated views cost £{n} a minute',
   'seen-last-lap': 'Views seen last lap cost £{n} a minute',
-  'seen-lap-before': 'Views seen before cost £{n} a minute',
   'thin-hill': 'Gaps in the hills cost £{n} a minute',
   'thin-grass': 'Gaps in the grass cost £{n} a minute',
   'thin-trees': 'Gaps in the trees cost £{n} a minute',

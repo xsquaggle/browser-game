@@ -3,7 +3,7 @@
  * Other folders import from here only.
  */
 export { credits } from './credits.ts';
-export { arrivalCard, endingLines, keepsakes, signs } from './ending.ts';
+export { arrivalCard, endingLines, signs } from './ending.ts';
 export type { EndingLine } from './ending.ts';
 export { fill } from './fill.ts';
 export * as labels from './labels.ts';

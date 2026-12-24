@@ -26,7 +26,7 @@ const AWAY_SECONDS = 60;
 export class Hearing {
   /** Newest first, and at least a lap of it once the land goes round. */
   readonly #passed: Passing[] = [];
-  /** How many have passed since the loop last changed its length. Further back, laps do not line up. */
+  /** How many have passed since the splice. Before it, there were no laps. */
   #passedInLoop = 0;
   readonly #outpaced = new Map<Thing, number>();
   #behind: Passing | null = null;
@@ -88,9 +88,6 @@ export class Hearing {
       case 'spliced':
         this.#passedInLoop = 0;
         return { type: 'spliced' };
-      case 'slack-set':
-        this.#passedInLoop = 0;
-        return null;
       case 'time-away-paid':
         return event.seconds >= AWAY_SECONDS ? { type: 'came-back' } : null;
       default:
