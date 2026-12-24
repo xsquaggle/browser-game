@@ -244,6 +244,30 @@ is closing. The game is stored every 5 seconds, and when the tab is hidden or cl
 **Time away.** When a stored game is opened, or a hidden tab is shown again, the simulation receives the
 command `{ type: 'time-away', seconds }`. The rules decide what it does. For now it does nothing.
 
+## Sound
+
+`src/audio` hears what everyone else sees: state, events and the camera. `audio.update()` runs once per frame.
+
+- **The belt is the conductor.** A clock follows the drawn position of the first strip, 35 ms behind the
+  picture, so that a blow is known about before it is due. Four, two or one cells make a beat, depending
+  on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
+  No belt, no beat.
+- **Machines** sound on every `machine-beat`: a blow for `struck`, a dry click for `busy`, nothing for
+  `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
+  arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
+  instrument plays in the band.
+- **Cues** are all other sounds. The interface calls `playCue(name)`, and the names are the files in
+  `src/audio/cues`. An unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
+  sets the volumes. Audio does not store them.
+- **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
+  between while the camera passes the window. Everything in the shed is then heard through wood.
+- **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
+  strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
+- Browsers start no sound before the first click or key. Sound files load then, about 1 MB, and the
+  instruments are worked out in a worker. Until a sound is there, it is not heard.
+- Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
+  the files again from the raw takes, which are too large for the repository.
+
 ## Budgets
 
 A first proposal for one frame at the largest factory we allow, on an ordinary laptop. Draw calls and

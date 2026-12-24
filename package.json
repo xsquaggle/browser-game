@@ -20,7 +20,9 @@
     "check:saving": "node scripts/check-saving.ts",
     "check:playing": "node scripts/check-playing.ts",
     "shots": "node scripts/screenshot.ts",
-    "shots:model": "node scripts/screenshot.ts --model"
+    "shots:model": "node scripts/screenshot.ts --model",
+    "check:audio": "node scripts/check-audio.ts",
+    "audio:master": "node scripts/audio/master.ts"
   },
   "dependencies": {
     "three": "0.188.0"

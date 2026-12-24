@@ -1,0 +1,130 @@
+/**
+ * A stand-in for the simulation, for the listening room and the sound checks. It makes
+ * the state and events that sound depends on, with any machines at any speed, and has no
+ * rules: nothing is bought, planted or paid for.
+ */
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, bayPlace, createState, createStrip } from '../../sim/index.ts';
+import type { SimEvent, SimState, StripPath } from '../../sim/index.ts';
+
+export interface PretendMachine {
+  kind: string;
+  /** Cells it needs to be ready again. */
+  pace: number;
+  /** Which of the eight sections it works on. */
+  pegs: readonly boolean[];
+}
+
+export interface Settings {
+  /** Sections per minute. */
+  speed: number;
+  machines: readonly PretendMachine[];
+  undercroft: boolean;
+  spliced: boolean;
+  mountains: boolean;
+}
+
+export const ALL_PEGS = Array.from({ length: CELLS_PER_SECTION }, () => true);
+const BAYS_PER_RUN = 10;
+
+export class PretendFactory {
+  readonly settings: Settings = { speed: 0, machines: [], undercroft: false, spliced: false, mountains: false };
+  readonly state: SimState = createState();
+  #owed = 0;
+  #readyAt = new Map<number, number>();
+  #shape = '';
+
+  constructor(settings: Partial<Settings> = {}) {
+    this.change(settings);
+  }
+
+  change(settings: Partial<Settings>): void {
+    Object.assign(this.settings, settings);
+    const { undercroft, spliced, mountains, machines, speed } = this.settings;
+
+    const shape = `${undercroft} ${mountains}`;
+    if (shape !== this.#shape) {
+      const steps = this.state.strips[0]?.steps ?? 0;
+      this.#shape = shape;
+      this.state.strips = [createStrip({ id: 'main', path: path(0, undercroft), speed: 0, roll: 1e6 })];
+      if (mountains) this.state.strips.push(createStrip({ id: 'mountains', path: path(-12, false), speed: 0, roll: 0 }));
+      this.state.strips[0]!.steps = steps;
+    }
+    const cellsPerSecond = (speed * CELLS_PER_SECTION) / 60;
+    this.state.strips.forEach((strip, i) => {
+      strip.speed = i === 0 ? cellsPerSecond : cellsPerSecond / 4;
+      strip.joined = spliced;
+    });
+    this.state.machines = machines.map(({ kind, pegs }, i) => ({
+      id: i + 1,
+      kind,
+      strip: 'main',
+      run: i < BAYS_PER_RUN || !undercroft ? 'stage' : 'floor',
+      bay: i % BAYS_PER_RUN,
+      pegs: [...pegs],
+      charge: 1,
+      struckAt: 0,
+    }));
+  }
+
+  /** Lets time pass. Returns what happened, and how far it is into the next tick. */
+  advance(seconds: number): { events: SimEvent[]; alpha: number } {
+    const events: SimEvent[] = [];
+    this.#owed += seconds * TICKS_PER_SECOND;
+    for (; this.#owed >= 1; this.#owed--) this.#tick(events);
+    return { events, alpha: this.#owed };
+  }
+
+  #tick(events: SimEvent[]): void {
+    this.state.tick++;
+    for (const strip of this.state.strips) {
+      strip.moved = strip.speed / TICKS_PER_SECOND;
+      strip.phase += strip.moved;
+      while (strip.phase >= 1) {
+        strip.phase--;
+        strip.steps++;
+        if (strip.id === 'main') this.#beat(strip.steps, strip.path, events);
+      }
+    }
+  }
+
+  #beat(step: number, stripPath: StripPath, events: SimEvent[]): void {
+    this.state.machines.forEach((machine, i) => {
+      const { pace, pegs } = this.settings.machines[i]!;
+      const place = bayPlace(stripPath, machine.run, machine.bay) ?? 0;
+      const on = pegs[Math.floor(step / CELLS_PER_SECTION) % pegs.length];
+      const ready = step >= (this.#readyAt.get(machine.id) ?? 0);
+      if (on && ready) this.#readyAt.set(machine.id, step + pace);
+      const outcome = !on ? 'off' : ready ? 'struck' : 'busy';
+      events.push({ type: 'machine-beat', outcome, machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
+    });
+  }
+}
+
+function path(z: number, undercroft: boolean): StripPath {
+  const wheel = (id: string) => ({ id, kind: 'wheel', sections: 4, turn: -180 }) as const;
+  const run = (id: string) => ({ id, kind: 'run', sections: BAYS_PER_RUN }) as const;
+  // The lower storey only has to exist here. Its exact place in the shed does not matter to the ear.
+  const pieces = undercroft
+    ? [run('stage'), wheel('right'), run('ceiling'), wheel('left'), run('floor'), wheel('low-right'), run('return'), wheel('low-left')]
+    : [run('stage'), wheel('right'), run('home'), wheel('left')];
+  return { x: -20, y: 0, z, pieces };
+}
+
+/** One machine of each kind, then a second and a third, up to `count`. */
+export function crew(count: number): PretendMachine[] {
+  const kinds: readonly [kind: string, pace: number][] = [
+    ['crimper', 2],
+    ['planter', 1],
+    ['flocker', 2],
+    ['shepherd', 4],
+    ['village-press', 8],
+    ['weather-loft', 1],
+    ['shaker', 4],
+  ];
+  return Array.from({ length: count }, (_, i) => {
+    const [kind, pace] = kinds[i % kinds.length]!;
+    // Rows of the same kind take turns, which is what a player would compose.
+    const pegs = ALL_PEGS.map((_, peg) => i < kinds.length || (peg + i) % 2 === 0);
+    return { kind, pace, pegs };
+  });
+}
