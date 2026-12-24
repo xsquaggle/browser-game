@@ -1,6 +1,6 @@
 import type { Cue } from '../sound.ts';
 
-/** Land came loose and landed on the run below. The player needs to hear this, so the band steps back. */
+/** Something came off the land, for the first time in a while. The player needs to hear this, so the band steps back. */
 export const cue: Cue = {
   recording: 'fall',
   level: 0.85,

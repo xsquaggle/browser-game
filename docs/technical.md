@@ -392,18 +392,18 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   picture, so that a blow is known about before it is due. Four, two or one cells make a beat, depending
   on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
   No belt, no beat.
-- **Machines** sound on every `machine-beat`: a blow for `struck`, a dry click for `busy`, nothing for
-  `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
+- **Machines** sound on every `machine-beat`: a blow for `struck`, without its note if nothing took, a dry
+  click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
-  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
-  sets the volumes. Audio does not store them.
+  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
+- **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
   strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
-- **The first lap** after the `spliced` event is played a whole tone higher, with brass.
+- **The first lap** after the splice is played a whole tone higher, with brass.
 - Browsers start no sound before the first click or key. The sounds load with the page, a little over
   1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
@@ -411,9 +411,11 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from state and events | `jolt` and `applause` at the first movement, `place` (also for a move), `remove`, `cut`, and `splice` with `nets` and `ovation` |
-| audio, once the simulation has the events | `fare`, `delight` (new scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `warning` (one stroke of the roll bell) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse`, `buy`, `unlock`, `stamp`, `peg-in`, `peg-out`, `lever`, `crank` (each click of the ratchet), `crane`, `engine`, `undercroft`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `lever` (the tension wheel), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `cut`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+
+Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
+only the first time. The interface should not play a cue from the first row, or it is heard twice.
 
 ## Budgets
 

@@ -3,7 +3,7 @@
  * the state and events that sound depends on, with any machines at any speed, and has no
  * rules: nothing is bought, planted or paid for.
  */
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, bayPlace, createState, createStrip } from '../../sim/index.ts';
+import { CELLS_PER_SECTION, MAIN, MOUNTAINS, TICKS_PER_SECOND, bayPlace, createState, createStrip } from '../../sim/index.ts';
 import type { SimEvent, SimState, StripPath } from '../../sim/index.ts';
 
 export interface PretendMachine {
@@ -47,12 +47,15 @@ export class PretendFactory {
     if (shape !== this.#shape) {
       const steps = this.state.strips[0]?.steps ?? 0;
       this.#shape = shape;
-      this.state.strips = [createStrip({ id: 'main', path: path(0, undercroft), speed: 0, roll: 1e6 })];
-      if (mountains) this.state.strips.push(createStrip({ id: 'mountains', path: path(-12, false), speed: 0, roll: 0 }));
+      this.state.strips = [createStrip({ id: MAIN, path: path(0, undercroft), speed: 0, roll: 1e6 })];
+      if (mountains) this.state.strips.push(createStrip({ id: MOUNTAINS, path: path(-12, false), speed: 0, roll: 0 }));
       this.state.strips[0]!.steps = steps;
     }
     const main = this.state.strips[0]!;
-    if (spliced && !main.joined) this.#happened.push({ type: 'spliced' });
+    if (spliced && !main.joined) {
+      this.state.splicedAt = main.steps;
+      this.#happened.push({ type: 'spliced' });
+    }
     const cellsPerSecond = (speed * CELLS_PER_SECTION) / 60;
     this.state.strips.forEach((strip, i) => {
       strip.speed = i === 0 ? cellsPerSecond : cellsPerSecond / 4;
@@ -61,7 +64,7 @@ export class PretendFactory {
     this.state.machines = machines.map(({ kind, pegs }, i) => ({
       id: i + 1,
       kind,
-      strip: 'main',
+      strip: MAIN,
       run: i < BAYS_PER_RUN || !undercroft ? 'stage' : 'floor',
       bay: i % BAYS_PER_RUN,
       given: false,
@@ -88,7 +91,7 @@ export class PretendFactory {
       while (strip.phase >= 1) {
         strip.phase--;
         strip.steps++;
-        if (strip.id === 'main') this.#beat(strip.steps, strip.path, events);
+        if (strip.id === MAIN) this.#beat(strip.steps, strip.path, events);
       }
     }
   }
@@ -101,7 +104,7 @@ export class PretendFactory {
       const ready = step >= (this.#readyAt.get(machine.id) ?? 0);
       if (on && ready) this.#readyAt.set(machine.id, step + pace);
       const outcome = !on ? 'off' : ready ? 'struck' : 'busy';
-      events.push({ type: 'machine-beat', outcome, took: outcome === 'struck', machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
+      events.push({ type: 'machine-beat', outcome, took: outcome === 'struck', machineId: machine.id, kind: machine.kind, strip: MAIN, run: machine.run, bay: machine.bay, place, step });
     });
   }
 }

@@ -88,9 +88,6 @@ export class Hearing {
       case 'spliced':
         this.#passedInLoop = 0;
         return { type: 'spliced' };
-      case 'slack-set':
-        this.#passedInLoop = 0;
-        return null;
       case 'time-away-paid':
         return event.seconds >= AWAY_SECONDS ? { type: 'came-back' } : null;
       default:
