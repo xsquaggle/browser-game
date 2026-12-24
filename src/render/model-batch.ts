@@ -3,10 +3,8 @@ import type { Object3D } from 'three';
 import { getModel } from '../models/registry.ts';
 import type { ModelPart } from '../models/types.ts';
 import type { Animation, AnimationInput, PartPose } from '../techart/animation.ts';
-import { materials } from '../techart/materials.ts';
+import { materialFor } from '../techart/materials.ts';
 import { InstancePool } from './instance-pool.ts';
-
-const REST: AnimationInput = { time: 0, progress: 0, activity: 0, phase: 0 };
 
 interface BatchPart {
   pool: InstancePool;
@@ -32,7 +30,7 @@ export class ModelBatch {
     const byName = new Map<string, BatchPart>();
     for (const part of model) {
       const batchPart: BatchPart = {
-        pool: new InstancePool(parent, part.geometry, materials[part.material]),
+        pool: new InstancePool(parent, part.geometry, materialFor(part.material).surface),
         rest: restMatrix(part),
         parent: part.parent === undefined ? null : (byName.get(part.parent) ?? null),
         animate: animation?.[part.name] ?? null,
@@ -50,7 +48,7 @@ export class ModelBatch {
     for (const part of this.#parts) part.pool.begin();
   }
 
-  add(world: Matrix4, input: AnimationInput = REST): void {
+  add(world: Matrix4, input: AnimationInput): void {
     for (const part of this.#parts) {
       part.world.multiplyMatrices(part.parent?.world ?? world, part.rest);
       if (part.animate) {
@@ -69,7 +67,19 @@ export class ModelBatch {
   }
 }
 
-export function restMatrix(part: ModelPart): Matrix4 {
+/** Where each part rests in the model's own space, in the order of the parts. */
+export function restMatrices(parts: readonly ModelPart[]): Matrix4[] {
+  const byName = new Map<string, Matrix4>();
+  return parts.map((part) => {
+    const matrix = restMatrix(part);
+    const parent = part.parent === undefined ? undefined : byName.get(part.parent);
+    if (parent) matrix.premultiply(parent);
+    byName.set(part.name, matrix);
+    return matrix;
+  });
+}
+
+function restMatrix(part: ModelPart): Matrix4 {
   return new Matrix4().compose(
     part.position ?? new Vector3(),
     new Quaternion().setFromEuler(part.rotation ?? new Euler()),

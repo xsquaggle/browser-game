@@ -1,21 +1,33 @@
 /** The public face of the simulation. Other folders import from here only. */
 export { FixedClock } from './clock.ts';
 export { hashState } from './hash.ts';
+export { bayPlace, pathGap, pathPoints, pathSections, placesBeneath, wheelRadius } from './path.ts';
+export type { PathPiece, PathPoint, StripPath } from './path.ts';
 export { nextRandom } from './random.ts';
-export { TEST_CYCLE_TICKS, createState } from './rules.ts';
+export { createState, testPath } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
 export type { LoadResult } from './save.ts';
 export { Simulation } from './simulation.ts';
-export { STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
+export { cellCount, cellNumber, createStrip, placeOf, slotAt } from './strip.ts';
+export {
+  CELLS_PER_SECTION,
+  CELL_LENGTH,
+  LAND_FIELDS,
+  MAX_SECTIONS,
+  MAX_STRIPS,
+  STATE_VERSION,
+  TICKS_PER_SECOND,
+} from './types.ts';
 export type {
   Command,
   CommandResult,
   DeepReadonly,
-  Item,
+  Land,
+  LandField,
   Machine,
+  MachineBeat,
   ReadonlyState,
   SimEvent,
   SimState,
-  Turns,
-  Vec3,
+  Strip,
 } from './types.ts';

@@ -3,7 +3,7 @@ import { getModel } from '../models/registry.ts';
 import { getAnimation } from '../techart/animation.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { lookForModel } from './looks.ts';
-import { ModelBatch, restMatrix } from './model-batch.ts';
+import { ModelBatch, restMatrices } from './model-batch.ts';
 import { Stage } from './stage.ts';
 
 export interface TurntablePose {
@@ -59,15 +59,12 @@ export class Turntable {
 
 /** A sphere around the model at rest, centred on the axis it turns around. */
 function boundsOf(modelId: string): Sphere {
-  const world = new Map<string, Matrix4>();
+  const parts = getModel(modelId);
+  const rest = restMatrices(parts);
   const box = new Box3();
-  for (const part of getModel(modelId)) {
-    const matrix = restMatrix(part);
-    const parent = part.parent === undefined ? undefined : world.get(part.parent);
-    if (parent) matrix.premultiply(parent);
-    world.set(part.name, matrix);
-    part.geometry.computeBoundingBox();
-    if (part.geometry.boundingBox) box.union(part.geometry.boundingBox.clone().applyMatrix4(matrix));
+  for (const [i, { geometry }] of parts.entries()) {
+    geometry.computeBoundingBox();
+    box.union(geometry.boundingBox!.clone().applyMatrix4(rest[i]!));
   }
   const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
   const center = new Vector3(0, (box.min.y + box.max.y) / 2, 0);

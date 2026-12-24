@@ -1,0 +1,121 @@
+/**
+ * How a strip of land is stored and moved. No game rules in here.
+ *
+ * Cells are kept in a ring and stay in the same slot for good. What moves is `steps`:
+ * the cell lying at `place` has the running number `steps - place`, and its slot is
+ * that number modulo the length of the ring. So moving the whole strip changes one
+ * number, whether it is open or a loop.
+ */
+import { pathFault, pathSections } from './path.ts';
+import type { StripPath } from './path.ts';
+import { CELLS_PER_SECTION, LAND_FIELDS } from './types.ts';
+import type { CommandResult, DeepReadonly, Land, Strip } from './types.ts';
+
+type ReadonlyStrip = DeepReadonly<Strip>;
+
+export function createStrip(options: { id: string; path: StripPath; speed: number; roll: number }): Strip {
+  const fault = pathFault(options.path);
+  if (fault) throw new Error(`Strip "${options.id}": ${fault}`);
+  const cells = pathSections(options.path) * CELLS_PER_SECTION;
+  const land = Object.fromEntries(LAND_FIELDS.map((field) => [field, new Array<number>(cells).fill(0)])) as Land;
+  // Starting one full length in keeps every running number at zero or above.
+  return { ...options, land, steps: cells, phase: 0, moved: 0, joined: false };
+}
+
+export function cellCount(strip: ReadonlyStrip): number {
+  return strip.land.seed.length;
+}
+
+/**
+ * The running number of the cell lying at a place. It grows by one per cell and by one
+ * length per lap, and carries on across the splice.
+ */
+export function cellNumber(strip: ReadonlyStrip, place: number): number {
+  return strip.steps - place;
+}
+
+/** Which slot of `land` holds the cell lying at a place, counted in cells from the start. */
+export function slotAt(strip: ReadonlyStrip, place: number): number {
+  const cells = cellCount(strip);
+  return (((strip.steps - place) % cells) + cells) % cells;
+}
+
+/** The place at which the cell in a slot lies now. The reverse of slotAt(). */
+export function placeOf(strip: ReadonlyStrip, slot: number): number {
+  return slotAt(strip, slot);
+}
+
+/** Makes one cell bare. */
+export function clearCell(strip: Strip, slot: number): void {
+  for (const field of LAND_FIELDS) strip.land[field][slot] = 0;
+}
+
+/**
+ * Moves the strip by a number of cells, which may be a fraction. `onStep` runs each
+ * time every cell has arrived exactly one place further on, with the cells in line with
+ * their places, and is where machines act. An open strip draws bare cells off the roll
+ * and stops dead when the roll is empty.
+ */
+export function moveStrip(strip: Strip, cells: number, onStep: () => void): void {
+  let left = Math.max(0, cells);
+  strip.moved = 0;
+  while (left > 0) {
+    if (!strip.joined && strip.roll === 0) return;
+    const toNextStep = 1 - strip.phase;
+    if (left < toNextStep) {
+      strip.phase += left;
+      strip.moved += left;
+      return;
+    }
+    left -= toNextStep;
+    strip.moved += toNextStep;
+    strip.phase = 0;
+    strip.steps += 1;
+    if (!strip.joined) {
+      clearCell(strip, slotAt(strip, 0));
+      strip.roll -= 1;
+    }
+    onStep();
+  }
+}
+
+/**
+ * Gives the strip a longer or shorter path. The difference, in whole sections, goes in
+ * or comes out at the first section edge from `place` on, so that no section is split. Added sections are bare. Sections taken out must be bare.
+ */
+export function changePath(strip: Strip, path: StripPath, place: number): CommandResult {
+  const fault = pathFault(path);
+  if (fault) return { ok: false, reason: fault };
+
+  const oldCells = cellCount(strip);
+  const newCells = pathSections(path) * CELLS_PER_SECTION;
+  const added = newCells - oldCells;
+  const offset = strip.steps % CELLS_PER_SECTION;
+  // A section ends wherever the running number passes a multiple of eight.
+  let at = Math.ceil((Math.max(0, place) - offset - 1) / CELLS_PER_SECTION) * CELLS_PER_SECTION + offset + 1;
+  while (at > oldCells) at -= CELLS_PER_SECTION;
+
+  if (added < 0) {
+    if (at - added > oldCells) return { ok: false, reason: 'there is not that much land after this place' };
+    for (let p = at; p < at - added; p++) {
+      if (!isBare(strip, slotAt(strip, p))) return { ok: false, reason: 'the sections to take out are not bare' };
+    }
+  }
+
+  const land = Object.fromEntries(LAND_FIELDS.map((field) => [field, new Array<number>(newCells).fill(0)])) as Land;
+  const next: Strip = { ...strip, path, land };
+  for (let from = 0; from < oldCells; from++) {
+    if (added < 0 && from >= at && from < at - added) continue;
+    const oldSlot = slotAt(strip, from);
+    const newSlot = slotAt(next, from < at ? from : from + added);
+    for (const field of LAND_FIELDS) land[field][newSlot] = strip.land[field][oldSlot]!;
+  }
+  strip.path = path;
+  strip.land = land;
+  return { ok: true };
+}
+
+/** The seed only varies the look, so a cell with nothing but a seed is bare. */
+function isBare(strip: ReadonlyStrip, slot: number): boolean {
+  return LAND_FIELDS.every((field) => field === 'seed' || strip.land[field][slot] === 0);
+}

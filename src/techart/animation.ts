@@ -4,10 +4,15 @@ import type { Euler, Vector3 } from 'three';
 export interface AnimationInput {
   /** Game time in seconds. Stops when the game is paused. */
   time: number;
-  /** 0 to 1 through the machine's current work cycle. */
-  progress: number;
-  /** 0 when idle, 1 when working. */
-  activity: number;
+  /**
+   * Cells its strip has moved. Its whole part goes up at the moment machines strike, so
+   * the fraction counts up to the next strike. Turn wheels by it, and they never slip.
+   */
+  travel: number;
+  /** Seconds since the machine last struck. Large if it never has. */
+  sinceStrike: number;
+  /** 0 to 1. At 1 the machine is ready to strike. */
+  charge: number;
   /** A constant for this entity, 0 to 1. Offset by it so that copies do not move in step. */
   phase: number;
 }

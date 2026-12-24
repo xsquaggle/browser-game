@@ -4,8 +4,6 @@
  * docs/technical.md. The screenshot script fails when a view goes over.
  */
 export const BUDGETS = {
-  drawCalls: 300,
+  drawCalls: 250,
   triangles: 2_500_000,
-  /** For one model, all parts together. */
-  trianglesPerModel: 3_000,
 } as const;
