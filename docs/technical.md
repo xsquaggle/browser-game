@@ -171,9 +171,15 @@ no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts`
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
 | Roll | On its axle | what is left on it, 1 to 0 |
-| Locomotive, carriage | On the rails, under the middle | not used |
-| Regulator | Where its lever turns | how far it is open |
+| Locomotive | On the rails, under the middle | not used |
+| Carriage, and what belongs to it: `carriage-inside`, `carriage-wheels` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+
+A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
+entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
 (lamps and windows lit), y snow, z highlight (pointed at or chosen), w a constant for small differences in
