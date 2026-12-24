@@ -29,6 +29,7 @@ export {
 export type {
   Command,
   CommandResult,
+  Cover,
   DeepReadonly,
   Land,
   LandField,

@@ -223,11 +223,15 @@ export interface ThingFell {
   at: number;
 }
 
+/** The share of a section, 0 to 1, that each thing covers. Sheep under snow count as 0. */
+export type Cover = Record<'grass' | 'hill' | 'trees' | 'houses' | 'sheep' | 'snow', number>;
+
 /** A section has passed the window, and passengers have paid for it. */
 export interface SectionSeen {
   type: 'section-seen';
   strip: string;
   sight: Sight;
+  cover: Cover;
   /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
   because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
   /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */

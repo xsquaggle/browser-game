@@ -4,15 +4,15 @@ import { BARE_FARE, SCENES, SNOW_MULTIPLIER, UPGRADE_NUMBERS, tuning } from './n
 import { MAIN, MOUNTAINS, lapsSince, shedOf } from './shed.ts';
 import { cellNumber, sectionOf, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
-import type { DeepReadonly, SectionSeen, Sight, SimState, Strip } from './types.ts';
+import type { Cover, DeepReadonly, SectionSeen, Sight, SimState, Strip } from './types.ts';
 
 const { fares } = tuning;
 export const BARE = 'bare';
 export const MUDDLE = 'muddle';
 export const SNOW = '+snow';
 
-/** The scene that a section shows, and its fare per passenger before repeats are marked down. */
-export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight: Sight; fare: number } {
+/** The scene that a section shows, its fare per passenger before repeats are marked down, and what covers it. */
+export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight: Sight; fare: number; cover: Cover } {
   const share = (list: readonly number[]) => {
     let covered = 0;
     for (let i = 0; i < CELLS_PER_SECTION; i++) if (list[section * CELLS_PER_SECTION + i] !== 0) covered++;
@@ -20,11 +20,16 @@ export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight:
   };
   const shown = (covered: number) => covered >= fares.presentShare;
 
-  const grass = share(land.grass);
-  if (!shown(grass)) return { sight: BARE, fare: BARE_FARE };
-  const snow = share(land.snow);
-  const snowy = shown(snow);
-  const cover = { hill: share(land.ground), trees: share(land.tree), houses: share(land.house), sheep: share(land.sheep) };
+  const cover = {
+    grass: share(land.grass),
+    hill: share(land.ground),
+    trees: share(land.tree),
+    houses: share(land.house),
+    sheep: share(land.sheep),
+    snow: share(land.snow),
+  };
+  if (!shown(cover.grass)) return { sight: BARE, fare: BARE_FARE, cover };
+  const snowy = shown(cover.snow);
   // Snow hides sheep.
   if (snowy) cover.sheep = 0;
 
@@ -33,10 +38,11 @@ export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight:
     shows.trees === shown(cover.trees) &&
     shows.houses === shown(cover.houses) &&
     shows.sheep === shown(cover.sheep));
-  const parts = [grass, ...Object.values(cover).filter(shown)];
+  const { snow, ...things } = cover;
+  const parts = Object.values(things).filter(shown);
   const fullness = parts.reduce((sum, part) => sum + part, 0) / parts.length;
   const fare = (scene?.fare ?? fares.muddle) * fullness * (snowy ? 1 + (SNOW_MULTIPLIER - 1) * snow : 1);
-  return { sight: `${scene?.id ?? MUDDLE}${snowy ? SNOW : ''}`, fare };
+  return { sight: `${scene?.id ?? MUDDLE}${snowy ? SNOW : ''}`, fare, cover };
 }
 
 /** Call once each time a strip has moved on by one cell, after the machines have worked. */
@@ -45,7 +51,7 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
   if (cellNumber(strip, place) % CELLS_PER_SECTION !== CELLS_PER_SECTION - 1) return;
 
   const section = sectionOf(slotAt(strip, place));
-  const { sight, fare } = lookAt(strip, section);
+  const { sight, fare, cover } = lookAt(strip, section);
   let because: SectionSeen['because'] = 'fresh';
   let share = 1;
   // Bare ground is no worse the second time.
@@ -76,7 +82,7 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
       because = 'first';
     }
   }
-  emit({ type: 'section-seen', strip: strip.id, sight, because, paid });
+  emit({ type: 'section-seen', strip: strip.id, sight, cover, because, paid });
 }
 
 /** The mountains raise the fare of what passes in front, unless they show the same. */

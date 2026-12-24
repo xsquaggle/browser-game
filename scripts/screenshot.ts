@@ -86,17 +86,15 @@ async function photographWorld(page: Page, out: string): Promise<void> {
     throw new Error(`No viewpoint "${options.view}". There are: ${names.join(', ')}`);
   }
 
-  const { start, commands, seconds } = scenarios[options.scenario]!;
-  const refused = await page.evaluate(({ save, commands, seconds }) => {
+  const { start, seconds } = scenarios[options.scenario]!;
+  const refused = await page.evaluate(({ save, seconds }) => {
     const game = window.testInterface!;
     game.pause();
     const loaded = game.load(save);
-    if (!loaded.ok) return [`the starting state is ${loaded.reason}: ${loaded.detail}`];
-    const results = commands.map((command) => game.dispatch(command));
     game.advanceSeconds(seconds);
-    return results.flatMap((result) => (result.ok ? [] : [result.reason]));
-  }, { save: writeSave(start), commands, seconds });
-  if (refused.length > 0) failures.push(`scenario ${options.scenario}: ${refused.length} refused, first: ${refused[0]}`);
+    return loaded.ok ? null : `${loaded.reason}: ${loaded.detail}`;
+  }, { save: writeSave(start), seconds });
+  if (refused) failures.push(`scenario ${options.scenario}: ${refused}`);
 
   if (options.guides) await page.evaluate(() => window.testInterface!.showGuides(true));
   for (const name of options.view === undefined ? names : [options.view]) {

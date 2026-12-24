@@ -46,14 +46,13 @@ async function main(): Promise<void> {
 }
 
 async function start(page: Page): Promise<void> {
-  const { start, commands } = scenarios['whole']!;
-  await page.evaluate(({ save, commands }) => {
+  const { start } = scenarios['whole']!;
+  await page.evaluate((save) => {
     const game = window.testInterface!;
     game.pause();
     game.load(save);
-    for (const command of commands) game.dispatch(command);
     game.advanceSeconds(1);
-  }, { save: writeSave(start), commands });
+  }, writeSave(start));
   await wait(page, 2);
 }
 
@@ -144,9 +143,11 @@ async function building(page: Page): Promise<void> {
   const full = await at(page, 'floor', 6);
   await page.mouse.move(full.x, full.y, { steps: 8 });
   await page.mouse.up();
-  expect('dropped on a taken bay it stays where it was', (await machines(page)).find((m) => m.id === carried?.id)?.bay === 4);
+  const swapped = (await machines(page)).filter((m) => m.run === 'floor' && [4, 6].includes(m.bay));
+  expect('dropped on a taken bay it changes places with the machine there',
+    swapped.length === 2 && swapped.find((m) => m.bay === 6)?.id === carried?.id, swapped);
 
-  await moveTo(page, await at(page, 'floor', 4));
+  await moveTo(page, await at(page, 'floor', 6));
   await page.keyboard.press('Delete');
   expect('Delete removes the machine pointed at', !(await machines(page)).some((m) => m.id === carried?.id));
 }

@@ -204,11 +204,13 @@ describe('scenes and fares', () => {
     const state = stateWith({ phase: 'stage', sectionsPerMinute: 10, machines: [], levels: {} });
     const strip = mainStrip(state);
     for (let i = 0; i < 8; i++) strip.land.grass[i] = 1;
-    expect(lookAt(strip, 0)).toEqual({ sight: 'scene-meadow', fare: 1 });
+    expect(lookAt(strip, 0)).toMatchObject({ sight: 'scene-meadow', fare: 1 });
     for (let i = 0; i < 4; i++) strip.land.tree[i] = 1;
-    expect(lookAt(strip, 0)).toEqual({ sight: 'scene-wood', fare: 3 * 0.75 });
+    expect(lookAt(strip, 0)).toEqual({
+      sight: 'scene-wood', fare: 3 * 0.75, cover: { grass: 1, hill: 0, trees: 0.5, houses: 0, sheep: 0, snow: 0 },
+    });
     for (let i = 0; i < 8; i++) strip.land.snow[i] = 1;
-    expect(lookAt(strip, 0)).toEqual({ sight: 'scene-wood+snow', fare: 3 * 0.75 * 1.3 });
+    expect(lookAt(strip, 0)).toMatchObject({ sight: 'scene-wood+snow', fare: 3 * 0.75 * 1.3 });
     for (let i = 0; i < 8; i++) strip.land.house[i] = strip.land.ground[i] = 1;
     expect(lookAt(strip, 0).sight).toBe('muddle+snow');
   });
@@ -580,6 +582,6 @@ it('knows every scene in the manifest by what stands on the grass', () => {
       land.grass[section * CELLS_PER_SECTION + i] = 1;
       for (const thing of shows) if (thing !== 'grass') land[fields[thing as keyof typeof fields]][section * CELLS_PER_SECTION + i] = 1;
     }
-    expect(lookAt({ ...strip, land }, section)).toEqual({ sight: id, fare });
+    expect(lookAt({ ...strip, land }, section)).toMatchObject({ sight: id, fare });
   }
 });
