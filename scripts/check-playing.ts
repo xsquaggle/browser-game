@@ -1,5 +1,5 @@
 /**
- * Plays the game in Chrome with a real mouse and keyboard: moves the camera, and places, moves
+ * Plays the game in a browser with a real mouse and keyboard: moves the camera, and places, moves
  * and removes machines. Fails if the outcome is not what the player would expect.
  */
 import type { Page } from 'playwright-core';
@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { writeSave } from '../src/sim/index.ts';
-import { collectProblems, launchChrome } from './lib/browser.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
 
@@ -23,7 +23,7 @@ function expect(what: string, held: boolean, detail: unknown = ''): void {
 async function main(): Promise<void> {
   const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
   await server.listen();
-  const browser = await launchChrome();
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: SIZE });
     const problems = collectProblems(page);
@@ -224,7 +224,7 @@ async function wildInput(page: Page): Promise<void> {
   for (let i = 0; i < 120; i++) {
     const [x, y] = [100 + random() * 1080, 60 + random() * 600];
     await page.mouse.move(x, y);
-    if (random() < 0.45) await page.mouse.wheel(0, (random() - 0.55) * 1500);
+    if (random() < 0.45) await page.mouse.wheel(0, Math.round((random() - 0.55) * 1500));
     else {
       const button = random() < 0.5 ? 'left' : 'right';
       await page.mouse.down({ button });

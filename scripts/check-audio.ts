@@ -17,7 +17,7 @@ import type {} from '../src/audio/bench/bench.ts';
 import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
-import { collectProblems, launchChrome } from './lib/browser.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { recipes } from './audio/recipes.ts';
 
@@ -137,7 +137,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
   }],
 
   ['the carriage muffles the shed', async (page) => {
-    const moments = (inside: number): Moment[] => [{ at: 0, speed: 60, ...full, inside, volumes: { ambience: 0 } }];
+    const moments = (inside: number): Moment[] => [{ at: 0, speed: 60, ...full, spliced: false, inside, volumes: { ambience: 0 } }];
     const [outside, inside] = [await brightness(page, 8, moments(0)), await brightness(page, 8, moments(1))];
     if (inside > outside - 6) fail(`treble is ${db(outside)} dB in the shed and ${db(inside)} dB in the carriage`);
     return `treble falls from ${db(outside)} dB to ${db(inside)} dB below the whole`;
@@ -161,35 +161,62 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
   }],
 ];
 
-/** A few minutes of play for people to listen to. */
+/** A few minutes of play for people to listen to, after the first minute, the splice and the ending in the game bible. */
 const EXCERPTS: Readonly<Record<string, { seconds: number; moments: Moment[] }>> = {
-  'first-minutes': {
-    seconds: 60,
+  'first-minute': {
+    seconds: 64,
     moments: [
       { at: 0, speed: 0, inside: 1 },
-      ...Array.from({ length: 8 }, (_, i): Moment => ({ at: 1.5 + i * 0.45, cue: 'crank', speed: 14 })),
-      { at: 6, speed: 40 },
-      { at: 14, inside: 0 },
-      { at: 16, cue: 'place' },
-      { at: 17, machines: crew(1) },
+      ...Array.from({ length: 10 }, (_, i): Moment => ({ at: 3 + i * 0.5, cue: 'crank', ...(i === 4 ? { speed: 12 } : {}) })),
+      { at: 8, inside: 0.5 },
+      { at: 8.5, inside: 0 },
+      { at: 17, cue: 'crane' },
+      { at: 19, cue: 'place', machines: crew(1) },
       { at: 28, cue: 'delight' },
-      { at: 30, cue: 'place' },
-      { at: 31, machines: crew(2) },
-      { at: 42, cue: 'buy' },
-      { at: 44, machines: crew(4), speed: 50 },
+      { at: 34, cue: 'crane' },
+      { at: 36, cue: 'place', machines: crew(3) },
+      { at: 43, cue: 'delight' },
+      { at: 43.6, cue: 'stamp' },
+      { at: 50, cue: 'engine' },
+      { at: 53, speed: 20 },
     ],
   },
   'full-factory': {
-    seconds: 70,
-    moments: [{ at: 0, speed: 60, machines: crew(7) }, { at: 16, cue: 'undercroft' }, { at: 20, undercroft: true, machines: crew(14) }, { at: 44, inside: 1 }, { at: 54, inside: 0, ...full }],
+    seconds: 60,
+    moments: [
+      { at: 0, speed: 55, machines: crew(7) },
+      { at: 14, cue: 'undercroft' },
+      { at: 18, undercroft: true, machines: crew(14) },
+      { at: 34, inside: 1 },
+      { at: 42, inside: 0, mountains: true },
+    ],
   },
-  'the-stop': {
-    seconds: 40,
-    moments: [{ at: 0, speed: 60, ...full }, { at: 10, speed: 30 }, { at: 13, speed: 10 }, { at: 16, speed: 0 }, { at: 23, cue: 'train' }, { at: 33, cue: 'whistle' }],
+  splice: {
+    seconds: 50,
+    moments: [
+      { at: 0, speed: 55, machines: crew(14), undercroft: true, mountains: true },
+      ...[8, 10, 12, 14].map((at): Moment => ({ at, cue: 'warning' })),
+      { at: 17, ...full },
+    ],
+  },
+  ending: {
+    seconds: 80,
+    moments: [
+      { at: 0, speed: 55, ...full },
+      ...Array.from({ length: 20 }, (_, i): Moment => ({ at: 6 + i, speed: 55 * (1 - (i + 1) / 20) ** 1.5 })),
+      { at: 33, cue: 'glass' },
+      { at: 35, cue: 'shears' },
+      { at: 39, cue: 'cut' },
+      { at: 42, cue: 'doors' },
+      { at: 48, cue: 'settle' },
+      { at: 53, cue: 'train' },
+      { at: 62, cue: 'whistle' },
+      { at: 67, cue: 'arrival' },
+    ],
   },
   'speeding-up': {
-    seconds: 45,
-    moments: Array.from({ length: 9 }, (_, i) => ({ at: i * 5, speed: 10 + i * 10, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),
+    seconds: 40,
+    moments: Array.from({ length: 5 }, (_, i) => ({ at: i * 8, speed: [12, 20, 35, 55, 90][i]!, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),
   },
 };
 
@@ -203,7 +230,7 @@ async function brightness(page: Page, seconds: number, moments: Moment[]) {
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
 await server.listen();
-const browser = await launchChrome();
+const browser = await launchBrowser();
 try {
   const address = server.resolvedUrls?.local[0];
   if (!address) throw new Error('The development server has no address');

@@ -3,6 +3,7 @@ import { FITTINGS } from '../models/measures.ts';
 import { modelIds } from '../models/registry.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
+import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -13,8 +14,10 @@ import { MachineMotions, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
+import { ShedLight } from './shed-light.ts';
 import { Stage } from './stage.ts';
 import { Strips } from './strips.ts';
+import { worksOf } from './works.ts';
 
 /** Seconds that a new machine takes to drop into its bay, and to settle there. */
 const DROP = 0.16;
@@ -24,7 +27,11 @@ const DROP_HEIGHT = 1.6;
 const LAMP = 'work-lamp';
 const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y, FITTINGS[LAMP].z);
 
+/** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
+const DIMMER = 6;
+
 const matrix = new Matrix4();
+const bulb = new Vector3();
 const settle = new Matrix4();
 const look: InstanceLook = { glow: 0, snow: 0, highlight: 0, seed: 0 };
 
@@ -36,17 +43,12 @@ export class World {
   readonly #machines = new Map<string, { look: Look; batch: ModelBatch }>();
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
+  readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
   readonly #moment: Moment = { now: 0, passed: 0 };
   /** Where each machine stands, and for how many seconds it has. */
   readonly #standing = new Map<number, { at: string; seconds: number }>();
   #strip: ReadonlyState['strips'] | null = null;
-
-  constructor() {
-    // PLACEHOLDER box and aim, until the shed has its real stage.
-    this.stage.light.setDay(new Vector3(-14, 11, -30), new Vector3(200, 60, 12));
-    this.stage.light.aimSun(new Vector3(18, 14, -4), 34, 14, 4096);
-  }
 
   /**
    * `alpha` is how far the frame lies between the last tick (0) and the next (1). `seconds` is
@@ -69,6 +71,7 @@ export class World {
     this.#motions.sync(state);
     this.#drums.begin();
     this.#lamps?.begin();
+    const lamps: Lamp[] = [];
     for (const { batch } of this.#machines.values()) batch.begin();
     for (const machine of state.machines) {
       const strip = state.strips.find((s) => s.id === machine.strip);
@@ -85,10 +88,13 @@ export class World {
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look);
+      bulb.copy(FITTINGS[LAMP]).applyMatrix4(bay.matrix);
+      lamps.push({ x: bulb.x, y: bulb.y, z: bulb.z, power: Math.round(input.working * DIMMER) / DIMMER, up: bay.hanging });
     }
     for (const { batch } of this.#machines.values()) batch.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();
+    this.#light.sync(worksOf(state), lamps);
   }
 
   /** A machine that has just been put down drops into place. */
