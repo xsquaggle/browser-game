@@ -86,6 +86,8 @@ Chunky beats correct. If a part would be thinner than the table says, leave it o
 - **The tool looks like what it makes.** The Crimper's lobes are its hills.
 - **The drum hangs in front of the middle of every machine.** From the front, which is how players see it, a tool the
   size of the drum disappears behind it. Go around it, above it or wider than it.
+- **Two parts that cross may not share an ink.** A brass arm on a brass disc is one lump. Put `navy` between them, as on the
+  drum: brass rim, navy face, brass on top. The same goes for the lamp: keep it clear of the place where the tool meets the land.
 - **The frame stands on the rails** in front of and behind the strip, on the shared `sill`. The front must stay
   open, so that the land can be seen passing through.
 - **At rest the tool is held up high,** at least 2.1 m over the bare strip. When it works, it comes down. Players learn from
@@ -152,9 +154,22 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
   in `navy` or `plum` on land.
 - **Contrast sits at the feet.** Dark legs on pale grass, pale walls on green. That is how a fallen thing reads as missing.
 - Hills are broad overlapping domes in three rows, never spikes. Only mountains and spires are pointed.
+- **Bare hills are folded paper:** three or four crisp folds, and one flat tone on each face. Grain sprayed across blank paper
+  looks like dirt, and shows square patches when it hangs.
 - Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
 - Three houses make a section of village. A church turns up in about every seventh group.
 - Windows are `litPane`: they show sky by day and lamplight below.
+
+## The shed
+
+The shed is a theatre seen from behind the scenery. It stays quiet and dark, so that the strip and the train are the bright things.
+
+- **The stage** is by day, with a sky cloth 15.5 m high behind the train. The works below are by night.
+- **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
+  above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
+- **The works go down into the ground:** boards at the height of the stage, then an arcaded wall, then a stone cellar.
+- **Great wheels** are still at first sight, so one red crescent on each shows that it turns.
+- **The great door** fills the left end wall, about 9 m high, with leaves that swing outwards. Its shape returns in the last scene.
 
 ## People
 
