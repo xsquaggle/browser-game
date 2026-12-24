@@ -6,7 +6,7 @@
  */
 import { Shape, Vector2, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { block, curve, ink, join, plate, rod, turned } from './kit.ts';
+import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { BAY, bolts, handWheel, lampBulb, pegDrumMount, workLamp } from './parts/machine-parts.ts';
 import type { BuildModel } from './types.ts';
 
@@ -35,8 +35,13 @@ function roller(core: number, lobe: number, count: number): BufferGeometry {
   for (let band = 0; band < BANDS; band++) {
     const z = (band - (BANDS - 1) / 2) * width;
     const turn = band % 2 === 0 ? 0 : Math.PI / count;
-    pieces.push(ink(plate(lobedOutline(core, lobe, count), width - 0.16, { bevel: 0.07 }).rotateZ(turn).translate(0, 0, z), 'brass'));
+    const cam = plate(lobedOutline(core, lobe, count), width - 0.3, { bevel: 0.08 }).rotateZ(turn).translate(0, 0, z);
+    // The valleys are sprayed darker, so that the lobes stand out head-on too.
+    pieces.push(ink(cam, 'brass', { tone: ({ x, y }) => ((Math.hypot(x, y) - core) / lobe) * 0.5 - 0.3 }));
   }
+  // The drum that the cams sit on shows between them as a red band.
+  const drum = core - lobe * 0.25;
+  pieces.push(ink(turned([[drum, -BAY.halfStrip + 0.2], [drum, BAY.halfStrip - 0.2]], 30).rotateX(Math.PI / 2), 'vermilion'));
   // The end that faces the player: a red dish set into the brass.
   for (const side of [-1, 1]) {
     const face = (g: BufferGeometry) => g.rotateX((side * Math.PI) / 2).translate(0, 0, side * (BAY.halfStrip - 0.12));
@@ -51,8 +56,8 @@ function roller(core: number, lobe: number, count: number): BufferGeometry {
 /** Cast side frame: legs that spread like a mangle's, a waist at the axle, a neck for the clock. */
 function cheek(side: number): BufferGeometry[] {
   const foot = BAY.footing + 0.42;
-  const neck = 3.55;
-  const right = curve([[1.62, foot], [1.18, 0.35], [0.6, 1.1], [0.5, UPPER.y], [0.38, 2.6], [0.34, neck]], 5);
+  const neck = 3.9;
+  const right = curve([[1.62, foot], [1.18, 0.35], [0.6, 1.1], [0.5, UPPER.y], [0.36, 2.7], [0.3, neck]], 5);
   const left = [...right].reverse().map(([x, y]) => [-x, y] as [number, number]);
   // The arch between the legs. It opens downward, so it belongs to the outline.
   const arch = curve([[-1.04, foot], [-0.7, 0.3], [0, 0.78], [0.7, 0.3], [1.04, foot]], 5);
@@ -107,5 +112,4 @@ const build: BuildModel = () => {
   ];
 };
 
-void rod;
 export default build;

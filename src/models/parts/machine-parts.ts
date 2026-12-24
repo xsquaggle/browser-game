@@ -33,7 +33,8 @@ export function pegDrumMount(): BufferGeometry[] {
     ink(turned([[0.34, -0.36], [0.34, -0.12], [0.22, -0.08], [0, -0.08]], 20).rotateX(Math.PI / 2).translate(x, y, z), 'bottle'),
     // The pointer hangs over the peg that is being read.
     ink(plate([[-0.17, 0.12], [0.17, 0.12], [0.13, -0.04], [0, -0.3], [-0.13, -0.04]], 0.12, { bevel: 0.025 }).translate(x, y + radius + 0.02, z + 0.2), 'brass'),
-    ink(block(0.2, 0.12, 0.66, { bevel: 0.03 }).translate(x, y + radius + 0.02, z - 0.08), 'bottle'),
+    // Up behind the drum from the machine's own frame, then forward over the rim.
+    ink(rod([[x, y, BAY.rail], [x, y + radius - 0.1, BAY.rail], [x, y + radius + 0.08, BAY.rail + 0.18], [x, y + radius + 0.08, z + 0.2]], 0.075, { bend: true, sides: 8, steps: 12 }), 'bottle'),
   ];
 }
 

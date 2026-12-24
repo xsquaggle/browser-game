@@ -153,6 +153,9 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vec2 texel = 1.0 / vec2(textureSize(directionalShadowMap[0], 0));
       open = texture(directionalShadowMap[0], vec3(vShadowAt.xy + grain.yx * texel * 3.2, vShadowAt.z - 0.0004));
+      // Nothing is known beyond the edge of the shadow map, so nothing is shaded there.
+      vec3 beyond = abs(vShadowAt - 0.5);
+      if (max(beyond.x, max(beyond.y, beyond.z)) > 0.5) open = 1.0;
     #endif
 
     float sun = dot(n, uSun) + tone;
@@ -249,7 +252,7 @@ export const shadowFragmentShader = /* glsl */ `
   }
 `;
 
-/** A visible shaft of light: a tint, sprayed thinner as it falls. Drawn over the scene. */
+/** A visible shaft of light, one instance per lamp: a tint, sprayed thinner as it falls. */
 export const beamFragmentShader = /* glsl */ `
   uniform sampler2D uGrain;
   uniform float uDot;
@@ -272,12 +275,10 @@ export const beamVertexShader = /* glsl */ `
   varying float vAcross;
   void main() {
     vDown = 1.0 - uv.y;
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    #ifdef USE_INSTANCING
-      world = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    #endif
+    mat4 model = modelMatrix * instanceMatrix;
+    vec4 world = model * vec4(position, 1.0);
     vec3 toEye = normalize(cameraPosition - world.xyz);
-    vec3 n = normalize(mat3(modelMatrix) * normal);
+    vec3 n = normalize(mat3(model) * normal);
     vAcross = dot(n.xz, normalize(toEye.xz + vec2(1e-5)));
     gl_Position = projectionMatrix * viewMatrix * world;
   }

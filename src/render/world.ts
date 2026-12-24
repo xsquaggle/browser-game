@@ -21,7 +21,9 @@ export class World {
   readonly #points = new WeakMap<object, PathPoint[]>();
 
   constructor() {
-    this.stage.aimSun(new Vector3(0, 8, 0), 48);
+    // PLACEHOLDER box and aim, until the shed has its real stage.
+    this.stage.light.setDay(new Vector3(-14, 11, -30), new Vector3(200, 60, 12));
+    this.stage.light.aimSun(new Vector3(18, 14, -4), 34, 14, 4096);
   }
 
   /** `alpha` is how far the frame lies between the last tick (0) and the next (1). */

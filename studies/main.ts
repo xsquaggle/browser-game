@@ -1,5 +1,5 @@
 /** Style studies: the key views, built from stand-ins and the real shared look. */
-import { BufferGeometry, Color, ConeGeometry, DirectionalLight, DoubleSide, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer } from 'three';
+import { BufferGeometry, Color, DoubleSide, Group, Mesh, PCFShadowMap, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer } from 'three';
 import type { Material } from 'three';
 import { block, ink, join, plate } from '../src/models/kit.ts';
 import crimperModel from '../src/models/crimper.model.ts';
@@ -8,9 +8,9 @@ import sheepModel from '../src/models/sheep.model.ts';
 import { PEG_DRUM, WORK_LAMP } from '../src/models/parts/machine-parts.ts';
 import type { InkName } from '../src/techart/style/inks.ts';
 import { materialFor } from '../src/techart/materials.ts';
-import { look, setLamps } from '../src/techart/style/poster-material.ts';
-import type { Lamp } from '../src/techart/style/poster-material.ts';
-import { beamFragmentShader, beamVertexShader } from '../src/techart/style/poster-shader.ts';
+import { LightRig } from '../src/techart/style/light-rig.ts';
+import type { Lamp } from '../src/techart/style/light-rig.ts';
+import { look } from '../src/techart/style/poster-material.ts';
 import { church, cottage, ground, hill, hillHeight, mountain, pine, poplar, roundTree } from './land.ts';
 import type { HillShape } from './land.ts';
 import { flocker, planter, press, roll, rollStand } from './machines.ts';
@@ -25,7 +25,7 @@ const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuf
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 const scene = new Scene();
-scene.background = new Color().setStyle('#0b1a44', '');
+scene.background = new Color('#0b1a44');
 const poster = materialFor('solid').surface;
 const both = poster.clone(); both.side = DoubleSide; Object.assign((both as ShaderMaterial).uniforms, look);
 
@@ -39,17 +39,11 @@ let seed = 11;
 const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
 
 // ---- light
-const sun = new DirectionalLight('#fff', 1);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 2048);
-const sc = sun.shadow.camera;
-sc.left = -20; sc.right = 20; sc.top = 11; sc.bottom = -11; sc.near = 1; sc.far = 140;
-sun.target.position.set(32, 1, -1);
-sun.position.copy(sun.target.position).addScaledVector(look.uSun.value, 70);
-scene.add(sun, sun.target);
+const light = new LightRig();
+light.aimSun(new Vector3(32, 1, -1), 20, 11, 4096);
+scene.add(light.group);
 const STAGE_LEFT = 16.4;
-look.uStageMin.value.set(STAGE_LEFT, -3.2, -40);
-look.uStageMax.value.set(RUN + 5.2, 60, 14);
+light.setDay(new Vector3(STAGE_LEFT, -3.2, -40), new Vector3(RUN + 5.2, 60, 14));
 
 // ---- the land. It starts bare at the left of the floor run.
 const main = new Strip(scene, 'main', [0, FLOOR], [{ run: RUN }, { wheel: INNER, turn: -1 }, { run: RUN }, { wheel: SMALL, turn: 1 }, { run: RUN }, { wheel: GREAT, turn: 1 }, { run: RUN }, { wheel: SMALL, turn: 1 }]);
@@ -204,21 +198,16 @@ stand([{ geometry: planter() }], { x: PLANT, y: FLOOR, up: 1 }, true, 0b01010111
 stand([{ geometry: press() }], { x: PRESS, y: FLOOR, up: 1 }, true, 0b00010011);
 stand([{ geometry: planter() }], { x: 2, y: 0, up: 1 }, true, 0b01000100);
 stand([{ geometry: flocker() }], { x: 10, y: 0, up: 1 }, false, 0b00001111);
-setLamps(lamps, [CEILING / 2, (CEILING + FLOOR) / 2 + 0.8, (FLOOR + HOME) / 2], -10, 60);
+light.setLamps(lamps, [CEILING / 2, (CEILING + FLOOR) / 2 + 0.8, (FLOOR + HOME) / 2], -10, 60);
 add(roll(2.5), -1.6, FLOOR + 2.75, 0);
 add(rollStand(FLOOR + 2.75 - SHED), -1.6, FLOOR + 2.75, 0);
-
-const beam = new ShaderMaterial({ vertexShader: beamVertexShader, fragmentShader: beamFragmentShader, side: DoubleSide, transparent: true, depthWrite: false, uniforms: { uGrain: look.uGrain, uDot: look.uDot, uColor: { value: new Color().setStyle('#ffe9b4', '') }, uDensity: { value: 0.2 } } });
-const spread = look.uLampRows.value.z, throwTo = 4.3;
-const cone = new ConeGeometry(spread * throwTo, throwTo, 40, 1, true).translate(0, -throwTo / 2, 0);
-for (const l of lamps) { const m = new Mesh(cone, beam); m.position.set(l.x, l.y, l.z); if (l.up) m.rotation.x = Math.PI; scene.add(m); }
 
 export { STAGE_AT, both, far, main, renderer, scene };
 
 // ---- views
 interface ViewDef { at: [number, number, number]; to: [number, number, number]; fov: number }
 const views: Record<string, ViewDef> = {
-  thumb: { at: [55, 2.6, 24], to: [35.5, -3.2, 0], fov: 38 },
+  thumb: { at: [57, 0.4, 23], to: [37.2, -6.7, 0], fov: 45 },
   cabin: { at: [CAR_X, CAR_Y + 1.72, CAR_Z + 1.36], to: [CAR_X, CAR_Y + 1.6, -8], fov: 54 },
   shed: { at: [19, -3, 50], to: [20.5, -6.6, 0], fov: 36 },
   works: { at: [13, -8.6, 17], to: [15.6, -10.8, 0], fov: 46 },
@@ -229,9 +218,11 @@ const size = (params.get('size') ?? '1920x1080').split('x').map(Number) as [numb
 renderer.setPixelRatio(1);
 renderer.setSize(size[0], size[1], false);
 canvas.style.width = `${size[0]}px`;
-look.uDot.value = Number(params.get('dot') ?? 0.8) * (size[1] / 1080);
-look.uCabinMin.value.set(CAR_X - CAR.length / 2 - 0.05, CAR_Y - 0.05, CAR_Z - CAR.width / 2 + 0.02);
-look.uCabinMax.value.set(CAR_X + CAR.length / 2 + 0.05, CAR_Y + CAR.wall + 0.6, CAR_Z + CAR.width / 2 - 0.05);
+light.setCabin(
+  new Vector3(CAR_X - CAR.length / 2 - 0.05, CAR_Y - 0.05, CAR_Z - CAR.width / 2 + 0.02),
+  new Vector3(CAR_X + CAR.length / 2 + 0.05, CAR_Y + CAR.wall + 0.6, CAR_Z + CAR.width / 2 - 0.05),
+);
+light.use(size[1]);
 const camera = new PerspectiveCamera(40, size[0] / size[1], 0.05, 400);
 declare global { interface Window { shoot(name: string, change?: Partial<ViewDef> & { travel?: number }): { calls: number; triangles: number } ; ready: boolean } }
 window.shoot = (name, change = {}) => {

@@ -36,7 +36,12 @@ const { values: options, positionals } = parseArgs({
 });
 
 const TURNS = [0, 90, 180, 270];
-const TILTS = { side: 12, high: 50 };
+/** Every model is judged in both of the game's lights. */
+const ANGLES = [
+  { name: 'side', tilt: 12, light: 'day' },
+  { name: 'high', tilt: 50, light: 'day' },
+  { name: 'night', tilt: 20, light: 'night' },
+] as const;
 /** Below this share of the frame, whatever is there is too small to be the subject. */
 const MIN_COVERAGE = { world: 0.01, model: 0.04 };
 
@@ -104,16 +109,16 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
   const chosen = wanted.length === 0 || wanted.includes('all') ? ids : wanted;
   for (const id of chosen) {
     if (!ids.includes(id)) throw new Error(`No model "${id}". There are: ${ids.join(', ')}`);
-    for (const [height, tilt] of Object.entries(TILTS)) {
+    for (const { name, tilt, light } of ANGLES) {
       for (const turn of TURNS) {
         // Each picture is a different moment, so that together they show the motion too.
         const seconds = turn / 1000;
         const animation = { time: seconds, travel: seconds * 4, sinceStrike: seconds, charge: 1, phase: 0 };
         await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), {
           id,
-          pose: { turn, tilt, animation },
+          pose: { turn, tilt, animation, light },
         });
-        await photograph(page, join(out, `model-${id}-${height}-${turn}.png`), MIN_COVERAGE.model, true);
+        await photograph(page, join(out, `model-${id}-${name}-${turn}.png`), MIN_COVERAGE.model, true);
       }
     }
   }
