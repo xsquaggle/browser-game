@@ -1,4 +1,7 @@
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
+import { Bank } from './engine/bank.ts';
+import type { Channel } from './places.ts';
+import { Soundscape } from './soundscape.ts';
 
 /** Where the player listens from, on this frame. */
 export interface Listener {
@@ -14,15 +17,63 @@ export interface Listener {
 export interface GameAudio {
   /** Called once per frame with the current state and what happened since the last frame. */
   update(state: ReadonlyState, events: readonly SimEvent[], listener: Listener): void;
-  /** For sounds that the interface makes. */
+  /** For sounds that the interface makes. The names are the files in `cues/`. */
   playCue(name: string): void;
-  setVolume(channel: 'master' | 'music' | 'effects' | 'ambience', volume: number): void;
+  setVolume(channel: Channel | 'master', volume: number): void;
 }
 
+/** After this many milliseconds without a frame the game counts as paused. */
+const PAUSED_AFTER = 250;
+
 /**
- * Silent so far. Browsers allow sound only after the player's first click or key
- * press, so create the AudioContext then and not here.
+ * Browsers allow sound only after the player's first click or key press. Until then
+ * nothing is loaded and every call is quietly ignored, apart from the volumes, which
+ * are remembered.
  */
 export function createAudio(): GameAudio {
-  return { update() {}, playCue() {}, setVolume() {} };
+  const volumes = new Map<Channel | 'master', number>();
+  let soundscape: Soundscape | null = null;
+  let context: AudioContext | null = null;
+  let lastUpdate = 0;
+  let paused = false;
+
+  const begin = () => {
+    for (const type of ['pointerdown', 'keydown'] as const) window.removeEventListener(type, begin, true);
+    context = new AudioContext({ latencyHint: 'interactive' });
+    const bank = new Bank(context);
+    soundscape = new Soundscape(context, bank);
+    for (const [channel, volume] of volumes) soundscape.setVolume(channel, volume);
+    void bank.load().then(() => {
+      for (const problem of bank.problems) console.error(`Sound: ${problem}`);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      // A hidden tab gets no frames, so nothing would steer the sound.
+      void (document.hidden ? context?.suspend() : context?.resume());
+    });
+    setInterval(() => {
+      if (paused || performance.now() - lastUpdate < PAUSED_AFTER) return;
+      paused = true;
+      soundscape?.mixer.setWorld(0);
+    }, 100);
+  };
+  for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, begin, true);
+
+  return {
+    update(state, events, listener) {
+      lastUpdate = performance.now();
+      if (paused) {
+        paused = false;
+        soundscape?.mixer.setWorld(1);
+      }
+      soundscape?.hear(state, events, listener);
+    },
+    playCue(name) {
+      soundscape?.playCue(name);
+    },
+    setVolume(channel, volume) {
+      volumes.set(channel, volume);
+      soundscape?.setVolume(channel, volume);
+    },
+  };
 }

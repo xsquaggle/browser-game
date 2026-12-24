@@ -1,0 +1,232 @@
+/**
+ * How every recorded sound effect was made: the words, the seed and the request it came
+ * from, which takes were kept and how each was cut. Made with Mirelo SFX 2.0
+ * (`mirelo_text_to_sfx_2`) through Higgsfield. `npm run audio:master` turns the raw
+ * takes into the files in src/audio/recordings.
+ */
+export interface Take {
+  /** Which of the variants that one request returned, from 0. */
+  take: number;
+  /** Seconds from the start of the raw take. For a blow, just before it lands. */
+  from: number;
+  seconds: number;
+}
+
+export interface Request {
+  prompt: string;
+  /** What the model was told to leave out. */
+  not: string;
+  /** Length asked for, in seconds. */
+  asked: number;
+  variants: number;
+  seed: number;
+  /** Id of the request at Higgsfield. */
+  job: string;
+  takes: readonly Take[];
+}
+
+export interface Recipe {
+  /** Name of the finished files, without the take. */
+  name: string;
+  /**
+   * blow: starts exactly at its first sound, so that it lands on the beat.
+   * phrase: starts gently. loop: even all the way, blended into itself by the game.
+   */
+  role: 'blow' | 'phrase' | 'loop';
+  requests: readonly Request[];
+  /** Removes rumble below this many hertz. */
+  highpass?: number;
+  /** Playback speed that brings a sound with a pitch into D major. */
+  tune?: number;
+  /** Seconds of fade at the end. */
+  fade?: number;
+}
+
+const DRY = ', close microphone, dry, no reverb';
+const NOT_SHORT = 'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated hits';
+const NOT_LONG = 'music, melody, words';
+
+type Cut = readonly [take: number, from: number, seconds: number];
+type Shape = Omit<Recipe, 'name' | 'role' | 'requests'>;
+
+function request(prompt: string, asked: number, variants: number, seed: number, job: string, cuts: readonly Cut[], not: string): Request {
+  return { prompt, not, asked, variants, seed, job, takes: cuts.map(([take, from, seconds]) => ({ take, from, seconds })) };
+}
+/** Four variants of one short sound, recorded close and dry. */
+const short = (prompt: string, asked: number, seed: number, job: string, cuts: readonly Cut[]) =>
+  request(prompt + DRY, asked, 4, seed, job, cuts, NOT_SHORT);
+const long = (prompt: string, asked: number, variants: number, seed: number, job: string, cuts: readonly Cut[]) =>
+  request(prompt, asked, variants, seed, job, cuts, NOT_LONG);
+
+const blow = (name: string, shape: Shape, ...requests: Request[]): Recipe => ({ name, role: 'blow', requests, ...shape });
+const phrase = (name: string, shape: Shape, ...requests: Request[]): Recipe => ({ name, role: 'phrase', requests, ...shape });
+const loop = (name: string, shape: Shape, ...requests: Request[]): Recipe => ({ name, role: 'loop', requests, ...shape });
+
+export const recipes: readonly Recipe[] = [
+  // Machines
+  blow('crimper', {}, request(
+    'One single strike of a heavy wooden mangle roller biting into thick canvas, deep wooden thump with a soft creak' + DRY,
+    2, 4, 1101, 'a09431c9-dea2-4e3f-90a8-67f5f628ad4b', [[2, 0.49, 0.34], [0, 1.51, 0.36], [3, 1.32, 0.34]],
+    'music, voice, reverb, echo, background noise, multiple hits',
+  )),
+  blow('planter', { highpass: 70 }, short(
+    'One single wooden stake stabbed quickly into packed earth, short hollow thock with a tiny leafy rustle',
+    2, 1103, '0caeba12-d9f8-4e43-ba76-ae6e0a70ed73', [[0, 0.53, 0.24], [3, 0.07, 0.24], [2, 1.4, 0.24], [1, 1.34, 0.2]],
+  )),
+  phrase('flocker', { highpass: 420, fade: 0.08 }, request(
+    'One quick soft upward swish, a wide dry brush flicked once across thick felt, short' + DRY,
+    1.5, 4, 2102, '9bc6fc07-731d-459c-a5eb-8d029ee69ff0', [[2, 1.17, 0.19], [1, 1.17, 0.17]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, repeated hits, crackle',
+  )),
+  blow('shepherd', { highpass: 60 }, short(
+    'One short creak of a wooden crane arm and rope pulley setting a soft woollen load down, gentle padded landing',
+    2, 1104, 'e66d679d-5937-4175-9dae-f0d8e3958486', [[0, 1.26, 0.4], [2, 1.18, 0.42], [3, 1.13, 0.4]],
+  )),
+  phrase('sheep', { highpass: 200, fade: 0.12 }, short(
+    'One single short sheep bleat, gentle and slightly comical',
+    2, 1105, 'bc8d5273-b7cb-4efe-b3d9-06bcd5950037', [[0, 1.28, 0.7], [1, 1.2, 0.75], [3, 0.13, 0.95]],
+  )),
+  blow('village-press', {}, short(
+    'One single stamp of a heavy drop hammer on a wooden block, deep thud, then a quick light clatter of small wooden shutters unfolding',
+    2, 1106, 'b7bf4fa7-3f6a-4a01-b3c7-d0536070e18c', [[1, 0, 0.75], [3, 0.11, 0.6], [2, 0.12, 0.65]],
+  )),
+  phrase('weather-loft', { highpass: 160, fade: 0.35 }, long(
+    'One slow breath of very large leather bellows, air pushed through a fine sieve, soft sifting powder' + DRY,
+    3, 4, 1107, 'b9a819a9-c3fc-40af-abf9-deddd5195b8e', [[1, 0.7, 0.95], [0, 1.55, 1.1]],
+  )),
+  blow('shaker', { highpass: 55 }, short(
+    'One single padded felt beater hitting heavy stretched canvas from below, dull thwack with a short loose rattle',
+    2, 1108, '2e10c26a-002a-4de8-a50d-eece323cf33e', [[3, 0.57, 0.2], [0, 0.32, 0.22], [1, 0.31, 0.22]],
+  )),
+  blow('missed', { highpass: 180 }, short(
+    'One tiny dry click of an empty wooden mechanism, a small latch falling shut on nothing',
+    1, 1109, 'abec4e28-85d2-44c6-a663-045e06b8529a', [[2, 0.68, 0.12], [3, 0, 0.12], [1, 0.79, 0.12]],
+  )),
+  blow('fall', {}, short(
+    'A few small wooden houses and trees dropping together onto a canvas floor, one dull tumbling thump',
+    2, 1110, '7cdf114b-09f8-42c4-b5bd-df1b5d0f1ac0', [[0, 0.6, 0.7], [1, 0.57, 0.5], [2, 0.61, 0.7]],
+  )),
+  blow('place', {}, short(
+    'One heavy cast iron machine set down on wooden beams and clamped tight, solid clunk followed by one bolt closing',
+    2, 1116, '1fb33e45-2bd0-4b72-9fe2-331a2ef56eb2', [[1, 0.31, 0.8], [3, 1.265, 0.6]],
+  )),
+  blow('remove', { highpass: 50 }, short(
+    'One iron clamp released and a heavy wooden machine lifted away, short clank and creak',
+    2, 1117, '07cb83c5-3cd1-41dc-b2e4-ee0cf7704bd2', [[0, 1.48, 0.5], [2, 1.235, 0.6]],
+  )),
+
+  // The belt
+  blow('clack', { highpass: 60 }, short(
+    'One single iron railway wheel knocking over one rail joint, heard through the wooden floor of an old carriage, short dull metallic knock',
+    1, 1111, '3d1ee239-c320-417a-bcb6-0e5eda2e178e', [[0, 0.48, 0.28], [3, 0.52, 0.28]],
+  )),
+  blow('crank', { highpass: 90 },
+    request(
+      'One single solid click of a heavy iron ratchet, a thick pawl falling into a gear tooth, low and mechanical' + DRY,
+      1, 4, 2112, '9fb75d7b-13d0-497b-914a-5b6ee49b1616', [[0, 0.02, 0.3]],
+      'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated clicks',
+    ),
+    short('One single click of a large brass ratchet, a metal pawl dropping into a gear tooth as a crank handle turns',
+      1, 1112, '249c5931-7f7e-41d7-83e1-fd8ecefc139f', [[2, 0.045, 0.2]]),
+  ),
+  loop('belt', { highpass: 60 }, long(
+    'A wide heavy canvas belt running smoothly over many wooden rollers, continuous steady low rumble with a soft flutter, constant level, no beat',
+    10, 2, 1133, 'e6cf664d-1954-44d9-9c1f-a6df3652edd4', [[1, 0.7, 8.6]],
+  )),
+
+  // Passengers
+  // As generated it rings above 8 kHz, where many people hear little. Played slower, it is a heavier coin.
+  blow('fare', { tune: 0.55, highpass: 200 }, short(
+    'One single coin dropped into a small tin cash box, short bright clink',
+    1.5, 1115, '7a3852f2-5387-4e4d-8d8f-cd5db5cb4c5f', [[1, 0, 0.26], [3, 0.26, 0.3], [0, 0.98, 0.34]],
+  )),
+  phrase('delight', { highpass: 130, fade: 0.4 }, long(
+    'A small group of railway passengers gasp softly in delight together, short warm ooh, no words, close microphone, dry',
+    2.5, 4, 1124, 'f8b6036c-7f35-4ed2-9607-47006be43c56', [[0, 0.4, 1.6], [1, 0.25, 1.4], [2, 0.18, 1.5], [3, 0.3, 1.6]],
+  )),
+  phrase('bored', { highpass: 150, fade: 0.35 }, long(
+    'A small group of railway passengers sigh, bored, one of them clears their throat, short, no words, close microphone, dry',
+    2.5, 4, 1125, 'bcdcf8a6-1e2b-43b1-8f9d-d698c86620dc', [[0, 0.24, 1.2], [1, 0.25, 1.1], [2, 0.42, 1.3]],
+  )),
+
+  // Interface
+  blow('press', { highpass: 160 }, short(
+    'One single crisp click of a railway ticket punch cutting through card',
+    1, 1113, '1e162640-e836-4f44-99e9-a5420dce2dd4', [[2, 0.16, 0.16], [1, 0.55, 0.14]],
+  )),
+  blow('hover', { highpass: 400 }, short(
+    'One very quiet tick of a fingernail on thick card',
+    1, 1114, '45830991-6d07-4b52-bc89-fdd5cf041f8a', [[3, 0.755, 0.08]],
+  )),
+  phrase('open', { highpass: 180, fade: 0.12 }, short(
+    'One large stiff paper timetable unfolded quickly',
+    1.5, 1120, '6fbed658-b71e-4c06-8b0b-f035518925ad', [[1, 0.54, 0.55], [0, 0.42, 0.75]],
+  )),
+  blow('refuse', { highpass: 70 }, short(
+    'A locked wooden lever that will not move, two short dull knocks',
+    1, 1118, '51e132f2-febe-417b-943e-6d41073e504a', [[2, 0, 0.55]],
+  )),
+  blow('buy', { tune: 0.7, highpass: 60 }, short(
+    'One firm rubber stamp on a paper ticket followed at once by one ding of a small brass counter bell',
+    2, 1119, '2282ffab-8783-432d-b35a-9a8316091f3b', [[0, 0.36, 0.55]],
+  )),
+  blow('peg-in', { highpass: 90 }, short(
+    'One small wooden peg pushed firmly into a hole, short snug wooden pop',
+    1, 1121, '6907ea34-1b56-44b5-86bb-538030191eea', [[3, 0.805, 0.14], [1, 0.35, 0.16]],
+  )),
+  blow('peg-out', { highpass: 120 }, short(
+    'One small wooden peg pulled out of a hole, short light wooden pop',
+    1, 1122, 'c8cf0c09-c825-4cd1-876b-8591e3b10f62', [[2, 0.805, 0.12], [0, 0.36, 0.14]],
+  )),
+  blow('lever', { highpass: 70 }, short(
+    'One heavy polished brass lever moved by one notch, smooth solid clunk',
+    1, 1123, 'b31d03c1-51e1-48f2-9d6a-f198a154e83d', [[3, 0.335, 0.3], [1, 0.8, 0.18]],
+  )),
+
+  // Big moments
+  // The bell's strike note lies a third of a half-tone below D.
+  blow('warning', { tune: 1.0204, highpass: 150, fade: 1.2 }, long(
+    'An old electric railway platform bell ringing urgently, clear steady hammer on brass, close microphone',
+    4, 2, 1126, '04f9f26a-d816-450f-9322-3067f1388f0d', [[1, 0.27, 3.6]],
+  )),
+  phrase('undercroft', { highpass: 32, fade: 1 }, long(
+    'Two enormous iron shutters and heavy chains rolling open in a vast hall, deep rumble, a long release of steam at the end',
+    7, 2, 1127, 'ad1f7e36-3c69-4d2d-b12e-eb55fe68b5ec', [[1, 0, 6.6]],
+  )),
+  blow('splice', { highpass: 45, fade: 0.15 }, long(
+    'A giant sewing machine stitching thick canvas, eight heavy steady stitches, then the thread pulled tight and snapped, close microphone, dry',
+    5, 2, 1128, 'bfb04deb-c485-4e31-a06e-26921f05a09b', [[0, 2.85, 1.75]],
+  )),
+  phrase('shears', { highpass: 250, fade: 0.6 }, request(
+    'One huge steel blade drawn slowly out of a metal holder, one long bright ringing scrape that keeps ringing, close microphone, dry',
+    3, 3, 2129, '729ed7b4-9e1b-4652-bce7-39e3501b2fcb', [[0, 0.03, 2.95]],
+    'music, melody, speech, words, hum, background noise, rumble',
+  )),
+  phrase('cut', { highpass: 60, tune: 0.85, fade: 0.12 }, request(
+    'One enormous pair of steel shears cutting through thick canvas in one single long slow cut, close microphone, dry',
+    3, 2, 1130, 'db952410-8b8c-4842-ae8e-ded18fbab9c0', [[0, 1.82, 0.9]], NOT_SHORT,
+  )),
+  // Three pipes, brought to A, D and F sharp. The upper two stay a third of a half-tone off, as pipes are.
+  phrase('whistle', { tune: 0.915, highpass: 200, fade: 0.7 }, long(
+    'One steam locomotive whistle, a single long warm chord, outdoors, no other sounds',
+    4, 2, 1131, '08930b0d-a07b-445c-88ae-e80503e6e7f5', [[0, 0, 3.9]],
+  )),
+  phrase('train', { highpass: 35, fade: 2 }, long(
+    'An old steam locomotive beginning to move very slowly from standstill, couplings taking up the strain one after another, then first deep slow chuffs, outdoors, no whistle',
+    14, 2, 1132, 'c2717f33-1a3f-4c34-84f5-08d5d51e2582', [[1, 0, 13.6]],
+  )),
+
+  // Places
+  loop('shed', { highpass: 80 }, long(
+    'The quiet interior of an enormous iron and glass railway shed, faint steam in pipes, distant slow drips, air moving, no voices, no birds, constant level',
+    14, 2, 1134, 'e400fa9d-0c82-4ef0-b870-b906ff9fe9c9', [[1, 0.2, 13.4]],
+  )),
+  loop('carriage', { highpass: 110 }, long(
+    'Inside an old wooden railway carriage full of quietly murmuring passengers, soft indistinct voices, cloth seats, a newspaper page, constant level, no train sounds',
+    14, 2, 1135, '3bec95de-9eb5-4f46-aa15-6da982ea9672', [[1, 0.2, 13.4]],
+  )),
+  loop('country', { highpass: 110 }, long(
+    'Open countryside on a clear morning, light wind in long grass, one distant skylark, faint faraway sheep, no traffic, constant level',
+    14, 2, 1136, '7dc02619-6b15-4989-b8b4-e2d7e1387dc8', [[1, 0.2, 13.4]],
+  )),
+];
