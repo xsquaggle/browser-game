@@ -2,6 +2,8 @@ import type { ReadonlyState, SimState } from '../sim/index.ts';
 import type { Opening, SaveStatus, SaveStore } from './save-store.ts';
 
 const SECONDS_BETWEEN_SAVES = 5;
+/** After the player has done something. A closing tab may get no time to save. */
+const SECONDS_AFTER_COMMAND = 1;
 
 /** What saving needs from the running game. */
 export interface SavedGame {
@@ -13,15 +15,16 @@ export interface SavedGame {
 }
 
 /**
- * Picks up the stored game when the page opens, and stores it every few seconds, when
- * the tab is hidden and when it closes.
+ * Picks up the stored game when the page opens, and stores it every few seconds, soon after
+ * each command, when the tab is hidden and when it closes.
  */
 export class Autosave {
   /** Why the stored game cannot be used. Null if there is none or it is in use. */
   refusal: Extract<Opening, { kind: 'refused' }>['reason'] | null = null;
   readonly #store: SaveStore;
   readonly #game: SavedGame;
-  #lastSave = performance.now();
+  /** When to save next, on the clock of performance.now(). */
+  #due = performance.now() + SECONDS_BETWEEN_SAVES * 1000;
   /** When the tab was hidden. A hidden tab draws no frames, so the game stands still from then on. */
   #hiddenSince = document.visibilityState === 'hidden' ? Date.now() : null;
 
@@ -47,11 +50,16 @@ export class Autosave {
 
   /** Call once per frame. */
   update(): void {
-    if (performance.now() - this.#lastSave >= SECONDS_BETWEEN_SAVES * 1000) this.save();
+    if (performance.now() >= this.#due) this.save();
+  }
+
+  /** Call after every command that was accepted. */
+  saveSoon(): void {
+    this.#due = Math.min(this.#due, performance.now() + SECONDS_AFTER_COMMAND * 1000);
   }
 
   save(): boolean {
-    this.#lastSave = performance.now();
+    this.#due = performance.now() + SECONDS_BETWEEN_SAVES * 1000;
     return this.#store.write(this.#game.state());
   }
 

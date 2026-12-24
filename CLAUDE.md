@@ -20,7 +20,7 @@ Read the documents that apply to your task before you start:
 | `npm run check:production` | Runs `dist/` under a sub-path in Chrome and checks that no development code is in it. |
 | `npm run check:saving` | Closes and reopens the game in Chrome, and tries damaged saves and two tabs. |
 | `npm run check:playing` | Plays in the browser with a real mouse and keyboard: camera, placing, moving and removing machines. |
-| `npm run check:budgets` | Holds the fullest factories to the budgets: draw calls, triangles, our own time per frame, memory. |
+| `npm run check:budgets` | Holds the fullest factory to the budgets: draw calls, triangles, our own time per frame, memory. |
 | `npm run check:audio` | Loads and plays every sound in Chrome, and measures loudness, peaks, timing and silence. Add `-- --save <folder>` for WAV files to listen to. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
@@ -56,7 +56,8 @@ Models, animations, icons and sounds are found by file name. Adding one never me
 ## Rules that a check enforces
 
 - Which folder may import which is written in `scripts/lib/boundaries.ts`.
-- `src/sim` and `src/content` cannot use the browser, three.js, `Math.random` or `Date`.
+- `src/sim` and `src/content` cannot use the browser, three.js, `Math.random` or `Date`, nor powers, sines and
+  logarithms, which browsers round differently.
 - Imports carry the `.ts` ending, and TypeScript that needs compiling (`enum`, constructor
   parameter properties) is off, because Node runs the scripts and the simulation directly.
 

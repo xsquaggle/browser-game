@@ -52,7 +52,7 @@ export class PretendFactory {
       this.state.strips[0]!.steps = steps;
     }
     const main = this.state.strips[0]!;
-    if (spliced && !main.joined) this.#happened.push({ type: 'spliced', strip: main.id });
+    if (spliced && !main.joined) this.#happened.push({ type: 'spliced' });
     const cellsPerSecond = (speed * CELLS_PER_SECTION) / 60;
     this.state.strips.forEach((strip, i) => {
       strip.speed = i === 0 ? cellsPerSecond : cellsPerSecond / 4;
@@ -100,7 +100,7 @@ export class PretendFactory {
       const ready = step >= (this.#readyAt.get(machine.id) ?? 0);
       if (on && ready) this.#readyAt.set(machine.id, step + pace);
       const outcome = !on ? 'off' : ready ? 'struck' : 'busy';
-      events.push({ type: 'machine-beat', outcome, machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
+      events.push({ type: 'machine-beat', outcome, took: outcome === 'struck', machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
     });
   }
 }
