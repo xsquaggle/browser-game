@@ -254,12 +254,10 @@ export class Soundscape {
       case 'machine-removed':
         return this.playCue('remove');
       case 'spliced': {
-        const strip = state.strips.find(({ id }) => id === event.strip);
+        const strip = state.strips[0];
         if (strip) this.#jubileeUntil = strip.steps + strip.land.seed.length;
         return this.playCue('splice');
       }
-      case 'cut':
-        return this.playCue('cut');
     }
   }
 

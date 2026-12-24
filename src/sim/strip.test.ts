@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { bayPlace, pathFault, pathPoints, pathSections, placesBeneath, wheelRadius } from './path.ts';
-import type { StripPath } from './path.ts';
-import { testPath } from './rules.ts';
-import { cellCount, cellNumber, changePath, createStrip, moveStrip, pegAt, placeOf, slotAt } from './strip.ts';
+import { bayPlace, headsRight, pathFault, pathPoints, pathSections, turningPlaces, wheelRadius } from './path.ts';
+import type { PathPiece, StripPath } from './path.ts';
+import { loopPath, mountainPath, openPath } from './shed.ts';
+import { cellCount, cellNumber, changePath, createStrip, moveStrip, pegAt, placeOf, sectionOf, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, PEGS } from './types.ts';
 import type { Strip } from './types.ts';
 
 const nothing = () => {};
 
+/** A loop of two runs, one below the other: out to the right, and back upside down. */
+function ring(sections: number): StripPath {
+  const wheel = (id: string): PathPiece => ({ id, kind: 'wheel', sections: 4, turn: -180 });
+  const run = (id: string): PathPiece => ({ id, kind: 'run', sections });
+  return { x: 0, y: 20, z: 0, pieces: [run('stage'), wheel('right'), run('home'), wheel('left')] };
+}
+
 function strip(options: { roll?: number; joined?: boolean; runs?: number } = {}): Strip {
-  const made = createStrip({ id: 'test', path: testPath(0, options.runs ?? 6), speed: 1, roll: options.roll ?? 1000 });
+  const made = createStrip({ id: 'test', path: ring(options.runs ?? 6), roll: options.roll ?? 1000 });
   made.joined = options.joined ?? false;
   return made;
 }
@@ -97,14 +104,14 @@ describe('moving', () => {
 });
 
 describe('changing the path', () => {
-  const sectionOf = (s: Strip, place: number) => Math.floor(cellNumber(s, place) / CELLS_PER_SECTION);
+  const sectionAt = (s: Strip, place: number) => Math.floor(cellNumber(s, place) / CELLS_PER_SECTION);
 
   it.each([0, 1, 5, 7, 8, 13])('adds bare sections without splitting one, %i steps in', (steps) => {
     const s = strip({ joined: true });
     moveStrip(s, steps, nothing);
     numbered(s);
     const before = along(s);
-    expect(changePath(s, testPath(0, 8), 20)).toEqual({ ok: true });
+    changePath(s, ring(8), 20);
     const after = along(s);
     expect(after.filter((n) => n > 0)).toEqual(before);
 
@@ -112,39 +119,64 @@ describe('changing the path', () => {
     expect(start).toBeGreaterThanOrEqual(20);
     expect(start).toBeLessThan(20 + CELLS_PER_SECTION);
     expect(after.slice(start, start + 4 * CELLS_PER_SECTION).every((n) => n === 0)).toBe(true);
-    expect(sectionOf(s, start - 1)).not.toBe(sectionOf(s, start));
+    expect(sectionAt(s, start - 1)).not.toBe(sectionAt(s, start));
   });
 
-  it('takes the same sections out again, and refuses if they are not bare', () => {
+  it('takes out whole sections, with whatever stands on them', () => {
     const s = strip({ joined: true });
     moveStrip(s, 3, nothing);
     numbered(s);
     const before = structuredClone(s);
-    changePath(s, testPath(0, 8), 20);
-    expect(changePath(s, testPath(0, 6), 20)).toEqual({ ok: true });
+    changePath(s, ring(8), 20);
+    changePath(s, ring(6), 20);
     expect(s).toEqual(before);
-    expect(changePath(s, testPath(0, 5), 20)).toMatchObject({ ok: false });
-    expect(s).toEqual(before);
+
+    changePath(s, ring(5), 20);
+    const left = along(s);
+    const gap = left.findIndex((n, i) => i > 0 && n !== left[i - 1]! + 1);
+    expect(left[gap]! - left[gap - 1]!).toBe(2 * CELLS_PER_SECTION + 1);
+    expect(sectionAt(s, gap - 1)).not.toBe(sectionAt(s, gap));
   });
 
   it('works at both ends of the strip', () => {
     for (const place of [0, 1e6]) {
       const s = numbered(strip({ joined: true }));
-      expect(changePath(s, testPath(0, 7), place)).toEqual({ ok: true });
+      changePath(s, ring(7), place);
       expect(along(s).filter((n) => n > 0)).toHaveLength(cellCount(strip()));
     }
+  });
+
+  it('keeps the pegs of the land that lies before the change, or after one at the start', () => {
+    for (const [change, watched, moved] of [[60, 20, 0], [0, 20, 2 * CELLS_PER_SECTION]] as const) {
+      const s = strip({ joined: true });
+      moveStrip(s, 5, nothing);
+      const peg = pegAt(s, watched);
+      changePath(s, ring(7), change);
+      expect(pegAt(s, watched + moved)).toBe(peg);
+    }
+  });
+
+  it('keeps what passengers remember with the section they saw', () => {
+    const s = strip({ joined: true });
+    moveStrip(s, 3, nothing);
+    const seen = (place: number) => s.seenLast[sectionOf(slotAt(s, place))];
+    s.seenLast[sectionOf(slotAt(s, 100))] = 'scene-wood';
+    changePath(s, ring(8), 20);
+    expect(seen(100 + 4 * CELLS_PER_SECTION)).toBe('scene-wood');
+    expect(s.seenLast.filter((sight) => sight !== '')).toHaveLength(1);
   });
 });
 
 describe('path', () => {
-  it('closes, and refuses one that does not', () => {
-    expect(pathFault(testPath(0, 6))).toBeNull();
+  it('must close if the strip is a loop', () => {
     const open: StripPath = { x: 0, y: 0, z: 0, pieces: [{ id: 'a', kind: 'run', sections: 3 }] };
-    expect(pathFault(open)).toContain('12.00 m away');
+    expect(pathFault(ring(6), true)).toBeNull();
+    expect(pathFault(open, false)).toBeNull();
+    expect(pathFault(open, true)).toContain('12.00 m away');
   });
 
   it('puts the return run one wheel below, upside down', () => {
-    const path = testPath(0, 6);
+    const path = ring(6);
     const points = pathPoints(path);
     const wheel = path.pieces[1]!;
     if (wheel.kind !== 'wheel') throw new Error('expected a wheel');
@@ -153,42 +185,70 @@ describe('path', () => {
     expect(Math.cos(underneath.angle)).toBeCloseTo(-1);
   });
 
-  it('knows bays by run, and has none on wheels', () => {
-    const path = testPath(0, 6);
+  it('counts bays from the left on every run, and has none on wheels', () => {
+    const path = ring(6);
     expect(bayPlace(path, 'stage', 0)).toBe(4);
-    expect(bayPlace(path, 'home', 1)).toBe((6 + 4 + 1) * CELLS_PER_SECTION + 4);
+    // This run is crossed from right to left, so its last section lies in the first bay.
+    expect(bayPlace(path, 'home', 0)).toBe((6 + 4 + 5) * CELLS_PER_SECTION + 4);
     expect(bayPlace(path, 'stage', 6)).toBeNull();
     expect(bayPlace(path, 'right', 0)).toBeNull();
   });
 
-  it('finds the upright run beneath an inverted one', () => {
-    // Four storeys: out, back upside down, out again, back upside down, and up the side.
-    const path: StripPath = {
-      x: 0,
-      y: 40,
-      z: 0,
-      pieces: [
-        { id: 'one', kind: 'run', sections: 6 },
-        { id: 'a', kind: 'wheel', sections: 2, turn: -180 },
-        { id: 'two', kind: 'run', sections: 6 },
-        { id: 'b', kind: 'wheel', sections: 2, turn: 180 },
-        { id: 'three', kind: 'run', sections: 6 },
-      ],
-    };
-    const beneath = placesBeneath(path);
+  it('gives room for the largest strip', () => {
+    expect(pathSections(ring(96))).toBe(200);
+    expect(pathFault(ring(97), true)).toContain('200 sections');
+  });
+});
+
+describe('the shed', () => {
+  const across = (path: StripPath, run: string, bay: number) => {
+    const place = bayPlace(path, run, bay)!;
     const points = pathPoints(path);
-    const start = 8 * CELLS_PER_SECTION;
-    for (let place = start; place < start + 6 * CELLS_PER_SECTION; place++) {
-      const below = beneath[place]!;
-      expect(below).toBeGreaterThanOrEqual(16 * CELLS_PER_SECTION);
-      const middle = (p: number) => (points[p]!.x + points[p + 1]!.x) / 2;
-      expect(middle(below)).toBeCloseTo(middle(place));
+    return (points[place]!.x + points[place + 1]!.x) / 2;
+  };
+
+  it('has loops that close at every length of the tension wheel', () => {
+    for (const [slack, sections] of [[0, 56], [1, 57], [2, 58], [3, 59]] as const) {
+      expect(pathFault(loopPath(slack), true)).toBeNull();
+      expect(pathSections(loopPath(slack))).toBe(sections);
     }
-    expect(beneath.slice(0, start).every((place) => place === -1)).toBe(true);
+    expect(pathFault(mountainPath(), true)).toBeNull();
+    expect(pathFault(openPath(false), false)).toBeNull();
+    expect(pathFault(openPath(true), false)).toBeNull();
   });
 
-  it('gives room for the largest strip', () => {
-    expect(pathSections(testPath(0, 96))).toBe(200);
-    expect(pathFault(testPath(0, 97))).toContain('200 sections');
+  it('keeps every run where it is when the path grows', () => {
+    const at = (path: StripPath, run: string) => pathPoints(path)[bayPlace(path, run, 2)!]!;
+    expect(at(openPath(true), 'stage')).toMatchObject({ x: at(openPath(false), 'stage').x });
+    for (const run of ['floor', 'ceiling', 'stage']) {
+      const [before, after] = [at(openPath(true), run), at(loopPath(1), run)];
+      expect(before.x).toBeCloseTo(after.x);
+      expect(before.y).toBeCloseTo(after.y);
+    }
+    expect(at(openPath(false), 'stage').y).toBeCloseTo(at(loopPath(1), 'stage').y);
+  });
+
+  it('puts bays with the same number above one another', () => {
+    const path = loopPath(1);
+    for (let bay = 0; bay < 10; bay++) {
+      // The middle cell lies half a cell to the right or left of the middle of the bay.
+      const middle = -20 + bay * 4 + 2;
+      for (const run of ['floor', 'ceiling', 'stage', 'return']) {
+        expect(across(path, run, bay)).toBeCloseTo(middle + (headsRight(path, run) ? 0.25 : -0.25));
+      }
+    }
+    expect(['floor', 'ceiling', 'stage', 'return'].map((run) => headsRight(path, run))).toEqual([true, false, true, false]);
+  });
+
+  it('turns the land over once on each wheel at the right-hand end', () => {
+    const angle = (path: StripPath, place: number) => pathPoints(path)[place]!.angle;
+    for (const [path, count] of [[openPath(false), 1], [openPath(true), 2], [loopPath(1), 2], [mountainPath(), 1]] as const) {
+      const places = turningPlaces(path);
+      expect(places).toHaveLength(count);
+      for (const place of places) {
+        expect(Math.cos(angle(path, place - 1))).toBeGreaterThan(0);
+        expect(Math.cos(angle(path, place + 1))).toBeLessThan(0.1);
+      }
+    }
   });
 });
