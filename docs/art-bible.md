@@ -123,8 +123,7 @@ it fits and vermilion where it does not, and **snow** lies on whatever faces up.
 ![Hanging land](art/hanging.jpg)
 
 - **What is not made yet is blank paper.** That holds for the roll, for bare land, and for the last scene: beyond the shed
-  doors lies cream paper to the horizon, and the finished strip is the only printed thing on it. The next shed stands small at
-  the far edge, because that is where the train arrives.
+  doors lies cream paper to the horizon. See [The last scene](#the-last-scene).
 - **It hangs for half its life, so the outline has to work upside down.** Give everything a heavy end and a light
   end: roof and walls, crown and trunk, wool and legs. No scenery that is the same both ways up.
 - **What hangs is pale.** Moonlight lifts wool, walls and tree crowns off the dark. Never put important things
@@ -145,6 +144,45 @@ in the carriage, so **the hat and the hair are the character**: no two neighbour
 - Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
 - The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
 - Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
+
+## The station
+
+![Its six parts, in the order they are bought](art/station-stages.jpg)
+
+It is called Nearly, and it takes one section of the strip. Passengers see it once every lap, so each part has to change its
+outline: a bare platform, then a sign on it with nothing behind, a house, a roof, an awning, and at last the time.
+
+- The sign comes second. For a few laps there is a place called Nearly with nothing there.
+- The awning is the big shape. It is the only striped thing on the land, and it reaches towards the train.
+- It is the largest red roof on the strip, but its woodwork is the Company's bottle green, because the works built it.
+- At most 3.45 m high, since it passes under the machines.
+- The platform bends with the wheels like the ground. Every other part is rigid, at most 3 m long, and has feet that reach
+  0.26 m into the land, so that no gap opens under it on a small wheel.
+- The sign stands in front of the awning, or the awning hides it.
+
+## The last scene
+
+![The strip laid flat, and the next shed](art/ending.jpg)
+
+| ![The doors open](art/doors.jpg) | ![The train leaves](art/departure.jpg) |
+|---|---|
+| Dark hall, bright page. The first look outside. | It really moves. |
+
+- **The page lies at the height of the stage.** Above it is day, below it is night. That is the rule inside the shed too, and
+  now the player sees why. The hall stands on the page, and the works were under it all along.
+- **The finished strip is the only land there is.** No backdrop, no mountains, no sun. Sky and ground are two creams that
+  nearly match. Everything with a colour out there was made by the player or by the Company.
+- **The land passes the windows exactly as before.** The strip lies on an upper sheet, the rails on one 1.8 m lower.
+  Through the glass it is the first picture of the game again, with blank paper where the painted sky was.
+- **The rails end a few metres ahead of the locomotive.** They are laid as it goes.
+- **Steam, for the first and only time.** Solid paper shapes in a row that shrink as they fall behind. Until now nothing in the
+  works has smoked, because nothing was going anywhere.
+- **Three carriages in one line.** In the shed they are stacked, because there is no room. Out here there is.
+- **The next shed is the same shed,** small at the far end, its doors open and a lamp lit over them. It is the only warm
+  point on the page, and it is where the train arrives.
+- Shadows are the usual lilac. They are what makes the page a surface, so keep the sun low enough to have some.
+
+`studies/ending.ts` draws these pictures, and `studies/station.ts` has the station part by part.
 
 ## Interface
 
@@ -192,10 +230,8 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 
 - Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
 - **Tall things on hills run into a resting tool.** A tree on a hilltop reaches about 3.2 m, and the Crimper's roller rests at
-  2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. One way
-  out is to let trees and roofs duck as they pass under and spring back up. That belongs to rendering and is not tried yet.
-- The look of the station, and of the last scene outdoors. The direction for both is in the concept pictures
-  (`ending-laid-flat`, `equipment-station`), and neither has been rendered in the game's own material.
+  2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. Rendering is
+  building the way out: trees and roofs duck as they pass under, and spring back up.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
 - In these pictures only the Crimper, the sheep, the drum, the lamp and the hills are final. The rest are stand-ins from

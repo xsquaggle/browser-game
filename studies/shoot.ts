@@ -5,7 +5,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { collectProblems, launchChrome } from '../scripts/lib/browser.ts';
+import { collectProblems, launchBrowser } from '../scripts/lib/browser.ts';
 import { ROOT } from '../scripts/lib/paths.ts';
 
 const review = process.argv[2] === '--review';
@@ -15,7 +15,7 @@ const page_ = process.env['PAGE'] ?? (review ? 'review.html' : 'index.html');
 await mkdir(out, { recursive: true });
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
 await server.listen();
-const browser = await launchChrome();
+const browser = await launchBrowser();
 try {
   const [width, height] = size.split('x').map(Number) as [number, number];
   const page = await browser.newPage({ viewport: { width, height } });
