@@ -1,0 +1,297 @@
+/** The shader behind every surface. See docs/art-bible.md for the rules it enforces. */
+
+/** Built position to world position. Shared by the colour pass and the shadow pass. */
+const TO_WORLD = /* glsl */ `
+  vec3 at = position;
+  vec3 facing = normal;
+  float size = 1.0;
+  #ifdef PLACED
+    place(at, facing);
+  #else
+    mat4 model = modelMatrix;
+    #ifdef USE_INSTANCING
+      model = modelMatrix * instanceMatrix;
+    #endif
+    vec3 scale = vec3(dot(model[0].xyz, model[0].xyz), dot(model[1].xyz, model[1].xyz), dot(model[2].xyz, model[2].xyz));
+    size = sqrt(scale.x);
+    at = (model * vec4(at, 1.0)).xyz;
+    facing = mat3(model) * (facing / scale);
+  #endif
+`;
+
+export const vertexShader = (placement: string) => /* glsl */ `
+  attribute vec4 ink;
+  attribute vec2 livery;
+  attribute vec4 instanceLook;
+
+  flat varying ivec2 vInks;
+  varying vec2 vToneBlend;
+  varying vec3 vGrainAt;
+  varying vec3 vGrainFacing;
+  varying vec3 vWorld;
+  varying vec3 vFacing;
+  /** x: lamps and windows lit, y: snow, z: highlight. */
+  flat varying vec3 vLook;
+
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+    varying vec3 vShadowAt;
+  #endif
+
+  ${placement}
+
+  int pickInk(float number) {
+    if (number > 254.5) return int(livery.y + 0.5);
+    if (number > 253.5) return int(livery.x + 0.5);
+    return int(number + 0.5);
+  }
+
+  void main() {
+    ${TO_WORLD}
+    vInks = ivec2(pickInk(ink.x), pickInk(ink.z));
+    vToneBlend = vec2((ink.y - 128.0) / 127.0 + (instanceLook.w - 0.5) * 0.12, ink.w / 255.0);
+    vLook = instanceLook.xyz;
+    // Grain sticks to the surface it was sprayed on, so it is laid out before moving.
+    vGrainAt = position * size;
+    vGrainFacing = normal;
+
+    vWorld = at;
+    vFacing = normalize(facing);
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      vShadowAt = (directionalShadowMatrix[0] * vec4(vWorld + vFacing * 0.03, 1.0)).xyz;
+    #endif
+    gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  }
+`;
+
+export const fragmentShader = (paper: number, lit: readonly (readonly [off: number, on: number])[]) => /* glsl */ `
+  precision highp int;
+
+  uniform sampler2D uPalette;
+  uniform sampler2D uGrain;
+  uniform sampler2D uLamps;
+  /** Pixels per texel of the grain tile. */
+  uniform float uDot;
+  uniform vec3 uSun;
+  uniform vec3 uStageMin;
+  uniform vec3 uStageMax;
+  /** Width in metres of the grain where the stage ends. */
+  uniform float uStageFade;
+  uniform vec3 uCabinMin;
+  uniform vec3 uCabinMax;
+  /** x: left end of the lamp rows, y: their length, z: how fast a cone widens, w: how far it reaches. */
+  uniform vec4 uLampRows;
+  /** Heights that separate the lamp rows, from the top. Each run of the strip has its own. */
+  uniform vec3 uLampLevels;
+
+  flat varying ivec2 vInks;
+  varying vec2 vToneBlend;
+  varying vec3 vGrainAt;
+  varying vec3 vGrainFacing;
+  varying vec3 vWorld;
+  varying vec3 vFacing;
+  flat varying vec3 vLook;
+
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
+    varying vec3 vShadowAt;
+  #endif
+
+  const int LIGHT = 0;
+  const int BODY = 1;
+  const int SHADE = 2;
+  const int LAMP = 3;
+  const int NIGHT_BODY = 4;
+  const int NIGHT_SHADE = 5;
+  const int MOON = 6;
+
+  /** Bulbs and panes are two inks each, one for off and one for on. */
+  int switched(int ink) {
+    ${lit.map(([off, on]) => `if (ink == ${off} && vLook.x > 0.5) return ${on};`).join('\n    ')}
+    return ink;
+  }
+
+  vec3 plate(int ink, int row) {
+    return texelFetch(uPalette, ivec2(ink, row), 0).rgb;
+  }
+
+  /** Grain in [-0.5, 0.5], fixed to the surface, with dots that stay the same size on screen. */
+  vec2 grainHere() {
+    vec3 side = abs(vGrainFacing);
+    vec2 at = side.y > side.x && side.y > side.z ? vGrainAt.xz : side.x > side.z ? vGrainAt.zy : vGrainAt.xy;
+    float perPixel = max(length(dFdx(at)), length(dFdy(at)));
+    float level = log2(max(perPixel * uDot, 1e-6));
+    float whole = floor(level);
+    float dot_ = exp2(whole);
+    vec2 uv = at / (dot_ * 128.0);
+    vec2 fine = vec2(texture2D(uGrain, uv).r, texture2D(uGrain, uv.yx + 0.371).r);
+    vec2 coarse = vec2(texture2D(uGrain, uv * 0.5).r, texture2D(uGrain, uv.yx * 0.5 + 0.371).r);
+    // Averaging two grains flattens them, so the middle of the blend is stretched back.
+    float t = level - whole;
+    vec2 mixed = mix(fine, coarse, t) - 0.5;
+    return mixed / sqrt(t * t + (1.0 - t) * (1.0 - t));
+  }
+
+  /**
+   * Where a value crosses an edge: 0 below, 1 above. The crossing is a band of grain
+   * about \`band\` pixels wide. A flat plane has no crossing, so it never gets speckled.
+   */
+  float sprayed(float value, float edge, float band, float most, float grain) {
+    float slope = length(vec2(dFdx(value), dFdy(value)));
+    float spread = min(slope * band, most);
+    float v = value - edge + grain * spread;
+    float soft = max(slope, spread / max(uDot, 1.0) * 0.55) + 1e-5;
+    return clamp(v / soft + 0.5, 0.0, 1.0);
+  }
+
+  void main() {
+    vec3 n = normalize(gl_FrontFacing ? vFacing : -vFacing);
+    vec2 grain = grainHere();
+    float tone = vToneBlend.x;
+
+    #ifdef GHOST
+      // Dots of a single ink, close together at the outline and thin inside. The gaps are
+      // real holes, so a ghost needs no blending and never has to be sorted.
+      float turned = 1.0 - abs(dot(n, normalize(cameraPosition - vWorld)));
+      if (grain.x + 0.5 > 0.3 + 0.65 * turned * turned) discard;
+      gl_FragColor = vec4(plate(vLook.z > 0.5 ? GHOST_FITS : GHOST_BLOCKED, LIGHT), 1.0);
+      return;
+    #endif
+
+    float open = 1.0;
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      vec2 texel = 1.0 / vec2(textureSize(directionalShadowMap[0], 0));
+      open = texture(directionalShadowMap[0], vec3(vShadowAt.xy + grain.yx * texel * 3.2, vShadowAt.z - 0.0004));
+      // Nothing is known beyond the edge of the shadow map, so nothing is shaded there.
+      vec3 beyond = abs(vShadowAt - 0.5);
+      if (max(beyond.x, max(beyond.y, beyond.z)) > 0.5) open = 1.0;
+    #endif
+
+    float sun = dot(n, uSun) + tone;
+    float lit = sprayed(sun, 0.1, 34.0, 0.3, grain.x) * open;
+    float bright = sprayed(sun, 0.66, 44.0, 0.34, grain.x);
+
+    // How far inside the sunlit stage: a box with sprayed walls.
+    vec3 inside = min(vWorld - uStageMin, uStageMax - vWorld);
+    float depth = min(inside.x, min(inside.y, inside.z));
+    float day = clamp((depth + grain.y * uStageFade) / 0.06 + 0.5, 0.0, 1.0);
+
+    vec3 cabin = min(vWorld - uCabinMin, uCabinMax - vWorld);
+    bool indoors = min(cabin.x, min(cabin.y, cabin.z)) > 0.0;
+
+    vec3 weightsDay;
+    vec4 weightsNight;
+    {
+      float body = lit;
+      if (indoors) {
+        // Indoors, light comes back in from the view, so faces toward the window show form.
+        float view = dot(n, vec3(0.0, 0.42, -0.907)) + tone;
+        body = max(body, sprayed(view, 0.3, 34.0, 0.3, grain.x));
+      }
+      weightsDay = vec3(lit * bright, body - lit * bright, 1.0 - body);
+    }
+    {
+      float row = dot(step(vWorld.yyy, uLampLevels), vec3(1.0));
+      vec4 lamp = texture2D(uLamps, vec2((vWorld.x - uLampRows.x) / uLampRows.y, (row + 0.5) / 4.0));
+      // A lamp over land shines down. One under a hanging run shines up at it.
+      float away = (lamp.y - vWorld.y) * sign(lamp.w);
+      float cone = away * uLampRows.z * abs(lamp.w) - length(lamp.xz - vWorld.xz);
+      float reach = min(cone, uLampRows.w - away);
+      float inCone = clamp((reach + grain.y * 0.7) / 0.05 + 0.5, 0.0, 1.0);
+      vec3 lampSun = vec3(uSun.x, uSun.y * sign(lamp.w), uSun.z);
+      float lamplit = inCone * sprayed(dot(n, lampSun) + tone, 0.3, 34.0, 0.3, grain.x);
+
+      // Backstage has two weak lights: one from above, and the moon from below, which
+      // finds the hanging land and the undersides of machines.
+      float above = dot(n, vec3(-0.36, 0.48, 0.8)) + tone;
+      float beneath = dot(n, vec3(-0.34, -0.7, 0.62)) + tone;
+      float body = sprayed(max(above, beneath), 0.34, 34.0, 0.3, grain.x);
+      float moon = sprayed(beneath, 0.67, 40.0, 0.3, grain.x);
+      weightsNight = vec4(lamplit, 0.0, 0.0, 0.0);
+      weightsNight.w = (1.0 - lamplit) * moon;
+      weightsNight.y = (1.0 - lamplit) * (1.0 - moon) * body;
+      weightsNight.z = 1.0 - weightsNight.x - weightsNight.y - weightsNight.w;
+    }
+
+    if (vLook.z > 0.0) {
+      // A chosen thing is printed one plate lighter, wherever it stands.
+      weightsDay = mix(weightsDay, vec3(weightsDay.x + weightsDay.y, weightsDay.z, 0.0), vLook.z);
+      weightsNight = mix(weightsNight, vec4(weightsNight.x + weightsNight.y + weightsNight.w, weightsNight.z, 0.0, 0.0), vLook.z);
+    }
+
+    float blend = clamp((vToneBlend.y - 0.5 + grain.y * 0.98) / 0.2 + 0.5, 0.0, 1.0);
+    if (vToneBlend.y <= 0.004) blend = 0.0;
+    if (vToneBlend.y >= 0.996) blend = 1.0;
+
+    // Snow lies on whatever faced up when the model was built, and thins toward the slopes.
+    float snow = vLook.y > 0.0 ? clamp((vGrainFacing.y - 1.05 + vLook.y * 0.75 + grain.y * 0.3) / 0.05 + 0.5, 0.0, 1.0) : 0.0;
+
+    vec3 color = vec3(0.0);
+    for (int i = 0; i < 3; i++) {
+      float share = i == 2 ? snow : (1.0 - snow) * (i == 0 ? 1.0 - blend : blend);
+      if (share <= 0.0) continue;
+      int ink = i == 0 ? switched(vInks.x) : i == 1 ? switched(vInks.y) : ${paper};
+      vec3 dayColor = plate(ink, LIGHT) * weightsDay.x + plate(ink, BODY) * weightsDay.y + plate(ink, SHADE) * weightsDay.z;
+      vec3 nightColor = plate(ink, LAMP) * weightsNight.x + plate(ink, NIGHT_BODY) * weightsNight.y
+        + plate(ink, NIGHT_SHADE) * weightsNight.z + plate(ink, MOON) * weightsNight.w;
+      color += share * mix(nightColor, dayColor, day);
+    }
+
+    // Ink never lies perfectly even on paper. The paper does not move, so neither does this.
+    float paper = texelFetch(uGrain, ivec2(gl_FragCoord.xy / max(1.0, uDot * 0.5)) & 127, 0).r - 0.5;
+    color *= 1.0 + paper * 0.022;
+
+    // The palette is written for the screen, so there is no lighting space to convert from.
+    gl_FragColor = vec4(color, 1.0);
+  }
+`;
+
+export const shadowVertexShader = (placement: string) => /* glsl */ `
+  ${placement}
+  void main() {
+    ${TO_WORLD}
+    gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  }
+`;
+
+/** Three.js reads the depth buffer, so the colour does not matter. */
+export const shadowFragmentShader = /* glsl */ `
+  void main() {
+    gl_FragColor = vec4(1.0);
+  }
+`;
+
+/**
+ * A visible shaft of light, one instance per lamp: strong dots, sprayed thinner as they fall.
+ * A thin even tint would mix with the blue of the shed to grey.
+ */
+export const beamFragmentShader = /* glsl */ `
+  uniform sampler2D uGrain;
+  uniform float uDot;
+  uniform vec3 uColor;
+  uniform float uDensity;
+  varying float vDown;
+  varying float vAcross;
+
+  void main() {
+    float grain = texture2D(uGrain, gl_FragCoord.xy / (uDot * 128.0)).r;
+    float density = (1.0 - vDown) * smoothstep(0.05, 0.6, abs(vAcross)) * 0.5;
+    float ink = clamp((density - grain) / 0.2, 0.0, 1.0);
+    if (ink <= 0.0) discard;
+    gl_FragColor = vec4(uColor, ink * uDensity);
+  }
+`;
+
+export const beamVertexShader = /* glsl */ `
+  varying float vDown;
+  varying float vAcross;
+  void main() {
+    vDown = 1.0 - uv.y;
+    mat4 model = modelMatrix * instanceMatrix;
+    vec4 world = model * vec4(position, 1.0);
+    vec3 toEye = normalize(cameraPosition - world.xyz);
+    vec3 n = normalize(mat3(model) * normal);
+    vAcross = dot(n.xz, normalize(toEye.xz + vec2(1e-5)));
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;

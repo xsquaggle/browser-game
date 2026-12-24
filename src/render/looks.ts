@@ -1,5 +1,6 @@
 import { manifest } from '../content/manifest.ts';
 import type { ManifestEntry } from '../content/schema.ts';
+import { hasAnimation } from '../techart/animation.ts';
 
 export interface Look {
   model: string;
@@ -16,7 +17,7 @@ const TEST_LOOKS: Readonly<Record<string, Look>> = {
   'test-machine': TEST_MACHINE,
   tree: { model: 'test-tree', ...NO_MOVEMENT },
   house: { model: 'test-tree', ...NO_MOVEMENT },
-  sheep: { model: 'test-tree', ...NO_MOVEMENT },
+  sheep: { model: 'sheep', ...NO_MOVEMENT },
 };
 
 /** What the manifest says of how a machine, or a thing that stands on land, looks and moves. */
@@ -40,9 +41,13 @@ export function lookOf(kind: string, entries: readonly ManifestEntry[] = manifes
   };
 }
 
-/** The same, starting from a model id. A model with no use yet simply stands still. */
+/** The same, starting from a model id. A model with no use yet moves if an animation has its name. */
 export function lookForModel(model: string): Look {
   const entry = manifest.find((e) => e.model === model);
   if (entry) return lookOf(entry.id);
-  return Object.values(TEST_LOOKS).find((look) => look.model === model) ?? { model, ...NO_MOVEMENT };
+  return Object.values(TEST_LOOKS).find((look) => look.model === model) ?? {
+    model,
+    animation: hasAnimation(model) ? model : null,
+    strikeAt: 0,
+  };
 }

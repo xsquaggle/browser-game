@@ -7,7 +7,7 @@ import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { MaterialKey } from '../techart/materials.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, groundHeight, isHidden, stripWidth } from './land.ts';
+import { addToStrip, isHidden, landHeight, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
 import type { Moment } from './motion.ts';
 import { NearSections } from './near-sections.ts';
@@ -139,7 +139,7 @@ export class Things {
         const scale = 0.9 + nextRandom(random) * 0.2;
         const variety = nextRandom(random);
         const tone = nextRandom(random);
-        const rise = groundHeight(strip, slot) * into + groundHeight(strip, slot + 1) * (1 - into);
+        const rise = landHeight(strip, slot - into, across);
 
         const pools = this.#poolsOf(kind.field);
         const pool = pools[Math.floor(variety * pools.length)]!;

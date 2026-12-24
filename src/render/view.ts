@@ -84,6 +84,7 @@ export class View {
 
   /** Draws what is already set up once more. */
   redraw(): void {
+    this.stage.light.use(this.renderer.domElement.height);
     this.renderer.render(this.stage.scene, this.#activeCamera());
   }
 

@@ -10,39 +10,45 @@ export const BAY = 4;
 /** Across the strip. It lies between z = -3 and z = 3. */
 export const STRIP_WIDTH = 6;
 /** The strip's own thickness, below y = 0. */
-export const STRIP_THICKNESS = 0.15;
+export const STRIP_THICKNESS = 0.16;
 /** How far the highest hill rises above the bare strip. */
-export const HILL = 0.9;
+export const HILL = 1.1;
 /** The tallest a thing on the land may be. Copies vary by a tenth either way. */
 export const SCENERY_HEIGHT = 2.1;
 /** Nothing on the land reaches above this, so a machine that leaves it open is never in the way. */
-export const LAND_TOP = 3.2;
+export const LAND_TOP = 3.45;
 
-/** The space a machine at rest must stay inside. x along the strip, y away from it, z across. */
-export const MACHINE_SPACE = { x: BAY / 2, bottom: -0.6, top: 4.6, z: 4.4 } as const;
+/**
+ * The space a machine at rest must stay inside. x along the strip, y away from it, z across.
+ * Below the strip there is room for a counterpart of the tool.
+ */
+export const MACHINE_SPACE = { x: BAY / 2, bottom: -2.3, top: 4.6, z: 4.4 } as const;
+/** Machines stand on the rails beside the strip: this far out, with their feet this far down. */
+export const RAIL = { z: 3.45, foot: -0.62 } as const;
 
 /**
  * Where the renderer hangs the fittings that all machines share, each a model of its own.
  * The machine needs something there to hold them: a post, a bracket, a beam.
  */
 export const FITTINGS = {
-  'peg-drum': { x: 0, y: 3.68, z: 3.78 },
-  'work-lamp': { x: 1.2, y: 4.2, z: 0.9 },
+  'peg-drum': { x: 0, y: 3.55, z: 3.72 },
+  /** Over the far edge of the bay, so that it lights what the machine has just made. */
+  'work-lamp': { x: 1.62, y: 3.42, z: 0.9 },
 } as const;
 
 /** From a wheel's hub to the strip it carries. The number is the sections of land on half a turn. */
 export const WHEEL_RADIUS = {
   small: (2 * BAY) / Math.PI,
-  inner: (3 * BAY) / Math.PI,
-  great: (7 * BAY) / Math.PI,
+  inner: (4 * BAY) / Math.PI,
+  great: (8 * BAY) / Math.PI,
 } as const;
 
 /** What one model may cost. The reasoning is under "Budgets" in docs/technical.md. */
 export const MODEL_LIMITS = {
   machine: { triangles: 9_000, parts: 6 },
-  scenery: { triangles: 300, parts: 1 },
+  scenery: { triangles: 900, parts: 1 },
   /** All fixtures share 400,000 triangles. A bigger one than this needs agreeing first. */
   fixture: { triangles: 20_000, parts: 8 },
   /** The far shape of a scenery model. */
-  far: { triangles: 80 },
+  far: { triangles: 100 },
 } as const;

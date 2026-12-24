@@ -135,6 +135,10 @@ function modelPoses(modelClass: string): [name: string, pose: TurntablePose][] {
   if (modelClass === 'scenery') {
     for (const turn of [0, 270]) poses.push([`far-${turn}`, { turn, tilt: TILTS.side, seconds: 0, far: true }]);
   }
+  // And in the game's other light, backstage, where most scenery hangs in the moonlight.
+  const hanging = modelClass === 'scenery';
+  for (const turn of [0, 270]) poses.push([`night-${turn}`, { turn, tilt: hanging ? -20 : TILTS.side, seconds: 0.2, light: 'night', hanging }]);
+
   return poses;
 }
 
