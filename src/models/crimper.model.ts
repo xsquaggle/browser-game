@@ -2,8 +2,9 @@
  * Crimper: a four-lobed roller that comes down on flat ground and leaves it in hills.
  *
  * What the silhouette says: one big flower in a green gateway, and the lobes are the shape
- * of the hills. At rest two red arms hold the roller up, out of the way of the land. To
- * work they swing it down. The benchmark for all machines, see docs/art-bible.md.
+ * of the hills. At rest two red arms hold the roller up, 2.1 m over the bare strip, which clears
+ * whatever stands on flat ground. To work they swing it down. The benchmark for all machines,
+ * see docs/art-bible.md.
  */
 import { Shape, Vector2, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';

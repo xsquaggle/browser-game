@@ -70,7 +70,8 @@ surface and its matching shadow material. A placement brings its own uniforms, a
 Without one, the mesh is a three.js `InstancedMesh`, and a custom shader must apply `instanceMatrix`.
 Shared style code goes in `src/techart/style/`.
 
-**One material draws everything** (`solid`), and `ghost` draws the preview of a placement. A vertex has no colour. Its attribute
+**One material draws everything** (`solid`). `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
+and vermilion at 0. A vertex has no colour. Its attribute
 `ink` holds four bytes: an ink, a tone (128 is none), a second ink, and how far to blend to it. The shader looks the
 ink up in a small palette texture and picks one of seven plates by light and by place. The rules are in
 [the art bible](art-bible.md).

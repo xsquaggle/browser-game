@@ -3,9 +3,12 @@ import type { Object3D } from 'three';
 import { MACHINE_SPACE } from '../models/measures.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
+import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import type { Builder, Preview } from './builder.ts';
 import { demoInput } from './demo.ts';
+import { PLAIN_LOOK } from './instance-pool.ts';
+import type { InstanceLook } from './instance-pool.ts';
 import { lookOf } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
 
@@ -15,17 +18,15 @@ const GLIDE = 18;
 const FLOAT = 0.35;
 const MAX_BAYS = 256;
 
-/** PLACEHOLDER materials, until the style has one for this. */
-const ghosts = {
-  fits: new MeshBasicMaterial({ color: '#f4f0e0', transparent: true, opacity: 0.55, depthWrite: false }),
-  refused: new MeshBasicMaterial({ color: '#d4482f', transparent: true, opacity: 0.4, depthWrite: false }),
-};
+/** The ghost material is cream where the machine fits and vermilion where it does not. */
+const FITS: InstanceLook = { ...PLAIN_LOOK, highlight: 1 };
+const REFUSED: InstanceLook = PLAIN_LOOK;
 const plates = new MeshBasicMaterial({ color: '#f4f0e0', transparent: true, opacity: 0.7 });
 
 /** Shows the machine in hand where it would stand, and marks every bay that would take it. */
 export class PlacementPreview {
   readonly #parent: Object3D;
-  readonly #batches = new Map<string, { fits: ModelBatch; refused: ModelBatch }>();
+  readonly #batches = new Map<string, ModelBatch>();
   readonly #marks: InstancedMesh;
   readonly #at = new Matrix4();
   #shown: { kind: string } | null = null;
@@ -42,17 +43,11 @@ export class PlacementPreview {
 
   sync(state: ReadonlyState, builder: Builder, seconds: number): void {
     this.#seconds += seconds;
-    for (const { fits, refused } of this.#batches.values()) {
-      fits.begin();
-      refused.begin();
-    }
+    for (const batch of this.#batches.values()) batch.begin();
     const { preview } = builder;
     if (preview) this.#place(preview, seconds);
     else this.#shown = null;
-    for (const { fits, refused } of this.#batches.values()) {
-      fits.end();
-      refused.end();
-    }
+    for (const batch of this.#batches.values()) batch.end();
     this.#mark(state, builder);
   }
 
@@ -62,9 +57,8 @@ export class PlacementPreview {
     if (this.#shown?.kind !== kind) this.#at.copy(goal);
     else blend(this.#at, goal, 1 - Math.exp(-GLIDE * seconds));
     this.#shown = { kind };
-    const batches = this.#batchesFor(kind);
     // Runs slowly, to show what it does.
-    (fits ? batches.fits : batches.refused).add(this.#at, demoInput(this.#seconds / 3));
+    this.#batchFor(kind).add(this.#at, demoInput(this.#seconds / 3), fits ? FITS : REFUSED);
   }
 
   #mark(state: ReadonlyState, builder: Builder): void {
@@ -81,20 +75,15 @@ export class PlacementPreview {
     this.#marks.instanceMatrix.needsUpdate = true;
   }
 
-  #batchesFor(kind: string): { fits: ModelBatch; refused: ModelBatch } {
-    let batches = this.#batches.get(kind);
-    if (!batches) {
+  #batchFor(kind: string): ModelBatch {
+    let batch = this.#batches.get(kind);
+    if (!batch) {
       const { model, animation } = lookOf(kind);
-      const moves = animation === null ? null : getAnimation(animation);
-      batches = {
-        fits: new ModelBatch(this.#parent, model, moves, ghosts.fits),
-        refused: new ModelBatch(this.#parent, model, moves, ghosts.refused),
-      };
-      this.#batches.set(kind, batches);
-      batches.fits.begin();
-      batches.refused.begin();
+      batch = new ModelBatch(this.#parent, model, animation === null ? null : getAnimation(animation), materialFor('ghost').surface);
+      this.#batches.set(kind, batch);
+      batch.begin();
     }
-    return batches;
+    return batch;
   }
 }
 

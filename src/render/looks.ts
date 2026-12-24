@@ -13,7 +13,7 @@ const TEST_LOOKS: Readonly<Record<string, Look>> = {
   'test-machine': { model: 'test-machine', animation: 'test-machine', strikeAt: 0 },
   tree: { model: 'test-tree', animation: null, strikeAt: 0 },
   house: { model: 'test-tree', animation: null, strikeAt: 0 },
-  sheep: { model: 'test-tree', animation: null, strikeAt: 0 },
+  sheep: { model: 'sheep', animation: null, strikeAt: 0 },
 };
 
 /** What the manifest says of how a machine, or a thing that stands on land, looks and moves. */

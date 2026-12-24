@@ -17,7 +17,7 @@ it before you make anything visible. The palette is in `src/techart/style/inks.t
 5. **Day above, night below.** The stage is sunlit. Everything else is deep blue, with a pool of true colour
    under every lamp that is lit. Land that hangs is lit from below by moonlight.
 6. **Colour is a code.** Bottle green stands still. Vermilion moves. Brass touches the land. The land has all
-   the other colours. The train is the one big red thing that does not move.
+   the other colours, and red only on its roofs. The train is the one big red thing that does not move.
 7. **One idea per silhouette.** If the black outline does not say what it is, detail will not help.
 8. **It is all a stage set, and proud of it.** The sky is a painted cloth with an edge you can see. From the
    carriage, that edge must never show.
@@ -66,11 +66,11 @@ In metres. The land is a model railway and the people are life-size, which nobod
 
 | | | | |
 |---|---|---|---|
-| Section, bay | 4 long, 6 across | Machine | up to 4.6 tall, rests above 3.45 |
+| Section, bay | 4 long, 6 across | Machine | up to 4.6 tall, its tool rests at 2.1 or higher |
 | Hill | 1.1 high | Carriage | 13.4 long, windows 2.0 × 1.2 |
 | Sheep | 0.9 high, 1.2 long | Passenger, seated | 1.35 with a hat, head 0.36 |
 | Tree | 1.3 to 1.9 | Small, inner and Great Wheel | 2.55, 5.09 and 10.19 in radius |
-| House | 1.5 to 1.7 | Thinnest part | 0.06 on land, 0.12 on machines |
+| House | 1.5 to 1.7 | Thinnest part | 0.04 on land, 0.1 on machines |
 | Church | 2.1 with its spire | Bevel | 0.02 on land, 0.05 to 0.1 on machines |
 
 Chunky beats correct. If a part would be thinner than the table says, leave it out or make it fatter.
@@ -86,7 +86,9 @@ Chunky beats correct. If a part would be thinner than the table says, leave it o
 - **The tool looks like what it makes.** The Crimper's lobes are its hills.
 - **The frame stands on the rails** in front of and behind the strip, on the shared `sill`. The front must stay
   open, so that the land can be seen passing through.
-- **At rest the tool is lifted clear** of anything standing on the land. When it works, it comes down.
+- **At rest the tool is held up high,** at least 2.1 m over the bare strip. When it works, it comes down. Players learn from
+  this why hills stopped appearing, so make the difference between up and down large. The frame itself leaves everything
+  up to 3.45 m open.
 - **Built by one maker:** use `src/models/parts/machine-parts.ts` for sills, axle caps, bolts, hand wheels, the lamp beam and
   the drum mount. If two machines need a piece, move it there.
 - **Finished from below and behind.** It may hang upside down.
@@ -111,10 +113,10 @@ Each has its own outline. These are starting points for the modelers, and the fi
    that counts now. A missing peg is a dark hole.
 4. What it makes **pops up at contact**, past its full size and back. No smoke, sparks or numbers in the air.
 
-![At rest, pointed at, preview, and snow](art/states.jpg)
+![At rest, pointed at, a preview that fits, one that does not, and snow](art/states.jpg)
 
-The material does these for every model: **pointed at** is lit all over, a **preview** is vermilion spray, and **snow** lies on
-whatever faces up. Do not model any of them.
+The material does these for every model: **pointed at** is lit all over, a **preview** is cream spray where
+it fits and vermilion where it does not, and **snow** lies on whatever faces up. Do not model any of them.
 
 ## Land and scenery
 
@@ -139,7 +141,7 @@ in the carriage, so **the hat and the hair are the character**: no two neighbour
 - They sit on one long bench facing the window, so the player looks at the view past their shoulders.
 - Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
 - The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
-- 3,000 triangles each near the camera, 400 seen from outside.
+- Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
 
 ## Interface
 
@@ -162,11 +164,12 @@ Credit it, and ship its `LICENSE` with the game.
 
 ## Budgets
 
-Triangles, checked by `npm run check`. Spend them on round outlines, never on detail inside.
+Triangles. Spend them on round outlines, never on detail inside. `npm run check` fails a model above its limit, but nothing
+adds up the fixtures yet.
 
-| Machine | Scenery, near | Scenery, far | Passenger | All fixtures together |
+| Machine | Scenery, near | Scenery, far | One fixture | All fixtures together |
 |---|---|---|---|---|
-| 9,000 | 900 | 100 | 3,000 | 400,000 |
+| 9,000 | 900 | 100 | 20,000 | 400,000 |
 
 ## Before you hand in a model
 
@@ -182,7 +185,10 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 ## Not settled yet
 
 - Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
-- The look of the station, and of the last scene outdoors.
+- **Tall things on hills run into a resting tool.** A tree on a hilltop reaches about 3.2 m, and the Crimper's roller rests at
+  2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. One way
+  out is to let trees and roofs duck as they pass under and spring back up. That belongs to rendering and is not tried yet.
+- The look of the station, and of the last scene outdoors, which needs a key picture of its own.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
 - In these pictures only the Crimper, the sheep, the drum, the lamp and the hills are final. The rest are stand-ins from

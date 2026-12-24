@@ -90,7 +90,7 @@ const pictures: Record<string, Picture> = {
     put(stage, ink(block(4, 0.16, 6, { bevel: 0.01 }).translate(0, -0.16, 0), 'paper'));
   } },
   // What the renderer can ask of any copy: snow, pointed at, and the preview of a placement.
-  states: { at: [9, 6.2, 21], to: [0, 0.5, 0], fov: 34, floor: 'lilac', build(stage) {
+  states: { at: [11, 6.2, 24], to: [2.2, 0.5, 0], fov: 36, floor: 'pine', build(stage) {
     const copies = (x: number, look: Partial<InstanceLook>, material = poster) => {
       for (const part of getModel('crimper').parts) {
         const pool = new InstancePool(stage.content, part.geometry, material);
@@ -98,7 +98,7 @@ const pictures: Record<string, Picture> = {
         pool.begin(); pool.add(new Matrix4().makeTranslation(lift.clone().add(part.position ?? new Vector3()).add(new Vector3(x, 0, 0))), { ...PLAIN_LOOK, seed: 0.5, ...look }); pool.end();
       }
     };
-    copies(-5.4, {}); copies(-0.4, { highlight: 1 }); copies(4.6, {}, materialFor('ghost').surface);
+    copies(-5.4, {}); copies(-0.4, { highlight: 1 }); copies(4.6, { highlight: 1 }, materialFor('ghost').surface); copies(9.6, {}, materialFor('ghost').surface);
     const snowy = (geometry: BufferGeometry, x: number, z: number) => {
       const pool = new InstancePool(stage.content, geometry, poster);
       pool.begin(); pool.add(new Matrix4().makeTranslation(x, -2.4, z), { ...PLAIN_LOOK, seed: 0.5, snow: 1 }); pool.end();
