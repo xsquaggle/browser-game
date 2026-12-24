@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { STATE_VERSION, Simulation, createState, hashState, writeSave } from '../sim/index.ts';
+import { STATE_VERSION, Simulation, hashState, stateWith, writeSave } from '../sim/index.ts';
 import type { SimState } from '../sim/index.ts';
 import { KEYS, SaveStore } from './save-store.ts';
 import type { KeyValueStore } from './save-store.ts';
@@ -31,8 +31,8 @@ const open = () => {
 };
 
 function played(ticks: number): SimState {
-  const sim = new Simulation(createState(4));
-  sim.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
+  const machines = [{ kind: 'crimper', run: 'stage', bay: 1 }];
+  const sim = new Simulation(stateWith({ phase: 'stage', sectionsPerMinute: 20, machines }));
   sim.fastForward(ticks);
   return structuredClone(sim.state) as SimState;
 }

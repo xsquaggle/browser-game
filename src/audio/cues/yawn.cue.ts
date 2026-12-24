@@ -1,6 +1,6 @@
 import type { Cue } from '../sound.ts';
 
-/** The same scene again. */
+/** The scene is like one of the two before it. */
 export const cue: Cue = {
   recording: 'yawn',
   level: 0.3,

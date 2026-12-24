@@ -6,7 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, pathPoints } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
 import { BeltClock } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
@@ -22,6 +22,8 @@ import { INSTRUMENTS } from './music/instruments/index.ts';
 import { BEATS_PER_BAR, chordAt } from './music/score.ts';
 import { chordStep, midiOf } from './music/theory.ts';
 import type { Channel } from './places.ts';
+import { Reactions } from './reactions.ts';
+import type { CueChange } from './reactions.ts';
 import type { TunedNote } from './sound.ts';
 
 type Strip = ReadonlyState['strips'][number];
@@ -52,8 +54,6 @@ export class Soundscape {
   #bar: { index: number; notes: PlannedNote[] } | null = null;
   #running = false;
   #hasRun = false;
-  /** The first lap after the splice ends at this cell. */
-  #jubileeUntil = -Infinity;
   /** Half-tones by which the bar now playing is raised. */
   #lift = 0;
 
@@ -65,6 +65,12 @@ export class Soundscape {
   /** Blows per second lately. The more there are, the softer each one gets. */
   #density = 0;
   #lastHeard = 0;
+
+  readonly #reactions = new Reactions({
+    playCue: (name, change) => this.playCue(name, change),
+    panOf: (strip, place) => this.#panAt(strip, place),
+  });
+  #strips: ReadonlyState['strips'] = [];
 
   readonly #loops = new Map<string, Loop>();
   readonly #paths = new Map<string, { key: string; points: Spot[] }>();
@@ -81,6 +87,7 @@ export class Soundscape {
   hear(state: ReadonlyState, events: readonly SimEvent[], listener: Listener): void {
     const now = this.#context.currentTime;
     this.#listener = listener;
+    this.#strips = state.strips;
     this.mixer.setInside(listener.inside);
 
     const [main, ...others] = state.strips;
@@ -93,7 +100,8 @@ export class Soundscape {
 
     this.#density *= Math.exp(-(now - this.#lastHeard) / 0.6);
     this.#lastHeard = now;
-    for (const event of events) this.#hearEvent(event, state);
+    for (const event of events) if (event.type === 'machine-beat') this.#hearMachine(event, state);
+    this.#reactions.hear(events, state, now);
 
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
@@ -101,19 +109,20 @@ export class Soundscape {
     }
   }
 
-  playCue(name: string, after = 0): void {
+  playCue(name: string, change: CueChange = {}): void {
     const cue = cues.get(name);
     if (!cue) {
       console.error(`There is no cue "${name}". There are: ${[...cues.keys()].join(', ')}`);
       return;
     }
+    const { after = 0, gain = 1, rate = 1, pan = 0 } = change;
     const now = this.#context.currentTime + after;
     const time = cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
-    const common = { group: 'cues', channel: cue.channel, place: cue.place } as const;
+    const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
 
     const take = cue.take ?? this.player.counts.played;
     const buffer = cue.recording ? this.#bank.recording(cue.recording, take) : undefined;
-    if (buffer) this.player.play({ ...common, buffer, time, gain: cue.level, rate: cue.rate ?? 1 });
+    if (buffer) this.player.play({ ...common, buffer, time, gain: cue.level * gain, rate: (cue.rate ?? 1) * rate });
     for (const { instrument, line, level, secondsPerBeat = 0.25 } of cue.notes ? [cue.notes].flat() : []) {
       const { release } = INSTRUMENTS[instrument];
       for (const [beat, step, strength, beats] of line) {
@@ -123,13 +132,13 @@ export class Soundscape {
           ...common,
           ...note,
           time: time + beat * secondsPerBeat,
-          gain: level * strength,
+          gain: level * strength * gain,
           ...(release === null || beats === undefined ? {} : { hold: { seconds: beats * secondsPerBeat, release } }),
         });
       }
     }
     if (cue.makeRoom) this.mixer.makeRoom(time, cue.makeRoom);
-    if (cue.then) this.playCue(cue.then.cue, after + cue.then.after);
+    if (cue.then) this.playCue(cue.then.cue, { after: after + cue.then.after });
   }
 
   setVolume(channel: Channel | 'master', volume: number): void {
@@ -169,6 +178,15 @@ export class Soundscape {
     if (this.#running && !running) this.player.release('music', 0.5);
     if (!this.#running && running) {
       const from = this.#clock.cellAt(now);
+      if (!this.#hasRun && cell - cellCount(strip) < CELLS_PER_SECTION) {
+        this.#meter.begin(from, strip.speed);
+        // The first note is a moment late, and must not be missed for that.
+        this.#nextBeat = 0;
+        this.#nextCell = Math.floor(from);
+        this.#bar = null;
+        this.#running = this.#hasRun = true;
+        return;
+      }
       // Standing still has no tempo, so the right one is picked now. The tune goes on where it was if that is the same.
       if (gearFor(strip.speed, this.#meter.cellsPerBeat) !== this.#meter.cellsPerBeat) {
         this.#meter.restart(from, strip.speed);
@@ -180,8 +198,6 @@ export class Soundscape {
       this.#nextCell = Math.max(this.#nextCell, Math.ceil(from));
     }
     this.#running = running;
-    // The very first movement of a new game.
-    if (running && !this.#hasRun && cell < CELLS_PER_SECTION) this.playCue('jolt');
     this.#hasRun ||= running;
   }
 
@@ -244,25 +260,6 @@ export class Soundscape {
     });
   }
 
-  #hearEvent(event: SimEvent, state: ReadonlyState): void {
-    switch (event.type) {
-      case 'machine-beat':
-        return this.#hearMachine(event, state);
-      case 'machine-placed':
-      case 'machine-moved':
-        return this.playCue('place');
-      case 'machine-removed':
-        return this.playCue('remove');
-      case 'spliced': {
-        const strip = state.strips.find(({ id }) => id === event.strip);
-        if (strip) this.#jubileeUntil = strip.steps + strip.land.seed.length;
-        return this.playCue('splice');
-      }
-      case 'cut':
-        return this.playCue('cut');
-    }
-  }
-
   #hearMachine(event: MachineBeat, state: ReadonlyState): void {
     const sound = machineSounds.get(event.kind);
     if (!sound || (event.outcome !== 'struck' && event.outcome !== 'busy')) return;
@@ -313,7 +310,8 @@ export class Soundscape {
       if (!buffer) break;
       this.player.play({ ...common, buffer, time: this.#timeOf(cell + cells), gain: sound.level * gain * strength, rate: 0.96 + 0.08 * change, hold: damped(buffer) });
     }
-    if (sound.note) this.#playTuned(sound.note, cell, event.bay, gain, common);
+    // A strike that took nothing, such as a tree on boards, is only a thud.
+    if (sound.note && event.took) this.#playTuned(sound.note, cell, event.bay, gain, common);
 
     const extra = sound.occasionally;
     if (extra && (count + event.machineId * 5) % extra.every === 0) {
@@ -367,7 +365,7 @@ export class Soundscape {
       working,
       undercroft: strip.path.pieces.filter(({ kind }) => kind === 'run').length > 2,
       spliced: strip.joined,
-      jubilee: this.#nextCell < this.#jubileeUntil,
+      jubilee: strip.joined && strip.steps - state.splicedAt < cellCount(strip),
       mountains: state.strips.length > 1,
     };
   }
@@ -402,6 +400,11 @@ export class Soundscape {
       this.#paths.set(strip.id, known);
     }
     return known.points[Math.min(place, known.points.length - 1)]!;
+  }
+
+  #panAt(id: string, place: number): number {
+    const strip = this.#strips.find((candidate) => candidate.id === id);
+    return strip ? this.#panOf(this.#spotOf(strip, place)) : 0;
   }
 
   #panOf(spot: Spot): number {
