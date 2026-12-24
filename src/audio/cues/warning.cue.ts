@@ -1,6 +1,6 @@
 import type { Cue } from '../sound.ts';
 
-/** The Roll is nearly empty. */
+/** A quarter of the roll is left. The cue `alarm` is for when it is nearly over. */
 export const cue: Cue = {
   recording: 'warning',
   level: 0.42,

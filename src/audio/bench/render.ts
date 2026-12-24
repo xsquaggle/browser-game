@@ -2,11 +2,13 @@
  * Plays the real sound engine into memory, faster than real time and without
  * loudspeakers, so that the result can be measured and saved.
  */
+import type { Command, Layout } from '../../sim/index.ts';
 import type { Listener } from '../index.ts';
 import type { Bank } from '../engine/bank.ts';
 import { Soundscape } from '../soundscape.ts';
 import { PretendFactory } from './pretend-factory.ts';
 import type { Settings } from './pretend-factory.ts';
+import { RealFactory } from './real-factory.ts';
 
 export const RATE = 48_000;
 const FRAME = 1 / 60;
@@ -18,6 +20,10 @@ export interface Moment extends Partial<Settings> {
   inside?: number;
   cue?: string;
   volumes?: Partial<Record<'master' | 'music' | 'effects' | 'ambience', number>>;
+  /** From here on the real rules apply, starting from these works. The settings above then do nothing. */
+  rules?: Layout | 'new game';
+  /** What the player does. Only with the real rules. */
+  commands?: readonly Command[];
 }
 
 export interface Rendering {
@@ -31,7 +37,8 @@ const SEAT: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 4, z: 34 }, r
 export async function render(bank: Bank, seconds: number, moments: readonly Moment[]): Promise<Rendering> {
   const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const soundscape = new Soundscape(context, bank);
-  const factory = new PretendFactory();
+  const pretend = new PretendFactory();
+  let real: RealFactory | undefined;
   const waiting = moments.toSorted((a, b) => a.at - b.at);
   let inside = 0;
   let last = 0;
@@ -39,14 +46,17 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const frame = (time: number) => {
     const cues: string[] = [];
     while (waiting[0] && waiting[0].at <= time + 1e-6) {
-      const { at: _at, inside: nowInside, cue, volumes, ...settings } = waiting.shift()!;
-      factory.change(settings);
+      const { at: _at, inside: nowInside, cue, volumes, rules, commands, ...settings } = waiting.shift()!;
+      pretend.change(settings);
+      if (rules) real = new RealFactory(rules);
+      for (const command of commands ?? []) real?.dispatch(command);
       inside = nowInside ?? inside;
       if (cue) cues.push(cue);
       for (const [channel, volume] of Object.entries(volumes ?? {})) {
         soundscape.setVolume(channel as 'master', volume);
       }
     }
+    const factory = real ?? pretend;
     const { events, alpha } = factory.advance(time - last);
     last = time;
     soundscape.hear(factory.state, events, { ...SEAT, alpha, inside });
@@ -54,13 +64,20 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   };
 
   frame(0);
+  let problem: unknown;
   for (let time = FRAME; time < seconds; time += FRAME) {
     void context.suspend(time).then(() => {
-      frame(context.currentTime);
+      try {
+        if (!problem) frame(context.currentTime);
+      } catch (error) {
+        // A context that is never resumed would wait for ever.
+        problem = error;
+      }
       return context.resume();
     });
   }
   const buffer = await context.startRendering();
+  if (problem) throw problem;
   return { channels: [buffer.getChannelData(0), buffer.getChannelData(1)], report: soundscape.report };
 }
 

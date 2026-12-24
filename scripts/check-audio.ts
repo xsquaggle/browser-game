@@ -16,7 +16,8 @@ import { createServer } from 'vite';
 import type {} from '../src/audio/bench/bench.ts';
 import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
+import { CELLS_PER_SECTION, MAIN, TICKS_PER_SECOND } from '../src/sim/index.ts';
+import type { Layout, Placed } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { recipes } from './audio/recipes.ts';
@@ -39,6 +40,25 @@ const DELAY = 1 / TICKS_PER_SECOND + 0.035 + 0.006;
 
 const full: Partial<Moment> = { machines: crew(20), undercroft: true, spliced: true, mountains: true };
 const quiet = { music: 0, ambience: 0 } as const;
+
+const placed = (kind: string, run: string, bay: number, pegs?: string): Placed => ({ kind, run, bay, ...(pegs ? { pegs } : {}) });
+/** Works a player might have after the splice, under the real rules: things fall, coins drop, passengers sigh. */
+const loop = (sectionsPerMinute: number): Layout => ({
+  phase: 'loop',
+  sectionsPerMinute,
+  machines: [
+    placed('crimper', 'floor', 0, '10100000'),
+    placed('flocker', 'floor', 2),
+    placed('flocker', 'floor', 3),
+    placed('planter', 'floor', 5),
+    placed('planter', 'floor', 6, '11110000'),
+    placed('village-press', 'floor', 7, '10001000'),
+    placed('shepherd', 'stage', 0, '00001111'),
+    placed('weather-loft', 'stage', 2, '01000100'),
+    placed('shaker', 'return', 3),
+    placed('shaker', 'ceiling', 3, '10101010'),
+  ],
+});
 
 const failures: string[] = [];
 const fail = (text: string) => failures.push(text);
@@ -105,6 +125,20 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `carriage alone ${db(alone.loudness)} LUFS, full factory ${db(busy.loudness)} LUFS with peaks of ${db(busy.peak)} dB`;
   }] as [string, (page: Page) => Promise<string>]),
 
+  ['levels with the real rules', async (page) => {
+    const heard: string[] = [];
+    for (const speed of [55, 90]) {
+      const { peak, loudness } = await measure(page, 40, [{ at: 0, rules: loop(speed) }]);
+      const music = await measure(page, 40, [{ at: 0, rules: loop(speed), volumes: { effects: 0, ambience: 0 } }]);
+      const [low, high] = LOUDNESS.full;
+      if (peak > HEADROOM) fail(`a loop at ${speed} peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
+      if (loudness < low || loudness > high) fail(`a loop at ${speed}: ${db(loudness)} LUFS is outside ${low} to ${high}`);
+      if (music.loudness < loudness - 10) fail(`a loop at ${speed} drowns its music: ${db(music.loudness)} of ${db(loudness)} LUFS`);
+      heard.push(`${db(loudness)} LUFS at ${speed}, of which music ${db(music.loudness)}, with peaks of ${db(peak)} dB`);
+    }
+    return heard.join('; ');
+  }],
+
   ['blows land on the beat', async (page) => {
     const off: number[] = [];
     for (const speed of [30, 60, 90]) {
@@ -164,21 +198,17 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 /** A few minutes of play for people to listen to, after the first minute, the splice and the ending in the game bible. */
 const EXCERPTS: Readonly<Record<string, { seconds: number; moments: Moment[] }>> = {
   'first-minute': {
-    seconds: 64,
+    seconds: 90,
     moments: [
-      { at: 0, speed: 0, inside: 1 },
-      ...Array.from({ length: 10 }, (_, i): Moment => ({ at: 3 + i * 0.5, cue: 'crank', ...(i === 4 ? { speed: 12 } : {}) })),
+      { at: 0, rules: 'new game', inside: 1 },
+      ...Array.from({ length: 41 }, (_, i): Moment => ({ at: 3 + i * 1.5, cue: 'crank', commands: [{ type: 'crank' }] })),
       { at: 8, inside: 0.5 },
       { at: 8.5, inside: 0 },
-      { at: 17, cue: 'crane' },
-      { at: 19, cue: 'place', machines: crew(1) },
-      { at: 28, cue: 'delight' },
-      { at: 34, cue: 'crane' },
-      { at: 36, cue: 'place', machines: crew(3) },
-      { at: 43, cue: 'delight' },
-      { at: 43.6, cue: 'stamp' },
-      { at: 50, cue: 'engine' },
-      { at: 53, speed: 20 },
+      { at: 13, cue: 'crane' },
+      { at: 15, commands: [{ type: 'place', kind: 'crimper', strip: MAIN, run: 'stage', bay: 2 }] },
+      { at: 46, cue: 'crane' },
+      { at: 48, commands: [{ type: 'place', kind: 'flocker', strip: MAIN, run: 'stage', bay: 3 }] },
+      { at: 65.4, cue: 'stamp' },
     ],
   },
   'full-factory': {
@@ -191,6 +221,7 @@ const EXCERPTS: Readonly<Record<string, { seconds: number; moments: Moment[] }>>
       { at: 42, inside: 0, mountains: true },
     ],
   },
+  'real-loop': { seconds: 60, moments: [{ at: 0, rules: loop(55) }] },
   splice: {
     seconds: 50,
     moments: [
