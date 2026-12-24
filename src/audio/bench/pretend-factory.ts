@@ -30,6 +30,8 @@ export class PretendFactory {
   readonly settings: Settings = { speed: 0, machines: [], undercroft: false, spliced: false, mountains: false };
   readonly state: SimState = createState();
   #owed = 0;
+  /** Events for the next call of advance(). */
+  #happened: SimEvent[] = [];
   #readyAt = new Map<number, number>();
   #shape = '';
 
@@ -49,6 +51,8 @@ export class PretendFactory {
       if (mountains) this.state.strips.push(createStrip({ id: 'mountains', path: path(-12, false), speed: 0, roll: 0 }));
       this.state.strips[0]!.steps = steps;
     }
+    const main = this.state.strips[0]!;
+    if (spliced && !main.joined) this.#happened.push({ type: 'spliced', strip: main.id });
     const cellsPerSecond = (speed * CELLS_PER_SECTION) / 60;
     this.state.strips.forEach((strip, i) => {
       strip.speed = i === 0 ? cellsPerSecond : cellsPerSecond / 4;
@@ -68,7 +72,8 @@ export class PretendFactory {
 
   /** Lets time pass. Returns what happened, and how far it is into the next tick. */
   advance(seconds: number): { events: SimEvent[]; alpha: number } {
-    const events: SimEvent[] = [];
+    const events = this.#happened;
+    this.#happened = [];
     this.#owed += seconds * TICKS_PER_SECOND;
     for (; this.#owed >= 1; this.#owed--) this.#tick(events);
     return { events, alpha: this.#owed };

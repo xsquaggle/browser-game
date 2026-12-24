@@ -31,8 +31,9 @@ export interface Recipe {
   /**
    * blow: starts exactly at its first sound, so that it lands on the beat.
    * phrase: starts gently. loop: even all the way, blended into itself by the game.
+   * crowd: the takes are single claps, and one file is made of many people clapping them.
    */
-  role: 'blow' | 'phrase' | 'loop';
+  role: 'blow' | 'phrase' | 'loop' | 'crowd';
   requests: readonly Request[];
   /** Removes rumble below this many hertz. */
   highpass?: number;
@@ -148,6 +149,18 @@ export const recipes: readonly Recipe[] = [
     'A small group of railway passengers sigh, bored, one of them clears their throat, short, no words, close microphone, dry',
     2.5, 4, 1125, 'bcdcf8a6-1e2b-43b1-8f9d-d698c86620dc', [[0, 0.24, 1.2], [1, 0.25, 1.1], [2, 0.42, 1.3]],
   )),
+  phrase('yawn', { highpass: 150, fade: 0.2 }, request(
+    'One person gives a long bored yawn, gentle and slightly comical, close microphone, dry',
+    2, 4, 1144, '1e9bc848-a1f2-4d83-8c27-285d2150c15d', [[0, 0.12, 1.4], [2, 0.85, 1.1], [3, 0.35, 1.35]],
+    'music, melody, words, reverb, echo, background noise',
+  )),
+  // Asked for a crowd, the model gave a few people clapping one after another. So the crowd is put together here.
+  { name: 'applause', role: 'crowd', highpass: 160, requests: [request(
+    'A small group of about ten railway passengers clapping warmly and politely in a wooden carriage, starting together, close microphone, dry',
+    3, 3, 1140, '3888558f-7083-45ac-9799-9a3f814a52d8',
+    [[1, 0, 0.15], [1, 0.55, 0.15], [1, 1.11, 0.15], [2, 0.35, 0.15], [2, 1.01, 0.15], [2, 1.46, 0.15], [2, 2, 0.15], [2, 2.66, 0.15]],
+    'music, melody, words, cheering, whistling, large crowd',
+  )] },
 
   // Interface
   blow('press', { highpass: 160 }, short(
@@ -182,8 +195,32 @@ export const recipes: readonly Recipe[] = [
     'One heavy polished brass lever moved by one notch, smooth solid clunk',
     1, 1123, 'b31d03c1-51e1-48f2-9d6a-f198a154e83d', [[3, 0.335, 0.3], [1, 0.8, 0.18]],
   )),
+  blow('stamp', { highpass: 60 }, short(
+    'One firm rubber stamp pressed on thick card, soft double thump of ink pad and stamp',
+    1, 1143, '45e32f69-21d8-43a2-bfcb-41cf437ab36a', [[3, 0.42, 0.35], [0, 0, 0.35]],
+  )),
 
   // Big moments
+  blow('jolt', {}, request(
+    'A heavy wooden railway carriage jerks once as a belt starts to move under it, one iron coupling clanks, timber creaks and settles' + DRY,
+    2, 3, 1141, 'caefc670-eeba-43be-abaa-1d41207dbea3', [[2, 0.48, 0.9]],
+    'music, melody, speech, words, reverb, echo, hum, background noise',
+  )),
+  phrase('engine', { highpass: 45, fade: 0.8 }, request(
+    'A small old steam engine coughs twice, sputters and catches, then settles into a soft steady chuffing, close microphone',
+    5, 2, 1142, 'aa71ae83-9f9e-41e0-9c73-19c396e2fbfd', [[1, 0.25, 3.4]],
+    'music, melody, words, whistle, bell',
+  )),
+  phrase('crane', { tune: 0.6, highpass: 90, fade: 0.1 }, request(
+    'An overhead workshop crane lowers a heavy load on a chain, smooth quick ratcheting of chain links, close microphone, dry',
+    3, 2, 1146, '487ac798-f1a6-4cc7-862a-77e55e614ac7', [[0, 0.93, 1.2]],
+    'music, melody, speech, words, reverb, crash, background noise',
+  )),
+  blow('nets', { highpass: 45 }, request(
+    'A large rope net drops open and snaps taut, soft heavy flap and one creak of rope' + DRY,
+    2, 3, 1145, 'a555e5dd-afbb-46ec-9caf-ddd45450cb31', [[1, 0.9, 0.6], [0, 0.08, 0.4]],
+    'music, melody, speech, words, reverb, echo, hum, background noise',
+  )),
   // The bell's strike note lies a third of a half-tone below D.
   blow('warning', { tune: 1.0204, highpass: 150, fade: 1.2 }, long(
     'An old electric railway platform bell ringing urgently, clear steady hammer on brass, close microphone',
@@ -197,6 +234,11 @@ export const recipes: readonly Recipe[] = [
     'A giant sewing machine stitching thick canvas, eight heavy steady stitches, then the thread pulled tight and snapped, close microphone, dry',
     5, 2, 1128, 'bfb04deb-c485-4e31-a06e-26921f05a09b', [[0, 2.85, 1.75]],
   )),
+  phrase('glass', { highpass: 110, fade: 0.15 }, request(
+    'One small brass framed glass door swings open on a stiff hinge, light glass rattle' + DRY,
+    2, 2, 1149, 'd187d32d-c45e-439d-8a7c-c411600af6c5', [[0, 0.15, 0.95]],
+    'music, melody, speech, words, reverb, echo, breaking glass, background noise',
+  )),
   phrase('shears', { highpass: 250, fade: 0.6 }, request(
     'One huge steel blade drawn slowly out of a metal holder, one long bright ringing scrape that keeps ringing, close microphone, dry',
     3, 3, 2129, '729ed7b4-9e1b-4652-bce7-39e3501b2fcb', [[0, 0.03, 2.95]],
@@ -205,6 +247,16 @@ export const recipes: readonly Recipe[] = [
   phrase('cut', { highpass: 60, tune: 0.85, fade: 0.12 }, request(
     'One enormous pair of steel shears cutting through thick canvas in one single long slow cut, close microphone, dry',
     3, 2, 1130, 'db952410-8b8c-4842-ae8e-ded18fbab9c0', [[0, 1.82, 0.9]], NOT_SHORT,
+  )),
+  phrase('doors', { highpass: 32, fade: 1.2 }, request(
+    'Two huge iron doors of a railway shed roll slowly open, long low rumble on rails, wind coming in at the end',
+    6, 2, 1147, '6a554625-6d5e-4c49-83d2-60334c621485', [[0, 0.1, 5.9]],
+    'music, melody, words, alarm',
+  )),
+  phrase('settle', { highpass: 60, fade: 0.5 }, request(
+    'An enormous heavy canvas cloth sinks down and lies flat on the ground, long soft sigh of air pushed out, tiny wooden rattles',
+    4, 2, 1148, '2fc1edea-ad4d-40f6-83ee-31370cda3be3', [[1, 0.1, 3.8]],
+    'music, melody, words, voice, hum',
   )),
   // Three pipes, brought to A, D and F sharp. The upper two stay a third of a half-tone off, as pipes are.
   phrase('whistle', { tune: 0.915, highpass: 200, fade: 0.7 }, long(

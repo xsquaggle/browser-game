@@ -16,7 +16,7 @@ import { Loop } from './engine/loop.ts';
 import { Mixer } from './engine/mixer.ts';
 import { Player } from './engine/player.ts';
 import type { Listener } from './index.ts';
-import { LEVELS, playBar } from './music/conductor.ts';
+import { JUBILEE_LIFT, LEVELS, playBar } from './music/conductor.ts';
 import type { Factory, PlannedNote } from './music/conductor.ts';
 import { INSTRUMENTS } from './music/instruments/index.ts';
 import { BEATS_PER_BAR, chordAt } from './music/score.ts';
@@ -52,6 +52,10 @@ export class Soundscape {
   #bar: { index: number; notes: PlannedNote[] } | null = null;
   #running = false;
   #hasRun = false;
+  /** The first lap after the splice ends at this cell. */
+  #jubileeUntil = -Infinity;
+  /** Half-tones by which the bar now playing is raised. */
+  #lift = 0;
 
   /** Per kind of machine: when each one last struck, in cells of the main strip. */
   readonly #struck = new Map<string, Map<number, number>>();
@@ -97,27 +101,35 @@ export class Soundscape {
     }
   }
 
-  playCue(name: string, spot?: Spot): void {
+  playCue(name: string, after = 0): void {
     const cue = cues.get(name);
     if (!cue) {
       console.error(`There is no cue "${name}". There are: ${[...cues.keys()].join(', ')}`);
       return;
     }
-    const now = this.#context.currentTime;
+    const now = this.#context.currentTime + after;
     const time = cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
-    const pan = spot ? this.#panOf(spot) : 0;
-    const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
+    const common = { group: 'cues', channel: cue.channel, place: cue.place } as const;
 
-    const buffer = cue.recording ? this.#bank.recording(cue.recording, this.player.counts.played) : undefined;
+    const take = cue.take ?? this.player.counts.played;
+    const buffer = cue.recording ? this.#bank.recording(cue.recording, take) : undefined;
     if (buffer) this.player.play({ ...common, buffer, time, gain: cue.level, rate: cue.rate ?? 1 });
-    if (cue.notes) {
-      const { instrument, line, level } = cue.notes;
-      for (const [beat, step, strength] of line) {
-        const note = this.#bank.note(instrument, midiOf(step));
-        if (note) this.player.play({ ...common, ...note, time: time + beat * 0.25, gain: level * strength });
+    for (const { instrument, line, level, secondsPerBeat = 0.25 } of cue.notes ? [cue.notes].flat() : []) {
+      const { release } = INSTRUMENTS[instrument];
+      for (const [beat, step, strength, beats] of line) {
+        const note = this.#bank.note(instrument, midiOf(step) + this.#lift);
+        if (!note) continue;
+        this.player.play({
+          ...common,
+          ...note,
+          time: time + beat * secondsPerBeat,
+          gain: level * strength,
+          ...(release === null || beats === undefined ? {} : { hold: { seconds: beats * secondsPerBeat, release } }),
+        });
       }
     }
     if (cue.makeRoom) this.mixer.makeRoom(time, cue.makeRoom);
+    if (cue.then) this.playCue(cue.then.cue, after + cue.then.after);
   }
 
   setVolume(channel: Channel | 'master', volume: number): void {
@@ -168,6 +180,8 @@ export class Soundscape {
       this.#nextCell = Math.max(this.#nextCell, Math.ceil(from));
     }
     this.#running = running;
+    // The very first movement of a new game.
+    if (running && !this.#hasRun && cell < CELLS_PER_SECTION) this.playCue('jolt');
     this.#hasRun ||= running;
   }
 
@@ -180,7 +194,11 @@ export class Soundscape {
     const until = this.#meter.beatAt(horizon);
     while (this.#nextBeat < until) {
       const index = Math.floor(this.#nextBeat / BEATS_PER_BAR + 1e-9);
-      if (this.#bar?.index !== index) this.#bar = { index, notes: playBar(index, this.#factory(strip, state)) };
+      if (this.#bar?.index !== index) {
+        const factory = this.#factory(strip, state);
+        this.#bar = { index, notes: playBar(index, factory) };
+        this.#lift = factory.jubilee ? JUBILEE_LIFT : 0;
+      }
       const barLine = index * BEATS_PER_BAR;
       const to = Math.min(until, barLine + BEATS_PER_BAR);
       for (const note of this.#bar.notes) {
@@ -235,8 +253,11 @@ export class Soundscape {
         return this.playCue('place');
       case 'machine-removed':
         return this.playCue('remove');
-      case 'spliced':
+      case 'spliced': {
+        const strip = state.strips.find(({ id }) => id === event.strip);
+        if (strip) this.#jubileeUntil = strip.steps + strip.land.seed.length;
         return this.playCue('splice');
+      }
       case 'cut':
         return this.playCue('cut');
     }
@@ -311,7 +332,7 @@ export class Soundscape {
   ): void {
     const bar = Math.floor(this.#meter.beatAt(cell) / BEATS_PER_BAR);
     const step = chordStep(chordAt(bar), tuned.from, bay % tuned.spread);
-    const note = this.#bank.note(tuned.instrument, midiOf(step));
+    const note = this.#bank.note(tuned.instrument, midiOf(step) + this.#lift);
     if (!note) return;
     // Damped, or twenty machines would ring over each other and over the tune.
     this.player.play({ ...common, ...note, time: this.#timeOf(cell), gain: tuned.level * gain, hold: { seconds: 0.22, release: 0.12 } });
@@ -346,6 +367,7 @@ export class Soundscape {
       working,
       undercroft: strip.path.pieces.filter(({ kind }) => kind === 'run').length > 2,
       spliced: strip.joined,
+      jubilee: this.#nextCell < this.#jubileeUntil,
       mountains: state.strips.length > 1,
     };
   }

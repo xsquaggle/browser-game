@@ -7,4 +7,5 @@ export const cue: Cue = {
   channel: 'effects',
   place: 'shed',
   makeRoom: 4,
+  then: { cue: 'nets', after: 1.7 },
 };
