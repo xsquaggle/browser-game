@@ -9,17 +9,44 @@
 import { pathFault, pathSections } from './path.ts';
 import type { StripPath } from './path.ts';
 import { CELLS_PER_SECTION, LAND_FIELDS, PEGS } from './types.ts';
-import type { CommandResult, DeepReadonly, Land, Strip } from './types.ts';
+import type { DeepReadonly, Land, Sight, Strip } from './types.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
-export function createStrip(options: { id: string; path: StripPath; speed: number; roll: number }): Strip {
-  const fault = pathFault(options.path);
-  if (fault) throw new Error(`Strip "${options.id}": ${fault}`);
-  const cells = pathSections(options.path) * CELLS_PER_SECTION;
-  const land = Object.fromEntries(LAND_FIELDS.map((field) => [field, new Array<number>(cells).fill(0)])) as Land;
-  // Starting one full length in keeps every running number at zero or above.
-  return { ...options, land, steps: cells, phase: 0, moved: 0, joined: false };
+export function createStrip(options: {
+  id: string;
+  path: StripPath;
+  joined?: boolean;
+  /** In cells per second. */
+  speed?: number;
+  roll?: number;
+}): Strip {
+  const { id, path, joined = false, speed = 0, roll = 0 } = options;
+  const fault = pathFault(path, joined);
+  if (fault) throw new Error(`Strip "${id}": ${fault}`);
+  const sections = pathSections(path);
+  const cells = sections * CELLS_PER_SECTION;
+  return {
+    id,
+    path,
+    land: createLand(cells),
+    // Starting one full length in keeps every running number at zero or above.
+    steps: cells,
+    phase: 0,
+    moved: 0,
+    speed,
+    joined,
+    roll,
+    seenLast: new Array<Sight>(sections).fill(''),
+    seenBefore: new Array<Sight>(sections).fill(''),
+    passed: ['', ''],
+    fare: 0,
+    nets: { tree: [], house: [], sheep: [] },
+  };
+}
+
+function createLand(cells: number): Land {
+  return Object.fromEntries(LAND_FIELDS.map((field) => [field, new Array<number>(cells).fill(0)])) as Land;
 }
 
 export function cellCount(strip: ReadonlyStrip): number {
@@ -46,6 +73,11 @@ export function pegAt(strip: ReadonlyStrip, place: number): number {
 export function slotAt(strip: ReadonlyStrip, place: number): number {
   const cells = cellCount(strip);
   return (((strip.steps - place) % cells) + cells) % cells;
+}
+
+/** The index into seenLast and seenBefore of the section to which a slot belongs. */
+export function sectionOf(slot: number): number {
+  return Math.floor(slot / CELLS_PER_SECTION);
 }
 
 /** The place at which the cell in a slot lies now. The reverse of slotAt(). */
@@ -80,7 +112,11 @@ export function moveStrip(strip: Strip, cells: number, onStep: () => void): void
     strip.phase = 0;
     strip.steps += 1;
     if (!strip.joined) {
-      clearCell(strip, slotAt(strip, 0));
+      const slot = slotAt(strip, 0);
+      clearCell(strip, slot);
+      if (cellNumber(strip, 0) % CELLS_PER_SECTION === 0) {
+        strip.seenLast[sectionOf(slot)] = strip.seenBefore[sectionOf(slot)] = '';
+      }
       strip.roll -= 1;
     }
     onStep();
@@ -88,42 +124,38 @@ export function moveStrip(strip: Strip, cells: number, onStep: () => void): void
 }
 
 /**
- * Gives the strip a longer or shorter path. The difference, in whole sections, goes in
- * or comes out at the first section edge from `place` on, so that no section is split. Added sections are bare. Sections taken out must be bare.
+ * Gives the strip a longer or shorter path. The difference, in whole sections, goes in or
+ * comes out at the first section edge from `place` on, so that no section is split. Added
+ * sections are bare. Sections taken out are gone, with all that stands on them.
+ *
+ * Land before that edge keeps its running numbers, and with them its pegs. If the change is
+ * at the very start, the land after it does.
  */
-export function changePath(strip: Strip, path: StripPath, place: number): CommandResult {
-  const fault = pathFault(path);
-  if (fault) return { ok: false, reason: fault };
-
+export function changePath(strip: Strip, path: StripPath, place: number): void {
   const oldCells = cellCount(strip);
   const newCells = pathSections(path) * CELLS_PER_SECTION;
   const added = newCells - oldCells;
   const offset = strip.steps % CELLS_PER_SECTION;
   // A section ends wherever the running number passes a multiple of eight.
   let at = Math.ceil((Math.max(0, place) - offset - 1) / CELLS_PER_SECTION) * CELLS_PER_SECTION + offset + 1;
-  while (at > oldCells) at -= CELLS_PER_SECTION;
+  while (at > oldCells + Math.min(0, added)) at -= CELLS_PER_SECTION;
+  at = Math.max(0, at);
 
-  if (added < 0) {
-    if (at - added > oldCells) return { ok: false, reason: 'there is not that much land after this place' };
-    for (let p = at; p < at - added; p++) {
-      if (!isBare(strip, slotAt(strip, p))) return { ok: false, reason: 'the sections to take out are not bare' };
-    }
-  }
-
-  const land = Object.fromEntries(LAND_FIELDS.map((field) => [field, new Array<number>(newCells).fill(0)])) as Land;
-  const next: Strip = { ...strip, path, land };
+  const next: Strip = {
+    ...strip,
+    path,
+    steps: strip.steps + (place === 0 ? added : 0),
+    land: createLand(newCells),
+    seenLast: new Array<Sight>(newCells / CELLS_PER_SECTION).fill(''),
+    seenBefore: new Array<Sight>(newCells / CELLS_PER_SECTION).fill(''),
+  };
   for (let from = 0; from < oldCells; from++) {
-    if (added < 0 && from >= at && from < at - added) continue;
+    if (from >= at && from < at - added) continue;
     const oldSlot = slotAt(strip, from);
     const newSlot = slotAt(next, from < at ? from : from + added);
-    for (const field of LAND_FIELDS) land[field][newSlot] = strip.land[field][oldSlot]!;
+    for (const field of LAND_FIELDS) next.land[field][newSlot] = strip.land[field][oldSlot]!;
+    next.seenLast[sectionOf(newSlot)] = strip.seenLast[sectionOf(oldSlot)]!;
+    next.seenBefore[sectionOf(newSlot)] = strip.seenBefore[sectionOf(oldSlot)]!;
   }
-  strip.path = path;
-  strip.land = land;
-  return { ok: true };
-}
-
-/** The seed only varies the look, so a cell with nothing but a seed is bare. */
-function isBare(strip: ReadonlyStrip, slot: number): boolean {
-  return LAND_FIELDS.every((field) => field === 'seed' || strip.land[field][slot] === 0);
+  Object.assign(strip, next);
 }

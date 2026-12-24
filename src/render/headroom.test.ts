@@ -1,7 +1,7 @@
 import { BoxGeometry, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { ModelPart } from '../models/types.ts';
-import { createState } from '../sim/index.ts';
+import { stateWith } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import { Headroom, undersideOf } from './headroom.ts';
 
@@ -33,7 +33,7 @@ describe('what hangs over the strip in a machine', () => {
   });
 
   it('follows the tool down, on any run and either way up', () => {
-    const state = createState(1);
+    const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
     const [strip] = state.strips;
     const headroom = new Headroom();
     const data = headroom.texture.image.data as Float32Array;

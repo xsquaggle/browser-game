@@ -33,22 +33,22 @@ try {
   // Close the whole browser. A closing tab gets very little time, so what counts is what the
   // game has stored by itself by then.
   let page = await openGame(context);
-  const placed = await page.evaluate(() =>
-    window.testInterface!.dispatch({ type: 'place', kind: 'test-machine', strip: 'far', run: 'stage', bay: 7 }));
+  const moved = await page.evaluate(() =>
+    window.testInterface!.dispatch({ type: 'move', machineId: 2, strip: 'near', run: 'stage', bay: 3 }));
   const saved = await page.waitForFunction(
-    (key) => /"bay":7\b/.test(localStorage.getItem(key) ?? ''),
+    (key) => /"bay":3\b/.test(localStorage.getItem(key) ?? ''),
     KEYS.current,
     { timeout: 15_000 },
   ).then(() => true, () => false);
-  expect('it saves by itself while playing', placed.ok && saved);
+  expect('it saves by itself while playing', moved.ok && saved);
   const older = await storedTick(page);
   await page.close();
   await context.close();
   context = await launchChromeProfile(profile);
   page = await openGame(context);
   expect('the game survives closing the tab and the browser', (await tickOnOpening(page)) >= older);
-  const machines = await page.evaluate(() => window.testInterface!.state().machines.map((m) => `${m.strip} ${m.bay}`));
-  expect('and goes on from there', machines.includes('far 7'), machines);
+  const machines = await page.evaluate(() => window.testInterface!.state().machines.map((m) => `${m.kind} ${m.bay}`));
+  expect('and goes on from there', machines.includes('flocker 3'), machines);
 
   // Reload.
   const before = await page.evaluate(() => {

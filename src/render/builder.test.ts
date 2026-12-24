@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createState } from '../sim/index.ts';
+import { stateWith } from '../sim/index.ts';
 import type { Command } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { Builder } from './builder.ts';
 
-const state = createState(1);
+const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
 const bays = state.strips.flatMap((strip) => baysOf(strip));
 const where = ({ matrix: { elements } }: Bay) => ({ x: elements[12]!, y: elements[13]!, z: elements[14]! });
 
