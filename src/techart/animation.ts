@@ -31,11 +31,9 @@ export interface AnimationInput {
   working: number;
 
   /**
-   * Machines: where the next thing they make will stand, in the machine's own metres: across the
-   * strip, and the height of the land there. Holds still at contact, then glides to the next spot.
-   * Both are 0 while there is none.
+   * Machines: how high the land lies over the bare strip under the tool, at the last contact or, as
+   * soon as that is known, at the next one. Tools that come down stop short by this much.
    */
-  across: number;
   rise: number;
 
   /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */

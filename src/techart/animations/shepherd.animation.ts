@@ -1,13 +1,13 @@
 /**
- * The crook slides to the lane where the next sheep belongs, tips over, and lets go just above
- * the land. On the way back up a new sheep springs into the open sling, which closes round it.
+ * The crook bows until the sheep hangs just above the land, and the sling opens. On the way back up
+ * the sling closes, and a new sheep swells inside it.
  */
 import type { Animation, AnimationInput } from '../animation.ts';
 
 /** From the shaft to the eye of the crook: how far, at which angle at rest, and the shaft's height. */
-const REACH = Math.hypot(1.34, 0.68);
-const HELD = Math.atan2(0.68, 1.34);
-const SHAFT = 2.46;
+const REACH = Math.hypot(2.68, 0.52);
+const HELD = Math.atan2(0.52, 2.68);
+const SHAFT = 2.62;
 /** Height of the eye over the land when it lets go: the sheep in its sling, and a hand's breadth. */
 const LETS_GO = 1.08 + 0.35;
 /** How far each half of the sling swings aside. */
@@ -34,12 +34,11 @@ const swing = (input: AnimationInput): number => {
   return low * down(input) - jolt;
 };
 
-/** 0 closed, 1 let go. Opens at contact, and closes once it is up again. */
-const open = ({ sinceStrike, charge }: AnimationInput): number => smooth(sinceStrike / 0.07) * (1 - smooth((charge - 0.62) / 0.16));
+/** 0 closed, 1 let go. Opens at contact, and closes on the way up. */
+const open = ({ sinceStrike, charge }: AnimationInput): number => smooth(sinceStrike / 0.07) * (1 - smooth((charge - 0.42) / 0.16));
 
 const animation: Animation = {
   crook(pose, input) {
-    pose.position.z = input.across;
     pose.rotation.z = swing(input);
   },
   sling(pose, input) {
@@ -53,11 +52,12 @@ const animation: Animation = {
   'band-back'(pose, input) {
     pose.rotation.x = OPEN * open(input);
   },
-  sheep(pose, { sinceStrike, charge }) {
+  sheep(pose, { charge, sinceStrike }) {
     // Gone at contact, when the one on the land appears in its place.
-    if (sinceStrike > 1e5) return;
-    const t = clamp((charge - 0.58) / 0.22) - 1;
-    pose.scale.setScalar(Math.max(1e-4, 1 + t * t * (2.6 * t + 1.6)));
+    const t = clamp((charge - 0.54) / 0.24) - 1;
+    const size = sinceStrike > 1e5 ? 1 : Math.max(1e-4, 1 + t * t * (2.2 * t + 1.2));
+    pose.scale.setScalar(size);
+    pose.position.y = 0.53 * (1 - size);
   },
 };
 
