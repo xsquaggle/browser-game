@@ -14,9 +14,9 @@ export const STRIP_THICKNESS = 0.15;
 /** How far the highest hill rises above the bare strip. */
 export const HILL = 0.9;
 /** The tallest a thing on the land may be. Copies vary by a tenth either way. */
-export const SCENERY_HEIGHT = 1.5;
+export const SCENERY_HEIGHT = 2.1;
 /** Nothing on the land reaches above this, so a machine that leaves it open is never in the way. */
-export const LAND_TOP = 2.6;
+export const LAND_TOP = 3.2;
 
 /** The space a machine at rest must stay inside. x along the strip, y away from it, z across. */
 export const MACHINE_SPACE = { x: BAY / 2, bottom: -0.6, top: 4.6, z: 4.4 } as const;

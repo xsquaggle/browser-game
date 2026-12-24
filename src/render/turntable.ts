@@ -1,8 +1,7 @@
 import { BoxGeometry, Color, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
-import type { BufferGeometry, Material } from 'three';
 import { boundsOf } from '../models/bounds.ts';
 import { paint } from '../models/kit.ts';
-import { BAY, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
+import { BAY, MACHINE_SPACE, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
@@ -36,12 +35,16 @@ export class Turntable {
   readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
   readonly #strip: Mesh | null = null;
+  /** How far the model is raised, so that a machine's feet clear the ground. */
+  readonly #lift: number;
 
   constructor(modelId: string) {
     const model = getModel(modelId);
     const { animation } = lookForModel(modelId);
     this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
+    this.#lift = model.class === 'machine' ? -MACHINE_SPACE.bottom : 0;
     this.#bounds = sphereAround(modelId);
+    this.#bounds.center.y += this.#lift;
     this.stage.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
 
     if (model.class === 'scenery') {
@@ -50,7 +53,8 @@ export class Turntable {
     if (model.class === 'machine') {
       // A bay of bare strip, to show what the machine stands over.
       const bay = paint(new BoxGeometry(BAY, STRIP_THICKNESS, STRIP_WIDTH), new Color('#7b6f63'));
-      this.#strip = new Mesh(bay.translate(0, -STRIP_THICKNESS / 2, 0), materialFor('solid').surface as Material);
+      this.#strip = new Mesh(bay.translate(0, -STRIP_THICKNESS / 2, 0), materialFor('solid').surface);
+      this.#strip.matrixAutoUpdate = false;
       this.#strip.castShadow = this.#strip.receiveShadow = true;
       this.stage.backdrop.add(this.#strip);
     }
@@ -58,10 +62,9 @@ export class Turntable {
 
   pose({ turn, tilt, seconds, hanging = false, far = false }: TurntablePose, aspect: number): void {
     const { center, radius } = this.#bounds;
-    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180);
-    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2, 0);
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0);
+    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
     this.#strip?.matrix.copy(place);
-    if (this.#strip) this.#strip.matrixAutoUpdate = false;
 
     this.#batch.begin();
     this.#far?.begin();
@@ -92,7 +95,7 @@ export class Turntable {
   dispose(): void {
     this.#batch.dispose();
     this.#far?.dispose();
-    (this.#strip?.geometry as BufferGeometry | undefined)?.dispose();
+    this.#strip?.geometry.dispose();
   }
 }
 

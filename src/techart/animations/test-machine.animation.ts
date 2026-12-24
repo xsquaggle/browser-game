@@ -2,9 +2,11 @@
 import type { Animation } from '../animation.ts';
 
 const animation: Animation = {
-  hammer(pose, { sinceStrike }) {
-    // Down at the moment of the strike, then back up within a fifth of a second.
-    pose.position.y = -1.6 * Math.max(0, 1 - sinceStrike * 5);
+  hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
+    // Down just before contact, then back up, however fast the strip runs.
+    const fall = striking * Math.max(0, (beat - 0.7) / 0.3) ** 2;
+    const back = Math.min(1, Math.max(sinceStrike / 0.3, cellsSinceStrike / 0.6));
+    pose.position.y = -1.6 * Math.max(fall, 1 - back);
   },
 };
 
