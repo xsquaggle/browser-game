@@ -30,6 +30,14 @@ export interface AnimationInput {
   /** Machines: 1 while at work, easing to 0 when switched off by a peg or when the strip stands. */
   working: number;
 
+  /**
+   * Machines: where the next thing they make will stand, in the machine's own metres: across the
+   * strip, and the height of the land there. Holds still at contact, then glides to the next spot.
+   * Both are 0 while there is none.
+   */
+  across: number;
+  rise: number;
+
   /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */
   amount: number;
 }
