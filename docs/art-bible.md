@@ -103,7 +103,7 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Planter | a star-shaped wheel holding a tree on each point | low A-frame, wheel higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
-| Shaker | a carpet beater the size of a door | hangs, one crooked arm |
+| Shaker | a row of mallets that beat the back of the strip | hangs, with a cam shaft above the mallets, 2.3 m behind the strip for both |
 
 **How a machine shows that it works**, readable from the far end of the shed:
 
@@ -123,7 +123,8 @@ it fits and vermilion where it does not, and **snow** lies on whatever faces up.
 ![Hanging land](art/hanging.jpg)
 
 - **What is not made yet is blank paper.** That holds for the roll, for bare land, and for the last scene: beyond the shed
-  doors lies cream paper to the horizon, and the finished strip is the only printed thing on it.
+  doors lies cream paper to the horizon, and the finished strip is the only printed thing on it. The next shed stands small at
+  the far edge, because that is where the train arrives.
 - **It hangs for half its life, so the outline has to work upside down.** Give everything a heavy end and a light
   end: roof and walls, crown and trunk, wool and legs. No scenery that is the same both ways up.
 - **What hangs is pale.** Moonlight lifts wool, walls and tree crowns off the dark. Never put important things
@@ -137,7 +138,7 @@ it fits and vermilion where it does not, and **snow** lies on whatever faces up.
 ## People
 
 Everyone is a **hat, an egg and a coat**: a wedge of a nose, two ears, no eyes, no mouth. Mood is posture. They lean
-towards the window, turn to a neighbour, nod off, or throw up a hat. Faces turned to the view are seen from behind
+towards the window, point, turn to a neighbour, hide behind a newspaper, nod off, or throw up a hat. Faces turned to the view are seen from behind
 in the carriage, so **the hat and the hair are the character**: no two neighbours share one.
 
 - They sit on one long bench facing the window, so the player looks at the view past their shoulders.
@@ -191,7 +192,8 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 - **Tall things on hills run into a resting tool.** A tree on a hilltop reaches about 3.2 m, and the Crimper's roller rests at
   2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. One way
   out is to let trees and roofs duck as they pass under and spring back up. That belongs to rendering and is not tried yet.
-- The look of the station, and of the last scene outdoors, which needs a key picture of its own.
+- The look of the station, and of the last scene outdoors. The direction for both is in the concept pictures
+  (`ending-laid-flat`, `equipment-station`), and neither has been rendered in the game's own material.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
 - In these pictures only the Crimper, the sheep, the drum, the lamp and the hills are final. The rest are stand-ins from
