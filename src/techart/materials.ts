@@ -13,7 +13,8 @@ export interface Placement {
    * GLSL that declares the uniforms and attributes it needs and defines
    * `void place(inout vec3 position, inout vec3 normal)`. It is given the vertex in
    * model space and leaves it in world space, before the view transform. The mesh
-   * itself must have no transform of its own.
+   * itself must have no transform of its own. It may also set `placedHighlight`, a global
+   * from 0 to 1, to print the vertex like a chosen thing.
    */
   glsl: string;
 }
