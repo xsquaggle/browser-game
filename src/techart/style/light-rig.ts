@@ -126,10 +126,24 @@ export class LightRig {
     look.uCabinMax.value.copy(this.#cabinMax);
   }
 
+  /** Frees what this scene's light holds on the graphics card. The palette and grain are shared, and stay. */
+  dispose(): void {
+    this.#sun.dispose();
+    this.#lamps.dispose();
+    this.#disposeShafts();
+    this.group.removeFromParent();
+  }
+
+  #disposeShafts(): void {
+    this.#shafts.removeFromParent();
+    this.#shafts.geometry.dispose();
+    (this.#shafts.material as ShaderMaterial).dispose();
+    this.#shafts.dispose();
+  }
+
   #placeShafts(lamps: readonly Lamp[]): void {
     if (lamps.length > this.#shafts.instanceMatrix.count) {
-      this.#shafts.removeFromParent();
-      this.#shafts.dispose();
+      this.#disposeShafts();
       this.#shafts = this.#createShafts(lamps.length * 2);
     }
     const matrix = new Matrix4();
