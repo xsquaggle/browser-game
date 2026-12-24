@@ -5,9 +5,9 @@
 import type { Animation, AnimationInput } from '../animation.ts';
 
 /** From the shaft to the eye of the crook: how far, at which angle at rest, and the shaft's height. */
-const REACH = Math.hypot(2.68, 0.52);
-const HELD = Math.atan2(0.52, 2.68);
-const SHAFT = 2.62;
+const REACH = Math.hypot(2.68, 0.7);
+const HELD = Math.atan2(0.7, 2.68);
+const SHAFT = 2.44;
 /** Height of the eye over the land when it lets go: the sheep in its sling, and a hand's breadth. */
 const LETS_GO = 1.08 + 0.35;
 /** How far each half of the sling swings aside. */
@@ -34,8 +34,9 @@ const swing = (input: AnimationInput): number => {
   return low * down(input) - jolt;
 };
 
-/** 0 closed, 1 let go. Opens at contact, and closes on the way up. */
-const open = ({ sinceStrike, charge }: AnimationInput): number => smooth(sinceStrike / 0.07) * (1 - smooth((charge - 0.42) / 0.16));
+/** 0 closed, 1 let go. Half open at contact, and closed again on the way up. */
+const open = ({ beat, striking, sinceStrike, charge }: AnimationInput): number =>
+  Math.max(0.5 * striking * smooth((beat - 0.9) / 0.1), smooth(0.5 + sinceStrike * 8) * (1 - smooth((charge - 0.34) / 0.14)));
 
 const animation: Animation = {
   crook(pose, input) {
@@ -54,7 +55,7 @@ const animation: Animation = {
   },
   sheep(pose, { charge, sinceStrike }) {
     // Gone at contact, when the one on the land appears in its place.
-    const t = clamp((charge - 0.54) / 0.24) - 1;
+    const t = clamp((charge - 0.44) / 0.2) - 1;
     const size = sinceStrike > 1e5 ? 1 : Math.max(1e-4, 1 + t * t * (2.2 * t + 1.2));
     pose.scale.setScalar(size);
     pose.position.y = 0.53 * (1 - size);

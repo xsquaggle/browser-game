@@ -1,13 +1,13 @@
 /**
  * Shepherd: a giant crook that bows down and sets a sheep on the land.
  *
- * What the silhouette says: a crook as big as the bay, with a ball on its short end and a sheep in
- * its sling. It curls around the peg drum, so that it shows from straight in front. The table is
- * low, to leave the crook alone against the dark.
+ * What the silhouette says: a crook as big as the bay, with a sheep in its sling. It curls around the
+ * peg drum, so that it shows from straight in front. The table is low, to leave the crook alone
+ * against the dark.
  */
-import { Euler, SphereGeometry, Vector3 } from 'three';
+import { Euler, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { block, crease, curve, ink, join, plate, turned } from './kit.ts';
+import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { FITTINGS, RAIL } from './measures.ts';
 import { axleCap, bolts, horn, pegDrumMount, sill } from './parts/machine-parts.ts';
 import sheep from './sheep.model.ts';
@@ -16,13 +16,13 @@ import type { BuildModel } from './types.ts';
 /** Top of the table. */
 const TABLE = 1.86;
 /** The shaft that the crook turns on. */
-const PIVOT = new Vector3(-1.46, 2.62, 0);
+const PIVOT = new Vector3(-1.5, 2.44, 0);
 /** The eye at the tip of the crook, seen from the shaft. The sling hangs from it. */
-const EYE = new Vector3(2.68, 0.52, 0);
+const EYE = new Vector3(2.68, 0.7, 0);
 /** From the eye down to the feet of the sheep. */
 const DROP = 1.08;
-/** The sheep hangs turned a little toward the audience. */
-const TURNED = new Euler(0, -0.5, 0);
+/** The sheep hangs turned a little, to be seen from its side. */
+const TURNED = new Euler(0, 0.2, 0);
 
 /** A low table on each side: a thick top that overhangs two splayed legs. */
 function table(side: 1 | -1): BufferGeometry[] {
@@ -37,7 +37,7 @@ function table(side: 1 | -1): BufferGeometry[] {
     sill(side),
     ...[-1.45, 1.45].map((x) => bolts(3, 0.13, 0.05, 0.18).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0.2, z)),
     // The bearing that carries the shaft.
-    ink(plate(curve([[-0.44, 0], [-0.33, 0.4], [-0.33, 0.78], [0, 1.08], [0.33, 0.78], [0.36, 0.4], [0.6, 0]], 4), 0.36, { bevel: 0.07 }).translate(PIVOT.x, TABLE + 0.02, z), 'bottle', { tone: 0.05 }),
+    ink(plate(curve([[-0.36, 0], [-0.31, 0.3], [-0.31, 0.62], [0, 0.9], [0.31, 0.62], [0.34, 0.3], [0.6, 0]], 4), 0.36, { bevel: 0.07 }).translate(PIVOT.x, TABLE + 0.02, z), 'bottle', { tone: 0.05 }),
     axleCap(0.27, side).translate(PIVOT.x, PIVOT.y, z + side * 0.17),
   ];
 }
@@ -53,16 +53,16 @@ function fittings(): BufferGeometry[] {
   ];
 }
 
-/** The crook, with its weight. It lies in the plane of the strip's travel, seen from the audience. */
+/** The crook. It lies in the plane of the strip's travel, seen from the audience. */
 function crook(): BufferGeometry {
   const at = (x: number, y: number): [number, number, number] => [x - PIVOT.x, y - PIVOT.y, 0];
-  const points = [at(-1.48, 2.5), at(-1.54, 3.05), at(-1.47, 3.6), at(-1.16, 4.09), at(-0.6, 4.32), at(0, 4.35), at(0.6, 4.29), at(1.1, 4.06), at(1.38, 3.7), at(1.4, 3.56)];
-  const tip = [at(1.405, 3.66), at(1.36, 3.42), at(1.15, 3.27), at(0.92, 3.32), at(0.8, 3.5)];
+  // A straight staff first, then a curl that tightens toward the tip.
+  const points = [at(-1.5, 2.2), at(-1.5, 2.7), at(-1.5, 3.2), at(-1.34, 3.74), at(-0.94, 4.14), at(-0.35, 4.33), at(0.3, 4.36), at(0.86, 4.22), at(1.25, 3.9), at(1.36, 3.5)];
+  const tip = [at(1.35, 3.6), at(1.33, 3.36), at(1.13, 3.2), at(0.91, 3.27), at(0.82, 3.47)];
   return join(
-    ink(horn(points, (t) => [0.31 - 0.1 * t, 0.42 - 0.14 * t], { sides: 16, steps: 48 }), 'vermilion'),
-    ink(crease(new SphereGeometry(0.5, 24, 15), Math.PI).translate(-1.48 - PIVOT.x, 2.58 - PIVOT.y, 0), 'vermilion', { tone: 0.05 }),
+    ink(horn(points, (t) => [0.25 - 0.03 * t, 0.36 - 0.08 * t], { sides: 16, steps: 48 }), 'vermilion'),
     // The sleeve that turns on the shaft.
-    ink(turned([[0.2, -0.86], [0.36, -0.86], [0.41, -0.8], [0.41, -0.62], [0.34, -0.58], [0.34, 0.58], [0.41, 0.62], [0.41, 0.8], [0.36, 0.86], [0.2, 0.86]], 24).rotateX(Math.PI / 2), 'brass'),
+    ink(turned([[0.18, -0.86], [0.27, -0.86], [0.33, -0.8], [0.33, -0.6], [0.27, -0.54], [0.27, 0.54], [0.33, 0.6], [0.33, 0.8], [0.27, 0.86], [0.18, 0.86]], 24).rotateX(Math.PI / 2), 'vermilion', { tone: -0.05 }),
     // A brass shoe on the tip, flicked up at the end as on any crook. The sling hangs from it.
     ink(horn(tip, (t) => [0.25 - 0.08 * t, 0.31 - 0.1 * t], { sides: 16, steps: 14 }), 'brass'),
   );
