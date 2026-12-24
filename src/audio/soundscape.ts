@@ -1,0 +1,409 @@
+/**
+ * Everything the player hears, worked out from the state and events of each frame.
+ *
+ * All timing comes from the belt. Its place, as the renderer draws it, drives a clock;
+ * the clock drives the bars of the tune, the clack of the wheel under the carriage and
+ * the moment at which a machine's blow is heard. So the belt is the conductor, and when
+ * it stands still there is no beat to play on.
+ */
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, pathPoints } from '../sim/index.ts';
+import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
+import { BeltClock } from './beat/clock.ts';
+import { Meter, gearFor } from './beat/meter.ts';
+import { cues, machineSounds } from './catalogue.ts';
+import type { Bank } from './engine/bank.ts';
+import { Loop } from './engine/loop.ts';
+import { Mixer } from './engine/mixer.ts';
+import { Player } from './engine/player.ts';
+import type { Listener } from './index.ts';
+import { LEVELS, playBar } from './music/conductor.ts';
+import type { Factory, PlannedNote } from './music/conductor.ts';
+import { INSTRUMENTS } from './music/instruments/index.ts';
+import { BEATS_PER_BAR, chordAt } from './music/score.ts';
+import { chordStep, midiOf } from './music/theory.ts';
+import type { Channel } from './places.ts';
+import type { TunedNote } from './sound.ts';
+
+type Strip = ReadonlyState['strips'][number];
+type Spot = { x: number; y: number; z: number };
+
+/** Sound follows the picture by this much, so that a blow is known about before it is due. */
+const LAG = 0.035;
+/** How far ahead the tune is planned. Longer than the longest frame we expect. */
+const AHEAD = 0.14;
+/** A machine that has not struck for this many sections has left the band. */
+const LEFT_AFTER_SECTIONS = 10;
+/** The wheel under the carriage knocks twice a section, each time with its pair: cells of the section, and how hard. */
+const CLACK: readonly (readonly [cell: number, strength: number])[] = [[0, 1], [1, 0.62], [4, 0.85], [5, 0.5]];
+
+export class Soundscape {
+  readonly mixer: Mixer;
+  readonly player: Player;
+  readonly #context: BaseAudioContext;
+  readonly #bank: Bank;
+
+  readonly #clock = new BeltClock();
+  readonly #meter = new Meter();
+  /** Second and later strips keep their own time, by strip id. */
+  readonly #others = new Map<string, BeltClock>();
+  /** First beat and first cell not planned yet. */
+  #nextBeat = 0;
+  #nextCell = 0;
+  #bar: { index: number; notes: PlannedNote[] } | null = null;
+  #running = false;
+  #hasRun = false;
+
+  /** Per kind of machine: when each one last struck, in cells of the main strip. */
+  readonly #struck = new Map<string, Map<number, number>>();
+  readonly #strikes = new Map<number, number>();
+  /** Per kind of machine: the last cell that clicked because nothing was ready for it. */
+  readonly #missed = new Map<string, number>();
+  /** Blows per second lately. The more there are, the softer each one gets. */
+  #density = 0;
+  #lastHeard = 0;
+
+  readonly #loops = new Map<string, Loop>();
+  readonly #paths = new Map<string, { key: string; points: Spot[] }>();
+  #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
+
+  constructor(context: BaseAudioContext, bank: Bank) {
+    this.#context = context;
+    this.#bank = bank;
+    this.mixer = new Mixer(context);
+    this.player = new Player(context, this.mixer);
+  }
+
+  /** Called once per frame. */
+  hear(state: ReadonlyState, events: readonly SimEvent[], listener: Listener): void {
+    const now = this.#context.currentTime;
+    this.#listener = listener;
+    this.mixer.setInside(listener.inside);
+
+    const [main, ...others] = state.strips;
+    if (main) this.#followBelt(main, listener.alpha, now);
+    for (const strip of others) {
+      const clock = this.#others.get(strip.id) ?? new BeltClock();
+      this.#others.set(strip.id, clock);
+      clock.follow(now, drawnCell(strip, listener.alpha), strip.moved * TICKS_PER_SECOND);
+    }
+
+    this.#density *= Math.exp(-(now - this.#lastHeard) / 0.6);
+    this.#lastHeard = now;
+    for (const event of events) this.#hearEvent(event, state);
+
+    if (main) {
+      if (this.#running) this.#planAhead(main, state, now);
+      this.#setLoops(main);
+    }
+  }
+
+  playCue(name: string, spot?: Spot): void {
+    const cue = cues.get(name);
+    if (!cue) {
+      console.error(`There is no cue "${name}". There are: ${[...cues.keys()].join(', ')}`);
+      return;
+    }
+    const now = this.#context.currentTime;
+    const time = cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
+    const pan = spot ? this.#panOf(spot) : 0;
+    const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
+
+    const buffer = cue.recording ? this.#bank.recording(cue.recording, this.player.counts.played) : undefined;
+    if (buffer) this.player.play({ ...common, buffer, time, gain: cue.level, rate: cue.rate ?? 1 });
+    if (cue.notes) {
+      const { instrument, line, level } = cue.notes;
+      for (const [beat, step, strength] of line) {
+        const note = this.#bank.note(instrument, midiOf(step));
+        if (note) this.player.play({ ...common, ...note, time: time + beat * 0.25, gain: level * strength });
+      }
+    }
+    if (cue.makeRoom) this.mixer.makeRoom(time, cue.makeRoom);
+  }
+
+  setVolume(channel: Channel | 'master', volume: number): void {
+    this.mixer.setVolume(channel, volume);
+  }
+
+  /** For checks and the listening room. */
+  get report() {
+    return {
+      cellsPerSecond: this.#clock.rate,
+      beatsPerMinute: (this.#clock.rate * 60) / this.#meter.cellsPerBeat,
+      cellsPerBeat: this.#meter.cellsPerBeat,
+      bar: Math.floor(this.#meter.beatAt(this.#clock.cellAt(this.#context.currentTime)) / BEATS_PER_BAR),
+      voices: {
+        music: this.player.sounding('music'),
+        machines: this.player.sounding('machines'),
+        cues: this.player.sounding('cues'),
+      },
+      ...this.player.counts,
+    };
+  }
+
+  #followBelt(strip: Strip, alpha: number, now: number): void {
+    const cell = drawnCell(strip, alpha);
+    const speed = strip.moved * TICKS_PER_SECOND;
+    const jumped = this.#clock.follow(now, cell, speed);
+    if (jumped) {
+      this.#meter.restart(cell, speed);
+      this.#nextBeat = Math.ceil(this.#meter.beatAt(cell) - 1e-6);
+      this.#nextCell = Math.ceil(cell);
+      this.#bar = null;
+      this.#struck.clear();
+      this.player.release('music', 0.2);
+    }
+
+    const running = !this.#clock.still;
+    if (this.#running && !running) this.player.release('music', 0.5);
+    if (!this.#running && running) {
+      const from = this.#clock.cellAt(now);
+      // Standing still has no tempo, so the right one is picked now. The tune goes on where it was if that is the same.
+      if (gearFor(strip.speed, this.#meter.cellsPerBeat) !== this.#meter.cellsPerBeat) {
+        this.#meter.restart(from, strip.speed);
+        this.#nextBeat = 0;
+        this.#bar = null;
+      }
+      // Whatever went by while nothing was planned stays unplayed.
+      this.#nextBeat = Math.max(this.#nextBeat, Math.ceil(this.#meter.beatAt(from) * 4 - 1e-6) / 4);
+      this.#nextCell = Math.max(this.#nextCell, Math.ceil(from));
+    }
+    this.#running = running;
+    this.#hasRun ||= running;
+  }
+
+  #planAhead(strip: Strip, state: ReadonlyState, now: number): void {
+    const horizon = this.#clock.cellAt(now + AHEAD - LAG);
+    this.#meter.follow(horizon, this.#clock.rate);
+
+    for (; this.#nextCell < horizon; this.#nextCell++) this.#clack(this.#nextCell);
+
+    const until = this.#meter.beatAt(horizon);
+    while (this.#nextBeat < until) {
+      const index = Math.floor(this.#nextBeat / BEATS_PER_BAR + 1e-9);
+      if (this.#bar?.index !== index) this.#bar = { index, notes: playBar(index, this.#factory(strip, state)) };
+      const barLine = index * BEATS_PER_BAR;
+      const to = Math.min(until, barLine + BEATS_PER_BAR);
+      for (const note of this.#bar.notes) {
+        const beat = barLine + note.beat;
+        if (beat >= this.#nextBeat && beat < to) this.#playNote(note, beat);
+      }
+      this.#nextBeat = to;
+    }
+  }
+
+  #playNote(note: PlannedNote, beat: number): void {
+    const found = this.#bank.note(note.instrument, note.midi);
+    if (!found) return;
+    const secondsPerBeat = this.#meter.cellsPerBeat / Math.max(0.5, this.#clock.rate);
+    const { release } = INSTRUMENTS[note.instrument];
+    this.player.play({
+      ...found,
+      time: this.#clock.timeOf(this.#meter.cellAt(beat)) + LAG,
+      gain: LEVELS[note.instrument] * note.strength,
+      group: 'music',
+      channel: 'music',
+      place: note.place,
+      pan: note.pan,
+      ...(release === null ? {} : { hold: { seconds: note.beats * secondsPerBeat, release } }),
+    });
+  }
+
+  #clack(cell: number): void {
+    const place = cell % CELLS_PER_SECTION;
+    const knock = CLACK.find(([at]) => at === place);
+    const buffer = knock && this.#bank.recording('clack', place % 4);
+    if (!buffer) return;
+    this.player.play({
+      buffer,
+      time: this.#clock.timeOf(cell) + LAG,
+      gain: 0.34 * knock[1],
+      // The second wheel of each pair is a little lighter, so it knocks a little higher.
+      rate: place % 4 === 1 ? 1.12 : 1,
+      group: 'cues',
+      channel: 'effects',
+      place: 'carriage',
+      weight: 0.1,
+    });
+  }
+
+  #hearEvent(event: SimEvent, state: ReadonlyState): void {
+    switch (event.type) {
+      case 'machine-beat':
+        return this.#hearMachine(event, state);
+      case 'machine-placed':
+      case 'machine-moved':
+        return this.playCue('place');
+      case 'machine-removed':
+        return this.playCue('remove');
+      case 'spliced':
+        return this.playCue('splice');
+      case 'cut':
+        return this.playCue('cut');
+    }
+  }
+
+  #hearMachine(event: MachineBeat, state: ReadonlyState): void {
+    const sound = machineSounds.get(event.kind);
+    if (!sound || (event.outcome !== 'struck' && event.outcome !== 'busy')) return;
+    const strip = state.strips.find(({ id }) => id === event.strip);
+    if (!strip) return;
+
+    const mainCell = this.#mainCellOf(event, state);
+    const spot = this.#spotOf(strip, event.place);
+    const distance = this.#distanceGain(spot);
+    const common = { group: 'machines', channel: 'effects', place: 'shed', pan: this.#panOf(spot) } as const;
+    // The busier the shed, the softer and shorter each blow. That leaves air between them.
+    const crowd = 1 / Math.sqrt(1 + this.#density / 12);
+    const damped = (buffer: AudioBuffer) => ({ seconds: Math.max(0.09, buffer.duration * crowd), release: 0.05 });
+
+    if (event.outcome === 'busy') {
+      const empty = this.#bank.recording('missed', event.bay);
+      // Much quieter than a blow, and one click for all machines of a kind: a fast belt can miss a great deal.
+      const apart = Math.max(1, Math.round(this.#clock.rate / 6));
+      if (empty && mainCell % apart === 0 && this.#missed.get(event.kind) !== mainCell) {
+        this.#missed.set(event.kind, mainCell);
+        this.player.play({ ...common, buffer: empty, time: this.#timeOf(mainCell + sound.strikeAt), gain: 0.13 * distance * crowd });
+      }
+      return;
+    }
+
+    const lately = this.#struck.get(event.kind) ?? new Map<number, number>();
+    this.#struck.set(event.kind, lately.set(event.machineId, mainCell));
+    const count = (this.#strikes.get(event.machineId) ?? 0) + 1;
+    this.#strikes.set(event.machineId, count);
+
+    if (sound.breathes) {
+      if (event.step % CELLS_PER_SECTION !== 0) return;
+      const breath = this.#bank.recording(sound.recording, count);
+      if (!breath) return;
+      const section = CELLS_PER_SECTION / Math.max(1, this.#clock.rate);
+      const rate = Math.min(1.5, Math.max(0.7, breath.duration / section));
+      this.player.play({ ...common, buffer: breath, rate, time: this.#timeOf(mainCell), gain: sound.level * distance, weight: 1 });
+      return;
+    }
+
+    this.#density += 1 / 0.6;
+    const cell = mainCell + sound.strikeAt;
+    // Never twice the same: another take, slightly higher or lower, slightly louder or softer.
+    const change = scatter(event.machineId, event.step);
+    const gain = distance * crowd * (0.9 + 0.2 * change);
+    const buffer = this.#bank.recording(sound.recording, event.step + event.bay);
+    for (const [cells, strength] of [[0, 1] as const, ...(sound.ripple ?? [])]) {
+      if (!buffer) break;
+      this.player.play({ ...common, buffer, time: this.#timeOf(cell + cells), gain: sound.level * gain * strength, rate: 0.96 + 0.08 * change, hold: damped(buffer) });
+    }
+    if (sound.note) this.#playTuned(sound.note, cell, event.bay, gain, common);
+
+    const extra = sound.occasionally;
+    if (extra && (count + event.machineId * 5) % extra.every === 0) {
+      const other = this.#bank.recording(extra.recording, count);
+      if (other) this.player.play({ ...common, buffer: other, time: this.#timeOf(cell), gain: extra.level * distance, rate: 0.92 + 0.16 * change });
+    }
+  }
+
+  /** The note inside a blow. Bays side by side take different notes of the chord, so a row of machines spells it out. */
+  #playTuned(
+    tuned: TunedNote,
+    cell: number,
+    bay: number,
+    gain: number,
+    common: { group: 'machines'; channel: 'effects'; place: 'shed'; pan: number },
+  ): void {
+    const bar = Math.floor(this.#meter.beatAt(cell) / BEATS_PER_BAR);
+    const step = chordStep(chordAt(bar), tuned.from, bay % tuned.spread);
+    const note = this.#bank.note(tuned.instrument, midiOf(step));
+    if (!note) return;
+    // Damped, or twenty machines would ring over each other and over the tune.
+    this.player.play({ ...common, ...note, time: this.#timeOf(cell), gain: tuned.level * gain, hold: { seconds: 0.22, release: 0.12 } });
+  }
+
+  /** A blow's place on the main strip. Another strip's blows move to the nearest cell of the main one. */
+  #mainCellOf(event: MachineBeat, state: ReadonlyState): number {
+    if (event.strip === state.strips[0]?.id) return event.step;
+    const clock = this.#others.get(event.strip);
+    return clock ? Math.round(this.#clock.cellAt(clock.timeOf(event.step))) : event.step;
+  }
+
+  #timeOf(cell: number): number {
+    const time = this.#clock.timeOf(cell);
+    // The last blow before a stop has no moment of its own any more. It sounds at once.
+    return Number.isFinite(time) ? time + LAG : this.#context.currentTime;
+  }
+
+  #timeOfNextCell(now: number): number {
+    return this.#timeOf(Math.ceil(this.#clock.cellAt(now)));
+  }
+
+  #factory(strip: Strip, state: ReadonlyState): Factory {
+    const working = new Map<string, number>();
+    for (const [kind, machines] of this.#struck) {
+      for (const [id, cell] of machines) {
+        if (cell < this.#nextCell - LEFT_AFTER_SECTIONS * CELLS_PER_SECTION) machines.delete(id);
+      }
+      if (machines.size > 0) working.set(kind, machines.size);
+    }
+    return {
+      working,
+      undercroft: strip.path.pieces.filter(({ kind }) => kind === 'run').length > 2,
+      spliced: strip.joined,
+      mountains: state.strips.length > 1,
+    };
+  }
+
+  #setLoops(strip: Strip): void {
+    const speed = this.#clock.rate;
+    const share = Math.min(1, speed / 12);
+    this.#loop('belt', 'effects', 'shed')?.set(0.3 * Math.sqrt(share), 0.7 + 0.6 * share);
+    // The belt stops twice at most: when the Roll runs out, and once more at the very end.
+    // The second time, with the loop long since spliced, even the air falls silent.
+    const silent = this.#hasRun && !this.#running && strip.joined;
+    this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);
+    this.#loop('carriage', 'ambience', 'carriage')?.set(silent ? 0 : 0.2, 1, silent ? 0.5 : 0.4);
+  }
+
+  #loop(recording: string, channel: Channel, place: 'shed' | 'carriage'): Loop | undefined {
+    const known = this.#loops.get(recording);
+    if (known) return known;
+    const buffer = this.#bank.recording(recording);
+    if (!buffer) return undefined;
+    const loop = new Loop(this.#context, this.mixer, buffer, channel, place);
+    this.#loops.set(recording, loop);
+    return loop;
+  }
+
+  #spotOf(strip: Strip, place: number): Spot {
+    const { path } = strip;
+    const key = `${path.x} ${path.y} ${path.z} ${path.pieces.map(({ id, sections }) => `${id}${sections}`).join(' ')}`;
+    let known = this.#paths.get(strip.id);
+    if (known?.key !== key) {
+      known = { key, points: pathPoints(path).map(({ x, y }) => ({ x, y, z: path.z })) };
+      this.#paths.set(strip.id, known);
+    }
+    return known.points[Math.min(place, known.points.length - 1)]!;
+  }
+
+  #panOf(spot: Spot): number {
+    const { position, right } = this.#listener;
+    const to = { x: spot.x - position.x, y: spot.y - position.y, z: spot.z - position.z };
+    const across = to.x * right.x + to.y * right.y + to.z * right.z;
+    // Never fully to one side, which is unpleasant in headphones.
+    return 0.8 * (across / (Math.hypot(to.x, to.y, to.z) + 4));
+  }
+
+  #distanceGain(spot: Spot): number {
+    const { position } = this.#listener;
+    const distance = Math.hypot(spot.x - position.x, spot.y - position.y, spot.z - position.z);
+    return Math.min(1.15, 1.3 / (1 + (distance / 45) ** 1.3));
+  }
+}
+
+/** Where the renderer draws the strip on this frame, in cells since the start. */
+function drawnCell({ steps, phase, moved }: Strip, alpha: number): number {
+  return steps + phase - moved * (1 - alpha);
+}
+
+/** A number from 0 to 1 that looks random but is the same every time. */
+function scatter(a: number, b: number): number {
+  const mixed = Math.imul(a * 374_761_393 + b * 668_265_263, 1_274_126_177);
+  return ((mixed ^ (mixed >>> 16)) >>> 0) / 2 ** 32;
+}

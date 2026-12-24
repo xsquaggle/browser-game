@@ -31,6 +31,7 @@ jobs:
       - run: npm run check:production
       - run: npm run check:saving
       - run: npm run check:playing
+      - run: npm run check:audio
       - run: npm run shots
       - run: npm run shots -- --scenario large --view shed
       - run: npm run shots -- --scenario loop --view window
