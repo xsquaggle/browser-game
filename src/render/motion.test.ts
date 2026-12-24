@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { Simulation, bayPlace } from '../sim/index.ts';
+import { CELLS_PER_SECTION, Simulation, bayPlace, stateWith } from '../sim/index.ts';
+import type { Placed } from '../sim/index.ts';
 import { MachineMotions } from './motion.ts';
+
+function works(machines: Placed[], cellsPerSecond: number): Simulation {
+  return new Simulation(stateWith({ phase: 'stage', sectionsPerMinute: (cellsPerSecond * 60) / CELLS_PER_SECTION, machines }));
+}
 
 /** Runs a machine for a while and samples its stroke several times per tick, as a screen would. */
 function record(speed: number, strikeAt: number, seconds = 16) {
-  const simulation = new Simulation();
-  simulation.dispatch({ type: 'set-speed', strip: 'near', speed });
-  simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
-  simulation.dispatch({ type: 'set-pegs', machineId: 1, pegs: [true, false, true, true, false, false, true, false] });
+  // The first one leaves cells that the second need not touch again.
+  const simulation = works([
+    { kind: 'flocker', run: 'stage', bay: 0, pegs: '10000000' },
+    { kind: 'flocker', run: 'stage', bay: 1, pegs: '10110010' },
+  ], speed);
   const place = bayPlace(simulation.state.strips[0]!.path, 'stage', 1)!;
   const motions = new MachineMotions();
   const frames = [];
@@ -18,7 +24,7 @@ function record(speed: number, strikeAt: number, seconds = 16) {
       const { state } = simulation;
       const now = state.tick - 1 + alpha;
       motions.sync(state);
-      frames.push({ now, ...motions.input(state.machines[0]!, state.strips[0]!, place, state.tick, alpha, { now, passed: now - last }, strikeAt) });
+      frames.push({ now, ...motions.input(state.machines[1]!, state.strips[0]!, place, state.tick, alpha, { now, passed: now - last }, strikeAt) });
       last = now;
     }
   }
@@ -69,8 +75,7 @@ describe.each([
 it('forgets everything when a save is loaded', () => {
   const motions = new MachineMotions();
   for (const seconds of [30, 1]) {
-    const simulation = new Simulation();
-    simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
+    const simulation = works([{ kind: 'crimper', run: 'stage', bay: 1 }], 2);
     simulation.fastForward(seconds * 20);
     const { state } = simulation;
     motions.sync(state);

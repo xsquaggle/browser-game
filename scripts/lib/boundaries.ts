@@ -41,6 +41,10 @@ const BANNED_IN_SIM: readonly [RegExp, string][] = [
   [/\bglobalThis\b/, 'globalThis'],
   [/\bIntl\b|\btoLocale\w*String\b|\blocaleCompare\b/, 'locale-dependent functions'],
 ];
+/** Browsers round these differently in the last digit, which would part two runs for good. */
+const INEXACT = /\bMath\s*\.\s*(a?(sin|cos|tan)h?|atan2|exp|expm1|log(10|1p|2)?|pow|hypot|cbrt)\b|\*\*/;
+/** Geometry may use them, because the rules compare it with a margin and never save it. */
+const MAY_BE_INEXACT = 'src/sim/path.ts';
 const BANNED_COMMENTS = /@ts-(ignore|expect-error|nocheck)|<reference\s/;
 
 /** Returns every rule that one source file breaks. `file` is relative to the repository root. */
@@ -93,6 +97,7 @@ export function findViolations(file: string, code: string): string[] {
   if ((folder === 'sim' || folder === 'content') && !isTest) {
     const bare = blank(code, comments);
     for (const [pattern, name] of BANNED_IN_SIM) if (pattern.test(bare)) report(`may not use ${name}`);
+    if (file !== MAY_BE_INEXACT && INEXACT.test(bare)) report('may not use functions that browsers round differently');
     if (comments.some((c) => BANNED_COMMENTS.test(c.value))) report('may not switch off type checks');
   }
   return violations;

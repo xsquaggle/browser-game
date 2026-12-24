@@ -1,5 +1,5 @@
 /**
- * Holds the fullest factories to the budgets in src/render/budgets.ts: draw calls and triangles
+ * Holds the fullest factory to the budgets in src/render/budgets.ts: draw calls and triangles
  * from every viewpoint and from places all over the shed, the time our own code takes per frame,
  * and memory that has to come back after building and removing.
  *
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
     const problems = collectProblems(page);
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
-    for (const name of ['full', 'large']) await hold(page, name);
+    await hold(page, 'large');
     await memory(page);
     failures.push(...problems.map((problem) => `page: ${problem}`));
   } finally {
@@ -41,16 +41,15 @@ async function main(): Promise<void> {
 }
 
 async function open(page: Page, name: string): Promise<void> {
-  const { start, commands, seconds } = scenarios[name]!;
-  const refused = await page.evaluate(({ save, commands, seconds }) => {
+  const { start, seconds } = scenarios[name]!;
+  const loaded = await page.evaluate(({ save, seconds }) => {
     const game = window.testInterface!;
     game.pause();
-    const loaded = game.load(save);
-    const results = commands.map((command) => game.dispatch(command));
+    const result = game.load(save);
     game.advanceSeconds(seconds);
-    return (loaded.ok ? 0 : 1) + results.filter((result) => !result.ok).length;
-  }, { save: writeSave(start), commands, seconds });
-  if (refused > 0) failures.push(`scenario ${name}: ${refused} commands refused`);
+    return result;
+  }, { save: writeSave(start), seconds });
+  if (!loaded.ok) failures.push(`scenario ${name}: ${loaded.reason}`);
 }
 
 async function hold(page: Page, name: string): Promise<void> {
@@ -93,7 +92,7 @@ async function hold(page: Page, name: string): Promise<void> {
     if (slow[part] > budgets[part]) failures.push(`${name}: ${part} takes ${slow[part].toFixed(2)} ms, budget ${budgets[part]} ms`);
   }
   console.log(
-    `${name}: ${machines.length + scenarios[name]!.commands.length} machines, ${cells} cells. ` +
+    `${name}: ${machines.length} machines, ${cells} cells. ` +
       `At most ${worst.drawCalls} draw calls, ${worst.triangles.toLocaleString('en')} triangles (${worst.from}). ` +
       `Tick ${typical.tick.toFixed(2)} ms, one in twenty over ${slow.tick.toFixed(2)}. ` +
       `Preparing a frame ${typical.prepare.toFixed(2)} ms, one in twenty over ${slow.prepare.toFixed(2)}.`,
@@ -110,7 +109,7 @@ async function memory(page: Page): Promise<void> {
     const costs = [];
     for (let round = 0; round < 4; round++) {
       game.load(save);
-      for (let bay = 0; bay < 8; bay++) game.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'floor', bay });
+      for (let bay = 0; bay < 8; bay++) game.dispatch({ type: 'place', kind: 'flocker', strip: 'near', run: 'floor', bay });
       game.advanceSeconds(1);
       for (const { id } of game.state().machines) game.dispatch({ type: 'remove', machineId: id });
       for (const { id } of models) game.showModel(id, { turn: 0, tilt: 10, seconds: 0 });

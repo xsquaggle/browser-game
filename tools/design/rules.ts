@@ -1,0 +1,530 @@
+/**
+ * A headless model of the belt rules, used to test the design before content is built.
+ * It is not the game's simulation. It works in whole sections, one step per section of
+ * strip that moves, which is coarse enough to try hundreds of thousands of layouts.
+ * docs/game-bible.md states the same rules in words.
+ */
+
+import { machineNumbers, number, sceneFares, type Kind } from './content.ts';
+import { tuning } from '../../src/content/tuning.ts';
+
+/** What a section can carry. The first two are the ground, the next three stand on it. */
+export const FEATURES = ['hill', 'grass', 'trees', 'houses', 'sheep', 'snow'] as const;
+const HILL = 0;
+const GRASS = 1;
+const TREES = 2;
+const HOUSES = 3;
+const SHEEP = 4;
+const SNOW = 5;
+const F = FEATURES.length;
+const STANDING = 3;
+
+export interface Rules {
+  /** Sections per minute one machine can cover. */
+  pace: Record<Kind, number>;
+  /** Steam each machine draws. */
+  steam: Record<Kind, number>;
+  /** Steam per section per minute of belt speed. */
+  steamPerSpeed: number;
+  /** Seconds a standing thing needs the right way up before it can hang. */
+  setSeconds: { trees: number; houses: number; sheep: number };
+  /** Share of grass worn off each time a section goes round a loop. */
+  wear: number;
+  /** Extra sections a machine can cover per section's worth of matching things netted below it. */
+  recovery: number;
+  /** Fare for each scene. The key lists what stands on the grass, in FEATURES order. */
+  scenes: Record<string, number>;
+  /** Fare for a mixture that is not a scene. */
+  muddle: number;
+  /** Fare for land without grass. */
+  bare: number;
+  /** Snow multiplies a scene, but hides sheep. */
+  snow: number;
+  /** Share of a section something must cover to count as part of the scene. */
+  present: number;
+  /** Fare share when a scene repeats one of the last two sections. */
+  repeated: number;
+  /** Fare share when passengers saw this scene in this place one lap ago, and two laps ago. */
+  seenLastLap: number;
+  seenLapBefore: number;
+  /** How much each point of mountain scenery multiplies the scene in front of it. */
+  backdrop: number;
+  /** The mountain strip moves once for this many moves of the main strip. */
+  farRatio: number;
+}
+
+const { fares, machines, shed } = tuning;
+
+/** The rules as the game's own content files state them. */
+export const RULES: Rules = {
+  pace: machineNumbers('paceSectionsPerMinute'),
+  steam: machineNumbers('steam'),
+  steamPerSpeed: machines.beltSteamPerSectionPerMinute,
+  setSeconds: {
+    trees: number('tree', 'setSeconds'),
+    houses: number('house', 'setSeconds'),
+    sheep: number('sheep', 'setSeconds'),
+  },
+  wear: number('grass', 'wearPerLap'),
+  recovery: 1,
+  scenes: sceneFares(),
+  muddle: fares.muddle,
+  bare: number('blank-ground', 'fare'),
+  snow: number('snow', 'fareMultiplier'),
+  present: fares.presentShare,
+  repeated: fares.repeatedShare,
+  seenLastLap: fares.seenLastLapShare,
+  seenLapBefore: fares.seenLapBeforeShare,
+  backdrop: fares.backdropPerPoint,
+  farRatio: 1 / number('mountain-strip', 'speedShare'),
+};
+
+/** Bays across one run of the shed, and how many of them come before the window on the stage. */
+export const COLUMNS = shed.baysPerRun;
+export const STAGE_BAYS = shed.stageBaysBeforeWindow;
+
+export type Phase = 'stage' | 'undercroft' | 'loop' | 'far';
+/** Runs from the top: the stage, the ceiling and floor of the undercroft, the return below. */
+export const RUNS = ['stage', 'ceiling', 'floor', 'return'] as const;
+
+interface Place {
+  /** Index into RUNS, or -1 on a wheel. */
+  run: number;
+  column: number;
+  upright: boolean;
+  /** Where things that fall from here land: a position on the path, or the nets. */
+  below: number | 'net' | null;
+}
+
+export interface Path {
+  phase: Phase;
+  loop: boolean;
+  places: Place[];
+  /** Position where passengers judge a section. */
+  window: number;
+  /** Positions that can hold a machine. */
+  bays: number[];
+}
+
+const SMALL_WHEEL = shed.smallWheelSections;
+const INNER_WHEEL = shed.innerWheelSections;
+const GREAT_WHEEL = shed.greatWheelSections;
+export const MAX_SLACK = number('tension-wheel', 'maxSections');
+const HOIST_REACH = number('nets', 'hoistReachBays');
+
+/**
+ * The strip travels floor, ceiling, stage. After the splice it goes on over the Great Wheel,
+ * along the return run and back to the floor. The mountain strip is a loop from the start.
+ */
+export function buildPath(phase: Phase, slack = 0): Path {
+  const places: Place[] = [];
+  /** Halfway round a wheel the land turns over, or comes back upright. */
+  const wheel = (count: number, upright: 'before' | 'after') => {
+    for (let i = 0; i < count; i++) {
+      const firstHalf = i < Math.floor(count / 2);
+      places.push({ run: -1, column: -1, upright: firstHalf === (upright === 'before'), below: null });
+    }
+  };
+  const run = (id: number) => {
+    const upright = id === 0 || id === 2;
+    for (let i = 0; i < COLUMNS; i++) {
+      const column = upright ? i : COLUMNS - 1 - i;
+      places.push({ run: id, column, upright, below: id === 3 ? 'net' : null });
+    }
+  };
+  const loop = phase === 'loop' || phase === 'far';
+  if (loop) {
+    run(3);
+    // The mountains have no runs between stage and return, so both their wheels are great ones.
+    wheel(phase === 'far' ? GREAT_WHEEL : SMALL_WHEEL + slack, 'after');
+  }
+  if (phase === 'loop' || phase === 'undercroft') {
+    run(2);
+    wheel(INNER_WHEEL, 'before');
+    run(1);
+    wheel(SMALL_WHEEL, 'after');
+  }
+  run(0);
+  if (loop) wheel(GREAT_WHEEL, 'before');
+
+  const at = (id: number, column: number) => places.findIndex((p) => p.run === id && p.column === column);
+  places.forEach((p, i) => {
+    if (p.run === 1) p.below = at(2, p.column);
+    // Things that come loose on the inner wheel drop onto the end of the floor below it.
+    else if (p.run < 0 && !p.upright && i > 0 && places[i - 1]!.upright)
+      p.below = phase === 'far' || i > at(0, 0) ? 'net' : at(2, COLUMNS - 1);
+  });
+  const bays: number[] = [];
+  places.forEach((p, i) => {
+    if (p.run > 0 || (p.run === 0 && p.column < STAGE_BAYS)) bays.push(i);
+  });
+  return { phase, loop, places, window: at(0, shed.windowBay - 1), bays };
+}
+
+export interface Machine {
+  kind: Kind;
+  at: number;
+  /** Eight pegs, one bit each, read by a count of sections that runs on across the splice. */
+  pegs: number;
+}
+
+export interface Layout {
+  machines: Machine[];
+  /** Machines on the mountain strip. */
+  far: Machine[];
+  /** Sections per minute of the main strip. */
+  speed: number;
+  /** Extra sections let into the loop by the tension wheel. */
+  slack: number;
+}
+
+export function canStand(kind: Kind, place: Place): boolean {
+  if (place.run < 0) return false;
+  if (kind === 'crimper' || kind === 'flocker') return true;
+  return kind === 'shaker' ? !place.upright : place.upright;
+}
+
+export function steamUsed(rules: Rules, layout: Layout): number {
+  let total = layout.speed * rules.steamPerSpeed;
+  for (const m of layout.machines) total += rules.steam[m.kind];
+  for (const m of layout.far) total += rules.steam[m.kind];
+  return total;
+}
+
+export interface Scene {
+  /** Which things are in it, one bit each. Compare scenes by this. */
+  code: number;
+  fare: number;
+}
+
+const SCENE_PARTS = [HILL, TREES, HOUSES, SHEEP];
+const BARE = 32;
+const SNOWY = 16;
+
+/** Two mixtures that are not scenes look equally muddled, so they share a name. */
+export function sceneName(rules: Rules, code: number): string {
+  if (code === BARE) return 'bare';
+  const parts = SCENE_PARTS.filter((_, bit) => (code >> bit) & 1).map((k) => FEATURES[k]);
+  const key = parts.join('+') || 'grass';
+  return `${code & SNOWY ? 'snowy ' : ''}${key in rules.scenes ? key : 'muddle'}`;
+}
+
+/** Fares by scene code, worked out once per set of rules. */
+const fareTables = new WeakMap<Rules, { fares: number[]; same: number[] }>();
+function fareTable(rules: Rules) {
+  let table = fareTables.get(rules);
+  if (!table) {
+    const names = Array.from({ length: 32 }, (_, code) => sceneName(rules, code));
+    table = {
+      fares: names.map((name) => rules.scenes[name.replace('snowy ', '')] ?? rules.muddle),
+      same: names.map((name) => names.indexOf(name)),
+    };
+    fareTables.set(rules, table);
+  }
+  return table;
+}
+
+const standingItem: Partial<Record<Kind, number>> = { planter: 0, 'village-press': 1, shepherd: 2 };
+
+/** One strip of land with the machines that work on it. */
+export class Strip {
+  readonly path: Path;
+  machines: Machine[];
+  fell = 0;
+  shaken = 0;
+  landed = 0;
+  readonly #rules: Rules;
+  readonly #land: Float64Array;
+  /** The part of each standing thing that has not set yet, and when it was put there. */
+  readonly #fresh: Float64Array;
+  readonly #since: Float64Array;
+  readonly #count: Int32Array;
+  readonly #lastLap: Int16Array;
+  readonly #lapBefore: Int16Array;
+  readonly #turnsOver: number[];
+  readonly #netted = new Float64Array(COLUMNS * STANDING);
+  #charge: number[];
+  #head = 0;
+  #steps = 0;
+  #now = 0;
+  #previous = -1;
+  #beforePrevious = -1;
+
+  constructor(rules: Rules, path: Path, machines: Machine[]) {
+    const n = path.places.length;
+    this.path = path;
+    this.machines = machines;
+    this.#rules = rules;
+    this.#land = new Float64Array(n * F);
+    this.#fresh = new Float64Array(n * STANDING);
+    this.#since = new Float64Array(n * STANDING);
+    this.#count = new Int32Array(n);
+    for (let p = 0; p < n; p++) this.#count[p] = -p;
+    this.#lastLap = new Int16Array(n).fill(-1);
+    this.#lapBefore = new Int16Array(n).fill(-1);
+    this.#turnsOver = path.places.flatMap((p, i) =>
+      !p.upright && path.places[(i + n - 1) % n]!.upright ? [i] : []);
+    this.#charge = machines.map(() => 1);
+  }
+
+  /** Moves the strip on by one section, which takes `seconds`. */
+  step(seconds: number): void {
+    const n = this.path.places.length;
+    this.#steps++;
+    this.#now += seconds;
+    this.#head = (this.#head + 1) % n;
+    const first = this.#slot(0);
+    if (this.path.loop) {
+      this.#count[first]! += n;
+      this.#land[first * F + GRASS]! *= 1 - this.#rules.wear;
+    } else {
+      this.#count[first] = this.#steps;
+      this.#land.fill(0, first * F, first * F + F);
+      this.#fresh.fill(0, first * STANDING, (first + 1) * STANDING);
+      this.#lastLap[first] = this.#lapBefore[first] = -1;
+    }
+    for (const position of this.#turnsOver) this.#turnOver(position);
+    for (let i = 0; i < this.machines.length; i++) this.#work(i, seconds);
+  }
+
+  /** The fare for the section at the window, with repeats marked down, and what it shows. */
+  judge(): Scene & { full: number; varied: number } {
+    const w = this.#slot(this.path.window);
+    const { code, fare } = this.#scene(w * F);
+    const rules = this.#rules;
+    const repeats = code !== BARE && (code === this.#previous || code === this.#beforePrevious);
+    const varied = fare * (repeats ? rules.repeated : 1);
+    let known = 1;
+    if (code === this.#lastLap[w]) known = rules.seenLastLap;
+    else if (code === this.#lapBefore[w]) known = rules.seenLapBefore;
+    this.#beforePrevious = this.#previous;
+    this.#previous = code;
+    this.#lapBefore[w] = this.#lastLap[w]!;
+    this.#lastLap[w] = code;
+    return { code, fare: varied * known, full: fare, varied };
+  }
+
+  #slot(position: number): number {
+    const n = this.path.places.length;
+    return (((position - this.#head) % n) + n) % n;
+  }
+
+  /** Snow slides off, and whatever has not set comes loose. */
+  #turnOver(position: number): void {
+    const { trees, houses, sheep } = this.#rules.setSeconds;
+    const s = this.#slot(position);
+    this.#land[s * F + SNOW] = 0;
+    for (let k = 0; k < STANDING; k++) {
+      const amount = this.#fresh[s * STANDING + k]!;
+      if (amount === 0) continue;
+      this.#fresh[s * STANDING + k] = 0;
+      const needed = k === 0 ? trees : k === 1 ? houses : sheep;
+      if (this.#now - this.#since[s * STANDING + k]! >= needed) continue;
+      this.#land[s * F + TREES + k]! -= amount;
+      this.fell += amount;
+      this.#drop(position, k, amount);
+    }
+  }
+
+  /** What falls lands on whatever is beneath: the net, or grass on the run below. */
+  #drop(position: number, item: number, amount: number): void {
+    const { below, column } = this.path.places[position]!;
+    if (below === 'net') this.#netted[(column < 0 ? COLUMNS - 1 : column) * STANDING + item]! += amount;
+    else if (below !== null) this.landed += this.#stand(this.#slot(below), item, amount);
+  }
+
+  /** Stands things on a section where there is grass and room. Returns how much took hold. */
+  #stand(s: number, item: number, amount: number): number {
+    const o = s * F;
+    const had = this.#land[o + TREES + item]!;
+    const added = Math.min(1 - had, amount * this.#land[o + GRASS]!);
+    if (added <= 0) return 0;
+    const i = s * STANDING + item;
+    const fresh = this.#fresh[i]!;
+    this.#since[i] = (this.#since[i]! * fresh + this.#now * added) / (fresh + added);
+    this.#fresh[i] = fresh + added;
+    this.#land[o + TREES + item] = had + added;
+    return added;
+  }
+
+  #work(i: number, seconds: number): void {
+    const m = this.machines[i]!;
+    const rules = this.#rules;
+    const item = standingItem[m.kind];
+    let charge = this.#charge[i]! + (rules.pace[m.kind] * seconds) / 60;
+    if (item !== undefined) charge += rules.recovery * this.#collect(this.path.places[m.at]!.column, item);
+    charge = Math.min(machines.chargeMaxSections, charge);
+    const s = this.#slot(m.at);
+    const pegged = ((m.pegs >> (((this.#count[s]! % 8) + 8) % 8)) & 1) === 1;
+    // The Crimper presses every section: a peg makes a hill, a gap makes it flat.
+    if (!pegged && m.kind !== 'crimper') {
+      this.#charge[i] = charge;
+      return;
+    }
+    this.#charge[i] = charge - this.#act(m, s, Math.min(1, charge), pegged);
+  }
+
+  /**
+   * Does a machine's work on a section, with enough strokes for `c` of its cells. Returns the
+   * strokes used: cells that already have what the machine would add are passed over for free.
+   */
+  #act(m: Machine, s: number, c: number, pegged: boolean): number {
+    const land = this.#land;
+    const o = s * F;
+    switch (m.kind) {
+      case 'crimper': {
+        // The rollers lift over cells where anything stands, so land must be cleared first.
+        const used = Math.min(c, 1 - Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!));
+        land[o + HILL] = land[o + HILL]! * (1 - used) + (pegged ? used : 0);
+        land[o + GRASS]! *= 1 - used;
+        land[o + SNOW]! *= 1 - used;
+        return used;
+      }
+      case 'flocker':
+      case 'weather-loft': {
+        const k = m.kind === 'flocker' ? GRASS : SNOW;
+        const used = Math.min(c, 1 - land[o + k]!);
+        land[o + k]! += used;
+        return used;
+      }
+      case 'village-press':
+      case 'planter':
+      case 'shepherd': {
+        const item = standingItem[m.kind]!;
+        const used = Math.min(c, 1 - land[o + TREES + item]!);
+        if (m.kind === 'village-press') {
+          land[o + TREES]! *= 1 - machines.pressFlattensTrees * used;
+          this.#fresh[s * STANDING]! *= 1 - machines.pressFlattensTrees * used;
+        }
+        // A stroke on land without grass is wasted.
+        this.#stand(s, item, used);
+        return used;
+      }
+      case 'shaker': {
+        const standing = Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+        if (standing === 0) return 0;
+        const used = Math.min(c, standing);
+        const share = used / standing;
+        for (let k = 0; k < STANDING; k++) {
+          const amount = land[o + TREES + k]! * share;
+          if (amount === 0) continue;
+          land[o + TREES + k]! -= amount;
+          this.#fresh[s * STANDING + k]! *= 1 - share;
+          this.shaken += amount;
+          this.#drop(m.at, k, amount);
+        }
+        return used;
+      }
+    }
+  }
+
+  /** Takes netted things that a hoist can reach: this column and the ones beside it. */
+  #collect(column: number, item: number): number {
+    let taken = 0;
+    for (let c = Math.max(0, column - HOIST_REACH); c <= Math.min(COLUMNS - 1, column + HOIST_REACH); c++) {
+      const take = Math.min(1, this.#netted[c * STANDING + item]!);
+      this.#netted[c * STANDING + item]! -= take;
+      taken += take;
+    }
+    return taken;
+  }
+
+  /** Works out which scene a section shows. Amounts are the shares of its cells covered. */
+  #scene(o: number): Scene {
+    const { bare, present, snow } = this.#rules;
+    const land = this.#land;
+    let cover = land[o + GRASS]!;
+    if (cover < present) return { code: BARE, fare: bare };
+    const depth = land[o + SNOW]!;
+    const snowy = depth >= present;
+    let code = snowy ? SNOWY : 0;
+    let parts = 1;
+    for (let bit = 0; bit < 4; bit++) {
+      const amount = land[o + SCENE_PARTS[bit]!]!;
+      if (amount < present || (snowy && bit === 3)) continue;
+      code |= 1 << bit;
+      parts++;
+      cover += amount;
+    }
+    const { fares, same } = fareTable(this.#rules);
+    const fare = (fares[code]! * cover) / parts;
+    return { code: same[code]!, fare: snowy ? fare * (1 + (snow - 1) * depth) : fare };
+  }
+}
+
+export interface Outcome {
+  /** Fares per minute for one passenger. */
+  fares: number;
+  /** Share of all fares that each scene brought in. */
+  scenes: Record<string, number>;
+  /** Average fare of a section before repeats are marked down. */
+  worth: number;
+  /** Share of fares kept after repeats along the strip, and after repeats from earlier laps. */
+  variety: number;
+  novelty: number;
+  /** Average multiplier from the mountains. */
+  backdrop: number;
+  /** Things per section that fell unset, were shaken off, and landed on the run below. */
+  fell: number;
+  shaken: number;
+  landed: number;
+}
+
+const FAR = buildPath('far');
+
+/** Average fare of the mountains alone, by which a mountain layout can be judged separately. */
+export function runFar(rules: Rules, machines: Machine[], speed: number): number {
+  const strip = new Strip(rules, FAR, machines);
+  const n = FAR.places.length;
+  let total = 0;
+  for (let i = 0; i < n * 7; i++) {
+    strip.step((60 * rules.farRatio) / speed);
+    const { fare } = strip.judge();
+    if (i >= n * 3) total += fare;
+  }
+  return total / (n * 4);
+}
+
+/** Runs a layout until it is steady, then measures what it earns. */
+export function run(rules: Rules, layout: Layout, path: Path, warm: number, measure: number): Outcome {
+  const main = new Strip(rules, path, layout.machines);
+  const far = layout.far.length ? new Strip(rules, FAR, layout.far) : null;
+  const seconds = 60 / layout.speed;
+  const out: Outcome = {
+    fares: 0, scenes: {}, worth: 0, variety: 0, novelty: 0, backdrop: 0, fell: 0, shaken: 0, landed: 0,
+  };
+  // The mountains move slowly, so they need a longer run-in than the main strip.
+  if (far) for (let i = 0; i < FAR.places.length * 3; i++) {
+    far.step(seconds * rules.farRatio);
+    far.judge();
+  }
+  let behind: Scene = { code: -1, fare: 0 };
+  const byScene = new Map<number, number>();
+  for (let i = 0; i < warm + measure; i++) {
+    main.step(seconds);
+    if (far && i % rules.farRatio === 0) {
+      far.step(seconds * rules.farRatio);
+      behind = far.judge();
+    }
+    const front = main.judge();
+    if (i < warm) continue;
+    // A forest in front of a forest is just a forest.
+    const lift = 1 + (behind.code === front.code ? 0 : rules.backdrop * behind.fare);
+    const paid = front.fare * lift;
+    out.fares += paid;
+    out.worth += front.full;
+    out.variety += front.varied;
+    out.novelty += front.fare;
+    byScene.set(front.code, (byScene.get(front.code) ?? 0) + paid);
+  }
+  for (const [code, paid] of byScene) out.scenes[sceneName(rules, code)] = paid / (out.fares || 1);
+  out.backdrop = out.fares / (out.novelty || 1);
+  out.fares *= layout.speed / measure;
+  out.novelty /= out.variety || 1;
+  out.variety /= out.worth || 1;
+  out.worth /= measure;
+  out.fell = main.fell / (warm + measure);
+  out.shaken = main.shaken / (warm + measure);
+  out.landed = main.landed / (warm + measure);
+  return out;
+}

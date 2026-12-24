@@ -1,14 +1,19 @@
 /** The public face of the simulation. Other folders import from here only. */
 export { FixedClock } from './clock.ts';
+export { BARE, MUDDLE, SNOW, backdrop, lookAt } from './fares.ts';
 export { hashState } from './hash.ts';
-export { bayPlace, pathGap, pathPoints, pathSections, placesBeneath, wheelRadius } from './path.ts';
+export { outcomeAt } from './land.ts';
+export { stateWith } from './layout.ts';
+export type { Layout, Placed } from './layout.ts';
+export { bayPlace, headsRight, pathGap, pathPoints, pathSections, pieceStart, wheelRadius } from './path.ts';
 export type { PathPiece, PathPoint, StripPath } from './path.ts';
 export { nextRandom } from './random.ts';
-export { createState, testPath } from './rules.ts';
+export { createState } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
 export type { LoadResult } from './save.ts';
+export { MAIN, MOUNTAINS, bayFault, isUpright, slackOf } from './shed.ts';
 export { Simulation } from './simulation.ts';
-export { cellCount, cellNumber, createStrip, pegAt, placeOf, slotAt } from './strip.ts';
+export { cellCount, cellNumber, createStrip, pegAt, placeOf, sectionOf, slotAt } from './strip.ts';
 export {
   CELLS_PER_SECTION,
   CELL_LENGTH,
@@ -17,18 +22,42 @@ export {
   MAX_STRIPS,
   PEGS,
   STATE_VERSION,
+  THINGS,
   TICKS_PER_SECOND,
+  UPGRADES,
 } from './types.ts';
 export type {
   Command,
   CommandResult,
+  Cover,
   DeepReadonly,
   Land,
   LandField,
   Machine,
   MachineBeat,
+  Outcome,
   ReadonlyState,
+  Refusal,
+  SectionSeen,
+  Sight,
   SimEvent,
   SimState,
+  Spot,
   Strip,
+  Thing,
+  ThingFell,
+  Upgrade,
 } from './types.ts';
+export {
+  isStationOffered,
+  machinePrice,
+  machineRefund,
+  mainStrip,
+  nextUnlock,
+  nextUpgrade,
+  rollShare,
+  speedLimits,
+  stationPartPrice,
+  steam,
+  upgradeLevel,
+} from './works.ts';
