@@ -2,7 +2,7 @@ import { createAudio } from '../audio/index.ts';
 import { mountInterface } from '../interface/index.ts';
 import { View } from '../render/index.ts';
 import { FixedClock, Simulation, TICKS_PER_SECOND } from '../sim/index.ts';
-import type { Command, SimState } from '../sim/index.ts';
+import type { Command, CommandResult, SimState } from '../sim/index.ts';
 import { Autosave } from '../storage/index.ts';
 import type { SaveStore } from '../storage/index.ts';
 import { newGame } from './new-game.ts';
@@ -23,7 +23,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement, interfaceRoot: HTMLElement, store: SaveStore) {
     const build = {
-      dispatch: (command: Command) => this.simulation.dispatch(command),
+      dispatch: (command: Command) => this.dispatch(command),
       check: (command: Command) => this.simulation.check(command),
     };
     this.view = new View(canvas, build);
@@ -34,12 +34,19 @@ export class Game {
       timeAway: (seconds) => this.simulation.dispatch({ type: 'time-away', seconds }),
     });
     this.#interface = mountInterface(interfaceRoot, {
-      dispatch: (command) => this.simulation.dispatch(command),
+      dispatch: (command) => this.dispatch(command),
       view: this.view,
       playCue: (name) => this.#audio.playCue(name),
       setVolume: (channel, volume) => this.#audio.setVolume(channel, volume),
       saving: this.saving,
     });
+  }
+
+  /** Issues a command for the player. What they did is stored within about a second. */
+  dispatch(command: Command): CommandResult {
+    const result = this.simulation.dispatch(command);
+    if (result.ok) this.saving.saveSoon();
+    return result;
   }
 
   /** Replaces the running factory, for example with a loaded save. */

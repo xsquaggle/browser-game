@@ -1,104 +1,95 @@
-import { manifest } from '../../src/content/manifest.ts';
-import { WHEEL_RADIUS } from '../../src/models/measures.ts';
-import { CELLS_PER_SECTION, MAX_SECTIONS, Simulation, cellCount, createState, createStrip, testPath } from '../../src/sim/index.ts';
-import type { Command, SimState } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, stateWith } from '../../src/sim/index.ts';
+import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
 
-/** A factory to photograph: a state to start from, commands to issue, then time to pass. */
+/** A factory to photograph: a state to start from, then time to pass. */
 export interface Scenario {
   start: SimState;
-  commands: readonly Command[];
   seconds: number;
 }
 
-const machine = (bay: number, strip = 'near', run = 'stage'): Command => ({ type: 'place', kind: 'test-machine', strip, run, bay });
-
-/** The shed as designed: four runs one above the other, and the mountains behind them. */
-function wholeShed(): SimState {
-  const state = createState();
-  const wheel = (id: string, sections: number, turn: number) => ({ id, kind: 'wheel', sections, turn }) as const;
-  const run = (id: string) => ({ id, kind: 'run', sections: 10 }) as const;
-  const main = [
-    run('floor'), wheel('inner', 4, 180), run('ceiling'), wheel('upper-left', 2, -180),
-    run('stage'), wheel('great', 8, -180), run('return'), wheel('lower-left', 2, -180),
-  ];
-  const mountains = [run('stage'), wheel('great', 8, -180), run('return'), wheel('left', 8, -180)];
-  const stage = 26;
-  const floor = stage - 2 * WHEEL_RADIUS.small - 2 * WHEEL_RADIUS.inner;
-  state.strips = [
-    createStrip({ id: 'near', path: { x: -20, y: floor, z: 0, pieces: main }, speed: 8, roll: 0 }),
-    createStrip({ id: 'far', path: { x: -20, y: stage, z: -8, pieces: mountains }, speed: 2, roll: 0 }),
-  ];
-  for (const strip of state.strips) strip.joined = true;
-  return state;
+/** Machines side by side from a bay on, each as its kind and, after a space, its pegs. */
+function row(run: string, from: number, ...machines: string[]): Placed[] {
+  return machines.map((text, i) => {
+    const [kind, pegs] = text.split(' ');
+    return { kind: kind!, run, bay: from + i, ...(pegs && { pegs }) };
+  });
 }
 
-/** The finished shed with a machine in every bay, and a tree, a house and a sheep on every cell. */
-function fullShed(): SimState {
-  const state = wholeShed();
-  for (const { land } of state.strips) {
-    for (let slot = 0; slot < land.seed.length; slot++) {
-      land.seed[slot] = (slot * 7919) % 65536;
-      land.ground[slot] = Math.round(50 + 50 * Math.sin((slot * Math.PI) / CELLS_PER_SECTION / 2));
-      land.grass[slot] = land.tree[slot] = land.house[slot] = land.sheep[slot] = 1;
-    }
-  }
-  const simulation = new Simulation(state);
-  const kinds = manifest.filter((entry) => entry.kind === 'machine').map((entry) => entry.id);
-  // PLACEHOLDER: something to place while the manifest is empty.
-  if (kinds.length === 0) kinds.push('test-machine');
-  let next = 0;
-  for (const strip of state.strips) {
-    for (const { id: run, kind, sections } of strip.path.pieces) {
-      for (let bay = 0; kind === 'run' && bay < sections; bay++) {
-        // The kinds take turns. Some fit only on some runs.
-        const fits = kinds.findIndex((_, i) => {
-          const name = kinds[(next + i) % kinds.length]!;
-          return simulation.dispatch({ type: 'place', kind: name, strip: strip.id, run, bay }).ok;
+function scenario(seconds: number, layout: Layout): Scenario {
+  const start = stateWith(layout);
+  // Enough to place whatever a script wants to try.
+  start.money = 1e6;
+  return { start, seconds };
+}
+
+/** Works from every part of the game, for pictures and for playing by hand. */
+export const scenarios: Readonly<Record<string, Scenario>> = {
+  /** The first ten minutes: only the stage, and the land falls into the Pit. */
+  small: scenario(55, {
+    phase: 'stage',
+    sectionsPerMinute: 16,
+    levels: { gearing: 1, boiler: 2 },
+    machines: row('stage', 0, 'crimper 11010010', 'flocker', 'flocker', 'planter 10110110'),
+  }),
+  /** The Undercroft is open, and the mountains run behind. */
+  undercroft: scenario(100, {
+    phase: 'undercroft',
+    sectionsPerMinute: 24,
+    machines: [
+      ...row('floor', 0, 'crimper 11001100', 'flocker', 'flocker'),
+      ...row('floor', 5, 'village-press 00100010', 'planter 11011101'),
+      ...row('stage', 1, 'shepherd 10010000', 'weather-loft 00001111'),
+    ],
+    mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
+  }),
+  /** After the splice, with land coming round again. */
+  loop: scenario(200, {
+    phase: 'loop',
+    sectionsPerMinute: 40,
+    slack: 1,
+    machines: [
+      ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011', 'shepherd 10010100'),
+      ...row('floor', 1, 'flocker', 'village-press 00010001'),
+      ...row('return', 1, 'shaker 10101010', 'shaker 01010101'),
+    ],
+    mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
+  }),
+  /** A late factory with room to build. scripts/check-playing.ts relies on which bays are free. */
+  whole: scenario(160, {
+    phase: 'loop',
+    sectionsPerMinute: 30,
+    machines: [
+      ...row('stage', 1, 'flocker', 'planter 11010110', 'weather-loft 00001100'),
+      ...row('floor', 1, 'crimper 11001010', 'flocker', 'flocker'),
+      ...row('floor', 5, 'planter 10110101', 'village-press 01000010'),
+      ...row('ceiling', 4, 'shaker 00100000'),
+      ...row('return', 2, 'shaker 10010001'),
+    ],
+    mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
+  }),
+  /** The most that a player could ever fill it with. */
+  large: { start: largest(), seconds: 5 },
+};
+
+/** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
+function largest(): SimState {
+  const start = stateWith({ phase: 'loop', sectionsPerMinute: 90, slack: 3, machines: [] });
+  const kinds = {
+    stage: ['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft'],
+    return: ['shaker', 'flocker', 'crimper'],
+  };
+  for (const strip of start.strips) {
+    for (const [run, wanted] of [['stage', kinds.stage], ['floor', kinds.stage], ['ceiling', kinds.return], ['return', kinds.return]] as const) {
+      const bays = run === 'stage' ? 4 : strip.path.pieces.some((piece) => piece.id === run) ? 10 : 0;
+      for (let bay = 0; bay < bays; bay++) {
+        start.machines.push({
+          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay,
+          pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, struckAt: 0,
         });
-        next += fits + 1;
       }
     }
+    for (const field of ['grass', 'tree', 'house', 'sheep'] as const) strip.land[field].fill(1);
+    strip.land.ground = strip.land.ground.map((_, slot) => Math.round(50 + 50 * Math.sin((slot * Math.PI) / CELLS_PER_SECTION / 2)));
   }
-  return structuredClone(simulation.state) as SimState;
+  return start;
 }
-
-/** Three strips of the greatest length and 6,000 trees, the size the budgets are for. */
-function largest(): SimState {
-  const state = createState();
-  const sections = (MAX_SECTIONS - 2 * 4) / 2;
-  state.strips = ['near', 'far', 'farther'].map((id, i) => {
-    const strip = createStrip({ id, path: testPath(i * -8, sections), speed: 4 - i, roll: 0 });
-    strip.joined = true;
-    const cells = cellCount(strip);
-    for (let slot = 0; slot < cells; slot++) {
-      strip.land.seed[slot] = (slot * 7919 + i * 104729) % 65536;
-      strip.land.ground[slot] = Math.round(50 + 50 * Math.sin((slot * Math.PI) / CELLS_PER_SECTION / 2));
-      strip.land.grass[slot] = 1;
-      strip.land.tree[slot] = slot < 6000 / 3 ? 1 : 0;
-    }
-    return strip;
-  });
-  return state;
-}
-
-/** PLACEHOLDER factories. Replace them with real ones once there are rules. */
-export const scenarios: Readonly<Record<string, Scenario>> = {
-  /** An open strip, partly planted. */
-  small: { start: createState(), commands: [machine(1), machine(3), machine(5, 'far')], seconds: 55 },
-  /** The same strip after the splice, with land coming round again. */
-  loop: {
-    start: createState(),
-    commands: [machine(1), { type: 'splice', strip: 'near' }, { type: 'set-speed', strip: 'near', speed: 12 }],
-    seconds: 60,
-  },
-  /** The size and shape that the finished game has. */
-  whole: {
-    start: wholeShed(),
-    commands: [machine(1), machine(3), machine(2, 'near', 'floor'), machine(6, 'near', 'floor'), machine(4, 'near', 'ceiling')],
-    seconds: 40,
-  },
-  /** The most that a player could ever fill it with. */
-  full: { start: fullShed(), commands: [], seconds: 5 },
-  /** More than that: the most the simulation allows. */
-  large: { start: largest(), commands: Array.from({ length: 40 }, (_, i) => machine(28 + i)), seconds: 5 },
-};

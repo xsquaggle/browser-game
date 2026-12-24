@@ -1,4 +1,4 @@
-import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND } from '../sim/index.ts';
+import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, outcomeAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 
@@ -63,9 +63,10 @@ export class MachineMotions {
  */
 class MachineMotion {
   readonly #input = idleInput();
-  /** Tick of the last strike the simulation has told of, and where the strip's contact with it is. */
+  /** Tick of the last strike the simulation has told of. */
   #struckAt = 0;
-  #contact = -Infinity;
+  /** Steps at which it struck, but whose contact has not been shown yet. At speed there can be two. */
+  #pending: number[] = [];
   /** The last contact that has been shown, in cells and in ticks. */
   #shown = -Infinity;
   #shownAt = -Infinity;
@@ -93,12 +94,13 @@ class MachineMotion {
     }
     if (machine.struckAt !== this.#struckAt) {
       this.#struckAt = machine.struckAt;
-      // Exact when seen in the tick it happened. After a jump in time the strike is long past.
-      this.#contact = strip.steps - Math.round((tick - machine.struckAt) * perTick) + strikeAt;
+      // The strike came right after a step, so whole steps have passed since.
+      const ago = Math.ceil((tick - machine.struckAt) * perTick - strip.phase - 1e-6);
+      this.#pending.push(strip.steps - Math.max(0, ago));
     }
-    if (this.#contact > this.#shown && travel >= this.#contact) {
-      this.#shown = this.#contact;
-      this.#shownAt = perTick > 0 ? now - (travel - this.#contact) / perTick : now;
+    while (this.#pending[0]! + strikeAt <= travel) {
+      this.#shown = this.#pending.shift()! + strikeAt;
+      this.#shownAt = perTick > 0 ? now - (travel - this.#shown) / perTick : now;
       input.charge = 0;
       passed = now - this.#shownAt;
     }
@@ -112,12 +114,13 @@ class MachineMotion {
     input.charge = Math.min(1, input.charge + this.#rate * passed);
 
     const step = Math.floor(travel - strikeAt) + 1;
-    if (this.#contact > this.#shown) input.striking = 1;
+    if (this.#pending.includes(step)) input.striking = 1;
     else if (step <= strip.steps) input.striking = 0;
     else {
       const wait = perTick > 0 ? (step - strip.steps - strip.phase) / perTick : Infinity;
-      const ready = machine.charge + this.#rate * wait >= 1 - 1e-6;
-      input.striking = perTick > 0 && ready && isOn(machine, step - place) ? 1 : 0;
+      const charge = machine.charge + this.#rate * wait + 1e-6;
+      // The cell that will be under the tool then is still a little way off.
+      input.striking = perTick > 0 && outcomeAt(strip, machine, place - (step - strip.steps), charge) === 'struck' ? 1 : 0;
     }
 
     const target = perTick > 0 && isOn(machine, Math.floor(travel) - place) ? 1 : 0;

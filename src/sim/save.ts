@@ -1,7 +1,8 @@
-import { pathFault, pathSections } from './path.ts';
-import type { StripPath } from './path.ts';
+import { bayPlace, pathSections } from './path.ts';
+import { MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { isPegs } from './rules.ts';
-import { CELLS_PER_SECTION, LAND_FIELDS, MAX_STRIPS, STATE_VERSION } from './types.ts';
+import { MAIN, MOUNTAINS, emptyNets, pathsOf } from './shed.ts';
+import { CELLS_PER_SECTION, LAND_FIELDS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
 import type { DeepReadonly, SimState } from './types.ts';
 
 const FORMAT = 'factory-save';
@@ -56,24 +57,36 @@ export function readSave(text: string, migrations: Migrations = MIGRATIONS): Loa
 /** Names the first thing wrong with a would-be state. Keep in step with SimState. */
 function findFault(state: unknown): string | null {
   if (!isRecord(state)) return 'state is missing';
-  for (const key of ['tick', 'random', 'nextId']) {
+  for (const key of ['tick', 'random', 'nextId', 'splicedAt', 'stationParts']) {
     if (!isCount(state[key])) return `state.${key}`;
+  }
+  for (const key of ['money', 'regulator', 'cranked']) {
+    if (!isAmount(state[key])) return `state.${key}`;
+  }
+  if (typeof state['locomotive'] !== 'boolean') return 'state.locomotive';
+  if (!isTextList(state['unlocked']) || !isTextList(state['postcards'])) return 'state.unlocked or state.postcards';
+  if ((state['stationParts'] as number) > STATION_PRICES.length) return 'state.stationParts';
+  if (!isList(state['recentFares'], tuning.timeAway.recentFaresWindowSeconds, isAmount)) return 'state.recentFares';
+  const { levels } = state;
+  if (!isRecord(levels)) return 'state.levels';
+  for (const id of UPGRADES) {
+    if (!isCount(levels[id]) || levels[id] >= UPGRADE_NUMBERS[id].levels.length) return `state.levels.${id}`;
   }
 
   const { strips, machines } = state;
-  if (!Array.isArray(strips) || strips.length > MAX_STRIPS) return 'state.strips';
+  if (!Array.isArray(strips) || strips.length === 0) return 'state.strips';
   for (const [i, strip] of strips.entries()) {
     const fault = isRecord(strip) ? stripFault(strip) : 'is missing';
     if (fault) return `state.strips[${i}]: ${fault}`;
+    if (strip.id !== [MAIN, MOUNTAINS][i]) return `state.strips[${i}]: id`;
   }
 
   if (!Array.isArray(machines)) return 'state.machines';
   for (const [i, m] of machines.entries()) {
     const sound =
-      isRecord(m) && isCount(m['id']) && isCount(m['bay']) && isCount(m['struckAt']) &&
-      typeof m['kind'] === 'string' && typeof m['run'] === 'string' &&
-      strips.some((strip) => strip.id === m['strip']) && isAmount(m['charge']) &&
-      isPegs(m['pegs']);
+      isRecord(m) && isCount(m['id']) && isCount(m['struckAt']) && isAmount(m['charge']) &&
+      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) &&
+      strips.some((strip) => strip.id === m['strip'] && bayPlace(strip.path, m['run'] as string, m['bay'] as number) !== null);
     if (!sound) return `state.machines[${i}]`;
   }
   return null;
@@ -86,28 +99,37 @@ function stripFault(strip: Record<string, unknown>): string | null {
   if (!isCount(strip['steps']) || !isCount(strip['roll'])) return 'steps or roll';
   if (!isAmount(strip['phase']) || !isAmount(strip['moved']) || !isAmount(strip['speed'])) return 'movement';
 
-  if (!isRecord(path) || !Array.isArray(path['pieces'])) return 'path';
-  if (![path['x'], path['y'], path['z']].every(Number.isFinite)) return 'path start';
-  for (const piece of path['pieces']) {
-    if (!isRecord(piece) || typeof piece['id'] !== 'string' || !isCount(piece['sections'])) return 'path piece';
-    const wheel = piece['kind'] === 'wheel' && Number.isFinite(piece['turn']) && piece['turn'] !== 0;
-    if (piece['kind'] !== 'run' && !wheel) return 'path piece';
-  }
-
-  const sound = path as unknown as StripPath;
-  const fault = pathFault(sound);
-  if (fault) return fault;
-  const cells = pathSections(sound) * CELLS_PER_SECTION;
+  // The shed is built round these paths, so a strip on any other would hang in the air.
+  const known = pathsOf(strip['id'], strip['joined']).find((p) => JSON.stringify(p) === JSON.stringify(path));
+  if (!known) return 'path';
+  const cells = pathSections(known) * CELLS_PER_SECTION;
   if (!isRecord(land)) return 'land';
   for (const field of LAND_FIELDS) {
     const values = land[field];
-    if (!Array.isArray(values) || values.length !== cells || !values.every(isCount)) return `land.${field}`;
+    if (!isList(values, cells, isCount)) return `land.${field}`;
+  }
+
+  for (const key of ['seenLast', 'seenBefore']) {
+    if (!isTextList(strip[key]) || strip[key].length !== cells / CELLS_PER_SECTION) return key;
+  }
+  if (!isTextList(strip['passed']) || strip['passed'].length !== 2 || !isAmount(strip['fare'])) return 'passed or fare';
+  const { nets } = strip;
+  for (const thing of THINGS) {
+    if (!isRecord(nets) || !isList(nets[thing], emptyNets()[thing].length, isCount)) return `nets.${thing}`;
   }
   return null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isList(value: unknown, length: number, holds: (item: unknown) => boolean): boolean {
+  return Array.isArray(value) && value.length === length && value.every(holds);
+}
+
+function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
 /** A whole number from zero up. JSON has no NaN or Infinity, they arrive as null. */

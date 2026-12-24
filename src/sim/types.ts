@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -23,14 +23,11 @@ export const MAX_STRIPS = 4;
 /** Pegs on every machine. Each switches it on or off for one section in this many. */
 export const PEGS = 8;
 
-/**
- * What each cell remembers, as whole numbers from zero up. Zero always means bare.
- * PLACEHOLDER list, agreed with game design. The simulation owner settles it.
- */
+/** What each cell remembers, as whole numbers from zero up. Zero always means bare. */
 export const LAND_FIELDS = [
   /** Picks among looks, so that cells with the same contents do not look the same. */
   'seed',
-  /** Shape of the ground, 0 flat to 100 highest. */
+  /** Shape of the ground, 0 flat to 100 highest. Anything above 0 is a hill to passengers. */
   'ground',
   'grass',
   'snow',
@@ -47,12 +44,22 @@ export type LandField = (typeof LAND_FIELDS)[number];
 /** One list per field, all as long as the strip has cells, indexed by slot. */
 export type Land = Record<LandField, number[]>;
 
+/** What can stand on the land, fall off it and be caught in a net. */
+export const THINGS = ['tree', 'house', 'sheep'] as const;
+export type Thing = (typeof THINGS)[number];
+
+/**
+ * What passengers make of a section: `bare`, `muddle`, or the manifest id of a scene, with
+ * `+snow` after it when snow lies on it. Empty for a section they have not seen.
+ */
+export type Sight = string;
+
 /** One belt of land. Use the functions in strip.ts and do not index `land` by hand. */
 export interface Strip {
   id: string;
   path: StripPath;
   land: Land;
-  /** Whole cells moved since the start. Never reset, not even by the splice. */
+  /** Whole cells moved since the start, and so the running number of the cell at place 0. */
   steps: number;
   /** Fraction of a cell moved since the last step, 0 up to 1. */
   phase: number;
@@ -64,23 +71,36 @@ export interface Strip {
   joined: boolean;
   /** Cells of bare ground left on the roll. */
   roll: number;
+  /** How passengers saw each section when it last passed the window, and the time before. */
+  seenLast: Sight[];
+  seenBefore: Sight[];
+  /** The last two sections to pass the window, latest first. */
+  passed: Sight[];
+  /** Fare per passenger for the section now at the window, repeats marked down. */
+  fare: number;
+  /** Things lying in the net under each bay of the return run, counted like bays. */
+  nets: Record<Thing, number[]>;
 }
 
-/** PLACEHOLDER fields apart from its place and pegs. */
 export interface Machine {
   id: number;
+  /** Its id in the manifest. */
   kind: string;
   strip: string;
-  /** Id of the run it stands on, and which bay of that run, from 0. */
+  /** Id of the run it stands on, and which bay of that run, from 0 at the left end of the shed. */
   run: string;
   bay: number;
   /** PEGS of them. Whether it works on the sections that carry each number, see pegAt(). */
   pegs: boolean[];
-  /** 0 to 1. The machine can act once it is 1. */
+  /** Cells it could work on right now. It strikes from 1 on and saves up a few when idle. */
   charge: number;
   /** Tick of its last strike, or 0. */
   struckAt: number;
 }
+
+/** Everything bought in steps. Each number is an index into the levels in the manifest. */
+export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'paste'] as const;
+export type Upgrade = (typeof UPGRADES)[number];
 
 /**
  * Everything the simulation knows. Plain JSON data only: no classes, functions,
@@ -91,32 +111,93 @@ export interface SimState {
   /** State of the random number generator. Use nextRandom(), never Math.random(). */
   random: number;
   nextId: number;
+  /** The main strip first, then the mountains once they have arrived. */
   strips: Strip[];
   machines: Machine[];
+  /** Fares in hand. Has fractions. Show it rounded down. */
+  money: number;
+  /** Manifest ids of what has been unlocked: machines, runs, pegs, the splice. */
+  unlocked: string[];
+  levels: Record<Upgrade, number>;
+  /** The main strip's `steps` at the splice, from which laps are counted. 0 before it. */
+  splicedAt: number;
+  /** Parts of the station that stand. */
+  stationParts: number;
+  /** Sections per minute at which the belt runs, by crank or by locomotive. */
+  regulator: number;
+  /** Whether the locomotive turns the belt. Until then it takes the crank. */
+  locomotive: boolean;
+  /** Cells still to come from turns of the crank. */
+  cranked: number;
+  /** Scenes that passengers have seen at least once, in that order. */
+  postcards: Sight[];
+  /** Fares paid in each of the last seconds, in a ring, for the rate that time away pays. */
+  recentFares: number[];
+}
+
+/** Where a machine stands. */
+export interface Spot {
+  strip: string;
+  run: string;
+  bay: number;
 }
 
 /** The only way to change the state from outside. */
 export type Command =
-  | { type: 'place'; kind: string; strip: string; run: string; bay: number }
-  /** Keeps the machine as it is and only changes where it stands. */
-  | { type: 'move'; machineId: number; strip: string; run: string; bay: number }
+  /** Buys a machine and puts it there. */
+  | ({ type: 'place'; kind: string } & Spot)
+  /** Keeps the machine as it is and only changes where it stands. A machine already there swaps with it. */
+  | ({ type: 'move'; machineId: number } & Spot)
+  /** Scraps it, and pays back what the last one of its kind cost. */
   | { type: 'remove'; machineId: number }
   /** All of the machine's pegs at once. */
   | { type: 'set-pegs'; machineId: number; pegs: readonly boolean[] }
+  /** One turn of the hand crank. */
+  | { type: 'crank' }
+  | { type: 'set-speed'; sectionsPerMinute: number }
+  /** The next unlock in order, by its manifest id. */
+  | { type: 'unlock'; id: string }
+  | { type: 'upgrade'; id: string }
+  | { type: 'splice' }
+  /** Extra sections let into the loop by the tension wheel. */
+  | { type: 'set-slack'; sections: number }
+  | { type: 'build-station-part' }
   /** The player was gone for this many whole seconds: closed the game, or hid its tab. */
-  | { type: 'time-away'; seconds: number }
-  /** PLACEHOLDER commands, so that tools can reach every state of a strip. */
-  | { type: 'set-speed'; strip: string; speed: number }
-  | { type: 'splice'; strip: string }
-  | { type: 'cut'; strip: string };
+  | { type: 'time-away'; seconds: number };
 
-export type CommandResult = { ok: true } | { ok: false; reason: string };
+/** Why a command was refused, for the interface to put into words. */
+export type Refusal =
+  /** Not unlocked, or not possible yet. */
+  | 'locked'
+  | 'money'
+  | 'steam'
+  /** Another machine stands there. */
+  | 'taken'
+  | 'no-such-bay'
+  /** The train stands in front of this part of the stage. */
+  | 'train'
+  /** This kind of machine cannot work on land that lies, or hangs, this way up. */
+  | 'wrong-way-up'
+  /** Nothing is left to buy, or it is so already. */
+  | 'done'
+  | 'out-of-range'
+  /** Never the player's fault: something that does not exist, or that makes no sense. */
+  | 'invalid';
+export type CommandResult = { ok: true } | { ok: false; reason: Refusal };
+
+/**
+ * What a machine did with a cell.
+ * `struck`: it worked on it. `busy`: it was not ready, and the cell goes by untouched.
+ * `off`: its peg is off. `spared`: there was nothing for it to do, and it saved the stroke.
+ */
+export type Outcome = 'struck' | 'busy' | 'off' | 'spared';
 
 /** A cell has just arrived under a machine. One per machine per step of its strip. */
 export interface MachineBeat {
   type: 'machine-beat';
-  /** `busy`: it was still charging, and the cell goes by untouched. `off`: a peg says so. */
-  outcome: 'struck' | 'busy' | 'off';
+  outcome: Outcome;
+  /** Of a strike: whether it took. Nothing takes hold on land without grass. */
+  took: boolean;
   machineId: number;
   kind: string;
   strip: string;
@@ -128,16 +209,56 @@ export interface MachineBeat {
   step: number;
 }
 
+/** Something came off the land, because it was turned over before it had set or was shaken. */
+export interface ThingFell {
+  type: 'thing-fell';
+  thing: Thing;
+  cause: 'unset' | 'shaken';
+  strip: string;
+  /** The place it left. */
+  place: number;
+  /** Where it ends. On `land` it stands again. On `boards` there was no grass or no room for it. */
+  onto: 'land' | 'boards' | 'net' | 'pit';
+  /** On land and boards the place it lands on, in a net the bay above it, in the Pit 0. */
+  at: number;
+}
+
+/** The share of a section, 0 to 1, that each thing covers. Sheep under snow count as 0. */
+export type Cover = Record<'grass' | 'hill' | 'trees' | 'houses' | 'sheep' | 'snow', number>;
+
+/** A section has passed the window, and passengers have paid for it. */
+export interface SectionSeen {
+  type: 'section-seen';
+  strip: string;
+  /** The peg that counts for this section, 0 to 7. */
+  peg: number;
+  sight: Sight;
+  cover: Cover;
+  /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
+  because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
+  /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */
+  share: number;
+  /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */
+  paid: number;
+}
+
 /** Things that happened, for effects, sound and interface. Never saved. */
 export type SimEvent =
-  | { type: 'machine-placed'; machineId: number; kind: string }
-  | { type: 'machine-moved'; machineId: number; kind: string }
-  | { type: 'machine-removed'; machineId: number; kind: string }
-  | { type: 'pegs-set'; machineId: number; kind: string }
+  | { type: 'machine-placed' | 'machine-moved' | 'machine-removed' | 'pegs-set'; machineId: number; kind: string }
   | MachineBeat
-  | { type: 'roll-empty'; strip: string }
-  | { type: 'spliced'; strip: string }
-  | { type: 'cut'; strip: string };
+  | ThingFell
+  | SectionSeen
+  /** The first movement, for which passengers clap once. */
+  | { type: 'first-movement'; paid: number }
+  | { type: 'locomotive-started' }
+  | { type: 'unlocked'; id: string }
+  | { type: 'upgraded'; id: string; level: number }
+  /** `warning` counts from 1. The last one means that it is nearly over. */
+  | { type: 'roll-low'; warning: number }
+  | { type: 'spliced' }
+  | { type: 'slack-set'; sections: number }
+  | { type: 'station-part-built'; parts: number }
+  | { type: 'time-away-paid'; seconds: number; paid: number };
 
 export type DeepReadonly<T> = T extends (infer U)[]
   ? readonly DeepReadonly<U>[]
