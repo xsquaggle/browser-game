@@ -18,15 +18,18 @@ interface Bell {
   z: number;
   mouth: number;
   tall: number;
+  /** How much longer it is along the strip than across it. */
+  along: number;
 }
-/** From the back to the front. Together the three mouths are as wide as the strip. */
+/**
+ * From the back to the front. Together the three mouths are as wide as the strip. The front one is
+ * stretched, so that its lip shows on both sides of the frame to someone who stands before it.
+ */
 const BELLS: readonly Bell[] = [
-  { z: -2.18, mouth: 0.8, tall: 1.34 },
-  { z: -0.39, mouth: 0.95, tall: 1.57 },
-  { z: 1.76, mouth: 1.14, tall: 1.86 },
+  { z: -2.18, mouth: 0.8, tall: 1.34, along: 1.08 },
+  { z: -0.39, mouth: 0.95, tall: 1.57, along: 1.08 },
+  { z: 1.76, mouth: 1.14, tall: 1.86, along: 1.27 },
 ];
-/** A little longer along the strip than across it, so that they fill the bay. */
-const ALONG = 1.08;
 /** Outside and inside alike, or light leaks between them into the shadow. */
 const SIDES = 28;
 /** From the pin that the yoke hangs on: down to the crown of the bells, and to where the clappers swing. */
@@ -37,7 +40,7 @@ const CROSSES = [BELLS[0]!.z, BELLS[2]!.z];
 const BLADES = 34;
 
 /** Moves something built around a bell's own axis into its place. */
-const hang = (geometry: BufferGeometry, { z }: Bell) => geometry.scale(ALONG, 1, 1).translate(0, 0, z);
+const hang = (geometry: BufferGeometry, { z, along }: Bell) => geometry.scale(along, 1, 1).translate(0, 0, z);
 
 function bell(size: Bell): BufferGeometry[] {
   const { mouth, tall } = size;
@@ -59,16 +62,16 @@ function bell(size: Bell): BufferGeometry[] {
 }
 
 /** An even fringe of blades in the mouth, of which only the tips show. They slide up into the bell. */
-function grass({ z, mouth, tall }: Bell): BufferGeometry {
+function grass({ z, mouth, tall, along }: Bell): BufferGeometry {
   const positions: number[] = [];
   const point = (turn: number, radius: number, down: number) => {
     const angle = (turn / BLADES) * Math.PI * 2;
-    positions.push(Math.sin(angle) * radius * mouth * ALONG, CROWN - tall - down, Math.cos(angle) * radius * mouth + z);
+    positions.push(Math.sin(angle) * radius * mouth * along, CROWN - tall - down, Math.cos(angle) * radius * mouth + z);
   };
   for (let i = 0; i < BLADES; i++) {
-    point(i, 0.84, -0.06);
-    point(i + 0.8, 0.96, 0.17);
-    point(i + 0.95, 0.84, -0.06);
+    point(i, 0.7, -0.06);
+    point(i + 0.8, 0.95, 0.17);
+    point(i + 0.95, 0.7, -0.06);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
