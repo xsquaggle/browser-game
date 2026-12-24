@@ -20,7 +20,7 @@ try {
   const [width, height] = size.split('x').map(Number) as [number, number];
   const page = await browser.newPage({ viewport: { width, height } });
   const problems = collectProblems(page);
-  await page.goto(`${server.resolvedUrls!.local[0]}studies/${page_}?size=${size}&view=${views[0]!.split(/[:=]/)[0]}`);
+  await page.goto(`${server.resolvedUrls!.local[0]}studies/${page_}?size=${size}${process.env['QUERY'] ?? ''}&view=${views[0]!.split(/[:=]/)[0]}`);
   await page.waitForFunction(() => (window as never as { ready: boolean }).ready, null, { timeout: 90_000 }).catch(() => console.log('not ready'));
   for (const view of views) {
     const [full, json] = view.split('=');
