@@ -1,0 +1,57 @@
+import { BoxGeometry, Matrix4, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import type { ModelPart } from '../models/types.ts';
+import { stateWith } from '../sim/index.ts';
+import { baysOf } from './bays.ts';
+import { Headroom, undersideOf } from './headroom.ts';
+
+const box = (name: string, size: [number, number, number], at: [number, number, number]): ModelPart => ({
+  name, geometry: new BoxGeometry(...size), material: 'solid', position: new Vector3(...at),
+});
+/** Posts beside the strip, a beam high over it, a plate below, and a hammer that moves. */
+const PARTS = [
+  box('post', [1, 5, 0.4], [0, 2, 3.4]),
+  box('beam', [1, 0.4, 7], [-1.5, 4, 0]),
+  box('plate', [1, 0.4, 5], [0, -1, 0]),
+  box('hammer', [1, 1, 5], [0, 2.5, 0]),
+];
+
+describe('what hangs over the strip in a machine', () => {
+  const underside = undersideOf(PARTS, (part) => part === 'hammer');
+
+  it('is measured where it can touch the land, and nowhere else', () => {
+    // The middle of the machine is cell 8. The beam hangs over cells 4 to 6.
+    expect(underside.still[5]).toBeCloseTo(3.8);
+    expect(underside.still[8]).toBeGreaterThan(100);
+    expect(underside.moving.map(({ part }) => part)).toEqual([3]);
+    expect(underside.tool!.height).toBeCloseTo(2);
+    expect(Math.abs(underside.tool!.cell - 8)).toBeLessThanOrEqual(1);
+  });
+
+  it('is nothing for a machine that leaves the space open', () => {
+    expect(undersideOf(PARTS.slice(0, 3), () => false).tool).toBeNull();
+  });
+
+  it('follows the tool down, on any run and either way up', () => {
+    const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
+    const [strip] = state.strips;
+    const headroom = new Headroom();
+    const data = headroom.texture.image.data as Float32Array;
+    const bays = baysOf(strip!);
+    for (const bay of [bays[1]!, bays.find(({ hanging }) => hanging)!]) {
+      for (const lowered of [0, 1.2]) {
+        const poses = PARTS.map(({ name, position }) => {
+          const { x, y, z } = position!;
+          return new Matrix4().makeTranslation(x, y - (name === 'hammer' ? lowered : 0), z).premultiply(bay.matrix);
+        });
+        headroom.begin();
+        headroom.add(0, strip!, bay, underside, poses);
+        const over = (cells: number) => data[(bay.place + cells) * 4]!;
+        expect(over(0), 'under the tool').toBeCloseTo(2 - lowered);
+        expect(over(4), 'two metres on').toBeGreaterThan(3);
+        expect(data[(bay.place + 3) * 4 + 1], 'metres since the tool').toBeCloseTo(1.5, 0);
+        expect(data[(bay.place + 3) * 4 + 2], 'height of the tool at rest').toBeCloseTo(2);
+      }
+    }
+  });
+});

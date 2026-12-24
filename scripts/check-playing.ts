@@ -31,6 +31,8 @@ async function main(): Promise<void> {
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
     await building(page);
+    await buildingByKeys(page);
+    await pegs(page);
     await cameraByHand(page);
     await carriage(page);
     await wildInput(page);
@@ -150,6 +152,45 @@ async function building(page: Page): Promise<void> {
   await moveTo(page, await at(page, 'floor', 6));
   await page.keyboard.press('Delete');
   expect('Delete removes the machine pointed at', !(await machines(page)).some((m) => m.id === carried?.id));
+}
+
+async function buildingByKeys(page: Page): Promise<void> {
+  const before = await machines(page);
+  await page.mouse.move(3, 3);
+  await page.keyboard.press('1');
+  const visited = [];
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowLeft']) {
+    await page.keyboard.press(key);
+    await wait(page, 0.05);
+    visited.push((await tools(page)).spot);
+  }
+  expect('the arrows carry the machine only to bays that take it', visited.every((spot) => spot?.fits), visited);
+  expect('and each press to another one', new Set(visited.map((spot) => JSON.stringify(spot))).size === visited.length, visited);
+  await page.keyboard.press('Enter');
+  const last = visited.at(-1);
+  const added = (await machines(page)).filter((m) => !before.some((b) => b.id === m.id));
+  expect('Enter puts it down there', added.length === 1 && added[0]!.run === last?.run && added[0]!.bay === last.bay, added);
+  await page.evaluate((machineId) => window.testInterface!.dispatch({ type: 'remove', machineId }), added[0]!.id);
+}
+
+async function pegs(page: Page): Promise<void> {
+  const [drum] = await page.evaluate(() => window.testInterface!.drums());
+  // Feels its way up from the middle of the drum to the peg at the top.
+  let peg = null;
+  for (let up = 0; up < 40 && !peg; up += 2) {
+    await moveTo(page, { x: drum!.x, y: drum!.y - up });
+    peg = (await tools(page)).peg;
+  }
+  expect('the pointer finds a peg above the middle of the drum', drum!.visible && peg?.machine === drum!.machine, { drum, peg });
+  const before = (await machines(page)).find((m) => m.id === drum!.machine)!.pegs;
+  await page.mouse.down();
+  await page.mouse.up();
+  const after = (await machines(page)).find((m) => m.id === drum!.machine)!.pegs;
+  const turned = after.flatMap((on, i) => (on === before[i] ? [] : [i]));
+  expect('a click turns that peg and no other', turned.length === 1 && turned[0] === peg?.peg, turned);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
 }
 
 async function cameraByHand(page: Page): Promise<void> {

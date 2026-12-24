@@ -2,7 +2,7 @@ import { Box3, Ray, Vector3 } from 'three';
 import { manifest } from '../content/manifest.ts';
 import { MACHINE_SPACE } from '../models/measures.ts';
 import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
-import { bayUnder, findBay } from './bays.ts';
+import { baysOf, bayUnder, findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { pegUnder } from './peg-drums.ts';
 
@@ -144,6 +144,35 @@ export class Builder {
       if (bay) this.#bay = bay;
       if (this.#bay) this.#verdict = this.#link.check(this.#command(this.#bay)!);
     }
+  }
+
+  /**
+   * Steps the machine in hand on to the next bay that would take it: `right` along the run, `up`
+   * to the nearest one of the next run, 1 or -1 each. Returns that bay, or null if there is none.
+   */
+  step(state: ReadonlyState, right: number, up: number): Bay | null {
+    if (this.#tool.type === 'hand') return null;
+    const free = state.strips.flatMap((strip) => baysOf(strip)).filter((bay) => this.wouldFit(bay));
+    const from = this.#bay;
+    const x = (bay: Bay) => bay.matrix.elements[12]!;
+    // Orders the runs from the bottom up, and at one height from the back to the front.
+    const level = (bay: Bay) => Math.round(bay.matrix.elements[13]! * 10) * 1000 + bay.matrix.elements[14]!;
+    const least = (bays: Bay[], score: (bay: Bay) => number) =>
+      bays.reduce<Bay | null>((best, bay) => (best && score(best) <= score(bay) ? best : bay), null);
+
+    let next: Bay | null;
+    if (!from) {
+      // The first press shows where the machine could go at all.
+      next = least(free, (bay) => x(bay) - level(bay));
+    } else if (right !== 0) {
+      next = least(free.filter((bay) => level(bay) === level(from) && (x(bay) - x(from)) * right > 0), (bay) => x(bay) * right);
+    } else {
+      const beyond = free.filter((bay) => (level(bay) - level(from)) * up > 0);
+      const nearest = least(beyond, (bay) => level(bay) * up);
+      next = least(beyond.filter((bay) => nearest && level(bay) === level(nearest)), (bay) => Math.abs(x(bay) - x(from)));
+    }
+    if (next) this.#bay = next;
+    return next;
   }
 
   /** A click. `again` keeps the tool in hand to place another. Null if there was nothing to do. */

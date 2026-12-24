@@ -54,6 +54,7 @@ export function throughKeys(keys: readonly Key[]): Shot {
       pose.eye.fromArray(value, 0);
       pose.target.fromArray(value, 3);
       pose.fov = value[6]!;
+      pose.shift.x = pose.shift.y = 0;
     },
   };
 }
@@ -89,6 +90,8 @@ export function throughWindow(works: Works, seat: Readonly<CameraPose>, outside:
       pose.target.lerpVectors(inside.target, free.target, turned);
       // Once through the window the lens can lengthen, which draws the shed together.
       pose.fov = inside.fov + (free.fov - inside.fov) * smooth(left * 2.5);
+      pose.shift.x = free.shift.x * turned;
+      pose.shift.y = free.shift.y * turned;
       if (pose.eye.z > wall + STRAIGHT) keepClear(works, pose.eye);
     },
   };
