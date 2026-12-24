@@ -98,5 +98,5 @@ export function moulding(length: number, height: number, out: number): BufferGeo
   return block(length, height, out, { bevel: Math.min(height, out) * 0.3 });
 }
 
-/** The crank and the regulator, one thing: from its axle down to the ledge, along its arm, and out to the notches. */
-export const REGULATOR = { ledge: 0.27, arm: 0.23, arc: 0.33 } as const;
+/** The crank and the regulator, one thing: from its axle down to the ledge, out to the rim of its disc, along its arm, and out to the notches. */
+export const REGULATOR = { ledge: 0.4, disc: 0.155, arm: 0.27, arc: 0.36 } as const;

@@ -87,18 +87,18 @@ function collar({ collar: kind, trim, coat: name, girth = 1 }: Person): BufferGe
         [-reach + 0.09, y, half] as const, [-reach + 0.09, y, -half] as const,
         ...across.map((share) => [back(row, share * half, 0), y, share * half] as const),
       ]), { fold: 50 });
-      const stripe = (at: number, row: number, from: number, to: number) => {
-        const y = rows[row]![0] + at;
-        return [[back(row, from, 0.008), y, from], [back(row, to, 0.008), y, to]] as const;
+      const stripe = (row: number, from: number, to: number, at = 0) => {
+        const [y, , half] = rows[row]!;
+        return [[back(row, from * half, 0.008), y + at, from * half], [back(row, to * half, 0.008), y + at, to * half]] as const;
       };
-      const [outer, inner] = [0.2, 0.17];
+      const [outer, inner] = [0.86, 0.72];
       return [
         ink(flap, trim),
         ...[-1, 1].map((side) => {
           const [from, to] = side > 0 ? [inner, outer] : [-outer, -inner];
-          return ink(loft([stripe(0.03, 0, from, to), stripe(0, 1, from, to), stripe(0, 2, from, to)], { closed: false }), name);
+          return ink(loft([stripe(0, from, to, 0.03), stripe(1, from, to), stripe(2, from, to), stripe(3, from, to)], { closed: false }), name);
         }),
-        ink(loft([0.03, 0.06].map((at) => [-outer, -0.1, 0, 0.1, outer].map((z) => [back(0, z, 0.008), rows[0]![0] + at, z] as const)), { closed: false }), name),
+        ink(loft([0.03, 0.06].map((at) => [-outer, -0.45, 0, 0.45, outer].map((share) => stripe(0, share, share, at)[0])), { closed: false }), name),
         ink(turned([[0.105, 0.59], [0.17, 0.565], [0.16, 0.625], [0.11, 0.655]], 18), trim),
         // The bow in front.
         ink(ball(0.045, 8, 6).translate(0.23, 0.47, 0), name),
@@ -169,7 +169,7 @@ function head(person: Person): BufferGeometry {
     ink(ball(1, 18, 12).scale(radius.x, radius.y, radius.z).translate(x, y, 0), skin),
     // The nose is a wedge, sharp enough to say which way they look.
     ink(plate([[0, -0.055], [0.092, -0.035], [0, 0.085]], 0.056, { bevel: 0.014 }).translate(x + radius.x - 0.018, y - 0.03, 0), skin, { tone: 0.15 }),
-    ...[-1, 1].map((side) => ink(ball(1, 8, 6).scale(0.036, 0.055, 0.026).translate(x - 0.025, y - 0.03, side * (radius.z + 0.004)), skin)),
+    ...(person.hair === 'hidden' ? [] : [-1, 1]).map((side) => ink(ball(1, 8, 6).scale(0.036, 0.055, 0.026).translate(x - 0.025, y - 0.03, side * (radius.z + 0.004)), skin)),
     ...hairOf(person),
   );
 }

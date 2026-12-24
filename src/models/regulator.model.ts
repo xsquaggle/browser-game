@@ -1,12 +1,10 @@
 /**
  * The crank on the ledge, which later becomes the regulator.
  *
- * One brass arm on one axle does both jobs. As a crank it goes round, with its handle pointing at
- * whoever sits there. When the locomotive takes over, the arm stands up, the handle folds away
- * into it as the knob of a lever, and a notched arc fans out behind.
+ * It faces whoever sits there: a brass disc, one arm and a red knob to take hold of. When the locomotive
+ * takes over, the arm stands up, the knob folds up onto its end, and a notched arc fans out behind.
  *
- * The origin is the axle, and the ledge lies LEDGE below it. The axle points into the carriage, at +z,
- * and a little to the right, so that the player sees the handle from its side.
+ * The origin is the axle, which points into the carriage at +z. The ledge lies `REGULATOR.ledge` below it.
  */
 import { Euler, Shape, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
@@ -14,43 +12,71 @@ import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { REGULATOR } from './parts/train-parts.ts';
 import type { BuildModel } from './types.ts';
 
-const { ledge: LEDGE, arm: ARM, arc: ARC } = REGULATOR;
+const { ledge: LEDGE, disc: DISC, arm: ARM, arc: ARC } = REGULATOR;
 
 const facing = (geometry: BufferGeometry) => geometry.rotateX(Math.PI / 2);
 
-/** How far the whole thing is turned on its foot. */
-const TURNED = 0.72;
+/** How far the whole thing is turned on its foot: enough to show that the knob stands out. */
+const TURNED = 0.2;
 
-/** A broad foot that carries a round bearing. Green, because it stands still. */
+/** A broad foot that carries a round back plate. Green, because it stands still. */
 function stand(): BufferGeometry {
-  const outline = curve([[0.2, -LEDGE + 0.02], [0.13, -LEDGE + 0.055], [0.075, -0.15], [0.105, -0.06], [0.125, 0.01], [0.09, 0.09], [0, 0.125]], 3);
+  const back = DISC + 0.028;
+  const outline: [number, number][] = [[0.21, -LEDGE + 0.02], ...curve([[0.21, -LEDGE + 0.06], [0.13, -LEDGE + 0.095], [0.085, -0.25], [0.1, -0.15]], 3)];
   return join(
-    ink(plate([...outline, ...[...outline].reverse().slice(1).map(([x, y]) => [-x, y] as [number, number])], 0.13, { bevel: 0.03 }).translate(0, 0, -0.02), 'bottle'),
-    ink(block(0.5, 0.045, 0.24, { bevel: 0.015 }).translate(0, -LEDGE, -0.01), 'bottle', { tone: 0.15 }),
-    ink(facing(turned([[0.1, 0.03], [0.1, 0.05], [0.085, 0.065], [0, 0.065]], 20)), 'brass'),
+    ink(plate([...outline, ...[...outline].reverse().map(([x, y]) => [-x, y] as [number, number])], 0.13, { bevel: 0.015 }).translate(0, 0, -0.02), 'bottle'),
+    ink(facing(turned([[0, -0.07], [back - 0.02, -0.07], [back, -0.05], [back, 0.03], [back - 0.02, 0.045], [0, 0.045]], 36)), 'bottle'),
+    ink(block(0.52, 0.045, 0.26, { bevel: 0.015 }).translate(0, -LEDGE, -0.01), 'bottle', { tone: 0.15 }),
+  );
+}
+
+/** The disc that goes round with the arm. An arrow is let into its face, running ahead of the arm. */
+function disc(): BufferGeometry {
+  // Clockwise from just after the arm, which points straight up: a tail that swells into a head.
+  const [middle, from, to] = [DISC * 0.68, Math.PI * 0.18, -Math.PI * 0.72];
+  const steps = 12;
+  const at = (share: number, off: number): [number, number] => {
+    const angle = from + (to - from) * share;
+    return [Math.cos(angle) * (middle + off), Math.sin(angle) * (middle + off)];
+  };
+  const wide = (share: number) => 0.003 + 0.011 * share;
+  const arrow = [
+    ...Array.from({ length: steps + 1 }, (_, i) => at((i / steps) * 0.8, wide(i / steps))),
+    at(0.8, 0.031), at(1, 0), at(0.8, -0.033),
+    ...Array.from({ length: steps + 1 }, (_, i) => at((1 - i / steps) * 0.8, -wide(1 - i / steps))),
+  ].reverse();
+  return join(
+    ink(facing(turned([[DISC - 0.012, 0.04], [DISC, 0.05], [DISC, 0.078], [DISC - 0.01, 0.088], [DISC - 0.024, 0.088], [DISC - 0.032, 0.076], [0, 0.076]], 36)), 'brass'),
+    ink(plate(arrow, 0.008, { bevel: 0 }).translate(0, 0, 0.076), 'plum'),
   );
 }
 
 /** The arm at rest points straight up: a round boss that narrows, and an eye at its end. */
-function arm(): BufferGeometry {
-  const side = curve([[0.078, 0.01], [0.05, 0.1], [0.036, ARM * 0.62], [0.056, ARM]], 3);
-  const outline = [
-    ...curve([[-0.078, 0.01], [-0.055, -0.055], [0, -0.078], [0.055, -0.055], [0.078, 0.01]], 2),
+function armOutline(grow: number): [number, number][] {
+  const [boss, eye] = [0.045 + grow, 0.046 + grow];
+  const side = curve([[boss, 0.01], [0.032 + grow, 0.09], [0.03 + grow, ARM * 0.62], [eye, ARM]], 3);
+  return [
+    ...curve([[-boss, 0.01], [-boss * 0.72, -boss * 0.72], [0, -boss], [boss * 0.72, -boss * 0.72], [boss, 0.01]], 2),
     ...side.slice(1),
-    ...curve([[0.056, ARM], [0.04, ARM + 0.04], [0, ARM + 0.057], [-0.04, ARM + 0.04], [-0.056, ARM]], 2).slice(1),
+    ...curve([[eye, ARM], [eye * 0.72, ARM + eye * 0.72], [0, ARM + eye], [-eye * 0.72, ARM + eye * 0.72], [-eye, ARM]], 2).slice(1),
     ...[...side].reverse().slice(1, -1).map(([x, y]) => [-x, y] as [number, number]),
   ];
+}
+
+function arm(): BufferGeometry {
   return join(
-    ink(plate(outline, 0.06, { bevel: 0.018 }).translate(0, 0, 0.1), 'brass'),
-    ink(facing(turned([[0.045, 0.125], [0.045, 0.15], [0.03, 0.165], [0, 0.167]], 12)), 'brass'),
+    ink(plate(armOutline(0), 0.05, { bevel: 0.016 }).translate(0, 0, 0.115), 'brass', { tone: 0.4 }),
+    ink(facing(turned([[0.026, 0.135], [0.026, 0.153], [0.018, 0.162], [0, 0.164]], 14)), 'brass'),
+    // Brass on brass would be one shape from the bench, so the arm has a dark edge.
+    ink(plate(armOutline(0.011), 0.012, { bevel: 0 }).translate(0, 0, 0.088), 'plum'),
   );
 }
 
 /** What a hand takes hold of. It points into the carriage, and later along the arm. */
 function handle(): BufferGeometry {
   return join(
-    ink(facing(turned([[0.026, 0], [0.026, 0.05]], 10)), 'brass'),
-    ink(facing(turned(curve([[0.034, 0.035], [0.056, 0.055], [0.05, 0.12], [0.064, 0.19], [0.048, 0.235], [0, 0.245]], 3), 16)), 'vermilion'),
+    ink(facing(turned([[0.028, 0], [0.028, 0.05]], 12)), 'brass'),
+    ink(facing(turned(curve([[0.034, 0.03], [0.062, 0.05], [0.09, 0.1], [0.086, 0.15], [0.05, 0.185], [0, 0.193]], 3), 22)), 'vermilion'),
   );
 }
 
@@ -79,8 +105,9 @@ const build: BuildModel = () => ({
   parts: [
     { name: 'stand', material: 'solid', rotation: new Euler(0, TURNED, 0), castsShadow: false, geometry: stand() },
     { name: 'arc', material: 'solid', parent: 'stand', castsShadow: false, geometry: arc() },
+    { name: 'disc', material: 'solid', parent: 'stand', castsShadow: false, geometry: disc() },
     { name: 'arm', material: 'solid', parent: 'stand', castsShadow: false, geometry: arm() },
-    { name: 'handle', material: 'solid', parent: 'arm', position: new Vector3(0, ARM, 0.125), castsShadow: false, geometry: handle() },
+    { name: 'handle', material: 'solid', parent: 'arm', position: new Vector3(0, ARM, 0.13), castsShadow: false, geometry: handle() },
   ],
 });
 

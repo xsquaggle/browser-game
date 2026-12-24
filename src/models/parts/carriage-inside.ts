@@ -41,7 +41,10 @@ const luggage: readonly [x: number, turn: number, piece: () => BufferGeometry, t
   [5.45, 0, () => suitcase(0.6, 0.26, 'wheat', 'plum'), 'paper', 'wheat', 0.6, 0.26],
 ];
 
-/** One half of a pair of curtains, gathered by a brass band. `side` says at which edge of the window. */
+/**
+ * One half of a pair of curtains, gathered by a brass band. `side` says at which edge of the window.
+ * Every fold is two flat strips of cloth, a light one and a dark one. Only the edge at the window catches light.
+ */
 function curtain(x: number, side: 1 | -1): BufferGeometry {
   const outer = pane.width / 2 + 0.17;
   const top = pane.height + pane.tall / 2 + 0.15;
@@ -49,30 +52,30 @@ function curtain(x: number, side: 1 | -1): BufferGeometry {
   const low = sill.height + 0.02;
   // How far the cloth reaches into the window, from the ledge up to the rail.
   const inner = curve([[0.23, low], [0.17, tie - 0.17], [0.12, tie], [0.25, pane.height + 0.04], [0.35, pane.height + 0.34], [0.37, top]], 2);
-  const folds = 5;
-  const across = folds * 2;
-  const rows = inner.map(([reach, y]) => {
-    // Gathered cloth stands out further, and its folds are deeper.
-    const front = Array.from({ length: across + 1 }, (_, i) => {
-      const u = i / across;
-      const z = FAR + 0.16 + Math.cos(u * Math.PI * folds) * 0.032;
-      return [x + side * (outer - reach * u), y, z] as const;
-    });
-    return [...front, [front[across]![0], y, FAR + 0.09] as const, [front[0]![0], y, FAR + 0.09] as const];
+  const across = 8;
+  const point = ([reach, y]: readonly [number, number], i: number) => {
+    // Light strips are broader than dark ones.
+    const u = (i + (i % 2) * 0.24) / across;
+    return [x + side * (outer - reach * u), y, FAR + (i % 2 ? 0.128 : 0.192)] as const;
+  };
+  const edge = inner.map((row) => {
+    const [at, y, z] = point(row, across);
+    return [[at, y, z], [at - side * 0.014, y, z - 0.02], [at, y, FAR + 0.09]] as const;
   });
   return join(
-    // Light from the window runs down the side of every fold, and the valleys stay dark.
-    ink(loft(rows, { flip: side > 0, fold: 30 }), 'vermilion', { tone: ({ x: at }, facing) => (facing.x * side < -0.3 && (at - x) * side < outer - 0.02 ? 0.42 : 0), to: 'plum', blend: (_, facing) => (facing.x * side > 0.3 ? 0.75 : 0) }),
+    ...Array.from({ length: across }, (_, i) =>
+      ink(loft(inner.map((row) => [point(row, i), point(row, i + 1)]), { closed: false, flip: side > 0, fold: 60 }), i % 2 ? 'plum' : 'vermilion', { tone: -0.5 })),
+    ink(loft(edge, { closed: false, flip: side > 0, fold: 60 }), 'vermilion', { tone: 0.42 }),
     ink(block(0.19, 0.06, 0.16, { bevel: 0.02 }).translate(x + side * (outer - 0.05), tie - 0.03, FAR + 0.14), 'brass'),
   );
 }
 
-/** A globe on a brass cup, on the pier between two windows. */
+/** A globe on a brass cup, on the pier between two windows. It is lit once the train has started. */
 function lamp(x: number): BufferGeometry[] {
   const y = pane.height + 0.2;
   const z = FAR + 0.24;
   return [
-    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'glow'),
+    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'bulb'),
     ink(turned([[0, -0.07], [0.045, -0.06], [0.085, 0.01], [0.07, 0.035]], 18).translate(x, y, z), 'brass'),
     ink(block(0.05, 0.05, 0.24, { bevel: 0.015 }).translate(x, y - 0.08, FAR + 0.12), 'brass'),
     ink(block(0.11, 0.2, 0.05, { bevel: 0.02 }).translate(x, y - 0.155, FAR + 0.02), 'brass'),
@@ -186,7 +189,7 @@ export function insideFromAfar(): BufferGeometry {
     ink(box(BENCH, seat.height, 0.6).translate(0, 0, seat.z), 'vermilion'),
     ink(box(BENCH, 0.5, 0.13).translate(0, 0.52, seat.z + 0.38), 'vermilion'),
     ...windowPlaces.flatMap((x) => [cloth(x, 1), cloth(x, -1)]),
-    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'glow')),
+    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'bulb')),
     ...luggage.map(([x, , , , colour, wide, tall]) => ink(box(wide, tall, 0.28).translate(x, RACK.height, (RACK.back + RACK.front) / 2), colour)),
   );
 }
