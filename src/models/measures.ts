@@ -9,6 +9,8 @@ export const CELL = 0.5;
 export const BAY = 4;
 /** Across the strip. It lies between z = -3 and z = 3. */
 export const STRIP_WIDTH = 6;
+/** Across the mountain strip, which runs behind it. */
+export const MOUNTAIN_WIDTH = 4;
 /** The strip's own thickness, below y = 0. */
 export const STRIP_THICKNESS = 0.16;
 /** How far the highest hill rises above the bare strip. */

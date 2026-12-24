@@ -19,6 +19,8 @@ export interface Factory {
   undercroft: boolean;
   /** The strip is a loop. */
   spliced: boolean;
+  /** The loop is on its first lap, everything counts as new and fares are double. */
+  jubilee: boolean;
   /** There is a second strip, the mountains. */
   mountains: boolean;
 }
@@ -54,6 +56,9 @@ export const LEVELS: Readonly<Record<InstrumentName, number>> = {
   triangle: 0.22,
 };
 
+/** On its first lap after the splice the whole band plays a whole tone higher, in half-tones. */
+export const JUBILEE_LIFT = 2;
+
 export function playBar(bar: number, factory: Factory): PlannedNote[] {
   const { block, bar: within } = blockAt(bar);
   const chord = chordAt(bar);
@@ -74,7 +79,7 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
     for (const note of line) {
       notes.push({
         instrument,
-        midi: midiOf(note.step + octave * 7),
+        midi: midiOf(note.step + octave * 7) + (factory.jubilee ? JUBILEE_LIFT : 0),
         beat: note.beat,
         beats: note.beats * hold,
         strength: note.strength * strength,
@@ -130,8 +135,10 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
     }
   }
 
-  if (has('village-press')) {
-    if (within % 4 === 3 || solo) {
+  // The brass stands up for the first lap, whether there are villages or not.
+  if (factory.jubilee) add('triangle', beats([[0, 0.6], [2, 0.4]]), { pan: 0.5 });
+  if (has('village-press') || factory.jubilee) {
+    if (within % 4 === 3 || solo || (factory.jubilee && within % 2 === 1)) {
       for (const voice of [0, 1, 2]) {
         const step = chordStep(chord, -4, voice);
         add('brass', [[0, 0.45, 0.8], [1.5, 0.35, 0.65], [2.5, 0.9, 0.75]].map(([beat, length, strength]) => ({ beat: beat!, beats: length!, step, strength: strength! })), { pan: 0.2 });
@@ -155,7 +162,7 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
   // Land comes round again, and so does the tune.
   if (factory.spliced) add('celesta', roundInBar(bar), { octave: 1, strength: 0.6, pan: -0.5 });
 
-  if (within === 0 && players >= 3) add('triangle', beats([[0, 0.7]]), { pan: 0.5 });
+  if (within === 0 && players >= 3 && !factory.jubilee) add('triangle', beats([[0, 0.7]]), { pan: 0.5 });
 
   return notes.filter((note) => note.strength > 0);
 }

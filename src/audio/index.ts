@@ -27,8 +27,8 @@ const PAUSED_AFTER = 250;
 
 /**
  * Browsers allow sound only after the player's first click or key press. Until then
- * nothing is loaded and every call is quietly ignored, apart from the volumes, which
- * are remembered.
+ * every call is quietly ignored, apart from the volumes, which are remembered. The sounds
+ * load before that, because that first press is on the crank and has to be heard.
  */
 export function createAudio(): GameAudio {
   const volumes = new Map<Channel | 'master', number>();
@@ -37,15 +37,17 @@ export function createAudio(): GameAudio {
   let lastUpdate = 0;
   let paused = false;
 
+  // This context never plays. It is there because decoding needs one, and a real one may not exist yet.
+  const bank = new Bank(new OfflineAudioContext(1, 1, 48_000));
+  void bank.load().then(() => {
+    for (const problem of bank.problems) console.error(`Sound: ${problem}`);
+  });
+
   const begin = () => {
     for (const type of ['pointerdown', 'keydown'] as const) window.removeEventListener(type, begin, true);
     context = new AudioContext({ latencyHint: 'interactive' });
-    const bank = new Bank(context);
     soundscape = new Soundscape(context, bank);
     for (const [channel, volume] of volumes) soundscape.setVolume(channel, volume);
-    void bank.load().then(() => {
-      for (const problem of bank.problems) console.error(`Sound: ${problem}`);
-    });
 
     document.addEventListener('visibilitychange', () => {
       // A hidden tab gets no frames, so nothing would steer the sound.

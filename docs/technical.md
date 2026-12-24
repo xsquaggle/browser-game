@@ -99,6 +99,8 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 - Ground vertices and planted objects carry their slot in the attributes `onStrip` and `stripBase`. The
   GLSL function `place()` adds the strip's travel, looks up the path and puts the vertex there. Ground
   has these attributes per vertex, objects have them per instance.
+- The ground and its hills are placed vertex by vertex, so they curl over wheels. Around a loop they run on
+  over the seam, and on an open strip they stop at either end.
 - After a tick, only ground cells that changed are rewritten. The list of objects is rebuilt then, too,
   and whenever a section of land passes between near and far.
 - Between ticks the renderer blends: travel = `steps + phase - moved * (1 - alpha)`. The picture runs up
@@ -127,6 +129,8 @@ ink up in a small palette texture and picks one of seven plates by light and by 
   changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
 - `setCabin(min, max)` is the inside of the carriage.
 - `use(canvasHeight)` makes this the light to draw in. Call it before each render, because all scenes share the material.
+
+`src/render/shed-light.ts` sets all of these for the real shed, from `worksOf(state)` and the machines at work.
 
 **Hills** are instances of a few shapes in three staggered rows (`src/models/parts/hills.ts`). `landHeight(strip, at, across)`
 in `src/render/land.ts` gives the height of the land under anything that stands on it. Hills and slats bend with the
@@ -264,7 +268,7 @@ roughly at random and fails if the works are ever out of view.
 | `machine-placed`, `machine-moved`, `machine-removed`, `pegs-set` | machine, kind. A swap sends `machine-moved` twice |
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
-| `section-seen` | strip, sight, what covers it, `because`, and what was paid |
+| `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
@@ -357,30 +361,45 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
-- **Cues** are all other sounds. The interface calls `playCue(name)`, and the names are the files in
-  `src/audio/cues`. An unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
+- **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
+  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
   sets the volumes. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
   strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
-- Browsers start no sound before the first click or key. Sound files load then, about 1 MB, and the
-  instruments are worked out in a worker. Until a sound is there, it is not heard.
+- **The first lap** after the `spliced` event is played a whole tone higher, with brass.
+- Browsers start no sound before the first click or key. The sounds load with the page, a little over
+  1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
   the files again from the raw takes, which are too large for the repository.
 
+| Played by | Cues |
+|---|---|
+| audio, from state and events | `jolt` and `applause` at the first movement, `place` (also for a move), `remove`, `cut`, and `splice` with `nets` and `ovation` |
+| audio, once the simulation has the events | `fare`, `delight` (new scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `warning` (one stroke of the roll bell) |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse`, `buy`, `unlock`, `stamp`, `peg-in`, `peg-out`, `lever`, `crank` (each click of the ratchet), `crane`, `engine`, `undercroft`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+
 ## Budgets
 
-A first proposal for one frame at the largest factory we allow, on an ordinary laptop. Draw calls and
-triangles include the shadow pass. No one has measured a frame rate on real hardware yet.
+For one frame of the fullest factory, on an ordinary laptop. Draw calls and triangles include the shadow
+pass. No one has measured a frame rate on real hardware yet.
 
-| | Budget | Measured with test shapes: 3 full strips, 6,000 trees, 40 machines |
+`npm run check:budgets` fails when the largest factory goes over: the finished loop with a machine in every
+bay, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in
+between. Then it builds, removes and changes views over and over, and fails if anything is left behind on the
+graphics card.
+
+| | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 9 |
-| Triangles | 2,500,000 | 392,368 |
-| Simulation, per tick | 4 ms | 0.005 ms with the largest factory the rules allow, 0.1 ms in the slowest of 1,000 ticks |
-| Preparing a frame, on the CPU | 4 ms | 0.3 ms after a tick, 0.02 ms between ticks |
-| Size of a save | 500 kB | 33 kB, for the same factory |
+| Draw calls | 250 | 72 |
+| Triangles | 2,500,000 | 1,199,584 |
+| Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
+| Preparing a frame, on the CPU | 4 ms | 0.7 ms |
+| Size of a save | 500 kB | 33 kB |
+
+Most models are still test shapes. Preparing a frame is the slowest one in twenty, in a container without a
+graphics card. Half of all frames take 0.2 ms or less.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
 
@@ -395,8 +414,7 @@ Triangles per model, as proposed by art direction, with the numbers they allow f
 That comes to about 2.5 million. `src/render/near-sections.ts` picks the near ones, section by section: at
 most 500 things, none further than 26 m away.
 
-The largest factory the rules allow is smaller than that: two strips with 760 cells together, each of which
-can carry a tree, a house and a sheep, and 48 machines. It is the scenario `large`.
+The largest factory the rules allow holds fewer: 48 machines, and up to 2,280 things on its 760 cells.
 
 ## Decisions
 

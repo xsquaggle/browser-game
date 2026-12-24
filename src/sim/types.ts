@@ -230,10 +230,14 @@ export type Cover = Record<'grass' | 'hill' | 'trees' | 'houses' | 'sheep' | 'sn
 export interface SectionSeen {
   type: 'section-seen';
   strip: string;
+  /** The peg that counts for this section, 0 to 7. */
+  peg: number;
   sight: Sight;
   cover: Cover;
   /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
   because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap' | 'seen-lap-before';
+  /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */
+  share: number;
   /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */
   paid: number;
 }

@@ -1,11 +1,14 @@
 # Style studies
 
-The scenes behind the pictures in `docs/art/`. They are not part of the game and no check runs them, so a
-later change to `src/` may break them. Delete this folder once the real shed can be photographed from the same places.
+The review sheet for models, and the scenes behind the pictures in `docs/art/`. None of it is part of the game.
+`review.ts`, `review.html` and `shoot.ts` stay, and `npm run check` covers their types. The rest may break with a later change to `src/`,
+and goes once the real shed can be photographed from the same places.
 
 | Command | What it makes |
 |---|---|
+| `npm run shots:review -- <id>` | `screenshots/review-<id>.png`, one model as art direction judges it |
 | `node studies/shoot.ts <folder> thumb cabin shed works night crimper` | The key views |
+| `PAGE=ending.html node studies/shoot.ts <folder> ending departure door window nearly stages` | The last scene and the station |
 | `PAGE=pairs.html SIZE=900x675 node studies/shoot.ts <folder> land-right land-wrong machine-right machine-wrong people-right people-wrong` | Right and wrong |
 | `node studies/palette.ts` | `docs/art/palette.svg`, from the inks. Run it after changing one. |
 

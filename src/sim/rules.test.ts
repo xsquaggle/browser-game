@@ -267,7 +267,8 @@ describe('memory', () => {
     const sim = running(layout);
     roll(sim, 56 * 2);
     const seen = of(roll(sim, 56), 'section-seen').filter((e) => e.strip === 'near');
-    expect(seen.every((e) => e.because === 'seen-last-lap')).toBe(true);
+    expect(seen.every((e) => e.because === 'seen-last-lap' && e.share === 0.5 * 0.25)).toBe(true);
+    for (const [i, { peg }] of seen.entries()) expect(peg).toBe((seen[0]!.peg + i) % 8);
     // Meadow pays 1, for ten passengers, halved as a repeat.
     expect(seen[0]!.paid).toBeCloseTo(10 * 0.5 * 0.25, 1);
   });

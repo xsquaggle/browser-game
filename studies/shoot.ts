@@ -1,17 +1,21 @@
-/** node studies/shoot.ts <out folder> <view> [view...] — photographs the style studies. */
+/**
+ * node studies/shoot.ts <out folder> <view> [view...]    photographs the style studies
+ * node studies/shoot.ts --review <model> [model...]      a review sheet per model, in screenshots/
+ */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { collectProblems, launchChrome } from '../scripts/lib/browser.ts';
+import { collectProblems, launchBrowser } from '../scripts/lib/browser.ts';
 import { ROOT } from '../scripts/lib/paths.ts';
 
-const [out = 'screenshots', ...views] = process.argv.slice(2);
+const review = process.argv[2] === '--review';
+const [out = 'screenshots', ...views] = review ? ['screenshots', ...process.argv.slice(3)] : process.argv.slice(2);
 const size = process.env['SIZE'] ?? '1920x1080';
-const page_ = process.env['PAGE'] ?? 'index.html';
+const page_ = process.env['PAGE'] ?? (review ? 'review.html' : 'index.html');
 await mkdir(out, { recursive: true });
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
 await server.listen();
-const browser = await launchChrome();
+const browser = await launchBrowser();
 try {
   const [width, height] = size.split('x').map(Number) as [number, number];
   const page = await browser.newPage({ viewport: { width, height } });
@@ -26,7 +30,7 @@ try {
       return { info, url: document.querySelector('canvas')!.toDataURL('image/png') };
     }, [name, json]).catch((e: Error) => { console.log(e.message.slice(0, 600)); return null; });
     if (!got) continue;
-    await writeFile(join(out, `${tag ?? name}.png`), Buffer.from(got.url.split(',')[1]!, 'base64'));
+    await writeFile(join(out, `${review ? 'review-' : ''}${tag ?? name}.png`), Buffer.from(got.url.split(',')[1]!, 'base64'));
     console.log(tag ?? name, JSON.stringify(got.info));
   }
   for (const p of new Set(problems)) console.log('PROBLEM', p.slice(0, 1500));

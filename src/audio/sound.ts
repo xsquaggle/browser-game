@@ -33,17 +33,30 @@ export interface MachineSound {
   occasionally?: { recording: string; level: number; every: number };
 }
 
+/** A line of notes in the key of the tune, for one instrument. */
+export interface CueNotes {
+  instrument: InstrumentName;
+  /** Beats after the start, step of the scale, strength, and how many beats to hold it if it does not ring out. */
+  line: readonly (readonly [beat: number, step: number, strength: number, beats?: number])[];
+  level: number;
+  /** A quarter of a second if not given. */
+  secondsPerBeat?: number;
+}
+
 export interface Cue {
   recording?: string;
+  /** Which take to play. A different one every time if not given. */
+  take?: number;
   level: number;
   channel: Channel;
   place: Place;
-  /** Notes in the key of the tune: beats after the start, step of the scale, strength. */
-  notes?: { instrument: InstrumentName; line: readonly (readonly [beat: number, step: number, strength: number])[]; level: number };
+  notes?: CueNotes | readonly CueNotes[];
   /** Makes the music step back for this many seconds. */
   makeRoom?: number;
   /** Waits for the next beat, so that it lands in the music. Not for buttons, which answer at once. */
   onBeat?: boolean;
   /** Playback speed, if the recording needs to sit higher or lower. */
   rate?: number;
+  /** Another cue that comes after this one, and how many seconds later. */
+  then?: { cue: string; after: number };
 }

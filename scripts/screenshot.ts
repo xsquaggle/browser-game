@@ -24,7 +24,7 @@ import type { TurntablePose } from '../src/render/index.ts';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { writeSave } from '../src/sim/index.ts';
-import { collectProblems, launchChrome } from './lib/browser.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
 
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
 
   const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
   await server.listen();
-  const browser = await launchChrome();
+  const browser = await launchBrowser();
   try {
     const page = await browser.newPage({ viewport: { width, height } });
     const problems = collectProblems(page);

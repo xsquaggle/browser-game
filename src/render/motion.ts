@@ -84,6 +84,7 @@ class MachineMotion {
     const input = this.#input;
     const perTick = strip.moved;
     const travel = travelOf(strip, alpha);
+    const frame = passed;
 
     if (tick !== this.#seenTick) {
       const gained = (machine.charge - this.#seenCharge) / Math.max(1, tick - this.#seenTick);
@@ -123,7 +124,7 @@ class MachineMotion {
     }
 
     const target = perTick > 0 && isOn(machine, Math.floor(travel) - place) ? 1 : 0;
-    input.working += (target - input.working) * (1 - Math.exp(-passed / (LAMP_EASE * TICKS_PER_SECOND)));
+    input.working += (target - input.working) * (1 - Math.exp(-frame / (LAMP_EASE * TICKS_PER_SECOND)));
     return input;
   }
 }
