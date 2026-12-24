@@ -1,18 +1,23 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
-import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, PEGS, cellCount, pathPoints } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Placement } from '../techart/materials.ts';
 
 /** One point more than there are cells, because an open strip does not end where it starts. */
 const MAX_POINTS = MAX_SECTIONS * CELLS_PER_SECTION + 1;
 
+/** Cells after which the pegs of a drum come round again. */
+const PEG_CYCLE = PEGS * CELLS_PER_SECTION;
+
 const LOOKUP = /* glsl */ `
     uniform highp sampler2D stripPath;
     uniform float stripTravel[${MAX_STRIPS}];
     uniform float stripCells[${MAX_STRIPS}];
     uniform float stripOpen[${MAX_STRIPS}];
+    uniform float stripCount[${MAX_STRIPS}];
+    uniform float stripPeg[${MAX_STRIPS}];
     attribute vec4 onStrip;
-    attribute vec2 stripBase;
+    attribute vec3 stripBase;
 
     void placeOnStrip(inout vec3 position, inout vec3 normal) {
       int row = int(stripBase.x + 0.5);
@@ -24,6 +29,11 @@ const LOOKUP = /* glsl */ `
       vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
 
       float along = mod(stripTravel[row] - onStrip.x, cells);
+      if (stripPeg[row] >= 0.0) {
+        float number = ceil(stripCount[row] - along - 0.001);
+        float peg = mod(floor(number / float(${CELLS_PER_SECTION})), float(${PEGS}));
+        if (abs(peg - stripPeg[row]) < 0.5) placedHighlight = 1.0;
+      }
       #ifdef BENT
         // Around a loop it runs on over the seam. On an open strip it stops at either end.
         along += p.x / float(${CELL_LENGTH});
@@ -46,12 +56,33 @@ const LOOKUP = /* glsl */ `
 /**
  * thingLife.x  when it came up, in seconds on thingClock
  * thingLife.y  when it sets. Until then it wobbles, because turning it over would drop it.
- * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from above
+ * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from a hand's breadth above
  * thingLife.w  when it goes. Far in the future for all but the few that are going.
  */
 const LIFE = /* glsl */ `
+    /** Metres between a thing and the tool that it ducks under. */
+    const float GAP = 0.06;
     attribute vec4 thingLife;
     uniform float thingClock;
+    uniform highp sampler2D stripHeadroom;
+
+    /** The share of its height that a thing is left with under whatever hangs over it. */
+    float duck() {
+      float top = stripBase.z;
+      int row = int(stripBase.x + 0.5);
+      int cells = int(stripCells[row] + 0.5);
+      float along = mod(stripTravel[row] - onStrip.x, stripCells[row]);
+      int cell = min(int(along), cells - 1);
+      float into = along - float(cell);
+      int next = (cell + (into < 0.5 ? cells - 1 : 1)) % cells;
+      vec4 here = texelFetch(stripHeadroom, ivec2(cell, row), 0);
+      float room = mix(here.x, texelFetch(stripHeadroom, ivec2(next, row), 0).x, abs(into - 0.5));
+      // Behind a tool it springs back, a little too far at first.
+      float since = max(0.0, here.y + into * float(${CELL_LENGTH}));
+      float pressed = clamp(1.0 - (here.z - GAP - stripBase.y) / top, 0.0, 0.8);
+      float back = 1.0 - pressed * exp(-1.7 * since) * cos(3.4 * since);
+      return clamp(min((room - GAP - stripBase.y) / top, back), 0.12, 1.1);
+    }
 
     /** 0 to 1 with a little overshoot, so that things arrive with a bounce. */
     float springUp(float t) {
@@ -61,14 +92,16 @@ const LIFE = /* glsl */ `
 
     void live(inout vec3 position, inout vec3 normal) {
       float age = thingClock - thingLife.x;
-      vec2 size = vec2(springUp(age / 0.35));
+      // A tree starts at the size of the sapling in the Planter's hand.
+      vec2 size = vec2(mix(0.3, 1.0, springUp(age / 0.35)));
       float lift = 0.0;
       if (thingLife.z > 1.5) {
-        float fall = clamp(age / 0.4, 0.0, 1.0);
-        lift = 1.4 * (1.0 - fall * fall);
-        float land = clamp((age - 0.4) / 0.25, 0.0, 1.0);
+        // The Shepherd's crook lets go this far above the land.
+        float fall = clamp(age / 0.16, 0.0, 1.0);
+        lift = 0.35 * (1.0 - fall * fall);
+        float land = clamp((age - 0.16) / 0.25, 0.0, 1.0);
         float squash = 0.25 * sin(land * 3.1416) * (1.0 - land);
-        size = vec2(1.0 + squash, 1.0 - squash) * smoothstep(0.0, 0.1, age);
+        size = vec2(1.0 + squash, 1.0 - squash);
       } else if (thingLife.z > 0.5) {
         size = vec2(springUp(age / 0.2), springUp((age - 0.08) / 0.3));
       }
@@ -80,6 +113,10 @@ const LIFE = /* glsl */ `
       float gone = clamp((thingClock - thingLife.w) / 0.22, 0.0, 1.0);
       size *= vec2(1.0 + 0.4 * gone, 1.0 - gone);
       if (age < 0.0 || gone >= 1.0) size = vec2(0.0);
+
+      // A machine has only just let go of what is new, and is still in its place.
+      float free = mix(1.0, duck(), smoothstep(0.4, 0.7, age));
+      size *= vec2(1.0 + 0.4 * (1.0 - free), free);
 
       position = vec3(position.x * size.x, position.y * size.y + lift, position.z * size.x);
 
@@ -115,22 +152,44 @@ export class StripPlacement implements Placement {
     stripCells: { value: new Float32Array(MAX_STRIPS).fill(1) },
     /** 1 while the strip has two ends. */
     stripOpen: { value: new Float32Array(MAX_STRIPS) },
+    /** The running number of the land at the strip's start, modulo one turn of the peg drums. */
+    stripCount: { value: new Float32Array(MAX_STRIPS) },
+    /** The peg whose sections are lit up, or -1. */
+    stripPeg: { value: new Float32Array(MAX_STRIPS).fill(-1) },
   };
   readonly #paths: DeepReadonly<Strip['path']>[] = [];
+  /** For what stands on the ground. It also pops up, ducks, wobbles until it has set, and goes. */
+  readonly things: Placement;
 
-  constructor() {
+  /** `headroom` is the texture that Headroom fills. */
+  constructor(headroom: DataTexture) {
+    this.things = {
+      name: 'strip-things',
+      uniforms: { ...this.uniforms, thingClock: { value: 0 }, stripHeadroom: { value: headroom } },
+      glsl: /* glsl */ `${LOOKUP}${LIFE}
+        void place(inout vec3 position, inout vec3 normal) {
+          live(position, normal);
+          placeOnStrip(position, normal);
+        }
+      `,
+    };
     // Linear filtering of float textures is an extension, so the shader blends by hand.
     this.#texture.minFilter = this.#texture.magFilter = NearestFilter;
   }
 
-  /** `alpha` is how far the frame lies between the last tick (0) and the next (1). */
-  sync(index: number, strip: DeepReadonly<Strip>, alpha: number): void {
+  /**
+   * `alpha` is how far the frame lies between the last tick (0) and the next (1). `peg` is the
+   * one whose land lights up.
+   */
+  sync(index: number, strip: DeepReadonly<Strip>, alpha: number, peg: number | null): void {
     const cells = cellCount(strip);
     const travelled = strip.steps + strip.phase - strip.moved * (1 - alpha);
     // Wrapped here, in double precision. The full number would run out of digits.
     this.uniforms.stripTravel.value[index] = travelled % cells;
     this.uniforms.stripCells.value[index] = cells;
     this.uniforms.stripOpen.value[index] = strip.joined ? 0 : 1;
+    this.uniforms.stripCount.value[index] = travelled % PEG_CYCLE;
+    this.uniforms.stripPeg.value[index] = peg ?? -1;
 
     if (this.#paths[index] === strip.path) return;
     this.#paths[index] = strip.path;
@@ -149,6 +208,7 @@ export class StripPlacement implements Placement {
    * onStrip.w  scale
    * stripBase.x  which strip
    * stripBase.y  metres above the belt
+   * stripBase.z  how tall it stands, for things that duck under a tool
    */
   readonly glsl = /* glsl */ `${LOOKUP}
     void place(inout vec3 position, inout vec3 normal) {
@@ -161,16 +221,4 @@ export class StripPlacement implements Placement {
    * finds its own spot on the path, so the whole thing curls with the strip.
    */
   readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
-
-  /** For what stands on the ground. It also pops up, wobbles until it has set, and goes. */
-  readonly things: Placement = {
-    name: 'strip-things',
-    uniforms: { ...this.uniforms, thingClock: { value: 0 } },
-    glsl: /* glsl */ `${LOOKUP}${LIFE}
-      void place(inout vec3 position, inout vec3 normal) {
-        live(position, normal);
-        placeOnStrip(position, normal);
-      }
-    `,
-  };
 }

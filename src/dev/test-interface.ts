@@ -5,7 +5,7 @@ import { getModel, modelIds } from '../models/registry.ts';
 import type { Model } from '../models/types.ts';
 import { baysOf } from '../render/bays.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
-import type { BuildStatus, CameraMode, TurntablePose, ViewpointName } from '../render/index.ts';
+import type { BuildStatus, Builder, CameraMode, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
 import { TICKS_PER_SECOND, createState, hashState, pathPoints, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
 import type { SaveStatus } from '../storage/index.ts';
@@ -58,8 +58,15 @@ export interface TestInterface {
   /** Lets real time pass for the camera and the tools, but not for the factory. */
   advanceCamera(seconds: number): void;
 
+  /** Pretends that something covers the edges of the canvas, in pixels. The works make room. */
+  setMargins(margins: Parameters<View['setMargins']>[0]): void;
+  /** Puts a bay in the spotlight, or none. */
+  markBay(bay: Parameters<View['markBay']>[0]): void;
+
   /** What the player's tools are doing. */
-  building(): BuildStatus;
+  building(): BuildStatus & { peg: Builder['peg'] };
+  /** Every machine, with the middle of its peg drum on the page. */
+  drums(): (PageSpot & { machine: number })[];
   /** Every bay, with the spot on the page that points at it. */
   bays(): { strip: string; run: string; bay: number; x: number; y: number }[];
 
@@ -155,7 +162,11 @@ export function installTestInterface(game: Game): void {
       game.draw();
     },
 
-    building: () => game.view.builder.status,
+    setMargins: (margins) => game.view.setMargins(margins),
+    markBay: (bay) => game.view.markBay(bay),
+
+    building: () => ({ ...game.view.builder.status, peg: game.view.builder.peg }),
+    drums: () => game.simulation.state.machines.map(({ id }) => ({ machine: id, ...game.view.machineOnScreen(id)! })),
     bays: () =>
       game.simulation.state.strips.flatMap((strip) =>
         baysOf(strip).map(({ strip, run, bay, matrix }) => ({

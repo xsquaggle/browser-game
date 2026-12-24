@@ -13,6 +13,14 @@ const WHEEL = 0.0016;
 /** Per second: the share of the view that keys slide along, degrees they swing, zoom factor. */
 const KEYS = { slide: 0.9, swing: 70, zoom: 2.6 };
 
+/** Which way an arrow key carries the machine in hand: right and up. */
+const ARROWS: Readonly<Record<string, readonly [right: number, up: number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
+
 type Gesture =
   | { type: 'none' }
   | { type: 'press'; machine: number | null }
@@ -22,8 +30,10 @@ type Gesture =
 
 /** Turns mouse and keyboard into camera movement and building. Listens on the canvas. */
 export class Controls {
-  /** Off while a menu is open or something else has the canvas. */
+  /** Off while a menu is open. The interface decides. */
   enabled = true;
+  /** On while a model on the turntable takes the place of the works. */
+  suspended = false;
 
   readonly #canvas: HTMLCanvasElement;
   readonly #camera: PerspectiveCamera;
@@ -36,6 +46,8 @@ export class Controls {
   readonly #caster = new Raycaster();
   readonly #spot = new Vector2();
   #gesture: Gesture = { type: 'none' };
+  /** The arrow keys carry the machine in hand, until the pointer moves again. */
+  #byKeys = false;
   #state: ReadonlyState | null = null;
   #works: Works | null = null;
 
@@ -61,16 +73,22 @@ export class Controls {
   update(state: ReadonlyState, works: Works, seconds: number): void {
     this.#state = state;
     this.#works = works;
-    if (!this.enabled) this.#held.clear();
+    if (!this.#active) this.#held.clear();
     this.#useKeys(Math.min(seconds, 0.1));
     const { type } = this.#gesture;
-    const aiming = this.enabled && this.#pointer.over && this.#director.mode === 'shed' && type !== 'pan' && type !== 'orbit';
+    if (this.#builder.status.tool === 'hand') this.#byKeys = false;
+    const free = this.#active && this.#pointer.over && !this.#byKeys;
+    const aiming = free && this.#director.mode === 'shed' && type !== 'pan' && type !== 'orbit';
     this.#builder.point(state, aiming ? this.#ray() : null);
     this.#canvas.style.cursor = this.#cursor(aiming);
   }
 
+  get #active(): boolean {
+    return this.enabled && !this.suspended;
+  }
+
   readonly #down = (event: PointerEvent): void => {
-    if (!this.enabled || this.#gesture.type !== 'none') return;
+    if (!this.#active || this.#gesture.type !== 'none') return;
     this.#track(event);
     this.#canvas.setPointerCapture(event.pointerId);
     Object.assign(this.#start, { x: event.clientX, y: event.clientY });
@@ -90,7 +108,7 @@ export class Controls {
   readonly #move = (event: PointerEvent): void => {
     const { x, y } = this.#pointer;
     this.#track(event);
-    if (!this.enabled) return;
+    if (!this.#active) return;
     const dx = event.clientX - x;
     const dy = event.clientY - y;
     const { mode, free, carriage } = this.#director;
@@ -129,7 +147,7 @@ export class Controls {
     this.#track(event);
     const gesture = this.#gesture;
     this.#gesture = { type: 'none' };
-    if (!this.enabled || !this.#state) return;
+    if (!this.#active || !this.#state) return;
     const wandered = Math.hypot(event.clientX - this.#start.x, event.clientY - this.#start.y) > CLICK_SLOP;
 
     if (gesture.type === 'carry') {
@@ -154,14 +172,14 @@ export class Controls {
   };
 
   readonly #doubleClick = (): void => {
-    if (!this.enabled || this.#director.mode !== 'shed' || this.#builder.status.tool !== 'hand') return;
+    if (!this.#active || this.#director.mode !== 'shed' || this.#builder.status.tool !== 'hand') return;
     const point = this.#pointAimedAt();
     if (point) this.#director.free.lookAt(point);
   };
 
   readonly #wheel = (event: WheelEvent): void => {
     event.preventDefault();
-    if (!this.enabled) return;
+    if (!this.#active) return;
     // Lines and pages, as some browsers and mice report them, in rough pixels.
     const scale = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
     // Pinching on a touchpad arrives as a wheel with Ctrl held, in much smaller steps.
@@ -178,11 +196,24 @@ export class Controls {
   readonly #keyDown = (event: KeyboardEvent): void => {
     const { target } = event;
     const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if (!this.enabled || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!this.#active || typing || event.ctrlKey || event.metaKey || event.altKey) return;
+    // A button that has the focus keeps the keys that press it.
+    const onButton = target instanceof HTMLElement && target.closest('button, a[href], summary, [role]') !== null;
+    if (onButton && /^(Tab|Enter|NumpadEnter|Space)$/.test(event.code)) return;
+
+    const { mode, free, carriage } = this.#director;
+    const arrow = ARROWS[event.code];
+    if (arrow && mode === 'shed' && this.#state && this.#builder.status.tool !== 'hand') {
+      // With a machine in hand the arrows carry it. W, A, S and D still move the camera.
+      event.preventDefault();
+      this.#byKeys = true;
+      const bay = this.#builder.step(this.#state, ...arrow);
+      if (bay) free.bringIntoView({ x: bay.matrix.elements[12]!, y: bay.matrix.elements[13]! });
+      return;
+    }
     this.#held.add(event.code);
     if (event.repeat || !this.#state) return;
 
-    const { mode, free, carriage } = this.#director;
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
     if (event.code === 'KeyC') {
       if (mode === 'carriage') this.#director.leaveCarriage();
@@ -198,6 +229,8 @@ export class Controls {
     } else if (number) {
       const kind = Builder.kinds()[Number(number[1]) - 1];
       if (kind) this.#builder.choose(kind);
+    } else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+      if (this.#builder.status.tool !== 'hand') this.#builder.click(this.#state, event.shiftKey);
     } else if (event.code === 'Home' || event.code === 'KeyH') {
       free.showAll();
     } else if (event.code === 'Delete' || event.code === 'Backspace' || event.code === 'KeyX') {
@@ -272,5 +305,6 @@ export class Controls {
     this.#pointer.x = event.clientX;
     this.#pointer.y = event.clientY;
     this.#pointer.over = true;
+    this.#byKeys = false;
   }
 }

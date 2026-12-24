@@ -1,12 +1,15 @@
 import { Matrix4, Vector3 } from 'three';
 import { FITTINGS } from '../models/measures.ts';
-import { modelIds } from '../models/registry.ts';
+import { getModel, modelIds } from '../models/registry.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
+import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import type { InstanceLook } from './instance-pool.ts';
+import { undersideOf } from './headroom.ts';
+import type { Underside } from './headroom.ts';
 import { lookOf } from './looks.ts';
 import type { Look } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
@@ -17,6 +20,7 @@ import { PlacementPreview } from './preview.ts';
 import { ShedLight } from './shed-light.ts';
 import { Stage } from './stage.ts';
 import { Strips } from './strips.ts';
+import type { MarkedPeg } from './strips.ts';
 import { worksOf } from './works.ts';
 
 /** Seconds that a new machine takes to drop into its bay, and to settle there. */
@@ -29,18 +33,31 @@ const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y
 
 /** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
 const DIMMER = 6;
+/** Power of the lamp over a bay in the spotlight. It lights a wider pool than any other. */
+const SPOTLIGHT = 1.4;
 
 const matrix = new Matrix4();
 const bulb = new Vector3();
 const settle = new Matrix4();
 const look: InstanceLook = { glow: 0, snow: 0, highlight: 0, seed: 0 };
 
+/** One kind of machine, and every copy of it. */
+interface Machines {
+  look: Look;
+  batch: ModelBatch;
+  underside: Underside;
+}
+
 /** The factory, redrawn from the simulation state on every frame. */
 export class World {
   readonly stage = new Stage(120);
+  /** The peg whose land is lit up, unless the player points at another. */
+  markedPeg: MarkedPeg | null = null;
+  /** A bay in the spotlight. */
+  markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
   readonly #strips = new Strips(this.stage.content);
   readonly #motions = new MachineMotions();
-  readonly #machines = new Map<string, { look: Look; batch: ModelBatch }>();
+  readonly #machines = new Map<string, Machines>();
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #light = new ShedLight(this.stage.light);
@@ -60,9 +77,14 @@ export class World {
     this.#moment.passed = Math.max(0, now - this.#moment.now);
     this.#moment.now = now;
 
-    this.#strips.sync(state, alpha, this.#moment, eye);
+    this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg);
     this.#syncMachines(state, alpha, builder, seconds);
     this.#preview.sync(state, builder, seconds);
+  }
+
+  #pointedPeg(state: ReadonlyState, { peg }: Builder): MarkedPeg | null {
+    const machine = peg && state.machines.find(({ id }) => id === peg.machine);
+    return machine ? { strip: machine.strip, peg: peg.peg } : null;
   }
 
   #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number): void {
@@ -71,13 +93,15 @@ export class World {
     this.#motions.sync(state);
     this.#drums.begin();
     this.#lamps?.begin();
+    this.#strips.headroom.begin();
     const lamps: Lamp[] = [];
     for (const { batch } of this.#machines.values()) batch.begin();
     for (const machine of state.machines) {
-      const strip = state.strips.find((s) => s.id === machine.strip);
+      const row = state.strips.findIndex((s) => s.id === machine.strip);
+      const strip = state.strips[row];
       const bay = findBay(state, machine);
       if (!strip || !bay) continue;
-      const { batch, look: { strikeAt } } = this.#machinesOf(machine.kind);
+      const { batch, underside, look: { strikeAt } } = this.#machinesOf(machine.kind);
       const input = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
       const { peg } = builder;
       look.glow = input.working;
@@ -85,15 +109,18 @@ export class World {
       look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : 0;
       matrix.copy(bay.matrix).multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity));
       batch.add(matrix, input, look);
+      this.#strips.headroom.add(row, strip, bay, underside, batch.poses);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look);
-      bulb.copy(FITTINGS[LAMP]).applyMatrix4(bay.matrix);
-      lamps.push({ x: bulb.x, y: bulb.y, z: bulb.z, power: Math.round(input.working * DIMMER) / DIMMER, up: bay.hanging });
+      lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
     }
+    const marked = this.markedBay && findBay(state, this.markedBay);
+    if (marked) lamps.push(lampOver(marked, SPOTLIGHT));
     for (const { batch } of this.#machines.values()) batch.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();
+    this.#strips.headroom.end();
     this.#light.sync(worksOf(state), lamps);
   }
 
@@ -113,17 +140,26 @@ export class World {
     for (const id of gone) this.#standing.delete(id);
   }
 
-  #machinesOf(kind: string): { look: Look; batch: ModelBatch } {
+  #machinesOf(kind: string): Machines {
     let machines = this.#machines.get(kind);
     if (!machines) {
       const looks = lookOf(kind);
       const animation = looks.animation === null ? null : getAnimation(looks.animation);
-      machines = { look: looks, batch: new ModelBatch(this.stage.content, looks.model, animation) };
+      machines = {
+        look: looks,
+        batch: new ModelBatch(this.stage.content, looks.model, animation),
+        underside: undersideOf(getModel(looks.model).parts, (part) => animation?.[part] !== undefined),
+      };
       this.#machines.set(kind, machines);
       machines.batch.begin();
     }
     return machines;
   }
+}
+
+function lampOver(bay: Bay, power: number): Lamp {
+  const { x, y, z } = bulb.copy(FITTINGS[LAMP]).applyMatrix4(bay.matrix);
+  return { x, y, z, power, up: bay.hanging };
 }
 
 /** How a machine that was put down `seconds` ago differs from one that stands. */

@@ -9,9 +9,13 @@ export interface InterfaceLink {
   /**
    * `builder` holds the player's tools: choose(kind) takes a machine in hand, `status` says what is
    * pointed at and why it would not fit. `director` moves the camera. Set `controls.enabled` to
-   * false while a menu covers the works.
+   * false while a menu covers the works. The rest is explained where View defines it.
    */
-  view: Pick<View, 'builder' | 'director' | 'controls' | 'toScreen'>;
+  view: Pick<
+    View,
+    | 'builder' | 'director' | 'controls' | 'toScreen' | 'machineOnScreen' | 'windowOnScreen'
+    | 'setMargins' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
+  >;
   playCue(name: string): void;
   /** `volume` from 0 to 1. */
   setVolume(channel: 'master' | 'music' | 'effects' | 'ambience', volume: number): void;

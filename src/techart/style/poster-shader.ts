@@ -38,6 +38,8 @@ export const vertexShader = (placement: string) => /* glsl */ `
     varying vec3 vShadowAt;
   #endif
 
+  /** A placement may set this, to have what it places printed like a chosen thing. */
+  float placedHighlight = 0.0;
   ${placement}
 
   int pickInk(float number) {
@@ -50,7 +52,7 @@ export const vertexShader = (placement: string) => /* glsl */ `
     ${TO_WORLD}
     vInks = ivec2(pickInk(ink.x), pickInk(ink.z));
     vToneBlend = vec2((ink.y - 128.0) / 127.0 + (instanceLook.w - 0.5) * 0.12, ink.w / 255.0);
-    vLook = instanceLook.xyz;
+    vLook = vec3(instanceLook.xy, max(instanceLook.z, placedHighlight));
     // Grain sticks to the surface it was sprayed on, so it is laid out before moving.
     vGrainAt = position * size;
     vGrainFacing = normal;
@@ -247,6 +249,7 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
 `;
 
 export const shadowVertexShader = (placement: string) => /* glsl */ `
+  float placedHighlight = 0.0;
   ${placement}
   void main() {
     ${TO_WORLD}
