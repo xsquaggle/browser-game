@@ -95,7 +95,7 @@ export class PretendFactory {
       const ready = step >= (this.#readyAt.get(machine.id) ?? 0);
       if (on && ready) this.#readyAt.set(machine.id, step + pace);
       const outcome = !on ? 'off' : ready ? 'struck' : 'busy';
-      events.push({ type: 'machine-beat', outcome, machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
+      events.push({ type: 'machine-beat', outcome, took: outcome === 'struck', machineId: machine.id, kind: machine.kind, strip: 'main', run: machine.run, bay: machine.bay, place, step });
     });
   }
 }

@@ -92,7 +92,7 @@ export function installTestInterface(game: Game): void {
   const api: TestInterface = {
     state: () => structuredClone(game.simulation.state) as SimState,
     hash: () => hashState(game.simulation.state),
-    dispatch: (command) => game.simulation.dispatch(command),
+    dispatch: (command) => game.dispatch(command),
 
     pause: () => game.stop(),
     resume: () => game.start(),

@@ -237,8 +237,6 @@ export class Soundscape {
         return this.playCue('remove');
       case 'spliced':
         return this.playCue('splice');
-      case 'cut':
-        return this.playCue('cut');
     }
   }
 

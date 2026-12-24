@@ -22,6 +22,7 @@ How the game is put together and how its parts talk to each other. Commands and 
 
 A strip is a ring of **cells**, 0.5 m long. Eight cells make a **section** (4 m), which is the size of
 a bay. A strip has up to 200 sections, and there are up to 4 strips, each with its own path and speed.
+The game uses two: `near`, the land, and `far`, the mountains, which are added when the player buys them.
 
 **Storage.** Each cell keeps the same slot for good. `land` holds one list of whole numbers per field
 (`ground`, `grass`, `tree`, `treeSetAt` and so on), indexed by slot. Zero means bare.
@@ -41,12 +42,54 @@ is wiped bare and takes one cell off the `roll`, and an empty roll stops the str
 the wiping and cutting starts it again. The last cell of an open strip runs into the roll before it is
 wiped, so the roll and the tail must hide the seam.
 
-**Path.** A list of runs and wheels, each with an id and a length in whole sections. It must close on
-itself, open strip or not. `changePath()` makes it longer or shorter at one place, without splitting a
-section, and takes out only bare land. `placesBeneath()` gives, for each place on an inverted run, the
-place on the upright run directly below.
+**Path.** A list of runs and wheels, each with an id and a length. Only a loop has to end where it starts:
+the open strip runs from the roll into the Pit, so its last point is not its first. All paths are made in
+`shed.ts`, and a save on any other path is refused, because the shed is built round them.
+
+| | Runs and wheels in order | Sections |
+|---|---|---|
+| At the start | `stage`, half of `great-wheel`, `drop` | 18 |
+| With the Undercroft | `floor`, `inner-wheel`, `ceiling`, `upper-wheel`, then as above | 44 |
+| After the splice | `floor`, `inner-wheel`, `ceiling`, `upper-wheel`, `stage`, `great-wheel`, `return`, `tension-wheel` | 56 to 59 |
+| Mountains | `stage`, `great-wheel`, `return`, `left-wheel` | 36 |
+
+Runs stay where they are when the path grows. The stage lies at y = 26, every run is 10 bays long, and
+the wheels are 2, 4 and 8 sections long. **Bays count from the left end of the shed on every run**, also where
+the strip goes from right to left, so bays with the same number lie above one another. `changePath()` makes a
+strip longer or shorter at one place without splitting a section. What it takes out is gone, with all that
+stands on it.
 
 Use the functions in `src/sim/strip.ts` and `path.ts`, and do not index `land` by hand.
+
+## Rules
+
+[The game bible](game-bible.md) says what the rules are, and the code follows it. All numbers come from
+`src/content/manifest.ts` and `tuning.ts`. `src/sim/numbers.ts` reads them once and stops with a clear message if
+one is missing, so tuning the game never means editing the simulation.
+
+| File in `src/sim` | Holds |
+|---|---|
+| `rules.ts` | What each command does, and the order of a tick |
+| `land.ts` | What happens to the land at each step: turning over, wear, falling, machines |
+| `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
+| `works.ts` | Prices, unlocks, upgrades, steam, speed limits |
+| `shed.ts` | The paths, which bays hold machines, where falling things land |
+| `strip.ts`, `path.ts` | How land is stored and moved, and geometry. No rules |
+
+**A tick:** machines charge up. The strips move on. At each step of a strip, land at the turning places turns
+over (snow slides off, whatever has not set falls), then every machine works on the cell that has arrived under
+it, in the order the machines were bought. When the last cell of a section reaches the seventh bay of the stage,
+passengers look at that section and pay.
+
+**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
+where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
+do with a cell.
+
+**Randomness** is used for grass that wears and for the `seed` of new cells, and is part of the state.
+
+**Standing works for tests and pictures** come from `stateWith({ phase, sectionsPerMinute, machines, … })`. It
+issues the same commands as a player, so it cannot build what the rules forbid. A simulation of the largest
+factory plays one hour in about 0.4 s with `fastForward()`.
 
 ## Drawing the strip
 
@@ -197,25 +240,41 @@ roughly at random and fails if the works are ever out of view.
 
 ## Events
 
-| Event | Carries | State |
-|---|---|---|
-| `machine-placed`, `machine-moved`, `machine-removed` | machine, kind | exists |
-| `pegs-set` | machine, kind | exists |
-| `machine-beat` | machine, kind, strip, run, bay, place, step, outcome (`struck`, `busy`, `off`) | exists |
-| `roll-empty`, `spliced`, `cut` | strip | exists |
-| what the machine did (kind of land, amount) | on `machine-beat` | simulation owner |
-| things fell | from where, to where, kind, amount | simulation owner |
-| section passed the window | value, reason | simulation owner |
-| roll nearly empty | strip | simulation owner |
+| Event | Carries |
+|---|---|
+| `machine-placed`, `machine-moved`, `machine-removed`, `pegs-set` | machine, kind. A swap sends `machine-moved` twice |
+| `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
+| `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
+| `section-seen` | strip, sight, what covers it, `because`, and what was paid |
+| `first-movement`, `locomotive-started` | the tip for the first |
+| `unlocked`, `upgraded` | manifest id, and the new level |
+| `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
+| `spliced`, `slack-set`, `station-part-built` | sections let in, parts that stand |
+| `time-away-paid` | seconds, coins |
 
-The simulation owner also adds the last two scenes that passengers saw of each section, as a second,
-shorter list beside `land`. Sections keep their identity when the path changes, so it stays valid.
+A **sight** is `bare`, `muddle` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
+fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat`, `seen-last-lap`
+or `seen-lap-before`. The mountains send sights too, and pay nothing themselves. Cutting the belt and the
+arrival are not built yet and will add events.
 
 ## Commands
 
 `simulation.dispatch(command)` changes the state or refuses with a reason. `simulation.check(command)` gives
-the same answer without doing it. Previews ask it, so they never disagree with the rules. `move` keeps a
-machine's id and everything about it.
+the same answer without doing it. Previews ask it, so they never disagree with the rules.
+
+| Command | Notes |
+|---|---|
+| `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
+| `set-pegs` | All eight at once |
+| `crank` | One pull. Send one for each, or keep sending while a button is held |
+| `set-speed` | Sections per minute, once the locomotive runs |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next and its price |
+| `splice`, `set-slack`, `build-station-part` | From the first bell on, after the first lap, two laps after the splice |
+| `time-away` | Sent by saving, not by the interface |
+
+A reason is one of a few codes, listed at `Refusal` in `types.ts`, which the interface puts into words:
+`locked`, `money`, `steam`, `taken`, `no-such-bay`, `train`, `wrong-way-up`, `done`, `out-of-range`, `invalid`. For
+showing prices, steam and limits, `src/sim/index.ts` exports the functions that the rules use themselves.
 
 ## Pegs
 
@@ -224,12 +283,17 @@ machine has them all on. `pegAt(strip, place)` says which peg counts for the sec
 are numbered in the order they left the roll, and the number carries on lap after lap across the splice.
 The peg to show under a machine's pointer is therefore `pegAt(strip, bayPlace(path, run, bay))`. All
 machines read the same number off the same section, so equal pegs meet on the same land. While that peg
-is off, the machine's beats have the outcome `off`.
+is off, the machine's beats have the outcome `off`. The Crimper is the exception: it works on every section, and
+a peg that is off makes flat ground.
+
+On the loop, the peg of a section changes once a lap, where the strip starts: at the left end of the floor run.
+With 57 sections it is one higher each time, so patterns shift by one section per lap.
 
 ## Saving
 
 `src/storage` keeps one game in localStorage, which, unlike IndexedDB, can still be written while a tab
-is closing. The game is stored every 5 seconds, and when the tab is hidden or closes.
+is closing. The game is stored every 5 seconds, a second after a command, and when the tab is hidden or closes.
+A closing tab may get no time to save, so up to that much can be lost.
 
 - A save is read back before it is stored. One that cannot be read is never written.
 - The save before the latest is kept too, and is used if the latest is damaged.
@@ -238,11 +302,12 @@ is closing. The game is stored every 5 seconds, and when the tab is hidden or cl
 - The tab opened last owns the save. An older tab stops and says so.
 - Where the browser blocks storage, the game runs without saving. `saving.status` tells the interface.
 
-**When the state changes shape**, `src/sim/shape.test.ts` fails. Raise `STATE_VERSION`, extend the checks in
+**When the state or a path changes shape**, `src/sim/shape.test.ts` fails. Raise `STATE_VERSION`, extend the checks in
 `save.ts`, and update the snapshot. Until release, old saves may be refused. After it, write a migration.
 
 **Time away.** When a stored game is opened, or a hidden tab is shown again, the simulation receives the
-command `{ type: 'time-away', seconds }`. The rules decide what it does. For now it does nothing.
+command `{ type: 'time-away', seconds }`. From one minute on it pays a fifth of what the last minute earned per
+minute, up to ten minutes' worth of full fares. Nothing else changes: the belt does not run on.
 
 ## Sound
 
@@ -277,9 +342,9 @@ triangles include the shadow pass. No one has measured a frame rate on real hard
 |---|---|---|
 | Draw calls | 250 | 9 |
 | Triangles | 2,500,000 | 392,368 |
-| Simulation, per tick | 4 ms | 0.001 ms |
+| Simulation, per tick | 4 ms | 0.005 ms with the largest factory the rules allow, 0.1 ms in the slowest of 1,000 ticks |
 | Preparing a frame, on the CPU | 4 ms | 0.3 ms after a tick, 0.02 ms between ticks |
-| Size of a save | 500 kB | 127 kB |
+| Size of a save | 500 kB | 33 kB, for the same factory |
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
 
@@ -293,6 +358,9 @@ Triangles per model, as proposed by art direction, with the numbers they allow f
 
 That comes to about 2.3 million. `src/render/near-sections.ts` picks the near ones, section by section: at
 most 1,200 things, none further than 60 m away.
+
+The largest factory the rules allow is smaller than that: two strips with 760 cells together, each of which
+can carry a tree, a house and a sheep, and 48 machines. It is the scenario `large`.
 
 ## Decisions
 
