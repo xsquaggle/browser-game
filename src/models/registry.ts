@@ -39,7 +39,7 @@ function checkParts(id: string, parts: readonly ModelPart[]): void {
     if (part.parent !== undefined && !names.has(part.parent)) {
       throw new Error(`${label}: parent "${part.parent}" must be listed before it`);
     }
-    for (const attribute of ['position', 'normal', 'color']) {
+    for (const attribute of ['position', 'normal', 'ink']) {
       if (!part.geometry.hasAttribute(attribute)) throw new Error(`${label}: no ${attribute} attribute`);
     }
     names.add(part.name);

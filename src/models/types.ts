@@ -10,7 +10,7 @@ export interface ModelPart {
   /** Unique within the model. Animations refer to parts by this name. */
   name: string;
   /**
-   * Indexed or not, with `position`, `normal` and a vertex `color`. The origin is
+   * Indexed or not, with `position`, `normal` and `ink` (see ink() in kit.ts). The origin is
    * the point the part rotates around.
    */
   geometry: BufferGeometry;

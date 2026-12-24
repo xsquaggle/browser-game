@@ -1,5 +1,5 @@
-import { MeshDepthMaterial, MeshLambertMaterial } from 'three';
-import type { IUniform, Material, WebGLProgramParametersWithUniforms } from 'three';
+import type { IUniform, Material } from 'three';
+import { createPosterMaterial, createPosterShadowMaterial } from './style/poster-material.ts';
 
 /**
  * A way of putting vertices somewhere other than where their mesh is. The surface and
@@ -25,15 +25,12 @@ export interface DrawMaterials {
 }
 
 /**
- * Every material the game uses. Models pick one by key. Each extra key adds draw calls
- * to every model that mixes it in, so keep the list short.
- *
- * PLACEHOLDER: a neutral matte surface until the art bible sets the style. Whoever
- * replaces it keeps materialFor() and its arguments.
+ * Every material that models may use. There is one, and a second one needs a reason:
+ * each extra key adds draw calls to every model that mixes it in.
  */
 const makers = {
-  solid: () => new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-} satisfies Record<string, () => Material>;
+  solid: (placement?: Placement) => createPosterMaterial(placement),
+} satisfies Record<string, (placement?: Placement) => Material>;
 
 export type MaterialKey = keyof typeof makers;
 
@@ -43,31 +40,8 @@ export function materialFor(key: MaterialKey, placement?: Placement): DrawMateri
   const id = `${key}/${placement?.name ?? ''}`;
   let materials = made.get(id);
   if (!materials) {
-    materials = placement
-      ? { surface: patch(makers[key](), placement), shadow: patch(new MeshDepthMaterial(), placement) }
-      : { surface: makers[key](), shadow: null };
+    materials = { surface: makers[key](placement), shadow: placement ? createPosterShadowMaterial(placement) : null };
     made.set(id, materials);
   }
   return materials;
-}
-
-/** Splices a placement into one of three.js's own materials. */
-function patch<T extends Material>(material: T, placement: Placement): T {
-  material.customProgramCacheKey = () => placement.name;
-  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, placement.uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${placement.glsl}`)
-      .replace(
-        '#include <beginnormal_vertex>',
-        `#include <beginnormal_vertex>
-        { vec3 at = position; place(at, objectNormal); }`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `vec3 transformed = position;
-        { vec3 up = vec3(0.0, 1.0, 0.0); place(transformed, up); }`,
-      );
-  };
-  return material;
 }
