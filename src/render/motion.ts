@@ -1,4 +1,4 @@
-import { TICKS_PER_SECOND } from '../sim/index.ts';
+import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 
@@ -43,14 +43,17 @@ export class MachineMotions {
     for (const id of this.#motions.keys()) if (!alive.has(id)) this.#motions.delete(id);
   }
 
-  /** `strikeAt` is the fraction of a cell at which this kind's tool touches the land. */
-  input(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, tick: number, alpha: number, moment: Moment, strikeAt: number): AnimationInput {
+  /**
+   * `place` is where on the strip the machine works, and `strikeAt` the fraction of a cell at
+   * which this kind's tool touches the land.
+   */
+  input(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number, tick: number, alpha: number, moment: Moment, strikeAt: number): AnimationInput {
     let motion = this.#motions.get(machine.id);
     if (!motion) {
       motion = new MachineMotion(machine);
       this.#motions.set(machine.id, motion);
     }
-    return motion.at(machine, strip, tick, alpha, moment, strikeAt);
+    return motion.at(machine, strip, place, tick, alpha, moment, strikeAt);
   }
 }
 
@@ -73,10 +76,10 @@ class MachineMotion {
 
   constructor(machine: DeepReadonly<Machine>) {
     this.#input.phase = (machine.id * GOLDEN) % 1;
-    this.#input.charge = machine.charge;
+    this.#input.charge = Math.min(1, machine.charge);
   }
 
-  at(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, tick: number, alpha: number, { now, passed }: Moment, strikeAt: number): AnimationInput {
+  at(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number, tick: number, alpha: number, { now, passed }: Moment, strikeAt: number): AnimationInput {
     const input = this.#input;
     const perTick = strip.moved;
     const travel = travelOf(strip, alpha);
@@ -112,11 +115,17 @@ class MachineMotion {
     else if (step <= strip.steps) input.striking = 0;
     else {
       const wait = perTick > 0 ? (step - strip.steps - strip.phase) / perTick : Infinity;
-      input.striking = perTick > 0 && machine.charge + this.#rate * wait >= 1 - 1e-6 ? 1 : 0;
+      const ready = machine.charge + this.#rate * wait >= 1 - 1e-6;
+      input.striking = perTick > 0 && ready && isOn(machine, step - place) ? 1 : 0;
     }
 
-    const target = perTick > 0 ? 1 : 0;
+    const target = perTick > 0 && isOn(machine, Math.floor(travel) - place) ? 1 : 0;
     input.working += (target - input.working) * (1 - Math.exp(-passed / (LAMP_EASE * TICKS_PER_SECOND)));
     return input;
   }
+}
+
+/** Whether a machine's peg is on for the cell with this running number. */
+function isOn(machine: DeepReadonly<Machine>, cell: number): boolean {
+  return machine.pegs[Math.floor(cell / CELLS_PER_SECTION) % PEGS] ?? true;
 }

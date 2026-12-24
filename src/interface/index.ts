@@ -1,3 +1,4 @@
+import type { View } from '../render/index.ts';
 import type { Command, CommandResult, ReadonlyState, SimEvent } from '../sim/index.ts';
 import type { Autosave } from '../storage/index.ts';
 import { SaveNotice } from './save-notice.ts';
@@ -5,6 +6,12 @@ import { SaveNotice } from './save-notice.ts';
 /** What the interface may do to the game. */
 export interface InterfaceLink {
   dispatch(command: Command): CommandResult;
+  /**
+   * `builder` holds the player's tools: choose(kind) takes a machine in hand, `status` says what is
+   * pointed at and why it would not fit. `director` moves the camera. Set `controls.enabled` to
+   * false while a menu covers the works.
+   */
+  view: Pick<View, 'builder' | 'director' | 'controls' | 'toScreen'>;
   playCue(name: string): void;
   /** `volume` from 0 to 1. */
   setVolume(channel: 'master' | 'music' | 'effects' | 'ambience', volume: number): void;

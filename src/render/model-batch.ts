@@ -1,10 +1,9 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import type { Object3D } from 'three';
+import type { Material, Object3D } from 'three';
 import { restMatrix } from '../models/bounds.ts';
 import { getModel } from '../models/registry.ts';
 import type { Animation, AnimationInput, PartPose } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
-import type { MaterialKey } from '../techart/materials.ts';
 import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
 
@@ -27,12 +26,12 @@ const local = new Matrix4();
 export class ModelBatch {
   readonly #parts: BatchPart[] = [];
 
-  /** With `material`, every part is drawn in that and casts no shadow. For the placement preview. */
-  constructor(parent: Object3D, modelId: string, animation: Animation | null, material?: MaterialKey) {
+  /** With `instead`, every part is drawn in that and casts no shadow. For the placement preview. */
+  constructor(parent: Object3D, modelId: string, animation: Animation | null, instead?: Material) {
     const byName = new Map<string, BatchPart>();
     for (const part of getModel(modelId).parts) {
-      const surface = materialFor(material ?? part.material).surface;
-      const castShadow = material === undefined && part.castsShadow !== false;
+      const surface = instead ?? materialFor(part.material).surface;
+      const castShadow = !instead && part.castsShadow !== false;
       const batchPart: BatchPart = {
         pool: new InstancePool(parent, part.geometry, surface, castShadow),
         rest: restMatrix(part),

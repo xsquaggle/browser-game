@@ -8,7 +8,8 @@
  *
  * A model gets one picture per angle, and model-<id>.png with all of them on one sheet.
  *
- * Options: --view <name>, --scenario <name>, --out <folder>, --size <width>x<height>
+ * Options: --view <name>, --scenario <name>, --out <folder>, --size <width>x<height>, and
+ * --guides for outlines of the carriage and of what the camera keeps out of.
  *
  * Fails, with the reason, if a frame is blank, shows only the backdrop, differs from
  * what the game rendered or is over budget, or if the page reported any problem.
@@ -35,6 +36,7 @@ const { values: options, positionals } = parseArgs({
     scenario: { type: 'string', default: 'small' },
     out: { type: 'string', default: 'screenshots' },
     size: { type: 'string', default: '1280x720' },
+    guides: { type: 'boolean', default: false },
   },
 });
 
@@ -96,6 +98,7 @@ async function photographWorld(page: Page, out: string): Promise<void> {
   }, { save: writeSave(start), commands, seconds });
   if (refused.length > 0) failures.push(`scenario ${options.scenario}: ${refused.length} refused, first: ${refused[0]}`);
 
+  if (options.guides) await page.evaluate(() => window.testInterface!.showGuides(true));
   for (const name of options.view === undefined ? names : [options.view]) {
     await page.evaluate((view) => window.testInterface!.lookFrom(view), name);
     await photograph(page, join(out, `view-${name}-${options.scenario}.png`), MIN_COVERAGE.world);
