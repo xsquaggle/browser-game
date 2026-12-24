@@ -1,4 +1,4 @@
-import { applyCommand, createState, tickState } from './rules.ts';
+import { applyCommand, checkCommand, createState, tickState } from './rules.ts';
 import type { Command, CommandResult, ReadonlyState, SimEvent, SimState } from './types.ts';
 
 /**
@@ -17,6 +17,11 @@ export class Simulation {
 
   get state(): ReadonlyState {
     return this.#state;
+  }
+
+  /** What dispatch() would answer, without doing it. For previews. */
+  check(command: Command): CommandResult {
+    return checkCommand(this.#state, command);
   }
 
   dispatch(command: Command): CommandResult {

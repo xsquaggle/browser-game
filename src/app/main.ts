@@ -1,4 +1,5 @@
 import './page.css';
+import { browserStore } from '../storage/index.ts';
 import { Game } from './game.ts';
 
 function start(): Game | null {
@@ -12,11 +13,7 @@ function start(): Game | null {
     return null;
   }
 
-  const game = new Game(canvas, interfaceRoot);
-  // PLACEHOLDER opening scene.
-  for (const bay of [1, 3]) {
-    game.simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay });
-  }
+  const game = new Game(canvas, interfaceRoot, browserStore());
   game.start();
   return game;
 }

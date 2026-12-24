@@ -18,6 +18,7 @@ Read the documents that apply to your task before you start:
 | `npm run check` | Folder boundaries, types, content manifest, tests. Run it before every push. |
 | `npm run build` | Static production build in `dist/`. |
 | `npm run check:production` | Runs `dist/` under a sub-path in Chrome and checks that no development code is in it. |
+| `npm run check:saving` | Closes and reopens the game in Chrome, and tries damaged saves and two tabs. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model from eight angles on a turntable. `all` does every model. |
 | `npm run manifest` | Lists empty content fields by owner. Add `-- --release` to fail on them. |
@@ -31,6 +32,7 @@ budget. A pass does not mean that it looks right, so open the pictures.
 | Folder | Discipline | Holds |
 |---|---|---|
 | `src/sim` | Simulation | Factory rules, commands, saving. No browser, no three.js. |
+| `src/storage` | Simulation | Keeping the save in the browser: autosave, backup, one tab at a time. |
 | `src/content` | Shared | `manifest.ts`, the list of everything in the game. Edit only the fields you own. |
 | `src/models` | Modeling | One file per model: `<id>.model.ts` |
 | `src/techart` | Technical art | Materials and shaders, effects, `animations/<id>.animation.ts` |

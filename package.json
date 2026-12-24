@@ -17,6 +17,7 @@
     "manifest": "node scripts/check-manifest.ts",
     "check": "npm run boundaries && npm run typecheck && npm run manifest && npm run test",
     "check:production": "node scripts/check-production.ts",
+    "check:saving": "node scripts/check-saving.ts",
     "shots": "node scripts/screenshot.ts",
     "shots:model": "node scripts/screenshot.ts --model"
   },

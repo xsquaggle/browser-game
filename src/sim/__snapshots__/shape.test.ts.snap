@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`has the shape recorded for state version 1 1`] = `
+{
+  "shape": {
+    "machines": [
+      "{"bay":"number","charge":"number","id":"number","kind":"string","run":"string","strip":"string","struckAt":"number"}",
+    ],
+    "nextId": "number",
+    "random": "number",
+    "strips": [
+      "{"id":"string","joined":"boolean","land":{"grass":["\\"number\\""],"ground":["\\"number\\""],"house":["\\"number\\""],"houseSetAt":["\\"number\\""],"seed":["\\"number\\""],"sheep":["\\"number\\""],"sheepSetAt":["\\"number\\""],"snow":["\\"number\\""],"tree":["\\"number\\""],"treeSetAt":["\\"number\\""]},"moved":"number","path":{"pieces":["{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\",\\"turn\\":\\"number\\"}","{\\"id\\":\\"string\\",\\"kind\\":\\"string\\",\\"sections\\":\\"number\\"}"],"x":"number","y":"number","z":"number"},"phase":"number","roll":"number","speed":"number","steps":"number"}",
+    ],
+    "tick": "number",
+  },
+  "version": 1,
+}
+`;
