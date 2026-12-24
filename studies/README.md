@@ -9,6 +9,7 @@ and goes once the real shed can be photographed from the same places.
 | `npm run shots:review -- <id>` | `screenshots/review-<id>.png`, one model as art direction judges it |
 | `node studies/shoot.ts <folder> thumb cabin shed works night crimper` | The key views |
 | `PAGE=ending.html node studies/shoot.ts <folder> ending departure door window nearly stages` | The last scene and the station |
+| `PAGE=effects.html node studies/shoot.ts <folder> land boards net fares snow splice` | Each effect as a strip of twelve frames |
 | `PAGE=pairs.html SIZE=900x675 node studies/shoot.ts <folder> land-right land-wrong machine-right machine-wrong people-right people-wrong` | Right and wrong |
 | `node studies/palette.ts` | `docs/art/palette.svg`, from the inks. Run it after changing one. |
 

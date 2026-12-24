@@ -84,6 +84,8 @@ Chunky beats correct. If a part would be thinner than the table says, leave it o
 - **A quiet green frame with one oversized tool in it.** The tool fills at least half the width of the bay and
   the full 6 m of the strip. Three to five big shapes, then stop.
 - **The tool looks like what it makes.** The Crimper's lobes are its hills.
+- **The drum hangs in front of the middle of every machine.** From the front, which is how players see it, a tool the
+  size of the drum disappears behind it. Go around it, above it or wider than it.
 - **The frame stands on the rails** in front of and behind the strip, on the shared `sill`. The front must stay
   open, so that the land can be seen passing through.
 - **At rest the tool is held up high,** at least 2.1 m over the bare strip. When it works, it comes down. Players learn from
@@ -98,12 +100,18 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Machine | One idea | Frame |
 |---|---|---|
 | Crimper | a flower rolled along the ground | round gateway |
-| Flocker | a brass bell that rings grass onto the hills | tall A-frame |
-| Shepherd | a giant crook used as a crane, with a sheep in its sling | low table on four legs, a round weight on the short end |
-| Planter | a star-shaped wheel holding a tree on each point | low A-frame, wheel higher than the frame |
+| Flocker | three brass bells on one yoke that ring grass onto the hills; from the front they are one bell | tall A-frame |
+| Shepherd | a giant crook that curls around the drum, with a sheep in its sling | low table on four legs, a round weight on the short end |
+| Planter | a star with a tree on each point, always upright like the cars of a Ferris wheel | low A-frame, star higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
-| Shaker | a row of mallets that beat the back of the strip | hangs, with a cam shaft above the mallets, 2.3 m behind the strip for both |
+| Shaker | a giant woven carpet beater, for the back of the strip | hangs, the beater hinged at the front and tilted so that its loops show, all within 2.3 m behind the strip |
+
+**Where the player should look.** One bay at a time can call: a flat yellow cone stands *behind* whatever is there, so that the
+machine is dark against it, and an empty bay looks like an open stage. It is the only large bright shape in the works, so it is
+found at once, even in the view of the whole shed. Set `calls` on a lamp for it. Never use two, and never use it for praise.
+
+![A bay that calls, with a machine and without](art/calling.jpg)
 
 **How a machine shows that it works**, readable from the far end of the shed:
 
@@ -117,6 +125,20 @@ Each has its own outline. These are starting points for the modelers, and the fi
 
 The material does these for every model: **pointed at** is lit all over, a **preview** is cream spray where
 it fits and vermilion where it does not, and **snow** lies on whatever faces up. Do not model any of them.
+
+## In the air
+
+![A fall that lands on its feet, and the splice](art/effects.jpg)
+
+Everything that flies is a solid thing made of paper, brass or land, in the same ink as the rest. No smoke, sparks, glow or
+see-through, and nothing fades: it pops up, shrinks, or drops into something. `src/techart/effects/` has all of it.
+
+- **Falling land** slips first and holds on for a third of a second, so that the player sees which one it is. It turns over
+  once. On grass it lands on its feet, squashed. On bare boards it lies on its side long enough to be missed, and then goes.
+- **Fares** are fat coins that hop out one after the other. Eight is a full fare, because more would be a blur.
+- **Snow** is six-pointed paper, slower than anything else that falls.
+- **The splice** is one flash of blank paper, scraps in the air, and red stitches that run across the strip one by one. The
+  stitches stay for the rest of the game.
 
 ## Land and scenery
 
