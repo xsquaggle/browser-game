@@ -26,6 +26,16 @@ export function lampBeam(): BufferGeometry {
   return ink(block(0.3, 0.3, RAIL.z * 2, { bevel: 0.07 }).translate(x, y + 0.36, 0), 'bottle', { tone: 0.12 });
 }
 
+/**
+ * Holds the work lamp where there is no room for a beam: a bent neck that rises from a point on
+ * the frame, passes over the tool and comes down on the lamp.
+ */
+export function lampNeck(from: readonly [x: number, y: number, z: number]): BufferGeometry {
+  const { x, y, z } = FITTINGS['work-lamp'];
+  const between = (t: number, height: number) => [from[0] + (x - from[0]) * t, height, from[2] + (z - from[2]) * t] as const;
+  return ink(rod([from, between(0.5, 4.48), between(0.9, 4.36), [x, y + 0.6, z], [x, y + 0.36, z]], 0.08, { bend: true, sides: 8, steps: 16 }), 'bottle');
+}
+
 /** The foot of a side frame, flat on the rail. */
 export function sill(side: 1 | -1): BufferGeometry {
   return ink(block(3.86, 0.44, 0.7, { bevel: 0.08, taper: [0.95, 0.8] }).translate(0, RAIL.foot, side * RAIL.z), 'bottle', { tone: -0.12 });
