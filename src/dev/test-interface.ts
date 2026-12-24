@@ -76,6 +76,14 @@ export interface TestInterface {
   inspectFrame(): FrameReport;
   thumbnailOfPng(base64: string): Promise<FrameReport['thumbnail']>;
   budgets(): typeof BUDGETS;
+
+  /** What the last frame drew, and what the graphics card is holding. Quick, unlike inspectFrame(). */
+  cost(): { drawCalls: number; triangles: number; geometries: number; textures: number; programs: number };
+  /**
+   * Plays on at 60 frames a second without drawing, and times what our own code does for each
+   * frame, in milliseconds: the simulation's tick, if one is due, and the preparing.
+   */
+  timeFrames(frames: number): { tick: number[]; prepare: number[] };
 }
 
 declare global {
@@ -183,6 +191,33 @@ export function installTestInterface(game: Game): void {
     },
     thumbnailOfPng,
     budgets: () => BUDGETS,
+
+    cost: () => {
+      const { render, memory, programs } = game.view.renderer.info;
+      return {
+        drawCalls: render.calls,
+        triangles: render.triangles,
+        geometries: memory.geometries,
+        textures: memory.textures,
+        programs: programs?.length ?? 0,
+      };
+    },
+    timeFrames: (frames) => {
+      game.stop();
+      const times = { tick: [] as number[], prepare: [] as number[] };
+      const each = 60 / TICKS_PER_SECOND;
+      for (let i = 0; i < frames; i++) {
+        const start = performance.now();
+        if (i % each === 0) game.simulation.step();
+        const ticked = performance.now();
+        game.view.prepare(game.simulation.state, (i % each) / each, 1 / 60);
+        if (i % each === 0) times.tick.push(ticked - start);
+        times.prepare.push(performance.now() - ticked);
+        game.simulation.takeEvents();
+      }
+      game.draw();
+      return times;
+    },
   };
   window.testInterface = api;
 }

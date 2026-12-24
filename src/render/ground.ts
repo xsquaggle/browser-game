@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry } from 'three';
 import type { Mesh, Object3D } from 'three';
 import { block, ink } from '../models/kit.ts';
-import { STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
+import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { HILL_ROWS, hillGeometry } from '../models/parts/hills.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
@@ -10,7 +10,7 @@ import type { DrawMaterials } from '../techart/materials.ts';
 import { inkNumber } from '../techart/style/inks.ts';
 import type { InkName } from '../techart/style/inks.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, hillsOn, isHidden } from './land.ts';
+import { addToStrip, hillsOn, isHidden, stripWidth } from './land.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -28,13 +28,17 @@ const FIELDS: readonly { ink: InkName; furrowed: boolean }[] = [
 /** The surface of every strip: a printed sheet on wooden slats, with hills on top. */
 export class Ground {
   readonly #sheet: Sheet;
-  readonly #slats: LandPool;
+  /** By the width of the strip. */
+  readonly #slats: ReadonlyMap<number, LandPool>;
   readonly #hills: LandPool[][];
 
   constructor(parent: Object3D, placement: StripPlacement) {
-    this.#sheet = new Sheet(parent, materialFor('solid', placement));
-    const slat = block(CELL_LENGTH - 0.07, 0.14, STRIP_WIDTH + 0.3, { bevel: 0.03 }).translate(0, -0.34, 0);
-    this.#slats = new LandPool(parent, ink(slat, 'timber'), materialFor('solid', placement));
+    this.#sheet = new Sheet(parent, materialFor('solid', placement.bent));
+    const slats = (width: number) => {
+      const slat = block(CELL_LENGTH - 0.07, 0.14, width + 0.3, { bevel: 0.03 }).translate(0, -0.34, 0);
+      return new LandPool(parent, ink(slat, 'timber'), materialFor('solid', placement));
+    };
+    this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
     this.#hills = HILL_ROWS.map(({ shapes }) =>
       shapes.map((shape) => new LandPool(parent, hillGeometry(shape), materialFor('solid', placement.bent))),
     );
@@ -43,11 +47,12 @@ export class Ground {
   /** After a strip was added, spliced into another path or loaded. */
   rebuild(strips: readonly ReadonlyStrip[]): void {
     this.#sheet.rebuild(strips);
-    this.#slats.begin();
+    for (const pool of this.#slats.values()) pool.begin();
     for (const [index, strip] of strips.entries()) {
-      for (let slot = 0; slot < cellCount(strip); slot++) this.#slats.add(index, slot - 0.5, strip.path.z);
+      const pool = this.#slats.get(stripWidth(strip.id))!;
+      for (let slot = 0; slot < cellCount(strip); slot++) pool.add(index, slot - 0.5, strip.path.z);
     }
-    this.#slats.end();
+    for (const pool of this.#slats.values()) pool.end();
     this.#raise(strips);
   }
 
@@ -61,12 +66,13 @@ export class Ground {
     const pools = this.#hills.flat();
     for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) {
+      const narrow = stripWidth(strip.id) / STRIP_WIDTH;
       for (let slot = 0; slot < cellCount(strip); slot += 2) {
         if (isHidden(strip, slot)) continue;
         const { grass, snow } = strip.land;
         for (const { row, shape, size, inks } of hillsOn(strip, slot)) {
           const [a, b] = grass[slot]! > 0 ? inks : (['paper', 'paper'] as const);
-          const z = strip.path.z + HILL_ROWS[row]!.across;
+          const z = strip.path.z + HILL_ROWS[row]!.across * narrow;
           this.#hills[row]![shape]!.add(index, slot - 0.5, z, size, inkNumber(a), inkNumber(b), snow[slot]! > 0 ? 1 : 0);
         }
       }
@@ -198,12 +204,14 @@ class Sheet {
 
     const { position, normal, onStrip, stripBase } = this.#geometry.attributes as Record<string, BufferAttribute>;
     for (const [number, strip] of strips.entries()) {
+      const narrow = stripWidth(strip.id) / STRIP_WIDTH;
       for (let slot = 0; slot < cellCount(strip); slot++) {
         for (const [i, { into, height, across, normal: facing }] of CELL.entries()) {
           const v = this.#starts[number]! + slot * CELL.length + i;
-          position!.setXYZ(v, 0, height, across);
+          // Measured from the middle of the cell, which alone decides where on the strip it lies.
+          position!.setXYZ(v, (into - 0.5 + hedge(across)) * CELL_LENGTH, height, across * narrow);
           normal!.setXYZ(v, ...facing);
-          onStrip!.setXYZW(v, slot - into - hedge(across), strip.path.z, 0, 1);
+          onStrip!.setXYZW(v, slot - 0.5, strip.path.z, 0, 1);
           stripBase!.setXY(v, number, 0);
         }
         this.#print(number, strip, slot);

@@ -1,13 +1,14 @@
-import { InstancedMesh, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { Object3D } from 'three';
-import { MACHINE_SPACE } from '../models/measures.ts';
+import { block, ink } from '../models/kit.ts';
+import { MACHINE_SPACE, RAIL } from '../models/measures.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import type { Builder, Preview } from './builder.ts';
 import { demoInput } from './demo.ts';
-import { PLAIN_LOOK } from './instance-pool.ts';
+import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { lookOf } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
@@ -16,29 +17,25 @@ import { ModelBatch } from './model-batch.ts';
 const GLIDE = 18;
 /** Metres that the machine in hand floats over the land. */
 const FLOAT = 0.35;
-const MAX_BAYS = 256;
 
 /** The ghost material is cream where the machine fits and vermilion where it does not. */
 const FITS: InstanceLook = { ...PLAIN_LOOK, highlight: 1 };
 const REFUSED: InstanceLook = PLAIN_LOOK;
-const plates = new MeshBasicMaterial({ color: '#f4f0e0', transparent: true, opacity: 0.7 });
 
 /** Shows the machine in hand where it would stand, and marks every bay that would take it. */
 export class PlacementPreview {
   readonly #parent: Object3D;
   readonly #batches = new Map<string, ModelBatch>();
-  readonly #marks: InstancedMesh;
+  readonly #marks: InstancePool;
   readonly #at = new Matrix4();
   #shown: { kind: string } | null = null;
   #seconds = 0;
 
   constructor(parent: Object3D) {
     this.#parent = parent;
-    // A plate at the foot of the bay, on the side of the audience.
-    const plate = new PlaneGeometry(MACHINE_SPACE.x * 2 - 0.5, 0.35).translate(0, -0.35, 3.2);
-    this.#marks = new InstancedMesh(plate, plates, MAX_BAYS);
-    this.#marks.frustumCulled = false;
-    parent.add(this.#marks);
+    // A bright line along the rail at the front of the bay.
+    const mark = block(MACHINE_SPACE.x * 2 - 0.6, 0.14, 0.14, { bevel: 0.03 }).translate(0, RAIL.foot, RAIL.z + 0.3);
+    this.#marks = new InstancePool(parent, ink(mark, 'signal'), materialFor('solid').surface, false);
   }
 
   sync(state: ReadonlyState, builder: Builder, seconds: number): void {
@@ -62,17 +59,13 @@ export class PlacementPreview {
   }
 
   #mark(state: ReadonlyState, builder: Builder): void {
-    let count = 0;
+    this.#marks.begin();
     if (builder.status.tool !== 'hand') {
       for (const strip of state.strips) {
-        for (const bay of baysOf(strip)) {
-          if (count < MAX_BAYS && builder.wouldFit(bay)) this.#marks.setMatrixAt(count++, bay.matrix);
-        }
+        for (const bay of baysOf(strip)) if (builder.wouldFit(bay)) this.#marks.add(bay.matrix);
       }
     }
-    this.#marks.count = count;
-    this.#marks.visible = count > 0;
-    this.#marks.instanceMatrix.needsUpdate = true;
+    this.#marks.end();
   }
 
   #batchFor(kind: string): ModelBatch {

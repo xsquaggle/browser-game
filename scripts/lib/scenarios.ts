@@ -1,4 +1,4 @@
-import { stateWith } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, stateWith } from '../../src/sim/index.ts';
 import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
 
 /** A factory to photograph: a state to start from, then time to pass. */
@@ -67,10 +67,11 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     ],
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
   }),
-  large: { start: largest(), seconds: 60 },
+  /** The most that a player could ever fill it with. */
+  large: { start: largest(), seconds: 5 },
 };
 
-/** The most there can ever be: both strips at full length, and a machine in every bay. */
+/** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {
   const start = stateWith({ phase: 'loop', sectionsPerMinute: 90, slack: 3, machines: [] });
   const kinds = {
@@ -87,7 +88,8 @@ function largest(): SimState {
         });
       }
     }
-    for (const field of ['grass', 'tree', 'sheep'] as const) strip.land[field].fill(1);
+    for (const field of ['grass', 'tree', 'house', 'sheep'] as const) strip.land[field].fill(1);
+    strip.land.ground = strip.land.ground.map((_, slot) => Math.round(50 + 50 * Math.sin((slot * Math.PI) / CELLS_PER_SECTION / 2)));
   }
   return start;
 }

@@ -17,7 +17,7 @@ import type {} from '../src/audio/bench/bench.ts';
 import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
-import { collectProblems, launchChrome } from './lib/browser.ts';
+import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { recipes } from './audio/recipes.ts';
 
@@ -230,7 +230,7 @@ async function brightness(page: Page, seconds: number, moments: Moment[]) {
 
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
 await server.listen();
-const browser = await launchChrome();
+const browser = await launchBrowser();
 try {
   const address = server.resolvedUrls?.local[0];
   if (!address) throw new Error('The development server has no address');

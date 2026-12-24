@@ -10,6 +10,7 @@ const LOOKUP = /* glsl */ `
     uniform highp sampler2D stripPath;
     uniform float stripTravel[${MAX_STRIPS}];
     uniform float stripCells[${MAX_STRIPS}];
+    uniform float stripOpen[${MAX_STRIPS}];
     attribute vec4 onStrip;
     attribute vec2 stripBase;
 
@@ -22,12 +23,13 @@ const LOOKUP = /* glsl */ `
       p = vec3(c * p.x + s * p.z, p.y + stripBase.y, c * p.z - s * p.x);
       vec3 n = vec3(c * normal.x + s * normal.z, normal.y, c * normal.z - s * normal.x);
 
-      float reached = stripTravel[row] - onStrip.x;
+      float along = mod(stripTravel[row] - onStrip.x, cells);
       #ifdef BENT
-        reached += p.x / float(${CELL_LENGTH});
+        // Around a loop it runs on over the seam. On an open strip it stops at either end.
+        along += p.x / float(${CELL_LENGTH});
+        along = stripOpen[row] > 0.5 ? clamp(along, 0.0, cells) : mod(along, cells);
         p.x = 0.0;
       #endif
-      float along = mod(reached, cells);
       float cell = min(floor(along), cells - 1.0);
       vec4 frame = mix(
         texelFetch(stripPath, ivec2(int(cell), row), 0),
@@ -111,6 +113,8 @@ export class StripPlacement implements Placement {
     /** Cells travelled, modulo the strip's length. The number that moves a strip. */
     stripTravel: { value: new Float32Array(MAX_STRIPS) },
     stripCells: { value: new Float32Array(MAX_STRIPS).fill(1) },
+    /** 1 while the strip has two ends. */
+    stripOpen: { value: new Float32Array(MAX_STRIPS) },
   };
   readonly #paths: DeepReadonly<Strip['path']>[] = [];
 
@@ -126,6 +130,7 @@ export class StripPlacement implements Placement {
     // Wrapped here, in double precision. The full number would run out of digits.
     this.uniforms.stripTravel.value[index] = travelled % cells;
     this.uniforms.stripCells.value[index] = cells;
+    this.uniforms.stripOpen.value[index] = strip.joined ? 0 : 1;
 
     if (this.#paths[index] === strip.path) return;
     this.#paths[index] = strip.path;
@@ -137,14 +142,13 @@ export class StripPlacement implements Placement {
   }
 
   /**
-   * For the ground.
+   * For what is stiff, such as slats.
    * onStrip.x  where along the strip: the slot, minus how far into the cell (0 to 1)
    * onStrip.y  world z
    * onStrip.z  turn around the strip's upward direction, in radians
    * onStrip.w  scale
    * stripBase.x  which strip
    * stripBase.y  metres above the belt
-   * Per vertex here, per instance for what stands on the ground.
    */
   readonly glsl = /* glsl */ `${LOOKUP}
     void place(inout vec3 position, inout vec3 normal) {
@@ -153,8 +157,8 @@ export class StripPlacement implements Placement {
   `;
 
   /**
-   * For what is too long to stand stiffly on a wheel, such as hills. Each vertex finds its
-   * own spot on the path, so the whole thing curls with the strip.
+   * For the ground and its hills, which are too long to stand stiffly on a wheel. Each vertex
+   * finds its own spot on the path, so the whole thing curls with the strip.
    */
   readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
 

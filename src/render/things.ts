@@ -7,7 +7,7 @@ import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { MaterialKey } from '../techart/materials.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, isHidden, landHeight, stripWidth } from './land.ts';
+import { HILL_REACH, addToStrip, isHidden, landHeight, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
 import type { Moment } from './motion.ts';
 import { NearSections } from './near-sections.ts';
@@ -32,6 +32,25 @@ const NEVER = 1e6;
 /** More ticks than this between two frames is a jump in time, and nothing plays its entrance. */
 const JUMP = 5;
 
+/** What is random about a thing: into its cell, across its lane, turn, scale, variety, tone. */
+const TRAITS = 6;
+
+/**
+ * Follows from the cell's seed alone, so that a thing looks the same on every frame and after
+ * loading a save.
+ */
+function drawTraits(traits: Float32Array, at: number, seed: number, k: number): void {
+  const kind = KINDS[k]!;
+  const random = { random: seed * 8 + k };
+  traits[at] = 0.25 + nextRandom(random) * 0.5;
+  traits[at + 1] = (nextRandom(random) - 0.5) * 0.5;
+  const half = kind.flip && nextRandom(random) < 0.5 ? Math.PI : 0;
+  traits[at + 2] = half + (nextRandom(random) * 2 - 1) * kind.turn;
+  traits[at + 3] = 0.9 + nextRandom(random) * 0.2;
+  traits[at + 4] = nextRandom(random);
+  traits[at + 5] = nextRandom(random);
+}
+
 /** Remembers when each thing on a strip came up, so that it can be shown arriving and going. */
 class Arrivals {
   readonly path: ReadonlyStrip['path'];
@@ -40,6 +59,14 @@ class Arrivals {
   readonly born: Float64Array;
   /** The tick on which it went. */
   readonly gone: Float64Array;
+  /** How each thing stands, and the seed that this follows from. */
+  readonly traits: Float32Array;
+  readonly seeds: Int32Array;
+  /** Height of the land under each thing, or NaN until it is needed. */
+  readonly rises: Float32Array;
+  /** The land that the heights were worked out from. */
+  readonly #ground: Int32Array;
+  readonly #seeds: Int32Array;
 
   constructor(strip: ReadonlyStrip) {
     this.path = strip.path;
@@ -47,6 +74,25 @@ class Arrivals {
     this.was = new Uint8Array(size);
     this.born = new Float64Array(size).fill(-Infinity);
     this.gone = new Float64Array(size).fill(-Infinity);
+    this.traits = new Float32Array(size * TRAITS);
+    this.seeds = new Int32Array(size).fill(-1);
+    this.rises = new Float32Array(size).fill(NaN);
+    this.#ground = Int32Array.from(strip.land.ground);
+    this.#seeds = Int32Array.from(strip.land.seed);
+  }
+
+  /** Forgets the heights around every cell whose hills have changed. */
+  noticeGround({ land: { ground, seed } }: ReadonlyStrip): void {
+    const cells = ground.length;
+    for (let slot = 0; slot < cells; slot++) {
+      if (ground[slot] === this.#ground[slot] && (seed[slot] === this.#seeds[slot] || ground[slot] === 0)) continue;
+      this.#ground[slot] = ground[slot]!;
+      this.#seeds[slot] = seed[slot]!;
+      for (let near = slot - HILL_REACH - 1; near <= slot + HILL_REACH + 1; near++) {
+        const i = ((near + cells) % cells) * KINDS.length;
+        this.rises.fill(NaN, i, i + KINDS.length);
+      }
+    }
   }
 }
 
@@ -85,6 +131,7 @@ export class Things {
       let arrivals = this.#arrivals[index];
       const fresh = arrivals?.path !== strip.path;
       if (!arrivals || fresh) arrivals = this.#arrivals[index] = new Arrivals(strip);
+      else arrivals.noticeGround(strip);
       const quiet = fresh || passed > JUMP;
       for (const [k, kind] of KINDS.entries()) {
         const values = strip.land[kind.field];
@@ -116,7 +163,7 @@ export class Things {
   #fillStrip(index: number, strip: ReadonlyStrip, now: number): void {
     const { land, path } = strip;
     const cells = cellCount(strip);
-    const { born, gone } = this.#arrivals[index]!;
+    const { born, gone, traits, seeds, rises } = this.#arrivals[index]!;
     const lane = (stripWidth(strip.id) - 1) / LANES;
     for (let slot = 0; slot < cells; slot++) {
       if (isHidden(strip, slot)) continue;
@@ -128,31 +175,28 @@ export class Things {
         const wentAt = (gone[i]! - now) / TICKS_PER_SECOND;
         if (!stands && wentAt <= -GOING) continue;
 
-        // Everything random about a thing follows from its cell's seed, so that it looks the
-        // same on every frame and after loading a save.
-        const random = { random: land.seed[slot]! * 8 + k };
-        const into = 0.25 + nextRandom(random) * 0.5;
-        const drift = (nextRandom(random) - 0.5) * lane * 0.5;
-        const across = mirrored * (((inSection * 2 + kind.lane) % LANES) - (LANES - 1) / 2) * lane + drift;
-        const half = kind.flip && nextRandom(random) < 0.5 ? Math.PI : 0;
-        const turn = half + (nextRandom(random) * 2 - 1) * kind.turn;
-        const scale = 0.9 + nextRandom(random) * 0.2;
-        const variety = nextRandom(random);
-        const tone = nextRandom(random);
-        const rise = landHeight(strip, slot - into, across);
+        const at = i * TRAITS;
+        if (seeds[i] !== land.seed[slot]) {
+          seeds[i] = land.seed[slot]!;
+          drawTraits(traits, at, seeds[i]!, k);
+          rises[i] = NaN;
+        }
+        const into = traits[at]!;
+        const across = (mirrored * (((inSection * 2 + kind.lane) % LANES) - (LANES - 1) / 2) + traits[at + 1]!) * lane;
+        if (Number.isNaN(rises[i])) rises[i] = landHeight(strip, slot - into, across);
 
         const pools = this.#poolsOf(kind.field);
-        const pool = pools[Math.floor(variety * pools.length)]!;
+        const pool = pools[Math.floor(traits[at + 4]! * pools.length)]!;
         const shape = this.#near.isNear(index, slot) ? pool.near : pool.far;
-        shape.onStrip.push(slot - into, path.z + across, turn, scale);
-        shape.stripBase.push(index, rise);
+        shape.onStrip.push(slot - into, path.z + across, traits[at + 2]!, traits[at + 3]!);
+        shape.stripBase.push(index, rises[i]!);
         shape.thingLife.push(
           Math.max(LONG_AGO, (born[i]! - now) / TICKS_PER_SECOND),
           stands ? Math.max(LONG_AGO, (land[kind.sets][slot]! - now) / TICKS_PER_SECOND) : LONG_AGO,
           kind.comes,
           stands ? NEVER : wentAt,
         );
-        shape.instanceLook.push(0, land.snow[slot] === 0 ? 0 : 1, 0, tone);
+        shape.instanceLook.push(0, land.snow[slot] === 0 ? 0 : 1, 0, traits[at + 5]!);
         this.#near.count(index, slot);
       }
     }
