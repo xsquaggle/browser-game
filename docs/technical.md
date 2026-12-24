@@ -264,7 +264,7 @@ roughly at random and fails if the works are ever out of view.
 | `machine-placed`, `machine-moved`, `machine-removed`, `pegs-set` | machine, kind. A swap sends `machine-moved` twice |
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
-| `section-seen` | strip, sight, what covers it, `because`, and what was paid |
+| `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
@@ -340,17 +340,24 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
-- **Cues** are all other sounds. The interface calls `playCue(name)`, and the names are the files in
-  `src/audio/cues`. An unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
+- **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
+  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
   sets the volumes. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
   strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
-- Browsers start no sound before the first click or key. Sound files load then, about 1 MB, and the
-  instruments are worked out in a worker. Until a sound is there, it is not heard.
+- **The first lap** after the `spliced` event is played a whole tone higher, with brass.
+- Browsers start no sound before the first click or key. The sounds load with the page, a little over
+  1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
   the files again from the raw takes, which are too large for the repository.
+
+| Played by | Cues |
+|---|---|
+| audio, from state and events | `jolt` and `applause` at the first movement, `place` (also for a move), `remove`, `cut`, and `splice` with `nets` and `ovation` |
+| audio, once the simulation has the events | `fare`, `delight` (new scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `warning` (one stroke of the roll bell) |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse`, `buy`, `unlock`, `stamp`, `peg-in`, `peg-out`, `lever`, `crank` (each click of the ratchet), `crane`, `engine`, `undercroft`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
 
 ## Budgets
 

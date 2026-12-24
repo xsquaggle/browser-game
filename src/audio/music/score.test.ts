@@ -53,11 +53,12 @@ describe('readLine', () => {
 });
 
 describe('the band', () => {
-  const nobody: Factory = { working: new Map(), undercroft: false, spliced: false, mountains: false };
+  const nobody: Factory = { working: new Map(), undercroft: false, spliced: false, jubilee: false, mountains: false };
   const all: Factory = {
     working: new Map(['crimper', 'planter', 'flocker', 'shepherd', 'village-press', 'weather-loft', 'shaker'].map((kind) => [kind, 2])),
     undercroft: true,
     spliced: true,
+    jubilee: false,
     mountains: true,
   };
   const players = (factory: Factory) => new Set(everyBar.flatMap((bar) => playBar(bar, factory).map((note) => note.instrument)));
@@ -73,10 +74,18 @@ describe('the band', () => {
     }
   });
 
+  it('plays the first lap after the splice a whole tone higher, and adds brass', () => {
+    const before = playBar(1, { ...nobody, spliced: true });
+    const lap = playBar(1, { ...nobody, spliced: true, jubilee: true });
+    const box = (notes: typeof lap) => notes.filter(({ instrument }) => instrument === 'musicBox').map(({ midi }) => midi);
+    expect(box(lap)).toEqual(box(before).map((midi) => midi + 2));
+    expect(lap.some(({ instrument }) => instrument === 'brass')).toBe(true);
+  });
+
   it('uses every instrument in the end, and none outside its range', () => {
     expect(players(all)).toEqual(new Set(Object.keys(INSTRUMENTS)));
     for (const bar of everyBar) {
-      for (const { instrument, midi } of playBar(bar, all)) {
+      for (const { instrument, midi } of [...playBar(bar, all), ...playBar(bar, { ...all, jubilee: true })]) {
         const { roots } = INSTRUMENTS[instrument];
         if (roots.length === 1) continue;
         const far = Math.min(...roots.map((root) => Math.abs(root - midi)));

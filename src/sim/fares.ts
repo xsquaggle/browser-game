@@ -2,7 +2,7 @@
 import type { Emit } from './land.ts';
 import { BARE_FARE, SCENES, SNOW_MULTIPLIER, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { MAIN, MOUNTAINS, lapsSince, shedOf } from './shed.ts';
-import { cellNumber, sectionOf, slotAt } from './strip.ts';
+import { cellNumber, pegAt, sectionOf, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
 import type { Cover, DeepReadonly, SectionSeen, Sight, SimState, Strip } from './types.ts';
 
@@ -82,7 +82,7 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
       because = 'first';
     }
   }
-  emit({ type: 'section-seen', strip: strip.id, sight, cover, because, paid });
+  emit({ type: 'section-seen', strip: strip.id, peg: pegAt(strip, place), sight, cover, because, share, paid });
 }
 
 /** The mountains raise the fare of what passes in front, unless they show the same. */
