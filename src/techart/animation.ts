@@ -1,20 +1,45 @@
 import type { Euler, Vector3 } from 'three';
 
-/** What an animation may depend on. Nothing else, so that a pose can be reproduced. */
+/**
+ * What an animation may depend on. Nothing else, so that a pose can be reproduced.
+ *
+ * Machines work on a beat: the strip moves on by one cell, and every machine's tool touches
+ * the cell that has come under it. That moment is called contact. `beat` counts up to the
+ * next one and the `since` values count away from the last strike.
+ */
 export interface AnimationInput {
   /** Game time in seconds. Stops when the game is paused. */
   time: number;
-  /**
-   * Cells its strip has moved. Its whole part goes up at the moment machines strike, so
-   * the fraction counts up to the next strike. Turn wheels by it, and they never slip.
-   */
+  /** Cells its strip has moved. Turn wheels and rollers with rolled(), and they never slip. */
   travel: number;
-  /** Seconds since the machine last struck. Large if it never has. */
-  sinceStrike: number;
-  /** 0 to 1. At 1 the machine is ready to strike. */
-  charge: number;
-  /** A constant for this entity, 0 to 1. Offset by it so that copies do not move in step. */
+  /** Cells per second that the strip really moves. 0 when it stands still. */
+  speed: number;
+  /** A constant for this copy, 0 to 1. Offset by it so that copies do not move in step. */
   phase: number;
+
+  /** Machines: 0 just after contact, rising to 1 at the next contact. */
+  beat: number;
+  /** Machines: 1 if the coming contact will be a strike, 0 if the machine will let it pass. */
+  striking: number;
+  /** Machines: seconds since its last strike. Large if it never has. */
+  sinceStrike: number;
+  /** Machines: the same in cells. Use it for a return stroke, so that a fast strip cannot outrun it. */
+  cellsSinceStrike: number;
+  /** Machines: 0 after a strike, rising to 1 when ready to strike again. */
+  charge: number;
+  /** Machines: 1 while at work, easing to 0 when switched off by a peg or when the strip stands. */
+  working: number;
+
+  /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */
+  amount: number;
+}
+
+/** How long a cell is, in metres. */
+const CELL = 0.5;
+
+/** The angle, in radians around Z, of a wheel this many metres in radius that the strip rolls over. */
+export function rolled(travel: number, radius: number): number {
+  return ((-travel * CELL) / radius) % (Math.PI * 2);
 }
 
 /** A part's movement away from its rest pose. Starts at none each time. */

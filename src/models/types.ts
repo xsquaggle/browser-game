@@ -1,10 +1,14 @@
+/**
+ * What a model file hands over. "Models" in docs/technical.md explains the rules, with an
+ * example of each class. registry.test.ts checks what can be checked.
+ */
 import type { BufferGeometry, Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../techart/materials.ts';
 
 /**
- * One rigid piece of a model. The renderer draws each part of a model as a single
- * instanced mesh, so a part costs one draw call however many copies are on screen.
- * Merge everything that shares a material and moves together into one part.
+ * One rigid piece of a model. Each part is drawn as a single instanced mesh, so it costs
+ * one draw call, and one more for its shadow, however many copies are on screen. Merge
+ * everything that shares a material and moves together into one part.
  */
 export interface ModelPart {
   /** Unique within the model. Animations refer to parts by this name. */
@@ -20,12 +24,42 @@ export interface ModelPart {
   rotation?: Euler;
   /** A part listed earlier that this one is attached to and moves with. */
   parent?: string;
+  /** Set to false for small detail whose shadow nobody would miss. Saves a draw call. */
+  castsShadow?: boolean;
 }
 
+/** Fills one bay and works on the land going through it. Placed by the player. */
+export interface MachineModel {
+  class: 'machine';
+  /** Without the peg drum and the work lamp. The renderer adds those, see FITTINGS. */
+  parts: readonly ModelPart[];
+}
+
+/** Stands on the land and travels with it, right way up or not. Drawn by the hundred. */
+export interface SceneryModel {
+  class: 'scenery';
+  /** One part only. The renderer makes it pop up, wobble, tip over and fall. */
+  parts: readonly [ModelPart];
+  /**
+   * The same silhouette and colors in very few triangles. Stands in for the model from far
+   * away, and in every shadow.
+   */
+  far: BufferGeometry;
+}
+
+/** Everything else: wheels, the train, the building. The renderer knows where each belongs. */
+export interface FixtureModel {
+  class: 'fixture';
+  parts: readonly ModelPart[];
+}
+
+export type Model = MachineModel | SceneryModel | FixtureModel;
+
 /**
- * A model is a file `src/models/<id>.model.ts` whose default export builds it. The
- * file name is the id used by the manifest, the gallery and the screenshot script.
+ * A model is a file `src/models/<id>.model.ts` whose default export builds it. The file
+ * name is the id used by the manifest, the gallery and the screenshot script.
  *
- * World units: +Y is up, the model stands on y = 0, centred on x = z = 0, and faces +X.
+ * World units: +Y is up, the model stands on y = 0, centred on x = z = 0. +X is the way
+ * the strip travels and +Z is towards the audience. src/models/measures.ts has the sizes.
  */
-export type BuildModel = () => ModelPart[];
+export type BuildModel = () => Model;

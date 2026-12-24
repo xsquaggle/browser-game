@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { Simulation } from '../sim/index.ts';
+import { MachineMotions } from './motion.ts';
+
+/** Runs a machine for a while and samples its stroke several times per tick, as a screen would. */
+function record(speed: number, strikeAt: number, seconds = 10) {
+  const simulation = new Simulation();
+  simulation.dispatch({ type: 'set-speed', strip: 'near', speed });
+  simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
+  const motions = new MachineMotions();
+  const frames = [];
+  let last = -1;
+  for (let i = 0; i < seconds * 20; i++) {
+    simulation.step();
+    for (const alpha of [0, 0.25, 0.5, 0.75]) {
+      const { state } = simulation;
+      const now = state.tick - 1 + alpha;
+      motions.sync(state);
+      frames.push({ now, ...motions.input(state.machines[0]!, state.strips[0]!, state.tick, alpha, { now, passed: now - last }, strikeAt) });
+      last = now;
+    }
+  }
+  return frames.slice(80);
+}
+
+describe.each([
+  { speed: 4, strikeAt: 0 },
+  { speed: 4, strikeAt: 0.75 },
+  { speed: 12, strikeAt: 0.5 },
+  { speed: 1.4, strikeAt: 0.25 },
+])('a machine at $speed cells a second, touching at $strikeAt', ({ speed, strikeAt }) => {
+  const frames = record(speed, strikeAt);
+
+  it('moves without jumps in time', () => {
+    for (const [i, frame] of frames.entries()) {
+      const before = frames[i - 1];
+      if (!before) continue;
+      expect(frame.travel).toBeGreaterThanOrEqual(before.travel);
+      if (frame.cellsSinceStrike < before.cellsSinceStrike) continue;
+      expect(frame.sinceStrike - before.sinceStrike).toBeCloseTo(0.0125, 5);
+      expect(frame.charge).toBeGreaterThanOrEqual(before.charge);
+    }
+  });
+
+  it('touches the land exactly at its fraction of a cell', () => {
+    for (const { travel, cellsSinceStrike } of frames) {
+      const contact = travel - cellsSinceStrike;
+      expect(Math.abs(contact - strikeAt - Math.round(contact - strikeAt))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('knows before each contact whether it will strike', () => {
+    let contacts = 0;
+    for (const [i, frame] of frames.entries()) {
+      const before = frames[i - 1];
+      if (!before || Math.floor(frame.travel - strikeAt) === Math.floor(before.travel - strikeAt)) continue;
+      contacts += 1;
+      expect(before.striking, `frame ${i}`).toBe(frame.cellsSinceStrike < 1 ? 1 : 0);
+    }
+    expect(contacts).toBeGreaterThan(5);
+  });
+});
+
+it('forgets everything when a save is loaded', () => {
+  const motions = new MachineMotions();
+  for (const seconds of [30, 1]) {
+    const simulation = new Simulation();
+    simulation.dispatch({ type: 'place', kind: 'test-machine', strip: 'near', run: 'stage', bay: 1 });
+    simulation.fastForward(seconds * 20);
+    const { state } = simulation;
+    motions.sync(state);
+    const input = motions.input(state.machines[0]!, state.strips[0]!, state.tick, 1, { now: state.tick, passed: 1e6 }, 0);
+    expect(input.sinceStrike).toBeGreaterThanOrEqual(0);
+    expect(input.sinceStrike).toBeLessThan(1);
+  }
+});

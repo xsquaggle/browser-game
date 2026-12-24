@@ -1,9 +1,16 @@
-import { Box3, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { BoxGeometry, Color, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import type { BufferGeometry, Material } from 'three';
+import { boundsOf } from '../models/bounds.ts';
+import { paint } from '../models/kit.ts';
+import { BAY, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
 import { getAnimation } from '../techart/animation.ts';
-import type { AnimationInput } from '../techart/animation.ts';
+import { materialFor } from '../techart/materials.ts';
+import { demoInput } from './demo.ts';
+import { InstancePool } from './instance-pool.ts';
+import type { InstanceLook } from './instance-pool.ts';
 import { lookForModel } from './looks.ts';
-import { ModelBatch, restMatrices } from './model-batch.ts';
+import { ModelBatch } from './model-batch.ts';
 import { Stage } from './stage.ts';
 
 export interface TurntablePose {
@@ -11,33 +18,58 @@ export interface TurntablePose {
   turn: number;
   /** Degrees the camera looks down from. */
   tilt: number;
-  animation: AnimationInput;
+  /** Seconds into a steady run, for the animation. */
+  seconds: number;
+  /** Shows it upside down, as it hangs from the strip on the way home. */
+  hanging?: boolean;
+  /** Shows the far shape of a scenery model. */
+  far?: boolean;
 }
+
+const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
 export class Turntable {
   readonly stage = new Stage(400);
   readonly camera = new PerspectiveCamera(30, 1, 0.01, 1000);
   readonly #batch: ModelBatch;
+  readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
+  readonly #strip: Mesh | null = null;
 
   constructor(modelId: string) {
-    const animation = lookForModel(modelId).animation;
-    this.#batch = new ModelBatch(
-      this.stage.content,
-      modelId,
-      animation === null ? null : getAnimation(animation),
-    );
-    this.#bounds = boundsOf(modelId);
+    const model = getModel(modelId);
+    const { animation } = lookForModel(modelId);
+    this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
+    this.#bounds = sphereAround(modelId);
     this.stage.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
+
+    if (model.class === 'scenery') {
+      this.#far = new InstancePool(this.stage.content, model.far, materialFor(model.parts[0].material).surface);
+    }
+    if (model.class === 'machine') {
+      // A bay of bare strip, to show what the machine stands over.
+      const bay = paint(new BoxGeometry(BAY, STRIP_THICKNESS, STRIP_WIDTH), new Color('#7b6f63'));
+      this.#strip = new Mesh(bay.translate(0, -STRIP_THICKNESS / 2, 0), materialFor('solid').surface as Material);
+      this.#strip.castShadow = this.#strip.receiveShadow = true;
+      this.stage.backdrop.add(this.#strip);
+    }
   }
 
-  pose({ turn, tilt, animation }: TurntablePose, aspect: number): void {
-    this.#batch.begin();
-    this.#batch.add(new Matrix4().makeRotationY((turn * Math.PI) / 180), animation);
-    this.#batch.end();
-
+  pose({ turn, tilt, seconds, hanging = false, far = false }: TurntablePose, aspect: number): void {
     const { center, radius } = this.#bounds;
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180);
+    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2, 0);
+    this.#strip?.matrix.copy(place);
+    if (this.#strip) this.#strip.matrixAutoUpdate = false;
+
+    this.#batch.begin();
+    this.#far?.begin();
+    if (far && this.#far) this.#far.add(place, LOOK);
+    else this.#batch.add(place, demoInput(seconds), LOOK);
+    this.#batch.end();
+    this.#far?.end();
+
     const { camera } = this;
     camera.aspect = aspect;
     const halfHeight = (camera.fov * Math.PI) / 360;
@@ -55,18 +87,19 @@ export class Turntable {
     camera.lookAt(center);
     camera.updateProjectionMatrix();
   }
+
+  /** Frees what this turntable put on the graphics card. The models themselves stay. */
+  dispose(): void {
+    this.#batch.dispose();
+    this.#far?.dispose();
+    (this.#strip?.geometry as BufferGeometry | undefined)?.dispose();
+  }
 }
 
 /** A sphere around the model at rest, centred on the axis it turns around. */
-function boundsOf(modelId: string): Sphere {
-  const parts = getModel(modelId);
-  const rest = restMatrices(parts);
-  const box = new Box3();
-  for (const [i, { geometry }] of parts.entries()) {
-    geometry.computeBoundingBox();
-    box.union(geometry.boundingBox!.clone().applyMatrix4(rest[i]!));
-  }
-  const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
-  const center = new Vector3(0, (box.min.y + box.max.y) / 2, 0);
-  return new Sphere(center, Math.hypot(reach, (box.max.y - box.min.y) / 2));
+function sphereAround(modelId: string): Sphere {
+  const { min, max } = boundsOf(getModel(modelId));
+  const reach = Math.max(-min.x, max.x, -min.z, max.z);
+  const center = new Vector3(0, (min.y + max.y) / 2, 0);
+  return new Sphere(center, Math.hypot(reach, (max.y - min.y) / 2));
 }
