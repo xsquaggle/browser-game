@@ -1,0 +1,34 @@
+{
+  "name": "browser-game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "vite",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc -b",
+    "boundaries": "node scripts/check-boundaries.ts",
+    "manifest": "node scripts/check-manifest.ts",
+    "check": "npm run boundaries && npm run typecheck && npm run manifest && npm run test",
+    "check:production": "node scripts/check-production.ts",
+    "shots": "node scripts/screenshot.ts",
+    "shots:model": "node scripts/screenshot.ts --model"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.188.0",
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

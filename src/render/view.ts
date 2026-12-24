@@ -1,0 +1,76 @@
+import { PerspectiveCamera } from 'three';
+import type { Camera, WebGLRenderer } from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { ReadonlyState } from '../sim/index.ts';
+import { createRenderer, fitToCanvas } from './renderer.ts';
+import type { Stage } from './stage.ts';
+import { Turntable } from './turntable.ts';
+import type { TurntablePose } from './turntable.ts';
+import { viewpoints } from './viewpoints.ts';
+import type { ViewpointName } from './viewpoints.ts';
+import { World } from './world.ts';
+
+/** Everything drawn on the canvas: the world, or one model on the turntable. */
+export class View {
+  readonly renderer: WebGLRenderer;
+  readonly #world = new World();
+  readonly #camera = new PerspectiveCamera(40, 1, 0.1, 300);
+  readonly #controls: OrbitControls;
+  #turntable: Turntable | null = null;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = createRenderer(canvas);
+    // PLACEHOLDER camera control. The rendering owner designs the real one.
+    this.#controls = new OrbitControls(this.#camera, canvas);
+    this.#controls.maxPolarAngle = Math.PI * 0.49;
+    this.lookFrom('overview');
+  }
+
+  lookFrom(name: ViewpointName): void {
+    const { position, target } = viewpoints[name];
+    this.#turntable = null;
+    this.#controls.enabled = true;
+    this.#camera.position.set(...position);
+    this.#controls.target.set(...target);
+    this.#controls.update();
+  }
+
+  /** Swaps the world for a single model. lookFrom() swaps it back. */
+  showModel(modelId: string): (pose: TurntablePose) => void {
+    const turntable = new Turntable(modelId);
+    this.#turntable = turntable;
+    this.#controls.enabled = false;
+    return (pose) => {
+      fitToCanvas(this.renderer);
+      turntable.pose(pose, this.#aspect());
+    };
+  }
+
+  render(state: ReadonlyState, alpha: number): void {
+    if (fitToCanvas(this.renderer) || this.#camera.aspect !== this.#aspect()) {
+      this.#camera.aspect = this.#aspect();
+      this.#camera.updateProjectionMatrix();
+    }
+    if (!this.#turntable) this.#world.sync(state, alpha);
+    this.redraw();
+  }
+
+  /** Draws what is already set up once more. */
+  redraw(): void {
+    this.renderer.render(this.stage.scene, this.#activeCamera());
+  }
+
+  /** The stage on screen now. */
+  get stage(): Stage {
+    return (this.#turntable ?? this.#world).stage;
+  }
+
+  #activeCamera(): Camera {
+    return this.#turntable?.camera ?? this.#camera;
+  }
+
+  #aspect(): number {
+    const { width, height } = this.renderer.domElement;
+    return width / height;
+  }
+}
