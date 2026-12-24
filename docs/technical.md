@@ -81,6 +81,7 @@ its fraction counts up to the next strike, and a wheel turned by it never slips 
 | Event | Carries | State |
 |---|---|---|
 | `machine-placed`, `machine-moved`, `machine-removed` | machine, kind | exists |
+| `pegs-set` | machine, kind | exists |
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome (`struck`, `busy`, `off`) | exists |
 | `roll-empty`, `spliced`, `cut` | strip | exists |
 | what the machine did (kind of land, amount) | on `machine-beat` | simulation owner |
@@ -96,6 +97,15 @@ shorter list beside `land`. Sections keep their identity when the path changes, 
 `simulation.dispatch(command)` changes the state or refuses with a reason. `simulation.check(command)` gives
 the same answer without doing it. Previews ask it, so they never disagree with the rules. `move` keeps a
 machine's id and everything about it.
+
+## Pegs
+
+Every machine has `pegs`, eight times true or false, set all at once by the command `set-pegs`. A new
+machine has them all on. `pegAt(strip, place)` says which peg counts for the section at a place: sections
+are numbered in the order they left the roll, and the number carries on lap after lap across the splice.
+The peg to show under a machine's pointer is therefore `pegAt(strip, bayPlace(path, run, bay))`. All
+machines read the same number off the same section, so equal pegs meet on the same land. While that peg
+is off, the machine's beats have the outcome `off`.
 
 ## Saving
 

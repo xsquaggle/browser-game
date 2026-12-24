@@ -9,8 +9,8 @@
 import { bayPlace } from './path.ts';
 import type { StripPath } from './path.ts';
 import { nextRandom } from './random.ts';
-import { cellCount, cellNumber, createStrip, moveStrip, slotAt } from './strip.ts';
-import { TICKS_PER_SECOND } from './types.ts';
+import { cellCount, cellNumber, createStrip, moveStrip, pegAt, slotAt } from './strip.ts';
+import { PEGS, TICKS_PER_SECOND } from './types.ts';
 import type { Command, CommandResult, ReadonlyState, SimEvent, SimState, Strip } from './types.ts';
 
 const TEST_MACHINE = 'test-machine';
@@ -65,6 +65,9 @@ export function checkCommand(state: ReadonlyState, command: Command): CommandRes
       return checkBay(state, command, command.machineId);
     case 'remove':
       return findMachine(state, command.machineId) ? OK : refuse(`no machine with id ${command.machineId}`);
+    case 'set-pegs':
+      if (!findMachine(state, command.machineId)) return refuse(`no machine with id ${command.machineId}`);
+      return isPegs(command.pegs) ? OK : refuse(`pegs must be a list of ${PEGS} times true or false`);
     case 'time-away':
       if (Number.isSafeInteger(command.seconds) && command.seconds >= 0) return OK;
       return refuse('seconds must be a whole number');
@@ -93,7 +96,7 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
     case 'place': {
       const { kind, strip, run, bay } = command;
       const id = state.nextId++;
-      state.machines.push({ id, kind, strip, run, bay, charge: 1, struckAt: 0 });
+      state.machines.push({ id, kind, strip, run, bay, pegs: new Array<boolean>(PEGS).fill(true), charge: 1, struckAt: 0 });
       emit({ type: 'machine-placed', machineId: id, kind });
       break;
     }
@@ -108,6 +111,12 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       const machine = findMachine(state, command.machineId)!;
       state.machines.splice(state.machines.indexOf(machine), 1);
       emit({ type: 'machine-removed', machineId: machine.id, kind: machine.kind });
+      break;
+    }
+    case 'set-pegs': {
+      const machine = findMachine(state, command.machineId)!;
+      machine.pegs = [...command.pegs];
+      emit({ type: 'pegs-set', machineId: machine.id, kind: machine.kind });
       break;
     }
     case 'time-away':
@@ -148,9 +157,9 @@ function strike(state: SimState, strip: Strip, emit: Emit): void {
     const { id: machineId, kind, run, bay } = machine;
     const place = bayPlace(strip.path, run, bay);
     if (place === null) continue;
-    const outcome = machine.charge < 1 ? 'busy' : 'struck';
+    const outcome = !machine.pegs[pegAt(strip, place)] ? 'off' : machine.charge < 1 ? 'busy' : 'struck';
     emit({ type: 'machine-beat', outcome, machineId, kind, strip: strip.id, run, bay, place, step: strip.steps });
-    if (outcome === 'busy') continue;
+    if (outcome !== 'struck') continue;
 
     const slot = slotAt(strip, place);
     strip.land.ground[slot] = Math.round(45 + 40 * Math.sin(cellNumber(strip, place) / 7));
@@ -162,6 +171,11 @@ function strike(state: SimState, strip: Strip, emit: Emit): void {
     machine.charge = 0;
     machine.struckAt = state.tick;
   }
+}
+
+/** Untyped callers and saves can hand over anything. */
+export function isPegs(value: unknown): value is boolean[] {
+  return Array.isArray(value) && value.length === PEGS && value.every((peg) => typeof peg === 'boolean');
 }
 
 /** Whether a machine could stand there. `mover` is the machine being moved, if it is one. */

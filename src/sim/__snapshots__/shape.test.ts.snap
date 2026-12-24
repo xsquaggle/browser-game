@@ -1,10 +1,10 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`has the shape recorded for state version 1 1`] = `
+exports[`has the shape recorded for state version 2 1`] = `
 {
   "shape": {
     "machines": [
-      "{"bay":"number","charge":"number","id":"number","kind":"string","run":"string","strip":"string","struckAt":"number"}",
+      "{"bay":"number","charge":"number","id":"number","kind":"string","pegs":["\\"boolean\\""],"run":"string","strip":"string","struckAt":"number"}",
     ],
     "nextId": "number",
     "random": "number",
@@ -13,6 +13,6 @@ exports[`has the shape recorded for state version 1 1`] = `
     ],
     "tick": "number",
   },
-  "version": 1,
+  "version": 2,
 }
 `;

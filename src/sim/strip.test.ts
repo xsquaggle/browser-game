@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { bayPlace, pathFault, pathPoints, pathSections, placesBeneath, wheelRadius } from './path.ts';
 import type { StripPath } from './path.ts';
 import { testPath } from './rules.ts';
-import { cellCount, cellNumber, changePath, createStrip, moveStrip, placeOf, slotAt } from './strip.ts';
-import { CELLS_PER_SECTION } from './types.ts';
+import { cellCount, cellNumber, changePath, createStrip, moveStrip, pegAt, placeOf, slotAt } from './strip.ts';
+import { CELLS_PER_SECTION, PEGS } from './types.ts';
 import type { Strip } from './types.ts';
 
 const nothing = () => {};
@@ -69,6 +69,24 @@ describe('moving', () => {
     s.joined = true;
     moveStrip(s, cellCount(s), nothing);
     expect(cellNumber(s, 5)).toBe(first + cellCount(s));
+  });
+
+  it('gives a whole section one peg, which travels with it and counts on across the splice', () => {
+    const s = strip();
+    const place = 20;
+    const read: number[] = [];
+    const note = () => read.push(pegAt(s, place));
+    moveStrip(s, 40, note);
+    s.joined = true;
+    moveStrip(s, 3 * cellCount(s), note);
+    // From one section edge on, every peg lasts eight cells and is followed by the next one.
+    const first = read.findIndex((peg, i) => i > 0 && peg !== read[i - 1]);
+    for (let i = first; i < read.length; i++) {
+      expect(read[i]).toBe((read[first]! + Math.floor((i - first) / CELLS_PER_SECTION)) % PEGS);
+    }
+    const peg = pegAt(s, 0);
+    moveStrip(s, 5, nothing);
+    expect(pegAt(s, 5)).toBe(peg);
   });
 
   it('finds the place of a slot and the slot of a place', () => {
