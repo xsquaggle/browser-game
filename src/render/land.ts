@@ -48,8 +48,8 @@ export function hillsOn(strip: ReadonlyStrip, slot: number): readonly Hill[] {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(nextRandom(random) * list.length)]!;
   return rises.map(({ across, shapes, fields }) => ({
     shape: pick(shapes),
-    across,
-    size: (raised / 100) * (0.86 + nextRandom(random) * 0.14),
+    across: across + (nextRandom(random) - 0.5) * 0.3,
+    size: raised / 100,
     turned: nextRandom(random) < 0.5,
     inks: pick(fields),
   }));
