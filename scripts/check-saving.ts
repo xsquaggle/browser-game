@@ -10,6 +10,7 @@ import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { STATE_VERSION, hashState, readSave } from '../src/sim/index.ts';
+import type { SimState } from '../src/sim/index.ts';
 import { KEYS } from '../src/storage/save-store.ts';
 import { collectProblems, launchChromeProfile } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
@@ -29,20 +30,23 @@ const url = server.resolvedUrls!.local[0]!;
 let context = await launchChromeProfile(profile);
 
 try {
-  // Close the whole browser without asking the game to save.
+  // Close the whole browser. A closing tab gets very little time, so what counts is what the
+  // game has stored by itself by then.
   let page = await openGame(context);
-  const planted = await page.evaluate(() => {
-    const game = window.testInterface!;
-    game.pause();
-    const placed = game.dispatch({ type: 'place', kind: 'test-machine', strip: 'far', run: 'stage', bay: 7 });
-    game.advanceSeconds(40);
-    return { placed: placed.ok, hash: game.hash() };
-  });
+  const placed = await page.evaluate(() =>
+    window.testInterface!.dispatch({ type: 'place', kind: 'test-machine', strip: 'far', run: 'stage', bay: 7 }));
+  const saved = await page.waitForFunction(
+    (key) => /"bay":7\b/.test(localStorage.getItem(key) ?? ''),
+    KEYS.current,
+    { timeout: 15_000 },
+  ).then(() => true, () => false);
+  expect('it saves by itself while playing', placed.ok && saved);
+  const older = await storedTick(page);
   await page.close();
   await context.close();
   context = await launchChromeProfile(profile);
   page = await openGame(context);
-  expect('the game survives closing the tab and the browser', planted.placed && (await foundOnOpening(page)) === planted.hash);
+  expect('the game survives closing the tab and the browser', (await tickOnOpening(page)) >= older);
   const machines = await page.evaluate(() => window.testInterface!.state().machines.map((m) => `${m.strip} ${m.bay}`));
   expect('and goes on from there', machines.includes('far 7'), machines);
 
@@ -54,16 +58,8 @@ try {
   });
   await page.reload();
   await ready(page);
-  expect('the game survives a reload', (await foundOnOpening(page)) === before);
-
-  // Autosave on its own, with nothing closed or hidden.
-  const older = await storedTick(page);
-  await page.waitForFunction(
-    ([key, tick]) => Number(/"tick":(\d+)/.exec(localStorage.getItem(key) ?? '')?.[1]) > tick,
-    [KEYS.current, older] as const,
-    { timeout: 15_000 },
-  );
-  expect('it saves by itself while playing', true);
+  const found = await foundOnOpening(page);
+  expect('a reload loses nothing, not even the last second', found !== null && hashState(found) === before);
 
   // Hidden for a while and then closed, without being shown again in between.
   const hiddenAt = await page.evaluate((key) => {
@@ -90,16 +86,11 @@ try {
   expect('the newer tab saves', await second.evaluate(() => window.testInterface!.storeNow()));
   await second.close();
 
-  // Saves that cannot be used. Planted from an empty page, because leaving the game saves it. The
-  // page names an icon, or Chrome asks for one and the missing file is reported on the next page.
+  // Saves that cannot be used. Planted from an empty page, because leaving the game saves it.
   const newer = (await stored(page)).replace(`"version":${STATE_VERSION}`, `"version":${STATE_VERSION + 1}`);
   await page.close();
   for (const [name, save] of [['damaged', '1000\n{"broken'], ['too-new', newer]] as const) {
-    page = await context.newPage();
-    await page.route(`${url}empty`, (route) =>
-      route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
-    );
-    await page.goto(`${url}empty`);
+    page = await openEmptyPage(context);
     await page.evaluate(([keys, text]) => {
       localStorage.setItem(keys.current, text);
       localStorage.setItem(keys.previous, text);
@@ -156,15 +147,30 @@ async function openGame(browser: BrowserContext): Promise<Page> {
   return page;
 }
 
+/** A page that shares the game's storage without running the game. */
+async function openEmptyPage(browser: BrowserContext): Promise<Page> {
+  const page = await browser.newPage();
+  // It names an icon, or Chrome asks for one and the missing file is reported on the next page.
+  await page.route(`${url}empty`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<link rel="icon" href="data:,">' }),
+  );
+  await page.goto(`${url}empty`);
+  return page;
+}
+
 function ready(page: Page): Promise<unknown> {
   return page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
 }
 
-/** The fingerprint of the save that was there when the page opened. */
-async function foundOnOpening(page: Page): Promise<string | null> {
+/** The save that was there when the page opened. */
+async function foundOnOpening(page: Page): Promise<SimState | null> {
   const save = await page.evaluate(() => (window as { found?: string | null }).found ?? '');
   const result = readSave(save.slice(save.indexOf('\n') + 1));
-  return result.ok ? hashState(result.state) : null;
+  return result.ok ? result.state : null;
+}
+
+async function tickOnOpening(page: Page): Promise<number> {
+  return (await foundOnOpening(page))?.tick ?? -1;
 }
 
 function stored(page: Page): Promise<string> {
