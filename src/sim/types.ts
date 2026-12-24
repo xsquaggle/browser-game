@@ -270,7 +270,7 @@ export interface SectionSeen {
   peg: number;
   sight: Sight;
   cover: Cover;
-  /** `first`: never seen before in this game. `repeat`: like one of the two sections before it. */
+  /** `first`: never seen before in this game. `repeat`: like the section before it. */
   because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
   /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */
   share: number;
