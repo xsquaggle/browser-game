@@ -3,10 +3,14 @@ import { mountInterface } from '../interface/index.ts';
 import { View } from '../render/index.ts';
 import { FixedClock, Simulation, TICKS_PER_SECOND } from '../sim/index.ts';
 import type { SimState } from '../sim/index.ts';
+import { Autosave } from '../storage/index.ts';
+import type { SaveStore } from '../storage/index.ts';
+import { newGame } from './new-game.ts';
 
 /** Connects the simulation to everything that shows it, and runs the frame loop. */
 export class Game {
   readonly view: View;
+  readonly saving: Autosave;
   simulation = new Simulation();
   /** Game seconds per real second. */
   speed = 1;
@@ -17,12 +21,19 @@ export class Game {
   #running = false;
   #lastFrame: number | null = null;
 
-  constructor(canvas: HTMLCanvasElement, interfaceRoot: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, interfaceRoot: HTMLElement, store: SaveStore) {
     this.view = new View(canvas);
+    this.saving = new Autosave(store, {
+      state: () => this.simulation.state,
+      replace: (state) => this.load(state),
+      begin: newGame,
+      timeAway: (seconds) => this.simulation.dispatch({ type: 'time-away', seconds }),
+    });
     this.#interface = mountInterface(interfaceRoot, {
       dispatch: (command) => this.simulation.dispatch(command),
       playCue: (name) => this.#audio.playCue(name),
       setVolume: (channel, volume) => this.#audio.setVolume(channel, volume),
+      saving: this.saving,
     });
   }
 
@@ -52,6 +63,9 @@ export class Game {
     this.view.render(state, alpha);
     this.#interface.update(state, events);
     this.#audio.update(state, events, { alpha, ...this.view.listener() });
+    this.saving.update();
+    // Another tab has the game now. Playing on here would be progress that is lost.
+    if (this.saving.status === 'other-tab') this.stop();
   }
 
   readonly #frame = (now: number): void => {

@@ -1,18 +1,31 @@
 import { chromium } from 'playwright-core';
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, BrowserContext, Page } from 'playwright-core';
+
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'];
 
 /**
  * Starts Chrome with software WebGL, so that it renders without a GPU. Uses
  * CHROME_PATH if it is set and otherwise the installed Chrome. Downloads nothing.
  */
-export async function launchChrome(): Promise<Browser> {
+export function launchChrome(): Promise<Browser> {
+  return explain(chromium.launch({ ...whichChrome(), args: ARGS }));
+}
+
+/** The same, with a profile folder, so that what sites store survives closing the browser. */
+export function launchChromeProfile(folder: string): Promise<BrowserContext> {
+  return explain(chromium.launchPersistentContext(folder, { ...whichChrome(), args: ARGS }));
+}
+
+function whichChrome(): { executablePath: string } | { channel: string } {
   const path = process.env['CHROME_PATH'];
+  return path ? { executablePath: path } : { channel: 'chrome' };
+}
+
+async function explain<T>(launching: Promise<T>): Promise<T> {
   try {
-    return await chromium.launch({
-      ...(path ? { executablePath: path } : { channel: 'chrome' }),
-      args: ['--use-gl=angle', '--use-angle=swiftshader-webgl', '--enable-unsafe-swiftshader'],
-    });
+    return await launching;
   } catch (error) {
+    const path = process.env['CHROME_PATH'];
     const hint = path ? `CHROME_PATH is ${path}.` : 'Install Chrome or set CHROME_PATH.';
     throw new Error(`Could not start Chrome. ${hint}`, { cause: error });
   }

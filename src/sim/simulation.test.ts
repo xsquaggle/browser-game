@@ -53,15 +53,42 @@ describe('commands', () => {
     ['a speed that is not finite', { type: 'set-speed', strip: 'near', speed: Number.POSITIVE_INFINITY }],
     ['cutting what is not spliced', { type: 'cut', strip: 'near' }],
     ['an id that does not exist', { type: 'remove', machineId: 999 }],
+    ['moving a machine that does not exist', { type: 'move', machineId: 999, strip: 'near', run: 'stage', bay: 3 }],
+    ['moving a machine off the strip', { type: 'move', machineId: 1, strip: 'near', run: 'right', bay: 0 }],
+    ['an absence that is not whole seconds', { type: 'time-away', seconds: 1.5 }],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
     const sim = new Simulation();
     sim.dispatch(place(0));
     sim.takeEvents();
     const before = hashState(sim.state);
-    expect(sim.dispatch(command)).toMatchObject({ ok: false });
+    const answer = sim.check(command);
+    expect(answer).toMatchObject({ ok: false });
+    expect(sim.dispatch(command)).toEqual(answer);
     expect(hashState(sim.state)).toBe(before);
     expect(sim.takeEvents()).toEqual([]);
+  });
+
+  it('checks a command without doing it', () => {
+    const sim = new Simulation();
+    const before = hashState(sim.state);
+    expect(sim.check(place(0))).toEqual({ ok: true });
+    expect(hashState(sim.state)).toBe(before);
+    expect(sim.takeEvents()).toEqual([]);
+  });
+
+  it('moves a machine and keeps everything else about it', () => {
+    const sim = new Simulation();
+    sim.dispatch(place(0));
+    sim.dispatch(place(1));
+    sim.fastForward(43);
+    const { bay: _, strip: __, ...rest } = sim.state.machines[0]!;
+    const to = { strip: 'far', run: 'home', bay: 5 };
+    expect(sim.dispatch({ type: 'move', machineId: 1, ...to })).toEqual({ ok: true });
+    expect(sim.state.machines[0]).toEqual({ ...rest, ...to });
+    expect(sim.check({ type: 'move', machineId: 1, strip: 'near', run: 'stage', bay: 1 })).toMatchObject({ ok: false });
+    // Dropping it where it already stands is allowed.
+    expect(sim.check({ type: 'move', machineId: 1, ...to })).toEqual({ ok: true });
   });
 });
 

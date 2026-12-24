@@ -8,8 +8,9 @@ import type { StripPath } from './path.ts';
 export const TICKS_PER_SECOND = 20;
 
 /**
- * Raise this whenever SimState changes shape, and add a migration in save.ts. That
- * starts to matter once the game stores saves in a browser.
+ * Raise this whenever SimState changes shape, or an old state would misbehave under new
+ * rules. A test fails if the shape changes and this does not. Until the game is released,
+ * an old save may simply be refused. After that, add a migration in save.ts.
  */
 export const STATE_VERSION = 1;
 
@@ -93,7 +94,11 @@ export interface SimState {
 /** The only way to change the state from outside. */
 export type Command =
   | { type: 'place'; kind: string; strip: string; run: string; bay: number }
+  /** Keeps the machine as it is and only changes where it stands. */
+  | { type: 'move'; machineId: number; strip: string; run: string; bay: number }
   | { type: 'remove'; machineId: number }
+  /** The player was gone for this many whole seconds: closed the game, or hid its tab. */
+  | { type: 'time-away'; seconds: number }
   /** PLACEHOLDER commands, so that tools can reach every state of a strip. */
   | { type: 'set-speed'; strip: string; speed: number }
   | { type: 'splice'; strip: string }
@@ -120,6 +125,7 @@ export interface MachineBeat {
 /** Things that happened, for effects, sound and interface. Never saved. */
 export type SimEvent =
   | { type: 'machine-placed'; machineId: number; kind: string }
+  | { type: 'machine-moved'; machineId: number; kind: string }
   | { type: 'machine-removed'; machineId: number; kind: string }
   | MachineBeat
   | { type: 'roll-empty'; strip: string }

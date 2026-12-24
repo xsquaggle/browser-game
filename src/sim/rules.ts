@@ -1,7 +1,7 @@
 /**
  * PLACEHOLDER RULES. They exist so that the loop, saving, rendering and tooling
  * have something to run. The simulation owner replaces this file's contents and
- * keeps the three exported functions.
+ * keeps the exported functions.
  *
  * What happens here: two strips move. A test machine raises the ground, grasses it and
  * plants trees on the cells that pass under it, and misses some if they come too fast.
@@ -11,7 +11,7 @@ import type { StripPath } from './path.ts';
 import { nextRandom } from './random.ts';
 import { cellCount, cellNumber, createStrip, moveStrip, slotAt } from './strip.ts';
 import { TICKS_PER_SECOND } from './types.ts';
-import type { Command, CommandResult, SimEvent, SimState, Strip } from './types.ts';
+import type { Command, CommandResult, ReadonlyState, SimEvent, SimState, Strip } from './types.ts';
 
 const TEST_MACHINE = 'test-machine';
 const TEST_CHARGE_PER_TICK = 0.25;
@@ -51,52 +51,80 @@ export function createState(seed = 1): SimState {
   return state;
 }
 
-/** Applies one command. A rejected command must leave the state untouched. */
-export function applyCommand(state: SimState, command: Command, emit: Emit): CommandResult {
+/**
+ * Whether a command would be accepted, and if not, why. applyCommand() asks this first,
+ * so a preview that asks it too can never disagree with what happens.
+ */
+export function checkCommand(state: ReadonlyState, command: Command): CommandResult {
   switch (command.type) {
-    case 'place': {
-      const { kind, run, bay } = command;
-      const strip = findStrip(state, command.strip);
-      if (kind !== TEST_MACHINE) return refuse(`unknown machine kind "${kind}"`);
-      if (!strip) return refuse(`no strip "${command.strip}"`);
-      if (bayPlace(strip.path, run, bay) === null) return refuse(`no bay ${bay} on run "${run}"`);
-      if (state.machines.some((m) => m.strip === strip.id && m.run === run && m.bay === bay)) {
-        return refuse('the bay is taken');
-      }
-      const id = state.nextId++;
-      state.machines.push({ id, kind, strip: strip.id, run, bay, charge: 1, struckAt: 0 });
-      emit({ type: 'machine-placed', machineId: id, kind });
-      return { ok: true };
-    }
-    case 'remove': {
-      const index = state.machines.findIndex((m) => m.id === command.machineId);
-      const machine = state.machines[index];
-      if (!machine) return refuse(`no machine with id ${command.machineId}`);
-      state.machines.splice(index, 1);
-      emit({ type: 'machine-removed', machineId: machine.id, kind: machine.kind });
-      return { ok: true };
-    }
-    case 'set-speed': {
-      const strip = findStrip(state, command.strip);
-      if (!strip) return refuse(`no strip "${command.strip}"`);
-      if (!Number.isFinite(command.speed) || command.speed < 0) return refuse('speed must be zero or more');
-      strip.speed = command.speed;
-      return { ok: true };
-    }
+    case 'place':
+      if (command.kind !== TEST_MACHINE) return refuse(`unknown machine kind "${command.kind}"`);
+      return checkBay(state, command, null);
+    case 'move':
+      if (!findMachine(state, command.machineId)) return refuse(`no machine with id ${command.machineId}`);
+      return checkBay(state, command, command.machineId);
+    case 'remove':
+      return findMachine(state, command.machineId) ? OK : refuse(`no machine with id ${command.machineId}`);
+    case 'time-away':
+      if (Number.isSafeInteger(command.seconds) && command.seconds >= 0) return OK;
+      return refuse('seconds must be a whole number');
+    case 'set-speed':
+      if (!findStrip(state, command.strip)) return refuse(`no strip "${command.strip}"`);
+      return Number.isFinite(command.speed) && command.speed >= 0 ? OK : refuse('speed must be zero or more');
     case 'splice':
     case 'cut': {
       const strip = findStrip(state, command.strip);
       const join = command.type === 'splice';
       if (!strip) return refuse(`no strip "${command.strip}"`);
-      if (strip.joined === join) return refuse(join ? 'already spliced' : 'already cut');
-      strip.joined = join;
-      emit({ type: join ? 'spliced' : 'cut', strip: strip.id });
-      return { ok: true };
+      return strip.joined === join ? refuse(join ? 'already spliced' : 'already cut') : OK;
     }
     default:
       // Reached only by untyped callers such as the test interface.
       return refuse(`unknown command "${(command as { type: string }).type}"`);
   }
+}
+
+/** Applies one command. A rejected command leaves the state untouched. */
+export function applyCommand(state: SimState, command: Command, emit: Emit): CommandResult {
+  const result = checkCommand(state, command);
+  if (!result.ok) return result;
+
+  switch (command.type) {
+    case 'place': {
+      const { kind, strip, run, bay } = command;
+      const id = state.nextId++;
+      state.machines.push({ id, kind, strip, run, bay, charge: 1, struckAt: 0 });
+      emit({ type: 'machine-placed', machineId: id, kind });
+      break;
+    }
+    case 'move': {
+      const { strip, run, bay } = command;
+      const machine = findMachine(state, command.machineId)!;
+      Object.assign(machine, { strip, run, bay });
+      emit({ type: 'machine-moved', machineId: machine.id, kind: machine.kind });
+      break;
+    }
+    case 'remove': {
+      const machine = findMachine(state, command.machineId)!;
+      state.machines.splice(state.machines.indexOf(machine), 1);
+      emit({ type: 'machine-removed', machineId: machine.id, kind: machine.kind });
+      break;
+    }
+    case 'time-away':
+      // PLACEHOLDER: nothing happens. The game bible decides what time away does.
+      break;
+    case 'set-speed':
+      findStrip(state, command.strip)!.speed = command.speed;
+      break;
+    case 'splice':
+    case 'cut': {
+      const strip = findStrip(state, command.strip)!;
+      strip.joined = command.type === 'splice';
+      emit({ type: strip.joined ? 'spliced' : 'cut', strip: strip.id });
+      break;
+    }
+  }
+  return result;
 }
 
 /** Advances the state by exactly one tick. */
@@ -136,13 +164,34 @@ function strike(state: SimState, strip: Strip, emit: Emit): void {
   }
 }
 
-function findStrip(state: SimState, id: string): Strip | undefined {
+/** Whether a machine could stand there. `mover` is the machine being moved, if it is one. */
+function checkBay(
+  state: ReadonlyState,
+  spot: { strip: string; run: string; bay: number },
+  mover: number | null,
+): CommandResult {
+  const strip = findStrip(state, spot.strip);
+  if (!strip) return refuse(`no strip "${spot.strip}"`);
+  if (bayPlace(strip.path, spot.run, spot.bay) === null) return refuse(`no bay ${spot.bay} on run "${spot.run}"`);
+  const taken = state.machines.some(
+    (m) => m.id !== mover && m.strip === spot.strip && m.run === spot.run && m.bay === spot.bay,
+  );
+  return taken ? refuse('the bay is taken') : OK;
+}
+
+function findStrip<S extends SimState | ReadonlyState>(state: S, id: string): S['strips'][number] | undefined {
   return state.strips.find((strip) => strip.id === id);
+}
+
+function findMachine<S extends SimState | ReadonlyState>(state: S, id: number): S['machines'][number] | undefined {
+  return state.machines.find((machine) => machine.id === id);
 }
 
 function randomSeed(state: SimState): number {
   return Math.floor(nextRandom(state) * 65536);
 }
+
+const OK: CommandResult = { ok: true };
 
 function refuse(reason: string): CommandResult {
   return { ok: false, reason };
