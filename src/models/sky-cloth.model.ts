@@ -89,17 +89,20 @@ function cloth(): BufferGeometry[] {
 /** Height of the wire over a spot along the strip. */
 const wire = (x: number): number => WIRE.from[1] + ((x - WIRE.from[0]) / (WIRE.to[0] - WIRE.from[0])) * (WIRE.to[1] - WIRE.from[1]);
 
-/** A thin painted board on one hook. Nobody was meant to see it from the side. */
+/**
+ * A thin painted board on one hook. Hook and rod have the sun's own colour, so that from the train
+ * they vanish against the pale sky.
+ */
 function sun(): BufferGeometry {
   const { x, y, radius } = SUN;
   const top = wire(x) - y;
   return join(
     ink(turned([[radius, -0.05], [radius, 0.05], [0, 0.05]], 48).rotateX(Math.PI / 2), 'glow'),
     ink(sheet(arc(0, 0, radius, 0, 360, 24).slice(0, -1)).rotateY(Math.PI).translate(0, 0, -0.05), 'timber'),
-    ink(rod([[0, radius - 0.12, 0], [0, top - 0.24, 0]], 0.04, { sides: 5 }), 'brass'),
+    ink(rod([[0, radius - 0.12, 0], [0, top - 0.24, 0]], 0.04, { sides: 5 }), 'glow'),
     // The hook goes over the wire and ends in the open.
-    ink(rod(arc(0, top - 0.06, 0.17, -90, 150, 8).map(([a, b]) => [a, b, 0] as const), 0.045, { sides: 5 }), 'brass'),
-    ink(turned([[0.16, -0.06], [0.16, 0.06], [0, 0.06]], 12).rotateX(Math.PI / 2).translate(0, radius - 0.2, 0), 'brass'),
+    ink(rod(arc(0, top - 0.06, 0.17, -90, 150, 8).map(([a, b]) => [a, b, 0] as const), 0.045, { sides: 5 }), 'glow'),
+    ink(turned([[0.16, -0.06], [0.16, 0.06], [0, 0.06]], 12).rotateX(Math.PI / 2).translate(0, radius - 0.2, 0), 'glow'),
   );
 }
 

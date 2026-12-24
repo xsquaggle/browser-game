@@ -8,7 +8,7 @@ import type { BuildModel } from './types.ts';
 
 const build: BuildModel = () => ({
   class: 'fixture',
-  parts: [{ name: 'wheel', material: 'solid', geometry: ringWheel({ radius: WHEEL_RADIUS.inner, half: 2.88, spokes: 0, dogs: 2, rim: 0.5, hub: 0 }) }],
+  parts: [{ name: 'wheel', material: 'solid', geometry: ringWheel({ radius: WHEEL_RADIUS.inner, half: 2.88, rim: 0.42 }) }],
 });
 
 export default build;

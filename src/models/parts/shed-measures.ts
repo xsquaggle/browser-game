@@ -48,7 +48,7 @@ export const TRACK = { z: 5.3, gauge: 1.12, top: -2.19, sleepers: -2.33, from: 1
  * The great doors in the left wall, where everything leaves at the end: strip and train side by
  * side. The sill is at the height of the sleepers, because the page outside is.
  */
-export const DOOR = { z: 1.5, width: 13, sill: -2.33, crown: 6.6 } as const;
+export const DOOR = { z: 1.5, width: 13, sill: -2.33, crown: 9.7 } as const;
 
 /** The wall in front of the Undercroft. It ends where the Great Wheel begins, which is always in the open. */
 export const WALL = { left: OPENING.left, right: 28.6, face: 7.4 } as const;

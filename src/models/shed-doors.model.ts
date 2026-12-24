@@ -27,7 +27,9 @@ function leaf(): BufferGeometry {
     const from = y < HEIGHT - HALF ? 0.15 : HALF - Math.sqrt(HALF ** 2 - (y - HEIGHT + HALF) ** 2) + 0.35;
     return ink(block(HALF - from - 0.35, 0.42, 0.16, { bevel: 0.04 }).translate((from + HALF - 0.35) / 2, y - 0.21, THICK / 2 + 0.06), 'navy', { tone: 0.35 });
   };
-  pieces.push(strap(0.9), strap(HEIGHT - HALF + 0.2), ink(rod([[0.6, 1.2, THICK / 2 + 0.08], [HALF - 0.7, HEIGHT - HALF - 0.1, THICK / 2 + 0.08]], 0.15, { sides: 4 }), 'navy', { tone: 0.3 }));
+  const middle = HEIGHT / 2 - 0.4;
+  const brace = (from: number, to: number) => ink(rod([[0.6, from, THICK / 2 + 0.08], [HALF - 0.7, to, THICK / 2 + 0.08]], 0.15, { sides: 4 }), 'navy', { tone: 0.3 });
+  pieces.push(strap(0.9), strap(middle), strap(HEIGHT - HALF * 0.55), brace(1.2, middle - 0.3), brace(middle + 0.3, HEIGHT - HALF * 0.55 - 0.3));
   pieces.push(ink(turned([[0.16, 0], [0.16, 0.12], [0.07, 0.2], [0.07, 0.5], [0.2, 0.55], [0.2, 0.66], [0, 0.7]], 12).rotateX(Math.PI / 2).translate(HALF - 0.8, 2, THICK / 2), 'brass'));
   return join(...pieces);
 }

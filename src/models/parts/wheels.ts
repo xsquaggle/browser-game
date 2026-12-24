@@ -92,14 +92,13 @@ export function drivingWheel(shape: WheelShape): BufferGeometry {
   return join(front, behind, ink(turned([[axle, -shape.half - 0.05], [axle, shape.half + 0.05]], 20).rotateX(Math.PI / 2), 'bottle', { tone: -0.1 }));
 }
 
-/** A ring around the outside of land that faces the axle, with nothing in the way of it. */
-export function ringWheel({ radius, half: at, dogs, rim }: WheelShape): BufferGeometry {
+/**
+ * A ring around the outside of land that faces the axle, with nothing in the way of it. It is plain,
+ * dark and only in front, so that nobody takes it for a second wheel inside the Great one.
+ */
+export function ringWheel({ radius, half: at, rim }: Pick<WheelShape, 'radius' | 'half' | 'rim'>): BufferGeometry {
   const inner = radius + 0.06;
   const outer = inner + rim;
   const sides = Math.round(48 + radius * 6);
-  const one = () => [
-    ink(turned([[inner, 0], [outer, 0], [outer, 0.2], [outer - 0.06, 0.26], [inner + rim * 0.55, 0.26], [inner + rim * 0.45, 0.2], [inner + 0.07, 0.2], [inner, 0.14], [inner, 0]], sides).rotateX(Math.PI / 2), 'brass'),
-    ...grips(radius, outer, dogs),
-  ];
-  return join(join(...one()).translate(0, 0, at), join(...one()).rotateY(Math.PI).translate(0, 0, -at));
+  return ink(turned([[inner, 0], [outer, 0], [outer, 0.2], [outer - 0.06, 0.26], [inner + 0.06, 0.26], [inner, 0.2], [inner, 0]], sides).rotateX(Math.PI / 2), 'vermilion', { tone: -0.5 }).translate(0, 0, at);
 }
