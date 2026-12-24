@@ -13,10 +13,10 @@ export const TONGS = {
   /** From pin to pin along one bar. */
   bar: 1.75,
 };
-/** From rest down to the land. The largest bell stops a hand above the front row of hills. */
-const DROP = 1.45;
+/** From rest down to the land. Each bell stops just clear of the tallest hill that its mouth can meet. */
+const DROP = 1.52;
 /** How far the blades slide up into the bells, out of sight. */
-const SHEATHED = 0.16;
+const SHEATHED = 0.2;
 /** How fast the bells and clappers swing, in radians a second. */
 const PEAL = 9;
 

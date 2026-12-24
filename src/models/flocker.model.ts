@@ -10,7 +10,7 @@ import { BufferAttribute, BufferGeometry, Shape, SphereGeometry, Vector2, Vector
 import { TONGS } from '../techart/animations/flocker.animation.ts';
 import { block, crease, curve, ink, join, plate, turned } from './kit.ts';
 import { RAIL } from './measures.ts';
-import { axleCap, bolts, lampNeck, pegDrumMount, sill } from './parts/machine-parts.ts';
+import { bolts, lampNeck, pegDrumMount, sill } from './parts/machine-parts.ts';
 import type { BuildModel } from './types.ts';
 
 interface Bell {
@@ -21,18 +21,20 @@ interface Bell {
 }
 /** From the back to the front. Together the three mouths are as wide as the strip. */
 const BELLS: readonly Bell[] = [
-  { z: -2.17, mouth: 0.83, tall: 1.34 },
-  { z: -0.36, mouth: 0.98, tall: 1.55 },
-  { z: 1.77, mouth: 1.15, tall: 1.76 },
+  { z: -2.18, mouth: 0.8, tall: 1.34 },
+  { z: -0.39, mouth: 0.95, tall: 1.57 },
+  { z: 1.76, mouth: 1.14, tall: 1.86 },
 ];
 /** A little longer along the strip than across it, so that they fill the bay. */
-const ALONG = 1.18;
+const ALONG = 1.08;
+/** Outside and inside alike, or light leaks between them into the shadow. */
+const SIDES = 28;
 /** From the pin that the yoke hangs on: down to the crown of the bells, and to where the clappers swing. */
 const CROWN = -0.06;
 const CLAPPER = -0.5;
 /** The two crosses of the tongs stand over the first and the last bell, so that nothing hangs on a free end. */
 const CROSSES = [BELLS[0]!.z, BELLS[2]!.z];
-const BLADES = 22;
+const BLADES = 34;
 
 /** Moves something built around a bell's own axis into its place. */
 const hang = (geometry: BufferGeometry, { z }: Bell) => geometry.scale(ALONG, 1, 1).translate(0, 0, z);
@@ -43,16 +45,16 @@ function bell(size: Bell): BufferGeometry[] {
   const at = (radius: number, up: number): [number, number] => [radius * mouth, lip + up * tall];
   const outside = [
     at(0.86, 0), at(0.97, 0.012), at(1, 0.055), at(0.955, 0.105),
-    ...curve([at(0.945, 0.11), at(0.76, 0.27), at(0.64, 0.5), at(0.58, 0.7)], 3),
+    ...curve([at(0.945, 0.11), at(0.7, 0.25), at(0.54, 0.48), at(0.48, 0.7)], 3),
     // One raised band, where the waist meets the shoulder.
-    at(0.625, 0.72), at(0.625, 0.76), at(0.565, 0.78),
-    ...curve([at(0.56, 0.79), at(0.49, 0.91), at(0.31, 0.985), at(0, 1)], 2),
+    at(0.53, 0.72), at(0.53, 0.76), at(0.47, 0.78),
+    ...curve([at(0.47, 0.79), at(0.42, 0.91), at(0.27, 0.985), at(0, 1)], 2),
   ];
   // From the top down, so that it faces inwards.
-  const inside = [at(0, 0.88), at(0.44, 0.78), at(0.54, 0.5), at(0.7, 0.18), at(0.86, 0)];
+  const inside = [at(0, 0.88), at(0.37, 0.78), at(0.45, 0.5), at(0.66, 0.18), at(0.86, 0)];
   return [
-    ink(hang(turned(outside, 28), size), 'brass', { tone: ({ y }) => ((y - lip) / tall - 0.35) * 0.3 }),
-    ink(hang(turned(inside, 18), size), 'plum'),
+    ink(hang(turned(outside, SIDES), size), 'brass', { tone: ({ y }) => ((y - lip) / tall - 0.35) * 0.3 }),
+    ink(hang(turned(inside, SIDES), size), 'plum'),
   ];
 }
 
@@ -64,9 +66,9 @@ function grass({ z, mouth, tall }: Bell): BufferGeometry {
     positions.push(Math.sin(angle) * radius * mouth * ALONG, CROWN - tall - down, Math.cos(angle) * radius * mouth + z);
   };
   for (let i = 0; i < BLADES; i++) {
-    point(i - 0.1, 0.84, -0.03);
-    point(i + 0.75, 0.93, 0.14);
-    point(i + 1.1, 0.84, -0.03);
+    point(i, 0.84, -0.06);
+    point(i + 0.8, 0.96, 0.17);
+    point(i + 0.95, 0.84, -0.06);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
@@ -75,7 +77,7 @@ function grass({ z, mouth, tall }: Bell): BufferGeometry {
 }
 
 function clapper({ z, mouth, tall }: Bell): BufferGeometry[] {
-  const ball = CROWN - tall - CLAPPER - 0.02;
+  const ball = CROWN - tall - CLAPPER - 0.03;
   return [
     ink(turned([[0.075, ball], [0.05, 0]], 8).translate(0, 0, z), 'vermilion'),
     ink(crease(new SphereGeometry(mouth * 0.24, 16, 10), Math.PI).translate(0, ball, z), 'vermilion'),
@@ -120,7 +122,6 @@ const build: BuildModel = () => {
         geometry: join(
           ...trestle(1), ...trestle(-1),
           ...pegDrumMount(),
-          axleCap(0.3, -1).translate(0, 3.75, -RAIL.z - 0.17),
           ink(block(0.46, 0.27, RAIL.z * 2 + 0.5, { bevel: 0.08 }).translate(0, 4.33, 0), 'bottle', { tone: 0.12 }),
           // The rails in which the upper ends of the tongs slide.
           ...CROSSES.map((z) => ink(block(1.98, 0.2, 0.46, { bevel: 0.05, taper: [0.88, 1] }).translate(0, 4.3, z), 'bottle', { tone: 0.05 })),
