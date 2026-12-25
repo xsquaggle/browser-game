@@ -130,16 +130,18 @@ lamp for it. Never use two, and never use it for praise.
 The material does these for every model: **pointed at** is lit all over, a **preview** is cream spray where
 it fits and vermilion where it does not, and **snow** lies on whatever faces up. Do not model any of them.
 
-### Parts that a machine is fitted with
+### Fittings
 
-Upgrades are seen before they are read.
+A machine carries one fitting at a time, and the player sees which before reading it.
 
-- **A part changes the outline.** If the machine looks the same in black at its size in the shed, about 90 pixels high, the
-  part is a decoration and not an upgrade.
-- **Its movement says what it does.** A flywheel runs on, a second roller presses twice, a governor's balls fly out with speed.
-- **At most three to a machine,** each in its own place: one on top, one at the side, one at the tool. Fully fitted, a machine
-  is proud and a little overdressed, like the locomotive with its hats, and not a heap.
-- **No new colours,** and nothing in front of the drum, the tool or the lamp. It has to work hanging, too.
+- **A fitting changes the outline.** If the machine looks the same in black at its size in the shed, about 90 pixels high, it
+  is a decoration and not a fitting.
+- **Each kind is one thing with one place, on every machine:** the feeler reaches out low, ahead of the machine, the mallet
+  stands high over the tool, and the flywheel turns at the side. So a player who knows one knows them all.
+- **Its movement says what it does.** The feeler strokes the land and lifts when it lets something pass, the mallet taps down what
+  has just been set, the flywheel runs on when the machine rests.
+- **It is a little overdressed,** like the locomotive with its hats, but in no new colour, and nothing stands in front of the
+  drum, the tool or the lamp. It has to work hanging, too.
 - **Fitting one is a moment:** down on a hook, two brass nuts spin, the machine shakes itself once and goes on. Under two
   seconds, and the player can keep working.
 
@@ -221,6 +223,9 @@ in the carriage, so **the hat and the hair are the character**: no two neighbour
   picture. What the hands do behind a brim, nobody sees.
 - Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
 - The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
+- **Nothing stands in front of the land for long.** The crank is in the middle for the first minute, when there is no land yet.
+  Once it has become the regulator, it slides to the post on the right. The eye sits 1.64 m above the floor: higher, and
+  the trees lose their sky; lower, and a pulley of the sun's wire shows.
 - Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
 
 ## The station
