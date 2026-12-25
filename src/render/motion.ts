@@ -3,8 +3,13 @@ import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.t
 import type { AnimationInput } from '../techart/animation.ts';
 
 const GOLDEN = 0.618033988749895;
-/** Seconds that a lamp takes to come up or go out. */
-const LAMP_EASE = 0.15;
+/**
+ * A lamp lights its whole bay, so it must not blink. Its light opens in so many seconds and closes in so many,
+ * and it switches once a second at most. A lamp that could not follow the pegs at that pace stays on.
+ */
+const LAMP = { opens: 0.2, closes: 0.4, rests: 1 };
+/** Lamps side by side take up to this long to follow, each its own time, so that they never switch on the same frame. */
+const LAMP_LATE = 0.3;
 
 /** The moment on screen, which runs up to one tick behind the simulation. */
 export interface Moment {
@@ -102,6 +107,10 @@ class MachineMotion {
   #aimedAt = NaN;
   #aim: Spot = MIDDLE;
   #before: Spot = MIDDLE;
+  /** Whether its lamp is on, for how many seconds, and for how long it has been wanted otherwise. */
+  #lit = false;
+  #sinceSwitch = Infinity;
+  #waited = 0;
 
   constructor(machine: DeepReadonly<Machine>, spots: Spots | null) {
     this.#spots = spots;
@@ -159,8 +168,17 @@ class MachineMotion {
     input.across = this.#before.across + (this.#aim.across - this.#before.across) * moved;
     input.rise = this.#before.rise + (this.#aim.rise - this.#before.rise) * moved;
 
-    const target = perTick > 0 && isOn(machine, Math.floor(travel) - place) ? 1 : 0;
-    input.working += (target - input.working) * (1 - Math.exp(-frame / (LAMP_EASE * TICKS_PER_SECOND)));
+    const seconds = frame / TICKS_PER_SECOND;
+    const sectionTakes = perTick > 0 ? CELLS_PER_SECTION / (perTick * TICKS_PER_SECOND) : Infinity;
+    const wanted = perTick > 0 && (sectionTakes < LAMP.rests ? machine.pegs.some((on) => on) : isOn(machine, Math.floor(travel) - place));
+    this.#sinceSwitch += seconds;
+    this.#waited = wanted === this.#lit ? 0 : this.#waited + seconds;
+    if (wanted !== this.#lit && this.#sinceSwitch >= LAMP.rests && this.#waited >= input.phase * LAMP_LATE) {
+      this.#lit = wanted;
+      this.#sinceSwitch = 0;
+    }
+    const change = seconds / (this.#lit ? LAMP.opens : -LAMP.closes);
+    input.working = Math.min(1, Math.max(0, input.working + change));
     return input;
   }
 

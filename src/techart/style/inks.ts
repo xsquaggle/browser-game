@@ -31,7 +31,8 @@ export const inks = {
   vermilion: { day: ['#ff6f42', '#e2402b', '#8c1f42'], night: ['#ff7a48', '#b03150', '#5a1c4d', '#dc5650'] },
   brass: { day: ['#ffdc7a', '#eda52f', '#9c5230'], night: ['#ffdf84', '#b57f50', '#5e4169', '#dcb270'] },
   bottle: { day: ['#4b9a8f', '#22646a', '#123a55'], night: ['#5ea595', '#1f5a73', '#0f3159', '#4392a0'] },
-  navy: { day: ['#3a5b8c', '#1d3768', '#0f1f48'], night: ['#4a6794', '#13285c', '#0a1840', '#274684'] },
+  /** No lamp finds it: under one it keeps its night body. It is the inside of things, and the plate behind the pegs. */
+  navy: { day: ['#3a5b8c', '#1d3768', '#0f1f48'], night: ['#13285c', '#13285c', '#0a1840', '#274684'] },
   timber: { day: ['#e08a55', '#b9583f', '#6b2a45'], night: ['#e2915c', '#663c5f', '#33224f', '#ab6c68'] },
   plum: { day: ['#95506a', '#64304f', '#361b41'], night: ['#a35c6e', '#432c5e', '#241745', '#77538d'] },
   // Skin.
