@@ -1,9 +1,13 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import type { Camera, WebGLRenderer } from 'three';
+import { FITTINGS } from '../models/measures.ts';
 import type { ReadonlyState } from '../sim/index.ts';
+import { findBay } from './bays.ts';
+import type { Bay } from './bays.ts';
 import { Builder } from './builder.ts';
 import type { BuildLink } from './builder.ts';
 import { CameraDirector } from './camera/director.ts';
+import type { Margins } from './camera/free-camera.ts';
 import { Controls } from './controls.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
 import type { Stage } from './stage.ts';
@@ -12,7 +16,14 @@ import type { TurntablePose } from './turntable.ts';
 import { viewpoints } from './viewpoints.ts';
 import type { ViewpointName } from './viewpoints.ts';
 import { World } from './world.ts';
-import { worksOf } from './works.ts';
+import { CARRIAGE, worksOf } from './works.ts';
+
+/** A spot on the page in pixels. `visible` is false while it is off the canvas or behind the camera. */
+export interface PageSpot {
+  x: number;
+  y: number;
+  visible: boolean;
+}
 
 /** Everything drawn on the canvas: the world, or one model on the turntable. */
 export class View {
@@ -27,6 +38,8 @@ export class View {
   #viewpoint: ViewpointName | null = null;
   /** Seconds since the world was last brought up to date. */
   #passed = 0;
+  #state: ReadonlyState | null = null;
+  #margins: Readonly<Margins> = { top: 0, right: 0, bottom: 0, left: 0 };
 
   constructor(canvas: HTMLCanvasElement, link: BuildLink) {
     this.renderer = createRenderer(canvas);
@@ -42,12 +55,15 @@ export class View {
     this.#viewpoint = name;
   }
 
-  /** Swaps the world for a single model. showWorld() and lookFrom() swap it back. */
+  /**
+   * Swaps the world for a single model, also while the game runs. showWorld() and lookFrom() swap
+   * it back. Until then mouse and keyboard do not reach the works.
+   */
   showModel(modelId: string): (pose: TurntablePose) => void {
     this.#leaveTurntable();
     const turntable = new Turntable(modelId);
     this.#turntable = turntable;
-    this.controls.enabled = false;
+    this.controls.suspended = true;
     return (pose) => {
       fitToCanvas(this.renderer);
       turntable.pose(pose, this.#aspect());
@@ -56,6 +72,42 @@ export class View {
 
   showWorld(): void {
     this.#leaveTurntable();
+  }
+
+  /**
+   * How much of the canvas something covers along each edge, in pixels of the page. The works are
+   * fitted into what is left, and glide there when it changes. Only for what stays: a pop-up that
+   * is gone in a moment should not move the picture.
+   */
+  setMargins(margins: Readonly<Margins>): void {
+    this.#margins = { ...margins };
+  }
+
+  /**
+   * Lights up every section of a strip that a peg stands for, to show that pegs belong to the land
+   * and not to the machine. Null puts it out. Pointing at a peg in the shed does the same.
+   */
+  markPeg(strip: string, peg: number | null): void {
+    this.#world.markedPeg = peg === null ? null : { strip, peg };
+  }
+
+  /** Puts one bay in the spotlight, for a machine that the player should place there. */
+  markBay(bay: Pick<Bay, 'strip' | 'run' | 'bay'> | null): void {
+    this.#world.markedBay = bay;
+  }
+
+  /** The middle of a machine's peg drum. Null if there is no such machine. */
+  machineOnScreen(machineId: number): PageSpot | null {
+    const machine = this.#state?.machines.find(({ id }) => id === machineId);
+    const bay = machine && findBay(this.#state!, machine);
+    return bay ? this.#spot(new Vector3().copy(FITTINGS['peg-drum']).applyMatrix4(bay.matrix)) : null;
+  }
+
+  /** The middle of the carriage window that the player looks out of. */
+  windowOnScreen(): PageSpot | null {
+    if (!this.#state) return null;
+    const { min, max } = worksOf(this.#state).carriage;
+    return this.#spot(new Vector3((min.x + max.x) / 2, min.y + CARRIAGE.window.height, max.z));
   }
 
   /**
@@ -79,6 +131,8 @@ export class View {
   /** Moves the camera and the tools on without drawing. */
   advance(state: ReadonlyState, seconds: number): void {
     this.#passed += seconds;
+    this.#state = state;
+    this.#makeRoom();
     const works = worksOf(state);
     if (this.#viewpoint) this.director.hold(viewpoints[this.#viewpoint](state, works, this.#aspect()));
     this.#viewpoint = null;
@@ -105,6 +159,19 @@ export class View {
     return { x: left + ((x + 1) / 2) * width, y: top + ((1 - y) / 2) * height };
   }
 
+  #spot(point: Vector3): PageSpot {
+    const { x, y, z } = point.clone().project(this.#camera);
+    return { ...this.toScreen(point), visible: !this.#turntable && Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1 };
+  }
+
+  #makeRoom(): void {
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    const { top, right, bottom, left } = this.#margins;
+    this.director.free.setMargins({
+      top: top / clientHeight, right: right / clientWidth, bottom: bottom / clientHeight, left: left / clientWidth,
+    });
+  }
+
   /** The stage on screen now. */
   get stage(): Stage {
     return (this.#turntable ?? this.#world).stage;
@@ -113,7 +180,7 @@ export class View {
   #leaveTurntable(): void {
     this.#turntable?.dispose();
     this.#turntable = null;
-    this.controls.enabled = true;
+    this.controls.suspended = false;
   }
 
   #activeCamera(): Camera {

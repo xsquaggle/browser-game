@@ -34,7 +34,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Bare land makes no sound of its own. The belt under it does.' },
   },
   {
     id: 'hill',
@@ -46,7 +46,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the blow of the Crimper.' },
   },
   {
     id: 'grass',
@@ -58,7 +58,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the puff of the Flocker.' },
   },
   {
     id: 'sheep',
@@ -70,7 +70,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: 'sheep',
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard with the Shepherd, and as the cue bleat when one falls.' },
   },
   {
     id: 'tree',
@@ -82,7 +82,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the stake of the Planter, and as the cue fall.' },
   },
   {
     id: 'house',
@@ -94,7 +94,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the stamp of the Village Press, and as the cue fall.' },
   },
   {
     id: 'snow',
@@ -106,7 +106,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the bellows of the Weather Loft.' },
   },
   // What the works run on.
   {
@@ -119,7 +119,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue fare, with more coins for a better scene.' },
   },
   {
     id: 'steam',
@@ -131,7 +131,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'An amount and not an event. What it drives is heard.' },
   },
   // Machines the player places.
   {
@@ -153,7 +153,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: 'crimper',
     animation: 'crimper',
     icon: null,
-    sound: null,
+    sound: 'crimper',
   },
   {
     id: 'flocker',
@@ -171,10 +171,10 @@ export const manifest: readonly ManifestEntry[] = [
       unlockPrice: 0,
     },
     introducedBy: 'Its dust sheet falls once the first hill has passed the window looking bare.',
-    model: null,
-    animation: null,
+    model: 'flocker',
+    animation: 'flocker',
     icon: null,
-    sound: null,
+    sound: 'flocker',
   },
   {
     id: 'shepherd',
@@ -192,10 +192,10 @@ export const manifest: readonly ManifestEntry[] = [
       unlockPrice: 50,
     },
     introducedBy: 'Its dust sheet is the first one with a price on it, at about minute 2.',
-    model: null,
-    animation: null,
+    model: 'shepherd',
+    animation: 'shepherd',
     icon: null,
-    sound: null,
+    sound: 'shepherd',
   },
   {
     id: 'planter',
@@ -216,7 +216,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: 'planter',
   },
   {
     id: 'village-press',
@@ -237,7 +237,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: 'village-press',
   },
   {
     id: 'weather-loft',
@@ -258,7 +258,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: 'weather-loft',
   },
   {
     id: 'shaker',
@@ -279,7 +279,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: 'shaker',
   },
   // Fixed equipment.
   {
@@ -292,7 +292,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: 'regulator',
     animation: 'regulator',
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue crank, once for each click of the ratchet.' },
   },
   {
     id: 'regulator',
@@ -304,7 +304,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: 'regulator',
     animation: 'regulator',
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue lever.' },
   },
   {
     id: 'locomotive',
@@ -316,7 +316,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue engine when it starts.' },
   },
   {
     id: 'clack-wheel',
@@ -328,7 +328,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Played by the clock of the belt itself, from the recording clack.' },
   },
   {
     id: 'roll',
@@ -340,7 +340,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cues warning and alarm.' },
   },
   {
     id: 'great-wheel',
@@ -352,7 +352,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Part of the rumble of the belt.' },
   },
   {
     id: 'splicer',
@@ -364,7 +364,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue splice.' },
   },
   {
     id: 'nets',
@@ -376,7 +376,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue nets.' },
   },
   {
     id: 'tension-wheel',
@@ -388,7 +388,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue lever.' },
   },
   {
     id: 'shears',
@@ -400,7 +400,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cues shears and cut.' },
   },
   // Upgrades.
   {
@@ -417,7 +417,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: 'carriage',
     animation: { notNeeded: 'The train never moves. Its wheels, and what swings inside, are models of their own.' },
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue buy. The murmur of the passengers is the recording carriage.' },
   },
   {
     id: 'boiler',
@@ -429,7 +429,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
     id: 'gearing',
@@ -441,7 +441,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
     id: 'oil',
@@ -453,7 +453,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
     id: 'paste',
@@ -465,7 +465,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue buy.' },
   },
   // Unlocks.
   {
@@ -478,7 +478,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue undercroft. The tune then plays upside down as well.' },
   },
   {
     id: 'peg-drums',
@@ -490,7 +490,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue unlock. Pegs are the cues peg-in and peg-out.' },
   },
   {
     id: 'mountain-strip',
@@ -502,7 +502,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue unlock. Strings then join the band.' },
   },
   {
     id: 'splice',
@@ -514,7 +514,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue splice, and a lap of music a whole tone higher.' },
   },
   {
     id: 'station',
@@ -526,7 +526,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue unlock for each part.' },
   },
   {
     id: 'arrival',
@@ -538,7 +538,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cues glass, shears, cut, doors, settle, train, whistle and arrival.' },
   },
   {
     id: 'coast-line',
@@ -550,7 +550,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Uses the sounds of the first line.' },
   },
   // Scenes. Each has a postcard, stamped the first time passengers see it.
   {
@@ -563,7 +563,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-downs',
@@ -575,7 +575,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-pasture',
@@ -587,7 +587,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-fell',
@@ -599,7 +599,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-wood',
@@ -611,7 +611,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-hanger',
@@ -623,7 +623,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-parkland',
@@ -635,7 +635,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-cottages',
@@ -647,7 +647,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-hill-village',
@@ -659,7 +659,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-farm',
@@ -671,7 +671,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
     id: 'scene-village',
@@ -683,6 +683,6 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
 ];

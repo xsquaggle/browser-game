@@ -107,6 +107,8 @@ Moving a strip, with everything on it, changes one number on the graphics card.
   to one tick behind the simulation. Audio uses the same formula and stays in time with it.
 - What a cell looks like follows from its contents and its `seed`, so it survives saving. Things stand in
   five lanes, picked by the cell's number within its section, so that neighbours never touch.
+- What stands on the land ducks under the tools of the machines, as they are posed in that frame, and springs
+  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts.
 - The renderer remembers only what is in motion: what has just come up or gone, and where each machine
   is in its stroke. A loaded save starts without that, at rest.
 
@@ -149,7 +151,7 @@ audience. Every model has one of three classes.
 | | Machine | Scenery | Fixture |
 |---|---|---|---|
 | What | Fills a bay, placed by the player | Stands on the land and rides with it | Everything else |
-| Parts | 6 at most | 1, plus a far shape | 8 at most |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | one part, plus a far shape | 16 at most |
 | Triangles | 9,000 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | Where it touches the land | See the table below |
 
@@ -241,6 +243,10 @@ the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `w
 the carriage stands and what the camera keeps out of, all of it worked out from the path. Add anything
 that stands in front of the strips to its `solids`. `npm run shots -- --guides` draws them.
 
+`view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
+good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
+`machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
+
 `view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
 
 ## Building
@@ -258,11 +264,16 @@ changes the factory is a command, and the preview asks `check()`, so it never di
 | Right click, Escape | Puts the tool away |
 | Wheel, pinch, + and − | Nearer and further, at the pointer |
 | Double click | Goes to look at that place |
-| W A S D, arrows, Q and E | Slide and swing |
+| W A S D, Q and E | Slide and swing |
+| Arrows | With a machine in hand: carry it from bay to bay, skipping those that refuse it. Otherwise they slide |
+| Enter | Puts down the machine in hand |
 | 1 to 9 | Takes a machine in hand, in the order of the manifest. Shift keeps it for the next |
 | M, V, Delete or X | Moves, copies the kind of, or removes the machine pointed at |
 | H or Home | Shows the whole works |
 | C | Into the carriage and out. Escape and scrolling back leave it too |
+
+A button that has the focus keeps Tab, Enter and Space for itself. `controls.enabled` belongs to the
+interface, which turns it off while a menu is open. `view.markBay()` puts a bay in the spotlight.
 
 `npm run check:playing` goes through all of this with a real mouse and keyboard, then handles the camera
 roughly at random and fails if the works are ever out of view.
@@ -311,9 +322,10 @@ Every machine has `pegs`, eight times true or false, set all at once by the comm
 machine has them all on. `pegAt(strip, place)` says which peg counts for the section at a place: sections
 are numbered in the order they left the roll, and the number carries on lap after lap across the splice.
 The peg to show under a machine's pointer is therefore `pegAt(strip, bayPlace(path, run, bay))`. All
-machines read the same number off the same section, so equal pegs meet on the same land. While that peg
-is off, the machine's beats have the outcome `off`. The Crimper is the exception: it works on every section, and
-a peg that is off makes flat ground.
+machines read the same number off the same section, so equal pegs meet on the same land. Pointing at a peg
+lights up all the land that it stands for, and `view.markPeg(strip, peg)` does the same from outside. While that
+peg is off, the machine's beats have the outcome `off`. The Crimper is the exception: it works on every section,
+and a peg that is off makes flat ground.
 
 On the loop, the peg of a section changes once a lap, where the strip starts: at the left end of the floor run.
 With 57 sections it is one higher each time, so patterns shift by one section per lap.
@@ -363,18 +375,18 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   picture, so that a blow is known about before it is due. Four, two or one cells make a beat, depending
   on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
   No belt, no beat.
-- **Machines** sound on every `machine-beat`: a blow for `struck`, a dry click for `busy`, nothing for
-  `off` or any outcome that audio does not know. The blow falls `strikeAt` of a cell after the cell
+- **Machines** sound on every `machine-beat`: a blow for `struck`, without its note if nothing took, a dry
+  click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
-  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error. `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`
-  sets the volumes. Audio does not store them.
+  belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
+- **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
   strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
-- **The first lap** after the `spliced` event is played a whole tone higher, with brass.
+- **The first lap** after the splice is played a whole tone higher, with brass.
 - Browsers start no sound before the first click or key. The sounds load with the page, a little over
   1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
@@ -382,9 +394,11 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from state and events | `jolt` and `applause` at the first movement, `place` (also for a move), `remove`, `cut`, and `splice` with `nets` and `ovation` |
-| audio, once the simulation has the events | `fare`, `delight` (new scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `warning` (one stroke of the roll bell) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse`, `buy`, `unlock`, `stamp`, `peg-in`, `peg-out`, `lever`, `crank` (each click of the ratchet), `crane`, `engine`, `undercroft`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `lever` (the tension wheel), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `cut`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+
+Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
+only the first time. The interface should not play a cue from the first row, or it is heard twice.
 
 ## Budgets
 

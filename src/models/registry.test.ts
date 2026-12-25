@@ -26,7 +26,8 @@ describe.each(modelIds())('model %s', (id) => {
     const limits = MODEL_LIMITS[model.class];
     const triangles = model.parts.reduce((sum, part) => sum + trianglesIn(part.geometry), 0);
     expect(triangles, 'triangles').toBeLessThanOrEqual(limits.triangles);
-    expect(model.parts.length, 'parts').toBeLessThanOrEqual(limits.parts);
+    const shadows = model.parts.filter((part) => part.castsShadow !== false);
+    expect(model.parts.length + shadows.length, 'draw calls').toBeLessThanOrEqual(limits.drawCalls);
     if (model.class === 'scenery') {
       expect(trianglesIn(model.far), 'triangles in the far shape').toBeLessThanOrEqual(MODEL_LIMITS.far.triangles);
     }
