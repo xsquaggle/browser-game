@@ -1,7 +1,7 @@
 import { InstancedBufferGeometry } from 'three';
 import type { BufferGeometry, Mesh, Object3D } from 'three';
 import { boundsOf } from '../models/bounds.ts';
-import { getModel, varietiesOf } from '../models/registry.ts';
+import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, SimEvent, Strip, Thing } from '../sim/index.ts';
 import type { Falling } from '../techart/effects/index.ts';
@@ -10,8 +10,8 @@ import type { MaterialKey } from '../techart/materials.ts';
 import { Arrivals, KINDS, SHEEP, touchOf } from './arrivals.ts';
 import { drop } from './falls.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
+import { Holes } from './holes.ts';
 import { addToStrip, isHidden, landHeight, onlyCastShadow, stripWidth } from './land.ts';
-import { lookOf } from './looks.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment, Spot } from './motion.ts';
 import { NearSections } from './near-sections.ts';
@@ -19,6 +19,7 @@ import { NetLoads } from './net-loads.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
+import { modelsOf } from './varieties.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
@@ -31,12 +32,13 @@ const NEVER = 1e6;
 /** The way of a thing that comes up where it stands. */
 const STAYS = [0, 0, 0, 0] as const;
 
-/** Draws whatever stands on the land: every tree, house and sheep. */
+/** Draws whatever stands on the land, every tree, house and sheep, and the holes that they leave. */
 export class Things {
   readonly #parent: Object3D;
   readonly #placement: StripPlacement;
   readonly #falling: Falling;
   readonly #nets: NetLoads;
+  readonly #holes: Holes;
   readonly #near = new NearSections();
   readonly #pools = new Map<string, ThingPool[]>();
   readonly #arrivals: Arrivals[] = [];
@@ -51,6 +53,7 @@ export class Things {
     this.#parent = parent;
     this.#falling = falling;
     this.#nets = new NetLoads(parent, this.#shapeOf);
+    this.#holes = new Holes(parent, placement);
     this.#placement = placement;
     this.#clock = placement.things.uniforms['thingClock'] as { value: number };
   }
@@ -142,8 +145,10 @@ export class Things {
     this.#clock.value = 0;
     this.#near.beginCount(strips);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.begin();
+    this.#holes.begin();
     for (const [index, strip] of strips.entries()) this.#fillStrip(index, strip, now);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.end();
+    this.#holes.end();
   }
 
   #fillStrip(index: number, strip: ReadonlyStrip, now: number): void {
@@ -154,6 +159,9 @@ export class Things {
     const until = (tick: number) => Math.max(LONG_AGO, (tick - now) / TICKS_PER_SECOND);
     for (let slot = 0; slot < cells; slot++) {
       if (isHidden(strip, slot)) continue;
+      const detail = this.#near.isNear(index, slot) ? 'near' : 'far';
+      const fell = land.torn[slot]! - 1;
+      if (fell >= 0) this.#holes.add(index, strip, slot, fell, arrivals);
       for (const [k, kind] of KINDS.entries()) {
         const { born, gone, comes } = arrivals.life(slot, k);
         const stands = land[kind.field][slot] !== 0;
@@ -170,7 +178,7 @@ export class Things {
           thingWay.push(...way);
           instanceLook.push(0, land.snow[slot] === 0 ? 0 : 1, 0, tone);
         };
-        add(this.#near.isNear(index, slot) ? pool.near : pool.far);
+        add(pool[detail]);
         if (this.#near.isSunny(index, slot)) add(pool.shadow);
         this.#near.count(index, slot);
       }
@@ -179,16 +187,15 @@ export class Things {
 
   readonly #shapeOf = (kind: Thing, variety: number): BufferGeometry => this.#poolOf(kind, variety).solid;
 
-  /** What draws a thing of a kind. `variety` goes from 0 to 1 over all models that show it. */
-  #poolOf(kind: string, variety: number): ThingPool {
-    const pools = this.#poolsOf(kind);
-    return pools[Math.floor(variety * pools.length)]!;
+  /** What draws a thing of a kind. */
+  #poolOf(kind: Thing, variety: number): ThingPool {
+    return this.#poolsOf(kind)[variety]!;
   }
 
-  #poolsOf(kind: string): ThingPool[] {
+  #poolsOf(kind: Thing): ThingPool[] {
     let pools = this.#pools.get(kind);
     if (!pools) {
-      pools = varietiesOf(lookOf(kind).model).map((id) => new ThingPool(this.#parent, id, this.#placement));
+      pools = modelsOf(kind).map((id) => new ThingPool(this.#parent, id, this.#placement));
       this.#pools.set(kind, pools);
       for (const pool of pools) pool.begin();
     }

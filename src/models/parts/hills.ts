@@ -219,7 +219,7 @@ function flat(positions: number[], tone: number): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
-  return ink(geometry, 'paper', { tone });
+  return ink(geometry, 'liveryA', { tone });
 }
 
 export const hillOf = (shape: HillShape): Landform => ({
@@ -233,6 +233,7 @@ export const hillOf = (shape: HillShape): Landform => ({
  * keeps to its section, so that a flat one between two others is seen to be flat.
  */
 export const hills: Relief = {
+  paper: ['paper', 'paper'],
   landforms: hillShapes.map(hillOf),
   stands: {
     flat: {

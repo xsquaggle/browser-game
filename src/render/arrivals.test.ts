@@ -50,6 +50,23 @@ describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
     }
   });
 
+  it('a hole follows the land that it was torn from', () => {
+    const arrivals = new Arrivals(strip);
+    arrivals.makeRoom(strip);
+    const gaps: number[] = [];
+    for (let slot = 0; slot < cells; slot++) {
+      const { along, across, rise } = { ...arrivals.stand(strip, slot, TREE) };
+      const [climbs, climbsToFront, bends, bendsToFront] = arrivals.lieAt(strip, slot, TREE);
+      for (const [x, z] of [[-0.25, 0], [0.25, 0], [0, -0.25], [0, 0.25]] as const) {
+        const lies = rise + climbs * x + climbsToFront * z + bends * x * x + bendsToFront * z * z;
+        gaps.push(Math.abs(lies - landHeight(strip, along - x / CELL_LENGTH, across + z)));
+      }
+    }
+    // Only where two rocks meet does the land have a crease that no hole can follow.
+    gaps.sort((a, b) => a - b);
+    expect(gaps[Math.floor(gaps.length * 0.9)]).toBeLessThan(id === MAIN ? 0.05 : 0.15);
+  });
+
   // No crook reaches the mountains.
   it.runIf(id === MAIN)('a sheep starts where the crook lets go of it, on the ground', () => {
     const arrivals = new Arrivals(strip);

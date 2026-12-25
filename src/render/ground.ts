@@ -1,18 +1,19 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry } from 'three';
-import type { Mesh, Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage } from 'three';
+import type { Object3D } from 'three';
 import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
-import { FIELDS, fieldLine, hedgerow } from '../models/parts/fields.ts';
+import { FIELDS, fieldLine, hedgerow, verge } from '../models/parts/fields.ts';
 import { hills } from '../models/parts/hills.ts';
 import { mountains } from '../models/parts/mountains.ts';
 import type { Detail, Landform } from '../models/parts/relief.ts';
 import { slat } from '../models/parts/slats.ts';
-import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount, nextRandom } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
 import { inkNumber } from '../techart/style/inks.ts';
-import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth, onlyCastShadow } from './land.ts';
+import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth } from './land.ts';
+import { LandPool } from './land-pool.ts';
+import type { Shadow } from './land-pool.ts';
 import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
@@ -29,6 +30,7 @@ export class Ground {
   readonly #slats: ReadonlyMap<number, LandPool>;
   readonly #hills = new Map<Landform, { bare: ByDetail; grassed: ByDetail; shadow: LandPool | null }>();
   readonly #hedges: ByDetail;
+  readonly #verge: LandPool;
   readonly #near = new NearSections();
   /** True once land has changed since the hills were last put in place. */
   #stirred = true;
@@ -55,6 +57,7 @@ export class Ground {
       }
     }
     this.#hedges = land('hedges', hedgerow, 'also');
+    this.#verge = new LandPool(parent, 'hedges', verge(), materialFor('solid', placement.bent), 'none');
   }
 
   /** After a strip was added, spliced into another path or loaded. */
@@ -85,7 +88,7 @@ export class Ground {
       const pool = this.#slats.get(stripWidth(id))!;
       for (const [slot, grass] of land.grass.entries()) {
         const covered = id === MOUNTAINS && grass === 0;
-        pool.add(index, slot - 0.5, path.z, { inkA: inkNumber(covered ? 'paper' : 'timber') });
+        pool.add(index, slot - 0.5, path.z, { inkA: inkNumber(covered ? reliefOf(id).paper[0] : 'timber') });
       }
     }
     for (const pool of this.#slats.values()) pool.end();
@@ -99,9 +102,10 @@ export class Ground {
     const looks = [this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])];
     const pools = new Set(looks.flatMap(({ near, far }) => [near, far]));
     for (const { shadow } of this.#hills.values()) if (shadow) pools.add(shadow);
+    pools.add(this.#verge);
     for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) {
-      const { landforms } = reliefOf(strip.id);
+      const { landforms, paper } = reliefOf(strip.id);
       const { ground, grass, snow } = strip.land;
       const cells = cellCount(strip);
       for (let slot = 0; slot < cells; slot++) {
@@ -110,72 +114,34 @@ export class Ground {
         const sunny = this.#near.isSunny(index, slot);
         for (const { shape, across, size, turned, inks: [a, b] } of hillsOn(strip, slot)) {
           const { bare, grassed, shadow } = this.#hills.get(landforms[shape]!)!;
-          const copy = { size, turn: turned ? Math.PI : 0, inkA: inkNumber(a), inkB: inkNumber(b), snow: snow[slot]! > 0 };
-          (grass[slot]! > 0 ? grassed : bare)[detail].add(index, slot - 0.5, strip.path.z + across, copy);
+          const green = grass[slot]! > 0;
+          const [inkA, inkB] = (green ? [a, b] : paper).map(inkNumber) as [number, number];
+          const copy = { size, turn: turned ? Math.PI : 0, inkA, inkB, snow: snow[slot]! > 0 };
+          (green ? grassed : bare)[detail].add(index, slot - 0.5, strip.path.z + across, copy);
           if (sunny) shadow?.add(index, slot - 0.5, strip.path.z + across, copy);
           this.#near.count(index, slot);
         }
         // A hedge stands where two flat fields meet.
         const before = (slot + cells - 1) % cells;
         const flat = grass[slot]! > 0 && grass[before]! > 0 && ground[slot] === 0 && ground[before] === 0;
-        if (slot % CELLS_PER_SECTION === 0 && flat) this.#hedges[detail].add(index, slot - 1, strip.path.z, { snow: snow[slot]! > 0 });
+        const size = stripWidth(strip.id) / STRIP_WIDTH;
+        if (slot % CELLS_PER_SECTION === 0 && flat) this.#hedges[detail].add(index, slot - 1, strip.path.z, { size, snow: snow[slot]! > 0 });
+        if (strip.id === MOUNTAINS && grass[slot]! > 0) this.#addVerge(index, strip, slot);
       }
     }
     for (const pool of pools) pool.end();
   }
+
+  /** No two cells have the same bushes, and now and then one has got away from the gardener. */
+  #addVerge(index: number, { path, land }: ReadonlyStrip, slot: number): void {
+    const random = { random: land.seed[slot]! * 8 + 6 };
+    const size = 0.95 + nextRandom(random) ** 5 * 1.05;
+    const turn = nextRandom(random) < 0.5 ? Math.PI : 0;
+    this.#verge.add(index, slot - 0.5, path.z + MOUNTAIN_WIDTH / 2, { size, turn, snow: land.snow[slot]! > 0 });
+  }
 }
 
 type ByDetail = Record<Detail, LandPool>;
-/** Whether copies cast a shadow, or are nothing but a shadow. */
-type Shadow = 'also' | 'none' | 'only';
-
-interface LandCopy {
-  size?: number;
-  turn?: number;
-  inkA?: number;
-  inkB?: number;
-  snow?: boolean;
-}
-
-/** Every copy of one thing that belongs to the land itself. One draw call, or two if it casts a shadow as well. */
-class LandPool {
-  readonly #onStrip = new GrowingAttribute('onStrip', 4);
-  readonly #stripBase = new GrowingAttribute('stripBase', 2);
-  readonly #livery = new GrowingAttribute('livery', 2);
-  readonly #look = new GrowingAttribute('instanceLook', 4);
-  readonly #geometry = new InstancedBufferGeometry();
-  readonly #mesh: Mesh;
-  readonly #onlyShadow: boolean;
-
-  constructor(parent: Object3D, name: string, geometry: BufferGeometry, materials: DrawMaterials, shadow: Shadow) {
-    this.#geometry.setIndex(geometry.index);
-    for (const [name, attribute] of Object.entries(geometry.attributes)) this.#geometry.setAttribute(name, attribute);
-    this.#mesh = addToStrip(parent, name, this.#geometry, materials, shadow !== 'none');
-    this.#onlyShadow = shadow === 'only';
-    if (this.#onlyShadow) onlyCastShadow(this.#mesh, this.#geometry, () => this.#onStrip.count);
-  }
-
-  begin(): void {
-    for (const attribute of this.#attributes()) attribute.begin();
-  }
-
-  add(strip: number, along: number, z: number, { size = 1, turn = 0, inkA = 0, inkB = 0, snow = false }: LandCopy = {}): void {
-    this.#onStrip.push(along, z, turn, size);
-    this.#stripBase.push(strip, 0);
-    this.#livery.push(inkA, inkB);
-    this.#look.push(0, snow ? 1 : 0, 0, 0.5);
-  }
-
-  end(): void {
-    for (const attribute of this.#attributes()) attribute.end(this.#geometry);
-    if (!this.#onlyShadow) this.#geometry.instanceCount = this.#onStrip.count;
-    this.#mesh.visible = this.#onStrip.count > 0;
-  }
-
-  #attributes(): GrowingAttribute[] {
-    return [this.#onStrip, this.#stripBase, this.#livery, this.#look];
-  }
-}
 
 interface SheetVertex {
   /** How far into the cell, 0 at the rear edge to 1 at the front. */
@@ -189,6 +155,8 @@ interface SheetVertex {
 
 const ACROSS = 8;
 const FURROW = [0.1, -0.42, 0.1];
+/** Bare land that is brown is no brighter than its cut edge, or the two are a beam of wood on the horizon. */
+const DULL = -0.25;
 
 /** One cell of the sheet: its top, and the edge where the soil shows. */
 const { vertices: CELL, index: CELL_INDEX } = sheetCell();
@@ -266,7 +234,7 @@ class Sheet {
           const v = this.#starts[number]! + slot * CELL.length + i;
           // Measured from the middle of the cell, which alone decides where on the strip it lies.
           // A hair longer than the cell, or the background shines through the joints.
-          position!.setXYZ(v, (into - 0.5) * (CELL_LENGTH + 0.002) + fieldLine(across), height, across * narrow);
+          position!.setXYZ(v, (into - 0.5) * (CELL_LENGTH + 0.002) + fieldLine(across) * narrow, height, across * narrow);
           normal!.setXYZ(v, ...facing);
           onStrip!.setXYZW(v, slot - 0.5, strip.path.z, 0, 1);
           stripBase!.setXY(v, number, 0);
@@ -294,13 +262,15 @@ class Sheet {
     const { grass, snow } = strip.land;
     const field = FIELDS[Math.floor(slot / CELLS_PER_SECTION) % FIELDS.length]!;
     const printed = grass[slot]! > 0 && snow[slot] === 0;
-    const top = inkNumber(printed ? field.ink : 'paper');
-    const edge = inkNumber(grass[slot]! > 0 ? 'plum' : 'paper');
+    const paper = reliefOf(strip.id).paper[0];
+    const top = inkNumber(printed ? field.ink : snow[slot]! > 0 ? 'paper' : paper);
+    const dull = inkNumber('kraft');
+    const edge = inkNumber(grass[slot]! > 0 ? 'plum' : paper);
     const start = this.#starts[number]! + slot * CELL.length;
     for (const [i, { tone, cutEdge }] of CELL.entries()) {
       const chosen = cutEdge ? edge : top;
-      const furrow = printed && field.furrowed ? tone : 0;
-      attribute.setXYZW(start + i, chosen, 128 + Math.round(furrow * 127), chosen, 0);
+      const lift = !printed ? (chosen === dull ? DULL : 0) : field.furrowed ? tone : 0;
+      attribute.setXYZW(start + i, chosen, 128 + Math.round((cutEdge ? 0 : lift) * 127), chosen, 0);
     }
   }
 }

@@ -234,14 +234,21 @@ section raises which of them, and where: five hills to a section, all inside it,
 ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.
 The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in `src/render/land.ts`): six ranges dealt out in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
-far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
+far. What bare land is made of is in `Relief.paper`: white paper on the main strip, old wrapping paper on the other, with marks
+from its first life in `parts/parcel.ts`. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under
+anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
 (`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`src/models/parts/slats.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
 **Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
 Never turn or mirror one: its rim is flat towards the audience and high at the back, so that a passenger sees the boards
-of the strip inside. They go up and down with the land but do not lean with it, so a steep hill would swallow the rim.
+of the strip inside. `src/render/holes.ts` draws them. Each lies on the land like a cloth, by the slope and the bend that
+`Arrivals.lieAt` measures there, and the `draped` placement pulls it a little towards the eye, or a hill would poke through.
+Where the land falls away from the windows a hole is left out, because only its rim would show, as a line on the crest.
+
+**Varieties.** `src/render/varieties.ts` picks the model of each newcomer: rare ones by the shares in `RARE`, no two equal houses
+next to each other, no church in sight of another, and none in the mountains. A thing keeps its model until it is gone.
 
 ## Models
 
@@ -290,7 +297,8 @@ has one place on every machine, so one model fits all: it is bolted to the front
 **Scenery** spends half its life upside down and sometimes falls, so close its underside. Keep its good
 side towards +Z. `far` replaces it from 26 m away and in every shadow: the same outline and colours, with
 no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
-`tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
+`tree.model.ts` at random. If it should be rare, give it a share in `src/render/varieties.ts`. Popping up,
+wobbling, going and size (±10%) come from the renderer.
 
 **Fixtures** are placed by `src/render/fixtures.ts`, each from the moment that a model with its name exists. The wheels
 follow from the path. A new one needs a line here first.
