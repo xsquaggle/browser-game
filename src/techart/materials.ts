@@ -1,5 +1,5 @@
 import type { IUniform, Material } from 'three';
-import { createGhostMaterial, createPosterMaterial, createPosterShadowMaterial } from './style/poster-material.ts';
+import { createGhostMaterial, createHallMaterial, createPosterMaterial, createPosterShadowMaterial } from './style/poster-material.ts';
 
 /**
  * A way of putting vertices somewhere other than where their mesh is. The surface and
@@ -26,11 +26,13 @@ export interface DrawMaterials {
 }
 
 /**
- * Models use `solid`, all of them. A second material needs a reason: each extra key adds
- * draw calls to every model that mixes it in. `ghost` is for the renderer's placement preview.
+ * Models use `solid`, all of them but the building. A second material needs a reason: each extra key
+ * adds draw calls to every model that mixes it in. `hall` is `solid` with moonlight on it, for the parts
+ * of the shed itself. `ghost` is for the renderer's placement preview.
  */
 const makers = {
   solid: (placement?: Placement) => createPosterMaterial(placement),
+  hall: (placement?: Placement) => createHallMaterial(placement),
   ghost: (placement?: Placement) => createGhostMaterial(placement),
 } satisfies Record<string, (placement?: Placement) => Material>;
 

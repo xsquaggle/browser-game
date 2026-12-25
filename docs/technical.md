@@ -196,7 +196,9 @@ surface and its matching shadow material. A placement brings its own uniforms, a
 Without one, the mesh is a three.js `InstancedMesh`, and a custom shader must apply `instanceMatrix`.
 Shared style code goes in `src/techart/style/`.
 
-**One material draws everything** (`solid`). `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
+**One material draws everything** (`solid`). `hall` is the same material for the building itself: walls, floors,
+columns and doors. Only it catches the moonlight from the windows, so give a part that key if it is built into the
+hall, and `solid` if it is a thing that stands in it. `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
 and vermilion at 0. A vertex has no colour. Its attribute
 `ink` holds four bytes: an ink, a tone (128 is none), a second ink, and how far to blend to it. The shader looks the
 ink up in a small palette texture and picks one of seven plates by light and by place. The rules are in
@@ -210,6 +212,11 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 - `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
 - `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
   changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
+- `setMoonlight(moonlight)` lets the moon in through tall windows that nobody sees. It is described by the
+  shapes it throws on the far wall, and the shader works out where the same light meets every other surface of the
+  building. The rows below may have windows of their own (`lower`), it stops where `reach` ends, and `dark` is a room
+  that it never enters. It has no shadow map and no draw call of its own, so nothing casts a shadow in it.
+  `clearMoonlight()` takes it back.
 - `setCabin(min, max)` is the inside of the carriage.
 - `use(canvasHeight)` makes this the light to draw in. Call it before each render, because all scenes share the material.
 
