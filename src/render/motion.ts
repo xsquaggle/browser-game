@@ -37,7 +37,7 @@ export function travelOf(strip: DeepReadonly<Strip>, alpha: number): number {
 export function idleInput(): AnimationInput {
   return {
     time: 0, travel: 0, speed: 0, phase: 0,
-    beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, charge: 1, working: 0,
+    beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, strikes: 0, charge: 1, working: 0,
     across: 0, rise: 0, amount: 0,
     mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1,
   };
@@ -132,6 +132,7 @@ class MachineMotion {
       this.#aimAt(struck, machine, strip, place);
       this.#shown = struck + strikeAt;
       this.#shownAt = perTick > 0 ? now - (travel - this.#shown) / perTick : now;
+      input.strikes += 1;
       input.charge = 0;
       passed = now - this.#shownAt;
     }

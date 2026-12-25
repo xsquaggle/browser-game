@@ -52,7 +52,9 @@ describe.each([
       const before = frames[i - 1];
       if (!before) continue;
       expect(frame.travel).toBeGreaterThanOrEqual(before.travel);
-      if (frame.cellsSinceStrike < before.cellsSinceStrike) continue;
+      const struck = frame.cellsSinceStrike < before.cellsSinceStrike;
+      expect(frame.strikes).toBe(before.strikes + (struck ? 1 : 0));
+      if (struck) continue;
       expect(frame.sinceStrike - before.sinceStrike).toBeCloseTo(0.0125, 5);
       expect(frame.charge).toBeGreaterThanOrEqual(before.charge);
     }

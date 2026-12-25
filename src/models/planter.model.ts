@@ -1,30 +1,38 @@
 /**
- * Planter: a big star on a shaft across the strip, with a fir on every point.
+ * Planter: a big star on a shaft across the strip, with a tree on every point.
  *
  * What the silhouette says: a star standing on a very low frame, with trees on its points. The star
- * slides to the lane where the next tree belongs, comes down turning, and leaves the lowest fir
- * behind. The firs always stand upright, like the cars of a Ferris wheel, and grow on the way
- * round, so whoever looks can tell which one is next.
+ * slides to the lane where the next tree belongs, comes down turning, and leaves the lowest one
+ * behind. The trees always stand upright, like the cars of a Ferris wheel, and grow on the way
+ * round, so whoever looks can tell which one is next. All kinds that grow on the land are on it.
  */
 import { Shape, Vector2, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { FIRS, STAR } from '../techart/animations/planter.animation.ts';
+import { GROWN, STAR, stocky } from '../techart/animations/planter.animation.ts';
 import { around, block, ink, join, plate, turned } from './kit.ts';
 import { RAIL } from './measures.ts';
 import { bolts, lampNeck, pegDrumMount, sill } from './parts/machine-parts.ts';
+import broad from './tree-2.model.ts';
+import poplar from './tree-3.model.ts';
 import fir from './tree.model.ts';
 import type { BuildModel, ModelPart } from './types.ts';
 
 const { points: POINTS, reach: REACH } = STAR;
 const THICK = 0.42;
-/** From the face of the star to the middle of the firs. Any nearer and they would grow into it. */
+/** From the face of the star to the middle of the trees. Any nearer and they would grow into it. */
 const PIN = 0.46;
-/** How far the firs are pushed towards the light, as a tone. */
-const LIFT = 0.5;
+/**
+ * What the star carries, clockwise from the top. `size` is how large a tree leaves the star, next to the
+ * one on the land, which starts at 0.55. `wide` makes up for how broad the kind is by itself, and `lift`
+ * is how far it is pushed towards the light, as a tone. `sunk` hides part of a trunk in the pin: on a long
+ * one, a small round crown looks like a mushroom.
+ */
+const FIR = { model: fir, size: 0.54, wide: 1, lift: 0.5, sunk: 0 };
+const BROAD = { model: broad, size: 0.68, wide: 0.6, lift: 0.5, sunk: 0.1 };
+const POPLAR = { model: poplar, size: 0.56, wide: 1, lift: 0.2, sunk: 0 };
+const LOAD = [FIR, BROAD, FIR, POPLAR, FIR];
 /** Where trees can stand, across the strip. */
 const LANES = [-2, -1, 0, 1, 2];
-/** Young firs are stockier than old ones, the smallest most of all. They read better from across the shed. */
-const stocky = (height: number) => 1.8 - height * 0.4;
 
 /** Round points at `tip` from the middle, and a sharp valley between each two. */
 function starShape(tip: number, round: number, valley: number): Shape {
@@ -38,7 +46,7 @@ function starShape(tip: number, round: number, valley: number): Shape {
   return new Shape(outline.reverse());
 }
 
-/** It stands behind the origin, because the firs hang in front of it and those have to find the lane. */
+/** It stands behind the origin, because the trees hang in front of it and those have to find the lane. */
 function star(): BufferGeometry {
   const face = THICK / 2;
   const pin = [[0.11, 0], [0.11, PIN + 0.04], [0.16, PIN + 0.05], [0.16, PIN + 0.11], [0.1, PIN + 0.16], [0, PIN + 0.16]] as const;
@@ -49,18 +57,19 @@ function star(): BufferGeometry {
   ).translate(0, 0, -face - PIN);
 }
 
-/** The fir that stands on the land, as small as it was when it left the star. */
-function sapling(height: number): BufferGeometry {
-  const { geometry } = fir().parts[0]!;
+/** A tree from the land, as small as it is while it still grows on the star. */
+function sapling({ model, size, wide, lift, sunk }: (typeof LOAD)[number], grown: number): BufferGeometry {
+  const { geometry } = model().parts[0]!;
   // Lighter on the side that faces the audience, or it would sink into the dark by night.
   const normal = geometry.getAttribute('normal');
   const inks = geometry.getAttribute('ink');
   for (let i = 0; i < inks.count; i++) {
-    const lift = LIFT * Math.min(1, Math.max(0, normal.getZ(i) * 2 + 0.4));
-    inks.setY(i, Math.min(255, inks.getY(i) + Math.round(lift * 127)));
+    const more = lift * Math.min(1, Math.max(0, normal.getZ(i) * 2 + 0.4));
+    inks.setY(i, Math.min(255, inks.getY(i) + Math.round(more * 127)));
   }
-  const size = height / STAR.fir;
-  return geometry.scale(size * stocky(height), size, size * stocky(height));
+  const tall = size * grown;
+  const across = tall * wide * stocky(grown);
+  return geometry.translate(0, -sunk, 0).scale(across, tall, across);
 }
 
 /** One side of the frame: a low A, and on it the mast that the shaft goes up and down. */
@@ -103,15 +112,15 @@ const build: BuildModel = () => ({
     },
     { name: 'shaft', material: 'solid', position: new Vector3(0, STAR.hub, 0), geometry: shaft() },
     { name: 'star', material: 'solid', parent: 'shaft', geometry: star() },
-    ...FIRS.map((height, i): ModelPart => {
+    ...LOAD.map((kind, i): ModelPart => {
       const angle = (i / POINTS) * Math.PI * 2;
       return {
-        name: `fir-${i}`,
+        name: `tree-${i}`,
         material: 'solid',
         parent: 'shaft',
         castsShadow: false,
         position: new Vector3(Math.sin(angle) * REACH, Math.cos(angle) * REACH, 0),
-        geometry: sapling(height),
+        geometry: sapling(kind, GROWN[i]!),
       };
     }),
   ],
