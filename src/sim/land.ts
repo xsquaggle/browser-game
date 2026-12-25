@@ -16,7 +16,7 @@ import { machinePace } from './works.ts';
 export type Emit = (event: SimEvent) => void;
 
 /** Heights of the cells of a hill, so that pegged sections roll. Any of them counts as a hill. */
-const HILL = [38, 62, 84, 97, 100, 90, 70, 46];
+export const HILL = [38, 62, 84, 97, 100, 90, 70, 46];
 
 const SET_AT = { tree: 'treeSetAt', house: 'houseSetAt', sheep: 'sheepSetAt' } as const;
 /** What each kind of machine stands on the land. The others work on the land itself. */

@@ -119,6 +119,9 @@ A shaft follows its setting when the next section begins to pass the machines, w
 is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
 machines that are placed on a fast run or moved to one.
 
+**The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
+grass they count as bare land.
+
 **Hoists** bring a machine at most as much as its own pace: `machine.lift` fills up like `charge`, and every stroke that comes out of
 the nets takes one from it. What nobody can use yet waits in the nets.
 

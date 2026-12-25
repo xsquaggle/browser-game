@@ -6,16 +6,18 @@ import {
   approach, buildStationPart, canLetGo, countryOf, drawKeepsakes, hasArrived, isBraking, setArrival,
 } from './ending.ts';
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
-import { STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
+import { HILL, STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, FAST_SHAFT, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
+  CELLS_PER_CRANK, FAST_SHAFT, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, WORN_HILLS,
+  tuning,
 } from './numbers.ts';
 import {
   MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, loopPath, mountainPath, openPath,
 } from './shed.ts';
 import { pieceStart } from './path.ts';
-import { cellCount, changePath, createStrip, moveStrip } from './strip.ts';
+import { nextRandom } from './random.ts';
+import { cellCount, changePath, createStrip, moveStrip, sectionOf } from './strip.ts';
 import { CELLS_PER_SECTION, PEGS, SHAFT_RUNS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
 import type {
   Command, CommandResult, ReadonlyState, Refusal, Shaft, ShaftRun, SimState, Spot, Strip, Upgrade,
@@ -397,6 +399,7 @@ function unlock(state: SimState, id: string, emit: Emit): void {
   if (id === 'mountain-strip') {
     const mountains = { ...createStrip({ id: MOUNTAINS, path: mountainPath(), joined: true }), nets: emptyNets() };
     seedNewCells(state, mountains);
+    wearIn(state, mountains);
     state.strips.push(mountains);
   }
   emit({ type: 'unlocked', id });
@@ -426,6 +429,14 @@ function changeLength(state: SimState, strip: Strip, path: Strip['path'], place:
 /** Gives cells that have just come into being the seed that varies their looks. */
 function seedNewCells(state: SimState, { land }: Strip): void {
   for (const [slot, seed] of land.seed.entries()) if (seed === 0) land.seed[slot] = randomSeed(state);
+}
+
+/** The mountains come second-hand, with old hills on them and nothing else. */
+function wearIn(state: SimState, { land }: Strip): void {
+  const from = Math.floor(nextRandom(state) * WORN_HILLS.length);
+  land.ground.forEach((_, slot) => {
+    if (WORN_HILLS[(from + sectionOf(slot)) % WORN_HILLS.length]) land.ground[slot] = HILL[slot % CELLS_PER_SECTION]!;
+  });
 }
 
 /** Why a kind of machine cannot stand somewhere, whether or not the bay is free. */

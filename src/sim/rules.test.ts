@@ -336,6 +336,36 @@ describe('scenes and fares', () => {
   });
 });
 
+describe('the mountains', () => {
+  const arrive = (seed: number) => {
+    const state = stateWith({ phase: 'undercroft', sectionsPerMinute: 32, machines: [], levels: { gearing: 3, boiler: 5 } }, seed);
+    return state.strips.find((strip) => strip.id === 'far')!;
+  };
+  const hills = (seed: number) => {
+    const { ground } = arrive(seed).land;
+    return Array.from({ length: ground.length / CELLS_PER_SECTION }, (_, i) => ground.slice(i * CELLS_PER_SECTION, (i + 1) * CELLS_PER_SECTION).every(Boolean));
+  };
+
+  it('arrive with old hills on most sections and nothing else, in other places in every game', () => {
+    expect(hills(1)).toHaveLength(36);
+    for (const seed of [1, 2, 3]) expect(hills(seed).filter(Boolean)).toHaveLength(26);
+    expect(new Set([1, 2, 3, 4, 5].map((seed) => hills(seed).map(Number).join(''))).size).toBeGreaterThan(2);
+    const { ground, seed: _, ...rest } = arrive(1).land;
+    expect(ground.filter((height) => height !== 0)).toHaveLength(26 * CELLS_PER_SECTION);
+    expect(Object.values(rest).flat().some((value) => value !== 0)).toBe(false);
+  });
+
+  it('are worth nothing to passengers until grass grows on them', () => {
+    const after = (mountains: Placed[]) => {
+      const sim = running({ phase: 'undercroft', sectionsPerMinute: 32, machines: [], mountains, levels: { gearing: 3, boiler: 5 } });
+      const seen = of(roll(sim, 36 * 4 * 2), 'section-seen').filter((event) => event.strip === 'far').slice(-36);
+      return new Set(seen.map((event) => event.sight));
+    };
+    expect(after([])).toEqual(new Set(['bare']));
+    expect(after([on('flocker', 0)])).toEqual(new Set(['scene-downs', 'scene-meadow']));
+  });
+});
+
 describe('memory', () => {
   const layout: Layout = {
     phase: 'loop', sectionsPerMinute: 10, levels: {}, machines: [on('flocker', 0)],
