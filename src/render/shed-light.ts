@@ -4,6 +4,7 @@ import type { Lamp, LightRig } from '../techart/style/light-rig.ts';
 import { QUALITY } from './quality.ts';
 import type { Quality } from './quality.ts';
 import { CARRIAGE } from './works.ts';
+import type { Bay } from './bays.ts';
 import type { Works } from './works.ts';
 
 /**
@@ -54,6 +55,8 @@ const POOL = { x: 0.3, y: 1.9, z: 1.2, radius: 2.9, stretch: new Vector3(1, 1.15
 const LAMP = FITTINGS['work-lamp'];
 /** The light stops just under the machine's feet. The rail that they stand on stays in the night. */
 const STOP = POOL.y - RAIL.foot + 0.04;
+
+const bulb = new Vector3();
 
 /** How high over the strip the middle of a pool lies, so that its light stops at the rail. */
 export const POOL_OVER_LAND = POOL.y;
@@ -134,6 +137,13 @@ export class ShedLight {
  * A lamp hangs over the far edge of its bay. Its pool lies around the work, also where everything hangs upside down.
  * A lamp of a scene brings its own.
  */
+/** The work lamp of a bay, whether a machine stands there or not. With a `spot` it lights only so many metres of bare land. */
+export function lampOver({ matrix, hanging }: Bay, power: number, spot?: number): Lamp {
+  const [middle, land] = [matrix.elements[12]!, matrix.elements[13]!];
+  const { x, y, z } = bulb.copy(LAMP).applyMatrix4(matrix);
+  return { x, y, z, power, up: hanging, ...(spot && { pool: { x: middle, y: land, z: 0, radius: spot } }) };
+}
+
 function withPool(lamp: Lamp): Lamp {
   if (lamp.calls || lamp.pool) return lamp;
   const way = lamp.up ? -1 : 1;

@@ -82,7 +82,10 @@ try {
     const goal = Math.round(t * TICKS_PER_SECOND) + 1;
     const { picture, cost } = await page.evaluate(async ({ ticks, single }) => {
       const game = window.testInterface!;
-      game.advanceTicks(ticks);
+      // One by one, or a camera that glides would be left behind.
+      game.setDrawing(false);
+      for (let i = 0; i < ticks; i++) game.advanceTicks(1);
+      game.setDrawing(true);
       // Once more, for whatever follows the camera a frame later.
       game.advanceCamera(1 / 60);
       const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;

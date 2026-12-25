@@ -1,6 +1,7 @@
 /**
- * The crane as it is needed once, in the last scene: it holds the two upper carriages by the rings on
- * the topmost roof while the lowest one leaves, and lets them down one after the other.
+ * The crane for whole carriages. It brings each one that is bought, and in the last scene it holds the
+ * two upper ones by the rings on the topmost roof while the lowest one leaves, and lets them down one
+ * after the other. Only then does it need the clamps between those two.
  *
  * The origin has the height and depth of the house. Along the track the crane can be anywhere.
  */
@@ -57,7 +58,9 @@ const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
     { name: 'arm', material: 'solid', castsShadow: false, geometry: craneArm(TRACK.z) },
-    { name: 'hook', material: 'solid', position: new Vector3(0, EYE, TRACK.z), geometry: join(craneHook(), ...chain(-1), ...chain(1), ...[-rings.x, rings.x].flatMap(eye), ...[-5.6, 5.6].flatMap((x) => [...clamp(x, 1), ...clamp(x, -1)])) },
+    { name: 'hook', material: 'solid', position: new Vector3(0, EYE, TRACK.z), geometry: craneHook() },
+    ...([-1, 1] as const).map((side) => ({ name: side < 0 ? 'left' : 'right', material: 'solid' as const, parent: 'hook', geometry: join(...chain(side), ...eye(side * rings.x)) })),
+    { name: 'clamps', material: 'solid', castsShadow: false, position: new Vector3(0, EYE, TRACK.z), geometry: join(...[-5.6, 5.6].flatMap((x) => [...clamp(x, 1), ...clamp(x, -1)])) },
     { name: 'ropes', material: 'solid', castsShadow: false, position: new Vector3(0, CRANE.arm, TRACK.z), geometry: craneRopes() },
   ],
 });

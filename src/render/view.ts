@@ -18,6 +18,8 @@ import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
 import { shears } from './scenes/ending/by-hand.ts';
 import { splicerLever } from './scenes/splice/by-hand.ts';
+import { CarriageArrival } from './scenes/arrivals/carriage.ts';
+import { UndercroftArrival } from './scenes/arrivals/undercroft.ts';
 import { Crossing } from './scenes/ending/crossing.ts';
 import { Braking, Silence } from './scenes/ending/silence.ts';
 import { Scenes } from './scenes/scenes.ts';
@@ -74,7 +76,7 @@ export class View {
     this.#link = link;
     const handles = [crank(link), regulator(link, () => this.#cues.push('lever')), splicerLever(link), shears(link)];
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder, handles);
-    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Splice(), new Braking(), new Silence(), new Crossing()]);
+    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Splice(), new Braking(), new Silence(), new Crossing(), new UndercroftArrival(), new CarriageArrival()]);
   }
 
   /** The viewpoints from which there is something to see. The underside is not there before anything hangs. */
