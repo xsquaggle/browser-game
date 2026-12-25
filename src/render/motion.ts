@@ -42,7 +42,7 @@ export function travelOf(strip: DeepReadonly<Strip>, alpha: number): number {
 export function idleInput(): AnimationInput {
   return {
     time: 0, travel: 0, speed: 0, phase: 0,
-    beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, charge: 1, working: 0,
+    beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, strikes: 0, charge: 1, working: 0,
     across: 0, rise: 0, amount: 0,
     sinceFitted: 1e6, under: 0, found: 0, seeks: 0,
     mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1, toLever: 0.7,
@@ -142,6 +142,7 @@ class MachineMotion {
       this.#aimAt(struck, machine, strip, place);
       this.#shown = struck + strikeAt;
       this.#shownAt = perTick > 0 ? now - (travel - this.#shown) / perTick : now;
+      input.strikes += 1;
       input.charge = 0;
       passed = now - this.#shownAt;
     }
@@ -158,7 +159,8 @@ class MachineMotion {
     if (this.#pending.includes(step)) input.striking = 1;
     else if (step <= strip.steps) input.striking = 0;
     else {
-      const wait = perTick > 0 ? (step - strip.steps - strip.phase) / perTick : Infinity;
+      // In whole ticks, because machines get ready once in each, just before the strip moves.
+      const wait = perTick > 0 ? Math.max(1, Math.ceil((step - strip.steps - strip.phase) / perTick - 1e-6)) : Infinity;
       const charge = machine.charge + this.#rate * wait + 1e-6;
       // The cell that will be under the tool then is still a little way off.
       input.striking = perTick > 0 && outcomeAt(strip, machine, place - (step - strip.steps), charge) === 'struck' ? 1 : 0;

@@ -10,6 +10,7 @@ import type { BuildLink } from './builder.ts';
 import { CameraDirector } from './camera/director.ts';
 import type { Margins } from './camera/margins.ts';
 import { Controls } from './controls.ts';
+import type { Note } from './drive.ts';
 import { hasMoved } from './feelings.ts';
 import { crank, regulator, turnOn } from './handles.ts';
 import { Governor, QUALITY } from './quality.ts';
@@ -137,6 +138,11 @@ export class View {
     this.#world.markedPeg = peg === null ? null : { strip, peg };
   }
 
+  /** Tells whatever moves with the melody which note sounded last. Null while there is none. */
+  set note(note: Note) {
+    this.#world.note = note;
+  }
+
   /** Puts one bay in the spotlight, for a machine that the player should place there. */
   markBay(bay: Pick<Bay, 'strip' | 'run' | 'bay'> | null): void {
     this.#world.markedBay = bay;
@@ -168,13 +174,6 @@ export class View {
     }
     const { carriage: { min, max }, roof } = worksOf(this.#state);
     return this.#spot(new Vector3((min.x + max.x) / 2, roof + 0.3, CARRIAGE.z));
-  }
-
-  /** The middle of the carriage window that the player looks out of. */
-  windowOnScreen(): PageSpot | null {
-    if (!this.#state) return null;
-    const { min, max } = worksOf(this.#state).carriage;
-    return this.#spot(new Vector3((min.x + max.x) / 2, min.y + CARRIAGE.window.height, max.z));
   }
 
   /**

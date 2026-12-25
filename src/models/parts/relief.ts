@@ -9,7 +9,7 @@ export type Detail = 'near' | 'far';
 export interface Landform {
   /** Metres above flat ground at a spot measured from its middle, or 0 beside it. */
   height(x: number, z: number): number;
-  /** As the Crimper leaves it, blank. One geometry for both details means that it is drawn in one go. */
+  /** Before any grass, in the two inks of `Relief.paper`. One geometry for both details means that it is drawn in one go. */
   bare(detail: Detail): BufferGeometry;
   /** The same outline once grass is on it. `liveryA` and `liveryB` are the inks of its fields. */
   grassed(detail: Detail): BufferGeometry;
@@ -45,6 +45,8 @@ export interface Stand {
 export interface Relief {
   landforms: readonly Landform[];
   rises: readonly Rise[];
+  /** What bare land is made of, and what shows where its folds are rubbed. */
+  paper: readonly [land: InkName, rubbed: InkName];
   /** Where things stand on flat ground and on raised ground. */
   stands: Record<'flat' | 'raised', Record<'tree' | 'house' | 'sheep', Stand>>;
 }

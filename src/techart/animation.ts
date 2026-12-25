@@ -26,6 +26,8 @@ export interface AnimationInput {
   sinceStrike: number;
   /** Machines: the same in cells. Use it for a return stroke, so that a fast strip cannot outrun it. */
   cellsSinceStrike: number;
+  /** Machines: how often it has struck since it came into view. For tools that turn on by one place each time. */
+  strikes: number;
   /** Machines: 0 after a strike, rising to 1 when ready to strike again. */
   charge: number;
   /** Machines: 1 while at work, easing to 0 when switched off by a peg or when the strip stands. */

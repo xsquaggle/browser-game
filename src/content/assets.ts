@@ -35,6 +35,16 @@ export const animations: Exceptions = {
   undercroft: 'undercroft-wall',
   splice: 'splicer',
   arrival: 'shed-doors',
+  // The land rides on the belt. Whatever comes up or falls off moves the same way, so the renderer does that for all.
+  'blank-ground': { notNeeded: 'It comes off the roll and rides along.' },
+  hill: { notNeeded: 'It stands up under the Crimper, and what moves there is the Crimper.' },
+  grass: { notNeeded: 'It is printed cell by cell under the Flocker.' },
+  sheep: { notNeeded: 'It trots into place, wobbles and falls by the shader for all things on the land.' },
+  tree: { notNeeded: 'It pops up, wobbles and falls by the shader for all things on the land.' },
+  house: { notNeeded: 'It rises under the die, wobbles and falls by the shader for all things on the land.' },
+  snow: { notNeeded: 'Its flakes are an effect, and it is gone as soon as the land hangs.' },
+  'mountain-strip': { notNeeded: 'It rides on wheel-mountain, which has one.' },
+  'scene-*': { notNeeded: 'A scene is what the land shows.' },
   station: { notNeeded: 'Rendering lets each of its six parts rise out of the land, as it does with houses.' },
 };
 
@@ -64,8 +74,6 @@ export const sounds: Exceptions = {
   carriage: { notNeeded: 'Heard as the cue buy. The murmur of the passengers is the recording carriage.' },
   boiler: { notNeeded: 'Heard as the cue buy.' },
   gearing: { notNeeded: 'Heard as the cue buy.' },
-  oil: { notNeeded: 'Heard as the cue buy.' },
-  paste: { notNeeded: 'Heard as the cue buy.' },
   undercroft: { notNeeded: 'Heard as the cue undercroft. The tune then plays upside down as well.' },
   'peg-drums': { notNeeded: 'Heard as the cue unlock. Pegs are the cues peg-in and peg-out.' },
   'mountain-strip': { notNeeded: 'Heard as the cue unlock. Strings then join the band.' },

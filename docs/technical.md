@@ -240,14 +240,21 @@ section raises which of them, and where: five hills to a section, all inside it,
 ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.
 The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in `src/render/land.ts`): six ranges dealt out in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
-far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
+far. What bare land is made of is in `Relief.paper`: white paper on the main strip, old wrapping paper on the other, with marks
+from its first life in `parts/parcel.ts`. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under
+anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
 (`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`src/models/parts/slats.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
 **Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
 Never turn or mirror one: its rim is flat towards the audience and high at the back, so that a passenger sees the boards
-of the strip inside. They go up and down with the land but do not lean with it, so a steep hill would swallow the rim.
+of the strip inside. `src/render/holes.ts` draws them. Each lies on the land like a cloth, by the slope and the bend that
+`Arrivals.lieAt` measures there, and the `draped` placement pulls it a little towards the eye, or a hill would poke through.
+Where the land falls away from the windows a hole is left out, because only its rim would show, as a line on the crest.
+
+**Varieties.** `src/render/varieties.ts` picks the model of each newcomer: rare ones by the shares in `RARE`, no two equal houses
+next to each other, no church in sight of another, and none in the mountains. A thing keeps its model until it is gone.
 
 ## Models
 
@@ -296,7 +303,8 @@ has one place on every machine, so one model fits all: it is bolted to the front
 **Scenery** spends half its life upside down and sometimes falls, so close its underside. Keep its good
 side towards +Z. `far` replaces it from 26 m away and in every shadow: the same outline and colours, with
 no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
-`tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
+`tree.model.ts` at random. If it should be rare, give it a share in `src/render/varieties.ts`. Popping up,
+wobbling, going and size (±10%) come from the renderer.
 
 **Fixtures** are placed by `src/render/fixtures.ts`, each from the moment that a model with its name exists. The wheels
 follow from the path. A new one needs a line here first.
@@ -331,8 +339,17 @@ follow from the path. A new one needs a line here first.
 | Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
-| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
+| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | the sling's: `strapsFor(kind)` from `sling.animation.ts`, which ends its straps on the frame of the machine, or lets them hang for `null` |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
+| `main-drive`: shaft, gears, organ case and gauge | The house | share of the steam in use, for the needle |
+| `governor`, `governor-gear` | Where the spindle meets its axle, `GOVERNOR.rise(gearing)` over the cross shaft | not used |
+| `governor-arm`, two | As the governor. It hangs from there, and `phase` 0 or 0.5 says on which side | how far it has swung out, 0 to 1 |
+| `governor-wheel-8`, `-12`, `-18`, `-27`: one for each step of gearing | On the cross shaft | not used |
+| `run-drum`, one to a run with a line shaft | `LINE.drum.x` along the run and `LINE.y` under it, in its middle | where the sliding gear is: 0 slow, 1 fast. `charge` is what the line shaft has turned |
+| `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
+| `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
+| `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
+| `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
@@ -342,6 +359,19 @@ The splice is timed by `splicer.animation.ts`. After the lever `amount` goes eve
 two ends of the strip meet after `ENDS_MEET` seconds, which is when the effect starts and the strip takes its new path. Meanwhile
 the roll goes down by `rollSunk(amount)`, and the loop's last wheel stands `behind(amount)` to the left of its place, on the trolley.
 A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
+
+**The drive** shows where the motion comes from. The locomotive's rollers turn a shaft under the train, that shaft turns three
+gears right of the Great Wheel, and the strip hands the motion on: under the start of every run it turns a drum with pegs,
+and those turn the line shaft in front of the run, which every machine stands on with a foot of its own.
+- `src/techart/gearing.ts` holds the numbers of teeth and what each shaft turns per cell. Speeds follow from the teeth, and
+  `gears.test.ts` checks that no two teeth meet. Change a number there, never in an animation.
+- `src/models/parts/drive-measures.ts` holds places. The gears' follow from the Great Wheel's teeth, `DOGS`.
+- `src/render/drive.ts` places all of it. Everything follows `travel`, so it stands still, runs backwards and is skipped
+  along with the strip. Only four things need real time: the needle, a governor that rises, a boiler that lands, and lids.
+- A line shaft changes speed when its gap in the pegs comes round, at most a section after `set-shaft`. The sliding gear moves
+  from the ring of 9 pegs to that of 18 then, and never between two pegs.
+- Stripes wind so that they run away from the drive, at the speed of the strip on a slow shaft.
+- `ORGAN.pipes` needs one place for each size of the boiler, and `TEETH.gearing` one wheel for each step of gearing.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
 entered, so the storeys above it show the `far` shape of `carriage-inside`. Passengers have none: a carriage full of them
@@ -364,10 +394,11 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   rolls on it. `speed` is in cells per second.
 - **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
-  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
-  strike again. `working` fades the lamp and anything that runs while the machine is on. It never blinks: it rises
-  in 0.2 s, falls in 0.4 s and changes direction once a second at most, at any belt speed. When a section passes in
-  less than a second it stays on, and machines side by side start a little after one another (`src/render/motion.ts`).
+  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `strikes` counts them, for tools that
+  turn on by one place each time. `charge` is how ready it is to strike again. `working` fades the lamp and
+  anything that runs while the machine is on. It never blinks: it rises in 0.2 s, falls in 0.4 s and changes
+  direction once a second at most, at any belt speed. When a section passes in less than a second it stays on,
+  and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
@@ -426,7 +457,7 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 
 `view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
-`machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
+`machineOnScreen()` and `speakerOnScreen()` give spots on the page to pin labels to.
 
 `view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
@@ -597,6 +628,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
   and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
+  Felt replaces both blows of a Shaker by padded ones. A plough shoves with every `thing-fell` that it causes, `shovesAhead`
+  cells ahead of its Crimper, and knocks once where pegs begin and its blade comes down.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher
@@ -612,6 +645,11 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
+- **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
+  `listener`. Then only cues are heard. When it is over, the tune comes in where the belt now is. Times inside the cues
+  before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,
+  `loose-end` lies still at 3.9 s, `trolley` stops at 1.2 s, `ends-meet` touches at 0.25 s. `splice` makes nine stitches, the
+  first at 0.3 s and one every 0.085 s, and calls `nets` at 2.4 s.
 - **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
   `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
   a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
@@ -627,8 +665,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.

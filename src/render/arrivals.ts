@@ -1,13 +1,16 @@
 /** What a strip's land does not say about the things on it: how each one stands, and since when. */
+import { MathUtils } from 'three';
 import type { Matrix4 } from 'three';
 import { manifest } from '../content/manifest.ts';
-import { CELLS_PER_SECTION, CELL_LENGTH, cellCount, nextRandom } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount, nextRandom } from '../sim/index.ts';
 import type { DeepReadonly, Strip, Thing } from '../sim/index.ts';
 import { letsGoAt } from '../techart/animations/shepherd.animation.ts';
 import { HILL_REACH, landHeight, reliefOf, stripWidth } from './land.ts';
+import type { Lie } from './land-pool.ts';
 import { lookOf } from './looks.ts';
 import type { Spot } from './motion.ts';
 import { frameAt } from './route.ts';
+import { pickVariety } from './varieties.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
@@ -44,6 +47,11 @@ export const FELL = 3;
 /** Things stand in lanes along the strip, laid out so that neighbouring cells never touch. */
 const LANES = 5;
 
+/** How the land goes on around a thing is measured this many metres to every side. */
+const FOOT = 0.35;
+/** Where two hills meet the land has a crease, and nothing bends that sharply. Per metre. */
+const MOST_BEND = 0.6;
+
 /** A tree this many cells or fewer from a house stands behind it, by so many metres, and never hides it. */
 const BESIDE_HOUSE = 2;
 const BEHIND_HOUSE = 1;
@@ -61,7 +69,7 @@ export interface Stand {
   rise: number;
   turn: number;
   scale: number;
-  /** 0 to 1: which of the models that show this kind. */
+  /** Which of the models that show this kind, as numbered by modelsOf(). */
   variety: number;
   tone: number;
 }
@@ -103,6 +111,10 @@ export class Arrivals {
   readonly #seedOf: Int32Array;
   /** Height of the land under each thing, or NaN until it is needed. */
   readonly #rises: Float32Array;
+  /** How the land goes on around each thing, where that has been asked for. */
+  readonly #lies: (Lie | null)[];
+  /** Which model shows each thing, or -1 until it is chosen. Once up, a thing keeps its looks. */
+  readonly #varieties: Int8Array;
   /** How far to the front each thing stands. Worked out together with the height. */
   readonly #places: Float32Array;
   /**
@@ -125,6 +137,8 @@ export class Arrivals {
     this.#traits = new Float32Array(size * TRAITS);
     this.#seedOf = new Int32Array(size).fill(-1);
     this.#rises = new Float32Array(size).fill(NaN);
+    this.#lies = new Array<Lie | null>(size).fill(null);
+    this.#varieties = new Int8Array(size).fill(-1);
     this.#places = new Float32Array(size);
     this.#limits = new Float64Array(size).fill(Infinity);
     this.#ground = Int32Array.from(strip.land.ground);
@@ -165,11 +179,28 @@ export class Arrivals {
     return Math.min((lane * (stripWidth(strip.id) - 1) * squeeze) / LANES + across, this.#limits[i]!);
   }
 
-  /** Call it once all has been noticed and before anything is drawn: makes room wherever something has changed. */
+  /** Call it once all has been noticed and before anything is drawn: gives newcomers their looks, and makes room for them. */
   settle(strip: ReadonlyStrip): void {
+    const { seed } = strip.land;
+    for (const slot of this.#stirred ?? seed.keys()) for (const k of KINDS.keys()) this.#dress(strip, slot, k);
     if (!this.#stirred) this.makeRoom(strip);
     else for (const slot of this.#stirred) this.makeRoom(strip, slot);
     this.#stirred = new Set();
+  }
+
+  /** Chooses the model of a thing that has just come up. */
+  #dress(strip: ReadonlyStrip, slot: number, k: number): void {
+    const cells = cellCount(strip);
+    const i = slot * KINDS.length + k;
+    if (this.#stood[i] === 0) return;
+    // Makes sure of its traits.
+    this.acrossOf(strip, slot, k);
+    if (this.#varieties[i]! >= 0) return;
+    const at = (further: number) => {
+      const other = ((((slot + further) % cells) + cells) % cells) * KINDS.length + k;
+      return this.#stood[other] === 1 ? this.#varieties[other]! : -1;
+    };
+    this.#varieties[i] = pickVariety(KINDS[k]!.field, this.#traits[i * TRAITS + 4]!, at, strip.id !== MOUNTAINS);
   }
 
   /** Sends the trees around every house behind it. With `around`, only near that slot. */
@@ -200,15 +231,29 @@ export class Arrivals {
     if (this.#seedOf[i] !== strip.land.seed[slot] || Number.isNaN(this.#rises[i])) {
       this.#places[i] = this.acrossOf(strip, slot, k);
       this.#rises[i] = landHeight(strip, slot - this.#traits[at]!, this.#places[i]!);
+      this.#lies[i] = null;
     }
     stand.along = slot - this.#traits[at]!;
     stand.across = this.#places[i]!;
     stand.rise = this.#rises[i]!;
     stand.turn = this.#traits[at + 2]!;
     stand.scale = this.#traits[at + SCALE]! * siteOf(strip, slot, KINDS[k]!.field).size;
-    stand.variety = this.#traits[at + 4]!;
+    stand.variety = Math.max(0, this.#varieties[i]!);
     stand.tone = this.#traits[at + 5]!;
     return stand;
+  }
+
+  /** How the land goes on around a thing of kind `k`, for what lies flat on it. */
+  lieAt(strip: ReadonlyStrip, slot: number, k: number): Lie {
+    const { along, across, rise } = this.stand(strip, slot, k);
+    const i = slot * KINDS.length + k;
+    const known = this.#lies[i];
+    if (known) return known;
+    const height = (x: number, z: number) => landHeight(strip, along - x / CELL_LENGTH, across + z);
+    const climb = (behind: number, before: number) => (before - behind) / (FOOT * 2);
+    const bend = (behind: number, before: number) => MathUtils.clamp((behind + before - rise * 2) / (2 * FOOT * FOOT), -MOST_BEND, MOST_BEND);
+    const [rear, ahead, back, front] = [height(-FOOT, 0), height(FOOT, 0), height(0, -FOOT), height(0, FOOT)];
+    return (this.#lies[i] = [climb(rear, ahead), climb(back, front), bend(rear, ahead), bend(back, front)]);
   }
 
   /** Where the machine that makes a kind of thing has to reach on a cell. */
@@ -248,6 +293,7 @@ export class Arrivals {
     const source = (from * KINDS.length + k) * TRAITS;
     this.#traits.copyWithin((to * KINDS.length + k) * TRAITS + SCALE, source + SCALE, source + TRAITS);
     this.arrive(to, k, -Infinity, FELL);
+    this.#varieties[to * KINDS.length + k] = this.#varieties[from * KINDS.length + k]!;
   }
 
   /** Whether it stood there when it was last told to arrive or to leave. */
@@ -274,10 +320,11 @@ export class Arrivals {
     this.#lives[slot * KINDS.length + k]!.gone = at;
   }
 
-  /** It may stand anywhere again. */
+  /** It may stand anywhere again, and look like anything. */
   #release(i: number): void {
     this.#limits[i] = Infinity;
     this.#rises[i] = NaN;
+    this.#varieties[i] = -1;
   }
 }
 

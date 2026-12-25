@@ -85,6 +85,7 @@ export class Game {
     const { state } = this.simulation;
     const events = this.simulation.takeEvents();
     const { alpha } = this.#clock;
+    this.view.note = this.#audio.tune();
     this.view.render(state, alpha, seconds, events);
     this.interface.update(state, events, seconds);
     for (const cue of this.view.takeCues()) this.#audio.playCue(cue);

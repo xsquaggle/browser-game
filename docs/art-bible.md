@@ -57,10 +57,11 @@ so nobody models a night version. Need another colour? Ask art direction. Do not
 - **Works:** `bottle`, `vermilion` and `brass` by rule 6. `timber` for boards and slats, `navy` for drum faces and holes.
 - **`dusk` is for the shed itself** and nothing else. It keeps the background quiet.
 - **`cloud` is paper that stays pale by night.** Only for the cloud of the Weather Loft, which would sink into the navy.
+- **`kraft` is old wrapping paper**, for the bare land of the second-hand mountain strip and nothing else.
 - **`signal` is for marks the player must read**, such as pegs. It looks the same everywhere.
 - `tone` pushes a surface towards light or shade, and sprays grain if it varies over a face. Use it to darken
   hollows and to lift a tool off its frame, by 0.5 at most.
-- `liveryA` and `liveryB` are filled in for each copy. They only exist where the renderer supports them: the hills so far.
+- `liveryA` and `liveryB` are filled in for each copy. They only exist where the renderer supports them: the hills and slats so far.
 
 ## Sizes
 
@@ -182,14 +183,16 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
   which white hills melt into one. Creases as wide as the faces turn into stripes by moonlight, and only the station's awning
   is striped. No grain: on blank paper it looks like dirt, and shows square patches when it hangs.
 - Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
-- Three houses make a section of village. A church turns up in about every seventh group. Its nave has the red roof of the
-  houses, because it hangs in front of grass. Only the spire is `bottle`.
+- Three houses make a section of village, and neighbours never look the same. A church is a rare sight, and never two at a time.
+  Its nave has the red roof of the houses, because it hangs in front of grass. Only the spire is `bottle`.
 - **Nothing cuts off or covers a roof line.** Houses on hills are 0.8 of their size, so that the window shows them whole, and trees
   stand beside or behind houses, never in front.
-- **What is far and blank is one step darker** than what is near and blank, or pale peaks melt into pale hills.
-- **A hole is torn, not dug.** What falls off leaves a pale ragged rim with its flaps turned up, and the boards of the strip show
-  inside. It has the footprint of what is missing: round for a tree, four corners for a house, four feet for a sheep.
-  Without the rim and the boards it is taken for a valley.
+- **The mountain strip is second-hand**, so it arrives as folded brown `kraft`, rubbed white along the spurs. No white peaks, or it
+  passes for a desert with snow. One mountain has the string of a parcel on it and one a stamp, and both go once they are
+  green. Only then does it get its lilac and its snow. A hedge along its front hides where the green ends.
+- **A hole is torn, not dug.** What falls off leaves a pale ragged rim with its flaps turned up, and the boards of the strip lie
+  dark inside. Boards in full light would pass for a crate on the grass. It has the footprint of what is missing: round for a
+  tree, four corners for a house, four feet for a sheep. Without the rim and the boards it is taken for a valley.
 - Windows are `litPane`: they show sky by day and lamplight below.
 
 ## The shed

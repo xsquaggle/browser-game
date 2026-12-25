@@ -20,6 +20,9 @@ function running(layout: Layout, change?: (state: SimState) => void): Simulation
   return new Simulation(state);
 }
 
+/** So much steam and pace that every machine on the stage keeps up. */
+const quick: Partial<Layout> = { levels: { boiler: 4, shafts: 1 }, fast: ['stage'] };
+
 const on = (kind: string, bay: number, pegs = '11111111', run = 'stage'): Placed => ({ kind, run, bay, pegs });
 
 /** Moves the belt on by whole sections and returns what happened. */
@@ -72,11 +75,6 @@ describe('pace', () => {
     expect(share(sim, 'grass', 24, 80)).toBe(1);
   });
 
-  it('goes up with oil', () => {
-    const sim = stage([on('flocker', 0)], 32, { levels: { gearing: 3, boiler: 4, oil: 3 } });
-    roll(sim, 40);
-    expect(share(sim, 'grass', 16, 80)).toBeCloseTo(0.8, 1);
-  });
 });
 
 describe('order', () => {
@@ -103,9 +101,8 @@ describe('order', () => {
   });
 
   it('flattens most trees under a Village Press, and none that are planted after it', () => {
-    const levels = { boiler: 4, oil: 3 };
-    const after = stage([on('flocker', 0), on('planter', 1), on('village-press', 2, '10001000')], 10, { levels });
-    const before = stage([on('flocker', 0), on('village-press', 1, '10001000'), on('planter', 2)], 10, { levels });
+    const after = stage([on('flocker', 0), on('planter', 1), on('village-press', 2, '10001000')], 10, quick);
+    const before = stage([on('flocker', 0), on('village-press', 1, '10001000'), on('planter', 2)], 10, quick);
     for (const sim of [after, before]) roll(sim, 60);
     expect(share(after, 'tree', 30, 80)).toBeLessThan(0.9);
     expect(share(before, 'tree', 30, 80)).toBe(1);
@@ -124,12 +121,6 @@ describe('setting and falling', () => {
     const fell = of(roll(sim, 60), 'thing-fell');
     expect(fell.length > 0).toBe(falls);
     for (const event of fell) expect(event).toMatchObject({ thing: 'house', cause: 'unset', onto: 'pit' });
-  });
-
-  it('keeps the thing on the land with a paste that sets quicker', () => {
-    const levels = { gearing: 3, boiler: 4, paste: 2 };
-    const sim = stage([on('flocker', 0), on('flocker', 1), on('village-press', 3)], 54, { levels });
-    expect(of(roll(sim, 60), 'thing-fell')).toEqual([]);
   });
 
   it('drops from the inner wheel onto the end of the floor run, where it stands again', () => {
@@ -276,7 +267,7 @@ describe('scenes and fares', () => {
 
   it('hides sheep under snow', () => {
     const sim = running({
-      phase: 'loop', sectionsPerMinute: 10, levels: { boiler: 4, oil: 3 },
+      phase: 'loop', sectionsPerMinute: 10, levels: { boiler: 4, shafts: 2 }, fast: ['stage', 'return'],
       machines: [on('flocker', 0), on('shepherd', 1), on('weather-loft', 2, '10101010'), on('shaker', 5, undefined, 'return')],
     });
     expect(new Set(sights(sim))).toEqual(new Set(['scene-pasture', 'scene-meadow+snow']));
@@ -523,7 +514,7 @@ describe('buying', () => {
     });
     expect(sim.dispatch({ type: 'upgrade', id: 'boiler' })).toEqual({ ok: true });
     expect(steam(sim.state)).toEqual({ used: 0, available: 6 });
-    expect(sim.dispatch({ type: 'upgrade', id: 'oil' })).toEqual({ ok: false, reason: 'locked' });
+    expect(sim.dispatch({ type: 'upgrade', id: 'shafts' })).toEqual({ ok: false, reason: 'locked' });
     expect(sim.dispatch({ type: 'upgrade', id: 'carriage' })).toEqual({ ok: true });
     expect(sim.dispatch({ type: 'upgrade', id: 'carriage' })).toEqual({ ok: false, reason: 'locked' });
     expect(sim.dispatch({ type: 'upgrade', id: 'wings' })).toEqual({ ok: false, reason: 'invalid' });

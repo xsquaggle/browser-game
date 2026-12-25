@@ -36,6 +36,14 @@ const MIGRATIONS: Migrations = {
     const shafts = Math.min(state.levels.shafts, 2);
     return { ...state, machines, levels: { ...state.levels, boiler, shafts }, shafts: shafts < state.levels.shafts ? slowShafts() : state.shafts };
   },
+  // Oil and paste were upgrades, and a keepsake brought paste where one now brings a shaft.
+  9: (old) => {
+    const state = old as Pick<SimState, 'levels' | 'keepsakes' | 'offered'>;
+    const { carriage, boiler, gearing, shafts } = state.levels;
+    const [keepsakes, offered] = [state.keepsakes, state.offered].map((ids) => ids.map((id) => (id === 'keepsake-paste' ? 'keepsake-shaft' : id)));
+    const lent = state.keepsakes.includes('keepsake-paste') ? 1 : 0;
+    return { ...state, levels: { carriage, boiler, gearing, shafts: Math.min(2, shafts + lent) }, keepsakes, offered };
+  },
 };
 
 export function writeSave(state: DeepReadonly<SimState>): string {
