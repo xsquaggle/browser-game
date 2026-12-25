@@ -233,7 +233,7 @@ export const recipes: readonly Recipe[] = [
   )),
   blow('splice', { highpass: 45, fade: 0.15 }, long(
     'A giant sewing machine stitching thick canvas, eight heavy steady stitches, then the thread pulled tight and snapped, close microphone, dry',
-    5, 2, 1128, 'bfb04deb-c485-4e31-a06e-26921f05a09b', [[0, 2.85, 1.75]],
+    5, 2, 1128, 'bfb04deb-c485-4e31-a06e-26921f05a09b', [[0, 2.85, 0.3]],
   )),
   phrase('glass', { highpass: 110, fade: 0.15 }, request(
     'One small brass framed glass door swings open on a stiff hinge, light glass rattle' + DRY,
@@ -270,6 +270,11 @@ export const recipes: readonly Recipe[] = [
   )),
 
   // The last journey: a real train on real rails
+  blow('chains', { tune: 0.85, highpass: 45 }, request(
+    'Two heavy iron chains drop onto a thick wooden deck, one single loud clattering crash of iron links that settles at once, close microphone, dry, no reverb',
+    2, 4, 1601, '633696cf-621f-430b-9ae0-c49b8c45f92d', [[2, 0.51, 0.3]],
+    'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated drops',
+  )),
   // The rollers let go, and the engine lands a second later.
   blow('lowered', { tune: 0.8, highpass: 28, fade: 0.3 }, short(
     'An enormous iron steam locomotive is let down onto its rails, one short groan of steel, then one single very deep heavy iron landing, springs settle',
@@ -328,6 +333,15 @@ export const recipes: readonly Recipe[] = [
     'One small enamelled metal sign plate flipped over on its hinge, one single light tinny clack',
     1, 1306, '803fd26e-d7de-46b3-8138-c845d907f462', [[3, 0.14, 0.2]],
   )),
+  blow('plough', { tune: 0.8, highpass: 80 }, short(
+    'A curved iron plough blade shoves quickly across a wooden board covered in canvas, one single short scraping push',
+    1, 1501, '409e3d46-016c-4257-a97c-e6b885c62cc9', [[3, 0.47, 0.24], [1, 0.84, 0.18]],
+  )),
+  // As generated it lies below what a laptop can play.
+  blow('felt', { tune: 1.5, highpass: 60 }, short(
+    'One single blow of a thick felt covered beater on a stretched carpet, soft padded muffled thump',
+    1, 1502, '7a64585f-7aa8-4f0e-bda9-4088711b3ddc', [[0, 0.73, 0.24], [3, 0.24, 0.28]],
+  )),
 
   // The locomotive's power
   // As generated it lies below what a laptop can play.
@@ -349,6 +363,18 @@ export const recipes: readonly Recipe[] = [
   blow('gear-in', { tune: 0.9 }, request(
     'Two big cast iron gears bite into each other, one single heavy deep iron clunk with a short rattle of teeth' + DRY,
     2, 4, 1402, '2c665e12-63bc-4b9b-a40f-b0ab96ef1ae8', [[2, 0.7, 0.75], [1, 0.67, 0.65]], NOT_GEAR,
+  )),
+
+  // Before the splice
+  phrase('points', { highpass: 50 }, request(
+    'A tall railway points lever is thrown over by hand, heavy iron lever swings and slams into its notch, one single throw' + DRY,
+    2, 4, 1505, '14084bda-18d5-46df-a306-bcfa1dc72c2b', [[1, 0.64, 0.7]], NOT_SHORT + ', train',
+  )),
+  // Without the bump at its end, which was much louder than the wheels.
+  phrase('trolley', { highpass: 50, fade: 0.1 }, request(
+    'A small heavy workshop trolley with four iron wheels rolls across a wooden floor and stops with a soft bump' + DRY,
+    3, 4, 1504, '33dde077-d670-45fe-ad0a-23ccfd10daf4', [[2, 0.22, 1.2]],
+    'music, melody, speech, words, reverb, echo, background noise, squeak, engine',
   )),
 
   // Places
