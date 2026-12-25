@@ -57,7 +57,7 @@ const build: BuildModel = () => {
     class: 'fitting',
     parts: ([['first', -1], ['second', 1]] as const).flatMap(([name, side], i): ModelPart[] => [
       // In the shade of the strip above, like the whole Shaker.
-      { name: `mitten-${name}`, material: 'solid', castsShadow: false, position: new Vector3(side * hub, axle.y, axle.z), rotation: new Euler(-tilt, 0, 0), geometry: wool },
+      { name: `mitten-${name}`, material: 'solid', castsShadow: false, position: new Vector3(side * hub, axle.y, axle.z), rotation: new Euler(-tilt, -side * FELT.aside, 0), geometry: wool },
       // The nut is the button of the cuff.
       { name: `nut-${i}`, material: 'solid', castsShadow: false, parent: `mitten-${name}`, position: new Vector3(0, -BUTTON.out, -BUTTON.along), rotation: new Euler(Math.PI, 0, 0), geometry: brassNut() },
     ]),

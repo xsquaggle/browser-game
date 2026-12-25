@@ -23,7 +23,7 @@ const PIT_ASIDE = 0.9;
  * What is shoved off land that lies upright goes over the front rail, and down in front of all works below. The
  * strip at the back has only a gap to the works before it. In metres from the middle of the strip.
  */
-const OVER = { front: 5.7, back: 3.7 };
+const OVER = { front: 6.3, back: 3.5 };
 /** Steps that a strip may have made since the event, within one frame. */
 const MOST_STEPS = 4;
 

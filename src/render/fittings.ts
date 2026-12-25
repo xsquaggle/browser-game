@@ -1,5 +1,6 @@
 import { MathUtils, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import { manifest } from '../content/manifest.ts';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel, hasModel } from '../models/registry.ts';
 import { CELL_LENGTH, FEELS, TICKS_PER_SECOND, cellCount, outcomeAt, pegAt, slotAt } from '../sim/index.ts';
@@ -37,7 +38,7 @@ const ARM = { at: 0.5, seconds: 0.12 };
 /** Seconds in which the clock turns to another face. */
 const CLOCK = 0.3;
 /** Cells from the plough's blade to the roller of its machine. */
-const AHEAD = 5;
+const AHEAD = (manifest.find(({ id }) => id === 'plough')!.design as { shovesAhead: number }).shovesAhead;
 /** The blade falls, in metres a second each second, and comes up again some of the way. */
 const FALL = { pull: 34, rebound: 0.24, still: 0.9 };
 /** How hard it is drawn up. It begins and ends softly. */

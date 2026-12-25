@@ -1,8 +1,8 @@
 import { Box3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { boundsOf, trianglesIn } from './bounds.ts';
-import { FITTING_SPACE, MACHINE_SPACE, MODEL_LIMITS, SCENERY_HEIGHT } from './measures.ts';
+import { boundsOf, restMatrices, trianglesIn } from './bounds.ts';
+import { FITTING_SPACE, MACHINE_SPACE, MODEL_LIMITS, RAIL, SCENERY_HEIGHT } from './measures.ts';
 import { getModel, modelIds, varietiesOf } from './registry.ts';
 
 /** Room for rounding, in metres. */
@@ -48,11 +48,16 @@ describe.each(modelIds())('model %s', (id) => {
   if (model.class === 'fitting') {
     it('stays out of the way of the bays beside it', () => {
       const { min, max } = boundsOf(model);
-      expect(min.x, 'reach against the travel').toBeGreaterThanOrEqual(-FITTING_SPACE.x);
       expect(max.x, 'reach along the travel').toBeLessThanOrEqual(FITTING_SPACE.x);
       expect(Math.max(-min.z, max.z), 'reach to the audience').toBeLessThanOrEqual(FITTING_SPACE.z);
       expect(max.y, 'height').toBeLessThanOrEqual(FITTING_SPACE.top);
-      expect(min.y, 'lowest point').toBeGreaterThanOrEqual(FITTING_SPACE.bottom);
+      const rest = restMatrices(model.parts);
+      for (const [i, { name, geometry }] of model.parts.entries()) {
+        const { min, max } = new Box3().setFromBufferAttribute(geometry.clone().applyMatrix4(rest[i]!).getAttribute('position') as never);
+        const between = min.z > -RAIL.z && max.z < RAIL.z;
+        expect(min.x, `${name}, reach against the travel`).toBeGreaterThanOrEqual(-(between ? FITTING_SPACE.between.ahead : FITTING_SPACE.x));
+        expect(min.y, `${name}, lowest point`).toBeGreaterThanOrEqual(between ? FITTING_SPACE.between.bottom : FITTING_SPACE.bottom);
+      }
     });
   }
 
