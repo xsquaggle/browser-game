@@ -1,7 +1,10 @@
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { Bank } from './engine/bank.ts';
+import type { Rolling } from './journey.ts';
 import type { Channel } from './places.ts';
 import { Soundscape } from './soundscape.ts';
+
+export type { Rolling };
 
 /** Where the player listens from, on this frame. */
 export interface Listener {
@@ -12,6 +15,10 @@ export interface Listener {
   /** Camera position in metres, and the direction to its right. */
   position: { x: number; y: number; z: number };
   right: { x: number; y: number; z: number };
+  /** 0 under a roof, 1 under the sky. Only the last scene leaves the shed. */
+  outdoors?: number;
+  /** What rolls by itself in the last scene. Leaving it out while it still moves means that the scene was skipped. */
+  rolling?: Rolling | undefined;
 }
 
 export interface GameAudio {

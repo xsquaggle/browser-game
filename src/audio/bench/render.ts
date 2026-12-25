@@ -3,7 +3,7 @@
  * loudspeakers, so that the result can be measured and saved.
  */
 import type { Command } from '../../sim/index.ts';
-import type { Listener } from '../index.ts';
+import type { Listener, Rolling } from '../index.ts';
 import type { Bank } from '../engine/bank.ts';
 import { Soundscape } from '../soundscape.ts';
 import { PretendFactory } from './pretend-factory.ts';
@@ -26,6 +26,30 @@ export interface Moment extends Partial<Settings> {
   commands?: readonly Command[];
   /** Seconds that then go by unheard. Only with the real rules. */
   skip?: number;
+  /** 0 under a roof, 1 under the sky. */
+  outdoors?: number;
+  /** Something that sets off by itself. `null` ends the scene. */
+  rolls?: Ride | null;
+}
+
+/** Speeds in metres a second, reached evenly, each after so many seconds. It starts from a stand. */
+export interface Ride {
+  on: Rolling['on'];
+  legs: readonly (readonly [seconds: number, speed: number])[];
+}
+
+/** How far it has come after some time. After the last leg it stands. */
+export function metresAfter({ legs }: Ride, time: number): number {
+  let metres = 0;
+  let left = time;
+  let before = 0;
+  for (const [seconds, speed] of legs) {
+    const now = Math.min(left, seconds);
+    metres += before * now + ((speed - before) * now * now) / (2 * seconds);
+    left -= now;
+    before = speed;
+  }
+  return metres;
 }
 
 export interface Rendering {
@@ -43,17 +67,21 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   let real: RealFactory | undefined;
   const waiting = moments.toSorted((a, b) => a.at - b.at);
   let inside = 0;
+  let outdoors = 0;
+  let ride: { rolls: Ride; since: number } | undefined;
   let last = 0;
 
   const frame = (time: number) => {
     const cues: string[] = [];
     while (waiting[0] && waiting[0].at <= time + 1e-6) {
-      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, ...settings } = waiting.shift()!;
+      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, outdoors: nowOutdoors, rolls, ...settings } = waiting.shift()!;
       pretend.change(settings);
       if (rules) real = new RealFactory(rules);
       for (const command of commands ?? []) real?.dispatch(command);
       if (skip) real?.advance(skip);
       inside = nowInside ?? inside;
+      outdoors = nowOutdoors ?? outdoors;
+      if (rolls !== undefined) ride = rolls ? { rolls, since: time } : undefined;
       if (cue) cues.push(cue);
       for (const [channel, volume] of Object.entries(volumes ?? {})) {
         soundscape.setVolume(channel as 'master', volume);
@@ -62,7 +90,8 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
     const factory = real ?? pretend;
     const { events, alpha } = factory.advance(time - last);
     last = time;
-    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside });
+    const rolling = ride && { on: ride.rolls.on, metres: metresAfter(ride.rolls, time - ride.since) };
+    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, rolling });
     for (const cue of cues) soundscape.playCue(cue);
   };
 

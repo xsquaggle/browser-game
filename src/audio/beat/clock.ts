@@ -71,3 +71,10 @@ export class BeltClock {
     return this.#rate < STILL;
   }
 }
+
+/** The cell of one belt that passes at the moment when another belt reaches `cell`. */
+export function sameMoment(cell: number, on: BeltClock, other: BeltClock, now: number): number {
+  const time = on.timeOf(cell);
+  // A belt that has just stopped short of the cell never reaches it. Its last blow falls now.
+  return Math.round(other.cellAt(Number.isFinite(time) ? time : now));
+}
