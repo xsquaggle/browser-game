@@ -1,14 +1,13 @@
 import type { Icon } from '../icon.ts';
-import { bar, box, conifer, disc } from './shapes.ts';
+import { bar, box, disc } from './shapes.ts';
 
-// A mallet that comes down on whatever was just put there. Its head lies across the end of the handle.
+// It hangs under the machine, and swings against its anvil.
 const icon: Icon = [
-  ['lime', 'M0 64V57Q18 51 36 57V64Z'],
-  ['pine', conifer(18, 58, 26)],
-  ['bottle', box(42, 58, 20, 5) + box(48, 24, 8, 36)],
-  ['vermilion', bar(54, 22, 20, 13, 6)],
-  ['timber', bar(21, 0, 17.4, 24, 15)],
-  ['brass', bar(17.4, 24, 16.5, 30, 17) + disc(52, 22, 5.5)],
+  ['bottle', box(1, 2, 62, 10) + box(8, 10, 11, 40) + box(5, 42, 17, 20)],
+  ['navy', box(22, 44, 5, 14)],
+  ['vermilion', bar(40, 10, 47, 42, 7)],
+  ['brass', bar(31, 47, 62, 40, 19) + disc(11, 7, 3) + disc(24, 7, 3)],
+  ['vermilion', bar(36.4, 45.8, 39.8, 45, 19) + bar(53, 42, 56.4, 41.2, 19) + disc(40, 9, 6)],
 ];
 
 export default icon;

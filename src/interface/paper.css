@@ -104,13 +104,13 @@
 .beyond span::before { content: ''; border: 0.36rem solid transparent; }
 .beyond .above::before { border-bottom-color: var(--ink); translate: 0 -0.18rem; }
 .beyond .below::before { border-top-color: var(--ink); translate: 0 0.18rem; }
-/* Once there are fittings, every row has a place for one, and says where nothing is yet. */
+/* Once there are fittings, every row has a place for one. Where nothing is yet, only the row in question says so. */
 .has-places .row { grid-template-columns: 9.95rem 1.95rem repeat(8, var(--column)); }
 .has-places .tickets .stop { grid-column: span 2; }
 .timetable:not(.has-places) .place { display: none; }
 .rows .place { display: grid; place-items: center; }
 .rows .place .icon { width: 1.6rem; height: 1.6rem; }
-.rows .place.free::before { content: ''; width: 1.05rem; height: 1.05rem; border: 0.1rem dashed var(--quiet); }
+.rows .row:is(:hover, .chosen, :focus-within) .place.free::before { content: ''; width: 1.05rem; height: 1.05rem; border: 0.1rem dashed var(--quiet); }
 .rows :is(.place:hover, .chosen .place) { background: var(--sheet-shade); }
 .stop { display: flex; align-items: center; gap: 0.45rem; padding-left: 0.7rem !important; min-width: 0; }
 .stop .icon { width: 1.75rem !important; height: 1.75rem !important; flex: none; }
@@ -292,7 +292,7 @@
 
 /* The back of the label: one place, and what could go there. */
 .carries { display: grid; grid-template-columns: 5.9rem minmax(0, 1fr); gap: 0.7rem; align-items: center; height: 6.2rem; margin-top: 0.5rem; }
-.carries p { margin: 0; display: grid; font-size: 0.92rem; line-height: 1.1; }
+.carries p { margin: 0; display: grid; text-wrap: pretty; font-size: 0.92rem; line-height: 1.1; }
 .pictures { position: relative; width: 5.9rem; height: 5.4rem; background: var(--sheet-shade); }
 .pictures .machine { position: absolute; left: 0.2rem; top: 0.2rem; width: 3.7rem; height: 3.7rem; }
 .pictures .place { position: absolute; right: 0.25rem; bottom: 0.25rem; width: 2.5rem; height: 2.5rem; padding: 0.12rem; box-sizing: border-box; background: var(--sheet); border: 0.12rem solid var(--ink); }
