@@ -1,4 +1,6 @@
+import { InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
+import { getModel } from '../models/registry.ts';
 import { MAIN, Simulation, mainStrip, nextUnlock, stateWith } from '../sim/index.ts';
 import type { SimState } from '../sim/index.ts';
 import { Builder } from './builder.ts';
@@ -81,5 +83,27 @@ describe('a command that lays the land along another path', () => {
       expect(simulation.dispatch({ type: 'unlock', id: nextUnlock(simulation.state)!.id }).ok).toBe(true);
     }
     expect(() => run(FRAME)).not.toThrow();
+  });
+});
+
+describe('a stage that is cleared for the train', () => {
+  it('has no fittings any more, and the other runs keep theirs', () => {
+    const simulation = new Simulation(stateWith({
+      phase: 'loop', sectionsPerMinute: 20,
+      machines: [{ kind: 'crimper', run: 'stage', bay: 0, fitting: 'plough' }, { kind: 'crimper', run: 'floor', bay: 2, fitting: 'plough' }],
+    }));
+    const world = new World();
+    const builder = new Builder({ dispatch: (command) => simulation.dispatch(command), check: (command) => simulation.check(command) });
+    const blade = (getModel('plough').parts.find(({ name }) => name === 'blade')!).geometry;
+    const blades = (cleared: boolean) => {
+      for (let i = 0; i < 2; i++) world.sync(simulation.state, 1, EYE, 0, builder, FRAME, [], { cleared });
+      let count = 0;
+      world.stage.content.traverseVisible((object) => {
+        if (object instanceof InstancedMesh && object.geometry.getAttribute('position') === blade.getAttribute('position')) count += object.count;
+      });
+      return count;
+    };
+    expect(blades(false)).toBe(2);
+    expect(blades(true)).toBe(1);
   });
 });

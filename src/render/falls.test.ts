@@ -1,8 +1,10 @@
-import { BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, Matrix4, Vector3 } from 'three';
+import type { BufferAttribute } from 'three';
 import { describe, expect, it } from 'vitest';
+import { getModel } from '../models/registry.ts';
 import { Simulation, THINGS, cellCount, slotAt, stateWith } from '../sim/index.ts';
 import type { Layout, Strip, ThingFell } from '../sim/index.ts';
-import { fallLasts } from '../techart/effects/index.ts';
+import { fallLasts, fallPose, fallTime } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
 import { NET } from '../models/parts/shed-measures.ts';
 import { Arrivals, FELL, KINDS, standAt } from './arrivals.ts';
@@ -10,8 +12,9 @@ import { baysOf } from './bays.ts';
 import { drop } from './falls.ts';
 import { travelOf } from './motion.ts';
 import { netFloor } from './net-loads.ts';
+import { worksOf } from './works.ts';
 
-const geometry = new BufferGeometry();
+const { geometry } = getModel('tree').parts[0]!;
 const kindOf = (thing: string) => KINDS.findIndex(({ field }) => field === thing);
 
 interface Seen {
@@ -19,11 +22,11 @@ interface Seen {
   fall: Fall;
 }
 
-/** Plays a factory, some ticks to a frame, and collects every fall of the main strip. */
-function play(layout: Layout, seconds: number, ticksPerFrame: number): { sim: Simulation; seen: Seen[] } {
+/** Plays a factory, some ticks to a frame, and collects every fall of one strip. */
+function play(layout: Layout, seconds: number, ticksPerFrame: number, which = 0): { sim: Simulation; seen: Seen[] } {
   const sim = new Simulation(stateWith(layout));
   sim.fastForward(4000);
-  const strip = sim.state.strips[0]!;
+  const strip = sim.state.strips[which]!;
   const arrivals = new Arrivals(strip);
   const notice = () => {
     for (const [k, { field }] of KINDS.entries()) {
@@ -123,5 +126,62 @@ describe('a thing that comes down on the land', () => {
     expect(arrivals.life(landing, k).comes).toBe(FELL);
     const stand = arrivals.stand(strip, landing, k);
     expect([stand.variety, stand.tone, stand.scale]).toEqual([variety, tone, scale]);
+  });
+});
+
+describe('what a plough shoves off', () => {
+  const tree = geometry.getAttribute('position') as BufferAttribute;
+  const shoved = { kind: 'crimper', pegs: '11111111', fitting: 'plough' } as const;
+  const forest = [{ kind: 'flocker', run: 'floor', bay: 1 }, { kind: 'planter', run: 'floor', bay: 3 }] as const;
+  /** From the land to the far side of the line shaft behind it, and how far that reaches to the audience. */
+  const WORKS = { deep: 1.4, front: 4.7 };
+
+  it.each<[string, number, Layout]>([
+    ['from the floor', 0, { phase: 'loop', sectionsPerMinute: 30, machines: [{ ...shoved, run: 'floor', bay: 7 }, ...forest] }],
+    ['from the stage, beside the train', 0, { phase: 'loop', sectionsPerMinute: 30, machines: [{ ...shoved, run: 'stage', bay: 3 }, ...forest] }],
+    ['from the mountains, through the gap', 1, {
+      phase: 'loop', sectionsPerMinute: 30, machines: [],
+      mountains: [{ ...shoved, run: 'stage', bay: 3 }, { kind: 'flocker', run: 'stage', bay: 0 }, { kind: 'planter', run: 'stage', bay: 1 }],
+    }],
+  ])('%s, goes over the rail and down in front of all works below, into the net', (_, which, layout) => {
+    const { sim, seen } = play(layout, 20, 1, which);
+    const { solids } = worksOf(sim.state);
+    const [near, far] = sim.state.strips;
+    const runs = sim.state.strips.flatMap((strip) => [...new Map(baysOf(strip).map((bay) => [bay.run, bay])).values()])
+      .map(({ matrix, hanging, run }) => ({ run, height: matrix.elements[13]!, behind: hanging ? 1 : -1 }));
+    const box = new Box3(), at = new Matrix4();
+    expect(seen.length).toBeGreaterThan(5);
+    for (const { event, fall } of seen) {
+      expect([event.cause, event.onto]).toEqual(['shaken', 'net']);
+      const top = fall.from.elements[13]!;
+      const lands = fallTime(fall.from, fall.to, fall.over);
+      let highest = 0;
+      for (let t = 0; t < lands; t += 1 / 60) {
+        expect(fallPose(fall, t, at)).toBe(true);
+        box.setFromBufferAttribute(tree).applyMatrix4(at);
+        highest = Math.max(highest, box.min.y - top);
+        for (const { min, max } of solids) expect(box.intersectsBox(new Box3(new Vector3().copy(min), new Vector3().copy(max))), 'in the train').toBe(false);
+        for (const { run, height, behind } of runs) {
+          const [low, high] = [height, height + behind * WORKS.deep].sort((a, b) => a - b) as [number, number];
+          // Over the land that it stood on it is still on its way out.
+          if (high > top + 1 || box.max.y < low || box.min.y > (height > top - 1 ? height - 0.6 : high)) continue;
+          if (which === 0) expect(box.min.z, `at the run called ${run}, after ${t} s`).toBeGreaterThan(near!.path.z + WORKS.front);
+          else {
+            expect(box.max.z, 'to the works in front').toBeLessThan(near!.path.z - 3);
+            expect(box.min.z, 'to the land that it came from').toBeGreaterThan(far!.path.z + 2);
+          }
+        }
+      }
+      expect(highest, 'over the rail').toBeGreaterThan(0.6);
+      // It lands where it goes on to lie, without a jump.
+      const [before, after] = [lands - 1e-6, lands + 1e-6].map((t) => (fallPose(fall, t, at), new Vector3().setFromMatrixPosition(at)));
+      expect(before!.distanceTo(after!)).toBeLessThan(0.05);
+    }
+  });
+
+  it('just falls from land that hangs', () => {
+    const { seen } = play({ phase: 'loop', sectionsPerMinute: 30, machines: [{ ...shoved, run: 'ceiling', bay: 4 }, ...forest] }, 20, 1);
+    expect(seen.length).toBeGreaterThan(5);
+    for (const { fall } of seen) expect(fall.over).toBeUndefined();
   });
 });

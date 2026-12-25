@@ -193,6 +193,7 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 
 - `falls.ts` turns `thing-fell` into a fall. The thing leaves its place at once, and if it lands on its feet the same one, with
   its size and variety, stands up there when the fall is over. `arrivals.ts` knows how each thing on a strip stands.
+  What a plough shoves off upright land is thrown over the front rail (`Fall.over`) and comes down in front of all works below.
 - `net-loads.ts` draws what lies in the nets, at most four of a kind under each bay, the way each came down.
 - `happenings.ts` lets fares hop out of the carriage, one coin for each that a single passenger pays, lets it snow under a
   Weather Loft that is at work, and keeps the stitches of the splice on the seam.
@@ -284,7 +285,7 @@ audience. Every model has one of four classes.
 | | Machine | Fitting | Scenery | Fixture |
 |---|---|---|---|---|
 | What | Fills a bay, placed by the player | Bolted onto a machine | Stands on the land and rides with it | Everything else |
-| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 12 for all kinds together | one part, plus a far shape | 16 at most |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 14 for all kinds together | one part, plus a far shape | 16 at most |
 | Triangles | 9,000 | 600 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | That of its machine | Where it touches the land | See the table below |
 
@@ -299,15 +300,20 @@ has one place on every machine, so one model fits all: it is bolted to the front
 
 - **The way in.** Rendering a new kind takes a model and an animation with the id of its entry. `src/render/fittings.ts` puts it
   on every machine that carries it, with the machine's own `AnimationInput`.
-- **Room.** Stay inside `FITTING_SPACE`. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
+- **Room.** Stay inside `FITTING_SPACE`. Between the rails it is larger: the plough reaches over the land of the next bay, and a test
+  holds it clear of every machine there. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
   side, with bearings at the ends of the bay and gears at x = -1.62. Whatever reaches below the sill stands in front of
   it, on `sleeves()` that pass over it. Nothing may touch it, or cover the peg drum or the tool.
 - **What it costs.** All fittings are in one batch, `FittingBatch`, in which parts that share a geometry share a draw call. Hold
   each with the same two nuts, `nutsAt()`, which cost one draw call for the whole works. Leave the shadow to the one part that needs it.
+  All four kinds together take 14, and that is all there is.
+- **One that changes the tool.** Felt covers the Shaker's beaters. Its animation asks the Shaker's own where they are, so change that
+  one freely. The machine learns from `padded` that it wears felt. The numbers that both share are in `BEATER`, and tests hold them together.
 - **The moment it is put on** is the same for all and comes for free: include `nuts` from `src/techart/fitting-moment.ts` in the
   animation. It comes down on a hook, the nuts spin down, and the machine shakes itself. The sounds keep to the same times.
 - **What it knows of the land.** `Strips.topOf()` says how high a cell reaches, for the feeler's roller. `Headroom.under()` lets
   things duck under a fitting, and `Headroom.start()` lifts what stands on one slot for a moment, as the mallet does.
+  `Strips.groundOf()` is the land alone, for the plough's blade, which bites into hills.
 - **Checking one.** `node studies/shoot.ts --review fittings+planter` shows a machine bare and with everything that fits it: in
   black, by day, by night, hanging, and as large as in the shed. In a layout for the test interface, `fitting: 'mallet'`.
 
@@ -415,9 +421,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
-- **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
-  land, and `seeks` what it feels for. The
-  mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
+- **What a fitting shows:** `under` is how high the land under the feeler's roller or the plough's blade reaches. `found` is
+  whether the coming blow may land, or how far the blade is down, and `seeks` what a feeler feels for. The blade lands on the
+  beat that brings the first cell with a peg under it. The mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.
 
@@ -434,8 +440,10 @@ one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the oth
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
 them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
-`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
-`fastForward()` drops events, so passengers sit through it unmoved.
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. When a scene shows the train
+out in the open (`outside` in its `Staging`, unless `train.shades` is off because somebody looks out of the carriage), they
+lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
+hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
