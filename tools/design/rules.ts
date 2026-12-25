@@ -5,7 +5,7 @@
  * docs/game-bible.md states the same rules in words.
  */
 
-import { machineNumbers, number, sceneFares, type Kind } from './content.ts';
+import { design, machineNumbers, number, sceneFares, type Kind } from './content.ts';
 import { tuning } from '../../src/content/tuning.ts';
 
 /** What a section can carry. The first two are the ground, the next three stand on it. */
@@ -76,6 +76,9 @@ export const RULES: Rules = {
   reach: number('nets', 'hoistReachBays'),
   farRatio: 1 / number('mountain-strip', 'speedShare'),
 };
+
+/** The hills that the mountain strip arrives with, one digit for each section. */
+const WORN_HILLS = String(design('mountain-strip')['wornHills']);
 
 /** Bays across one run of the shed, and how many of them come before the window on the stage. */
 export const COLUMNS = shed.baysPerRun;
@@ -293,6 +296,8 @@ export class Strip {
     this.#charge = machines.map(() => 1);
     this.#pace = machines.map((m) => rules.pace[m.kind] * (isFast(fast, path.places[m.at]!) ? rules.fast.pace : 1));
     this.#lift = machines.map(() => 0);
+    // The mountains come second-hand, with old hills on them.
+    if (path.phase === 'far') for (let p = 0; p < n; p++) this.#land[p * F + HILL] = Number(WORN_HILLS[p]);
   }
 
   /** Moves the strip on by one section, which takes `seconds`. */

@@ -141,10 +141,6 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Mallet',
     description: 'Knocks in whatever was put down, so it sets in half the time. The sheep are used to it.',
   },
-  flywheel: {
-    name: 'Flywheel',
-    description: 'Turns rest into work. It saves up for six sections, and spends it when things get busy.',
-  },
   // Unlocks.
   undercroft: {
     name: 'Undercroft',
