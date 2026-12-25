@@ -14,7 +14,7 @@ const foot = ([x, z]: readonly [number, number], turn: number, detail: Detail) =
       return [Math.cos(angle) * 0.075, Math.sin(angle) * 0.07] as const;
     }),
     gaps: [],
-    flaps: [0.05, 0.07, 0.04, 0.06],
+    flaps: [0.03, 0.045, 0.02, 0.035],
     rim: 0.035,
   }, detail).translate(x, 0, z);
 

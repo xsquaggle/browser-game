@@ -54,6 +54,9 @@ async function start(page: Page): Promise<void> {
     game.load(save);
     game.advanceSeconds(1);
   }, writeSave(start));
+  // The papers are measured when the browser shows a frame, and the camera then makes room for them.
+  // Until that is over, the view moves by itself.
+  await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
   await wait(page, 2);
 }
 

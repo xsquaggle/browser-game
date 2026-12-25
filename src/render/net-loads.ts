@@ -4,7 +4,7 @@ import type { BufferGeometry, Object3D } from 'three';
 import { BAY } from '../models/measures.ts';
 import { NET } from '../models/parts/shed-measures.ts';
 import { hasModel } from '../models/registry.ts';
-import { THINGS, TICKS_PER_SECOND, nextRandom } from '../sim/index.ts';
+import { MOUNTAINS, THINGS, TICKS_PER_SECOND, nextRandom } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip, Thing, ThingFell } from '../sim/index.ts';
 import { fallLasts, fallPose } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
@@ -12,6 +12,7 @@ import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import { InstancePool } from './instance-pool.ts';
 import { stripWidth } from './land.ts';
+import { pickVariety } from './varieties.ts';
 import { SHED } from './works.ts';
 
 /** The height at which things lie in the nets. Their posts stand on the cellar's floor. */
@@ -39,6 +40,7 @@ export function overNet(strip: DeepReadonly<Strip>, bay: number, x: number, z: n
 
 export class NetLoads {
   readonly #parent: Object3D;
+  /** Variety as numbered by modelsOf(). */
   readonly #shapeOf: (thing: Thing, variety: number) => BufferGeometry;
   readonly #loads = new Map<string, Lying[]>();
   readonly #pools = new Map<BufferGeometry, InstancePool>();
@@ -91,7 +93,8 @@ export class NetLoads {
     const near = () => nextRandom(random) - 0.5;
     const middle = place.setFromMatrixPosition(baysOf(strip).find(({ run, bay: at }) => run === 'return' && at === bay)!.matrix).x;
     const to = overNet(strip, bay, middle + near() * BAY, strip.path.z + near() * (stripWidth(strip.id) - 2), near() * 6, 0.9 + nextRandom(random) * 0.2, new Matrix4());
-    const geometry = this.#shapeOf(thing, nextRandom(random));
+    // Nets have no neighbours, so nothing is ruled out there but a church from the mountains.
+    const geometry = this.#shapeOf(thing, pickVariety(thing, nextRandom(random), () => -1, strip.id !== MOUNTAINS));
     return settled({ geometry, from: to, to, onto: 'net', at: -Infinity, seed: nextRandom(random) * 1000 });
   }
 
