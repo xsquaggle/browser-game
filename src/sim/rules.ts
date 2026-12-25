@@ -8,6 +8,7 @@ import {
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
 import { HILL, STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
+import { canHangAt, hasRoomForNight, nightBays } from './night.ts';
 import {
   CELLS_PER_CRANK, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, WORN_HILLS,
   tuning,
@@ -48,6 +49,8 @@ function beginRun(kept: Kept): SimState {
     levels: { carriage: 0, boiler: 0, gearing: 0, shafts: 0 },
     shafts: slowShafts(),
     splicedAt: 0,
+    night: null,
+    nightPassed: '',
     stationParts: 0,
     arrival: 'running',
     arrivalSince: 0,
@@ -150,6 +153,11 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (available === 0 || pieceStart(mainStrip(state).path, run) === null) return 'locked';
       return used < available ? null : 'shafts';
     }
+    case 'hang-night':
+      if (state.night === null) return 'locked';
+      if (!canHangAt(command.bay)) return 'no-such-bay';
+      if (command.bay === state.night) return 'done';
+      return hasRoomForNight(state, command.bay) ? null : 'taken';
     case 'crank':
       return state.locomotive ? 'done' : null;
     case 'set-speed': {
@@ -264,6 +272,11 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       emit({ type: 'shaft-set', run, fast: command.fast });
       break;
     }
+    case 'hang-night':
+      // Its passengers ride along, and compare the next section with the last one that they saw.
+      state.night = command.bay;
+      emit({ type: 'night-hung', bay: command.bay });
+      break;
     case 'crank':
       state.cranked = CELLS_PER_CRANK;
       break;
@@ -438,6 +451,7 @@ function spotRefusal(state: ReadonlyState, kind: string, { strip, run, bay }: Sp
   const path = state.strips.find((s) => s.id === strip)?.path;
   const fault = path ? bayFault(path, run, bay) : 'no-such-bay';
   if (!path || fault) return fault;
+  if (strip === MAIN && run === 'return' && state.night !== null && nightBays(state.night).includes(bay)) return 'train';
   const { upright, hanging } = MACHINES.get(kind)!;
   return (isUpright(path, run) ? upright : hanging) ? null : 'wrong-way-up';
 }

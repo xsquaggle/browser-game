@@ -74,6 +74,7 @@ one is missing, so tuning the game never means editing the simulation.
 | `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
 | `works.ts` | Prices, unlocks, upgrades, fittings, pace, steam, speed limits |
+| `night.ts` | Where the night carriage can hang |
 | `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
 | `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
@@ -123,6 +124,21 @@ has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
 is refused for `shafts` if no more runs may be fast.
+
+**The night carriage** hangs upside down under the return run, once the belt is a loop. Its passengers look at a section in the same
+moment as those at the window, and pay by the same rules, with three differences: they pay `berthMultiplier` fares a head, the
+mountains do not count, and neither does the double fare of the first lap. Day and night share one memory of each place,
+`strip.seenLast`, so a place that looks different at night is new again by day. A repeat is measured against the section that the same
+passengers saw before, which is `state.nightPassed` at night.
+
+| To | Use |
+|---|---|
+| know where it hangs | `state.night`: the bay at its middle, or null before there is one |
+| know which bays it takes | `nightBays(state.night)`. A machine is refused there, for `train` |
+| move it, for free | the command `hang-night`, then the event `night-hung` |
+| show what its passengers saw and paid | the event `night-seen`, with the same fields as `section-seen` |
+
+It is not on sale yet, because it has no model. Until then only `stateWith({ night: 4 })` hangs one.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -543,7 +559,9 @@ roughly at random and fails if the works are ever out of view.
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
 | `thing-hoisted` | one for each tree, house or sheep that leaves a net: which, strip, the net's bay, and the machine it went to |
-| `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
+| `section-seen` | strip, its peg, sight, `last`: what this place looked like when passengers last saw it, what covers it now, `because`, the `share` of the fare that is left, and what was paid |
+| `night-seen` | the same, for passengers of the night carriage |
+| `night-hung` | the bay at the middle of the night carriage, after a move |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
@@ -554,7 +572,7 @@ roughly at random and fails if the works are ever out of view.
 
 A **sight** is `bare`, `muddle`, `station` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
 fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat` (like the section before
-it) or `seen-last-lap`, which may be a repeat as well. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
+it) or `seen-last-lap`, which may be a repeat as well. At night `seen-last-lap` means that the place has not changed since `last`, and nothing is `first`. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
 `fresh`, and has no postcard.
 
 ## Commands
@@ -567,6 +585,7 @@ machine that fits in a bay would achieve nothing there.
 |---|---|
 | `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
 | `set-pegs` | All eight at once |
+| `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
 | `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first |
