@@ -264,14 +264,36 @@ export class StripPlacement implements Placement {
   readonly #points: (readonly PathPoint[])[] = [];
   /** For what stands on the ground. It also pops up, ducks, wobbles until it has set, and goes. */
   readonly things: Placement;
+  /**
+   * The same for a mesh that holds every variety of a kind in one shape, and only casts shadows. `ofVariety` says of a
+   * vertex which one it belongs to, and `variety` of a copy which one it is. The others shrink to a point.
+   */
+  readonly shadows: Placement;
 
   /** `headroom` is the texture that Headroom fills. */
   constructor(headroom: DataTexture) {
+    const uniforms = { ...this.uniforms, thingClock: { value: 0 }, stripHeadroom: { value: headroom } };
     this.things = {
       name: 'strip-things',
-      uniforms: { ...this.uniforms, thingClock: { value: 0 }, stripHeadroom: { value: headroom } },
+      uniforms,
       glsl: /* glsl */ `${LOOKUP}${LIFE}
         void place(inout vec3 position, inout vec3 normal) {
+          live(position, normal);
+          placeOnStrip(position, normal);
+        }
+      `,
+    };
+    this.shadows = {
+      name: 'strip-shadows',
+      uniforms,
+      glsl: /* glsl */ `${LOOKUP}${LIFE}
+        attribute float ofVariety;
+        attribute float variety;
+        void place(inout vec3 position, inout vec3 normal) {
+          if (abs(ofVariety - variety) > 0.5) {
+            position = vec3(0.0);
+            return;
+          }
           live(position, normal);
           placeOnStrip(position, normal);
         }
