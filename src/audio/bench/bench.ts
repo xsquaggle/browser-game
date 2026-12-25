@@ -155,6 +155,7 @@ document.querySelector('#room')!.append(
   element(
     'div',
     { className: 'row' },
+    toggle('Locomotive', (locomotive) => factory.change({ locomotive })),
     toggle('Undercroft open', (undercroft) => factory.change({ undercroft })),
     toggle('Spliced', (spliced) => factory.change({ spliced })),
     toggle('Mountains', (mountains) => factory.change({ mountains })),
