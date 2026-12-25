@@ -20,6 +20,19 @@ const SPARE = 5;
 /** And around the whole of them, seen from furthest away. */
 const FRAME = 2.5;
 
+/** Shares of the frame along its edges, 0 to 1, that something else covers. */
+export interface Margins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/** However much is covered, the works are fitted into at least this share of the frame. */
+const LEAST_ROOM = 0.35;
+/** How fast the picture makes room when the margins change, per second. */
+const MAKE_ROOM = 5;
+
 /** A place on the works, and from how far and which side the camera looks at it. */
 interface View {
   x: number;
@@ -40,22 +53,42 @@ export class FreeCamera {
   readonly #goal: View = { ...this.#now };
   /** Metres a second, from letting go in the middle of a drag. */
   readonly #throw = { x: 0, y: 0 };
+  /** What is covered now, and what will be. */
+  readonly #margins: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
+  readonly #marginsGoal: Margins = { ...this.#margins };
   #works: Works | null = null;
   #aspect = 16 / 9;
 
   /** Tells it what there is to see. Call when the works or the shape of the window change. */
   fit(works: Works, aspect: number): void {
     const first = this.#works === null;
+    if (works === this.#works && aspect === this.#aspect) return;
+    const everything = !first && this.#showsAll();
     this.#works = works;
     this.#aspect = aspect;
-    if (first) this.showAll(true);
+    if (first || everything) this.showAll(first);
+  }
+
+  /** Keeps the works out of what covers the edges of the frame. It glides there. */
+  setMargins(margins: Readonly<Margins>): void {
+    Object.assign(this.#marginsGoal, margins);
   }
 
   /** Steps back until the whole works fit. */
   showAll(atOnce = false): void {
-    Object.assign(this.#goal, { ...this.#middle(), distance: this.#farthest(), yaw: -7, pitch: 5 });
+    if (atOnce) Object.assign(this.#margins, this.#marginsGoal);
+    Object.assign(this.#goal, this.#overview());
     this.#throw.x = this.#throw.y = 0;
     if (atOnce) Object.assign(this.#now, this.#goal);
+  }
+
+  /** Slides along just far enough to bring a point of the works well into view. */
+  bringIntoView({ x, y }: { x: number; y: number }): void {
+    const goal = this.#goal;
+    const { wide, tall } = this.#reach(goal.distance * 0.75);
+    goal.x = MathUtils.clamp(goal.x, x - wide, x + wide);
+    goal.y = MathUtils.clamp(goal.y, y - tall, y + tall);
+    this.#hold(goal);
   }
 
   /** Goes to look at a point, from `distance` or from as near as it already is. */
@@ -125,6 +158,7 @@ export class FreeCamera {
   }
 
   update(seconds: number): void {
+    this.#makeRoom(seconds);
     const { x, y } = this.#throw;
     if (x !== 0 || y !== 0) {
       this.#move(x * seconds, y * seconds, true);
@@ -140,6 +174,17 @@ export class FreeCamera {
     this.#write();
   }
 
+  #makeRoom(seconds: number): void {
+    const everything = this.#showsAll();
+    const share = 1 - Math.exp(-MAKE_ROOM * seconds);
+    for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+      const left = this.#marginsGoal[side] - this.#margins[side];
+      this.#margins[side] += Math.abs(left) < 1e-4 ? left : left * share;
+    }
+    // Whoever looks at everything goes on doing so.
+    if (everything) Object.assign(this.#goal, this.#overview());
+  }
+
   #write(): void {
     const { x, y, distance, yaw, pitch } = this.#now;
     const around = MathUtils.degToRad(yaw);
@@ -149,6 +194,8 @@ export class FreeCamera {
     eye.set(Math.sin(around) * Math.cos(down), Math.sin(down), Math.cos(around) * Math.cos(down));
     eye.multiplyScalar(distance).add(target);
     this.pose.fov = FREE_FOV;
+    this.pose.shift.x = this.#margins.left - this.#margins.right;
+    this.pose.shift.y = this.#margins.bottom - this.#margins.top;
     if (this.#works) keepClear(this.#works, eye);
   }
 
@@ -173,8 +220,7 @@ export class FreeCamera {
     // The further away, the less room there is to move aside, until only the middle is left.
     // However near, the camera looks at the strips and not past them.
     const { bounds, strips } = this.#works;
-    const tall = view.distance * Math.tan(MathUtils.degToRad(FREE_FOV / 2));
-    const wide = tall * this.#aspect;
+    const { wide, tall } = this.#reach(view.distance);
     const middle = this.#middle();
     const left = Math.min(middle.x, Math.max(strips.min.x, bounds.min.x - SPARE + wide));
     const right = Math.max(middle.x, Math.min(strips.max.x, bounds.max.x + SPARE - wide));
@@ -190,14 +236,33 @@ export class FreeCamera {
     return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
   }
 
+  #overview(): View {
+    return { ...this.#middle(), distance: this.#farthest(), yaw: -7, pitch: 5 };
+  }
+
+  #showsAll(): boolean {
+    const all = this.#overview();
+    return (Object.keys(all) as (keyof View)[]).every((key) => Math.abs(all[key] - this.#goal[key]) < 0.05);
+  }
+
+  /** How far it sees to each side of its target, in the part of the frame that nothing covers. */
+  #reach(distance: number): { wide: number; tall: number } {
+    const { top, right, bottom, left } = this.#margins;
+    const half = distance * Math.tan(MathUtils.degToRad(FREE_FOV / 2));
+    return {
+      wide: half * this.#aspect * Math.max(LEAST_ROOM, 1 - left - right),
+      tall: half * Math.max(LEAST_ROOM, 1 - top - bottom),
+    };
+  }
+
   /** The distance from which the whole works fit the frame, with a little to spare. */
   #farthest(): number {
     if (!this.#works) return 60;
     const { min, max } = this.#works.bounds;
-    const half = Math.tan(MathUtils.degToRad(FREE_FOV / 2));
+    const reach = this.#reach(1);
     const tall = (max.y - min.y) / 2 + FRAME;
     const wide = (max.x - min.x) / 2 + FRAME;
-    return Math.max(tall / half, wide / (half * this.#aspect)) + max.z;
+    return Math.max(tall / reach.tall, wide / reach.wide) + max.z;
   }
 
   #metresPerPixel(viewHeight: number): number {

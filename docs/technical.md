@@ -107,6 +107,8 @@ Moving a strip, with everything on it, changes one number on the graphics card.
   to one tick behind the simulation. Audio uses the same formula and stays in time with it.
 - What a cell looks like follows from its contents and its `seed`, so it survives saving. Things stand in
   five lanes, picked by the cell's number within its section, so that neighbours never touch.
+- What stands on the land ducks under the tools of the machines, as they are posed in that frame, and springs
+  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts.
 - The renderer remembers only what is in motion: what has just come up or gone, and where each machine
   is in its stroke. A loaded save starts without that, at rest.
 
@@ -149,7 +151,7 @@ audience. Every model has one of three classes.
 | | Machine | Scenery | Fixture |
 |---|---|---|---|
 | What | Fills a bay, placed by the player | Stands on the land and rides with it | Everything else |
-| Parts | 6 at most | 1, plus a far shape | 8 at most |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | one part, plus a far shape | 16 at most |
 | Triangles | 9,000 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | Where it touches the land | See the table below |
 
@@ -243,6 +245,10 @@ the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `w
 the carriage stands and what the camera keeps out of, all of it worked out from the path. Add anything
 that stands in front of the strips to its `solids`. `npm run shots -- --guides` draws them.
 
+`view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
+good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
+`machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
+
 `view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
 
 ## Building
@@ -260,11 +266,16 @@ changes the factory is a command, and the preview asks `check()`, so it never di
 | Right click, Escape | Puts the tool away |
 | Wheel, pinch, + and − | Nearer and further, at the pointer |
 | Double click | Goes to look at that place |
-| W A S D, arrows, Q and E | Slide and swing |
+| W A S D, Q and E | Slide and swing |
+| Arrows | With a machine in hand: carry it from bay to bay, skipping those that refuse it. Otherwise they slide |
+| Enter | Puts down the machine in hand |
 | 1 to 9 | Takes a machine in hand, in the order of the manifest. Shift keeps it for the next |
 | M, V, Delete or X | Moves, copies the kind of, or removes the machine pointed at |
 | H or Home | Shows the whole works |
 | C | Into the carriage and out. Escape and scrolling back leave it too |
+
+A button that has the focus keeps Tab, Enter and Space for itself. `controls.enabled` belongs to the
+interface, which turns it off while a menu is open. `view.markBay()` puts a bay in the spotlight.
 
 `npm run check:playing` goes through all of this with a real mouse and keyboard, then handles the camera
 roughly at random and fails if the works are ever out of view.
@@ -313,9 +324,10 @@ Every machine has `pegs`, eight times true or false, set all at once by the comm
 machine has them all on. `pegAt(strip, place)` says which peg counts for the section at a place: sections
 are numbered in the order they left the roll, and the number carries on lap after lap across the splice.
 The peg to show under a machine's pointer is therefore `pegAt(strip, bayPlace(path, run, bay))`. All
-machines read the same number off the same section, so equal pegs meet on the same land. While that peg
-is off, the machine's beats have the outcome `off`. The Crimper is the exception: it works on every section, and
-a peg that is off makes flat ground.
+machines read the same number off the same section, so equal pegs meet on the same land. Pointing at a peg
+lights up all the land that it stands for, and `view.markPeg(strip, peg)` does the same from outside. While that
+peg is off, the machine's beats have the outcome `off`. The Crimper is the exception: it works on every section,
+and a peg that is off makes flat ground.
 
 On the loop, the peg of a section changes once a lap, where the strip starts: at the left end of the floor run.
 With 57 sections it is one higher each time, so patterns shift by one section per lap.

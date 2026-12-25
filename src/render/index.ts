@@ -9,5 +9,6 @@ export { throughKeys } from './camera/shots.ts';
 export type { Key, Shot } from './camera/shots.ts';
 export type { TurntablePose } from './turntable.ts';
 export { View } from './view.ts';
+export type { PageSpot } from './view.ts';
 export { viewpoints } from './viewpoints.ts';
 export type { ViewpointName } from './viewpoints.ts';

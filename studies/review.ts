@@ -58,7 +58,7 @@ interface Picture {
   floor?: InkName;
 }
 
-const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceStrike: 100, cellsSinceStrike: 100, working: 0 };
+const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceStrike: 100, cellsSinceStrike: 100, charge: 1, working: 0 };
 /** The moment at which the tool touches the land. */
 const contact: AnimationInput = { ...demoInput(0), beat: 0, striking: 0, sinceStrike: 0, cellsSinceStrike: 0 };
 
