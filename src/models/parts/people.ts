@@ -191,17 +191,6 @@ function handkerchief(): BufferGeometry {
   return ink(plate(outline, 0.05, { bevel: 0.018 }).rotateY(Math.PI / 2).translate(-0.075, 0, 0), 'signal', { tone: 0.5 });
 }
 
-/** The whole person in one small piece, for windows seen from across the shed. */
-function fromAfar(person: Person): BufferGeometry {
-  const { coat: name, skin, size = 1, girth = 1 } = person;
-  const [low, high] = [hats[person.hat](person.hatInks, true), CROWN.y + NECK] as const;
-  return join(
-    ink(turned([[0.36, -0.16], [0.36, 0.12], [0.3, 0.4], [0.1, 0.62]], 9).scale(0.78 * girth, 1, 1.22 * girth), name),
-    ink(turned(curve([[0.07, 0.6], [0.14, 0.78], [0.15, 0.9], [0, 1.05]], 2), 8), skin),
-    low.translate(CROWN.x, high, 0),
-  ).scale(size, size, size);
-}
-
 /** Builds a person as a model of six parts. */
 export function passenger(person: Person): FixtureModel {
   const { size = 1, girth = 1 } = person;
@@ -213,12 +202,11 @@ export function passenger(person: Person): FixtureModel {
     parts: [
       { ...part, name: 'body', geometry: sized(join(coat(person), ...collar(person))) },
       { ...part, name: 'head', parent: 'body', position: at(0, NECK, 0), geometry: sized(head(person)) },
-      { ...part, name: 'hat', parent: 'head', position: at(CROWN.x, CROWN.y, 0), geometry: sized(hats[person.hat](person.hatInks, false)) },
+      { ...part, name: 'hat', parent: 'head', position: at(CROWN.x, CROWN.y, 0), geometry: sized(hats[person.hat](person.hatInks)) },
       ...([['arm-left', -1], ['arm-right', 1]] as const).map(([name, side]) => ({
         ...part, name, parent: 'body', position: at(SHOULDER.x, SHOULDER.y, side * SHOULDER.z * girth), geometry: sized(arm(person)),
       })),
       { ...part, name: 'handkerchief', parent: 'arm-right', position: at(0, -0.4, 0), geometry: sized(handkerchief()) },
     ],
-    far: fromAfar(person),
   };
 }

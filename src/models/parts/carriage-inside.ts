@@ -8,7 +8,7 @@ import type { InkName } from '../../techart/style/inks.ts';
 import { block, crease, curve, ink, join, plate, rod, turned } from '../kit.ts';
 import { loft } from './loft.ts';
 import { birdcage, blanketRoll, carpetBag, celloCase, hatbox, label, suitcase } from './luggage.ts';
-import { CARRIAGE_SIZE, windowPath, windowPlaces, windowShape } from './train-parts.ts';
+import { CARRIAGE_SIZE, SLIDE, slideZ, windowPath, windowPlaces, windowShape } from './train-parts.ts';
 
 const { body, width, eaves, roof, window: pane, seat, sill } = CARRIAGE_SIZE;
 const HALF = width / 2;
@@ -82,6 +82,35 @@ function lamp(x: number): BufferGeometry[] {
   ];
 }
 
+/**
+ * A railway for the crank, which slides aside on it once it is the regulator. It runs from the middle of the ledge to
+ * the post on the right, where the ledge is broader, and ends at a pair of buffers. A hint that the crank will move.
+ */
+function slide(): BufferGeometry[] {
+  const top = sill.height;
+  const end = SLIDE.x + 0.27;
+  const rail = (side: number) => rod(Array.from({ length: 11 }, (_, i) => {
+    const x = -0.3 + ((end + 0.3) * i) / 10;
+    return [x, top + 0.008, sill.z + slideZ(x) + side * 0.075] as const;
+  }), 0.013, { sides: 5, bend: true, steps: 18 });
+  const sleepers = Array.from({ length: 13 }, (_, i) => {
+    const x = -0.27 + ((end + 0.2) * i) / 12;
+    const turn = Math.atan2(slideZ(x + 0.02) - slideZ(x - 0.02), 0.04);
+    return ink(block(0.05, 0.008, 0.23, { bevel: 0.003 }).rotateY(-turn).translate(x, top, sill.z + slideZ(x)), 'plum');
+  });
+  // What the ledge is broader by, on a bracket.
+  const shelf = plate([[0.5, 0], [0.72, 0.17], [end + 0.1, 0.17], [end + 0.22, 0.09], [end + 0.22, 0]], 0.07, { bevel: 0.02 });
+  return [
+    ink(rail(-1), 'brass', { tone: 1 }),
+    ink(rail(1), 'brass', { tone: 1 }),
+    ...sleepers,
+    ink(shelf.rotateX(Math.PI / 2).translate(0, top - 0.035, FAR + 0.34), 'timber'),
+    ink(block(0.045, 0.055, 0.25, { bevel: 0.012 }).translate(end + 0.02, top + 0.05, sill.z + SLIDE.z), 'bottle', { tone: 0.4 }),
+    ...[-1, 1].map((side) => ink(plate([[-0.01, 0], [0.13, 0], [0.035, 0.09], [-0.01, 0.09]], 0.03, { bevel: 0.006 }).translate(end + 0.02, top, sill.z + SLIDE.z + side * 0.075), 'bottle')),
+    ...[-1, 1].map((side) => ink(turned([[0.014, 0], [0.014, 0.03], [0.036, 0.035], [0.032, 0.05], [0, 0.054]], 12).rotateZ(Math.PI / 2).translate(end, top + 0.078, sill.z + SLIDE.z + side * 0.075), 'brass', { tone: 0.5 })),
+  ];
+}
+
 /** Plum boards with holes for the windows. */
 function windowWall(z: number): BufferGeometry {
   const holes = windowPlaces.map((x) => windowPath(x, pane.height, pane.width, pane.tall));
@@ -117,6 +146,7 @@ export function carriageInside(): BufferGeometry {
     ink(block(LONG, 0.07, 0.36, { bevel: 0.02 }).translate(0, sill.height - 0.07, FAR + 0.17), 'timber'),
     ink(block(LONG, 0.045, 0.045, { bevel: 0.015 }).translate(0, sill.height - 0.06, FAR + 0.36), 'brass'),
   );
+  pieces.push(...slide());
   for (const x of windowPlaces) pieces.push(ink(block(pane.width - 0.1, 0.6, 0.04, { bevel: 0.018 }).translate(x, 0.18, FAR + 0.02), 'timber', { tone: -0.2 }));
 
   for (const x of windowPlaces) {

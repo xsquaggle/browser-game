@@ -1,7 +1,7 @@
 /** Sizes of the locomotive's drive, in metres. Its model and its animation have to agree on them. */
 export const DRIVE = {
-  /** The big wheels. */
-  radius: 1.25,
+  /** The big wheels. They turn once in exactly 8 m, which is two sections, or once with the pinion on the Great Wheel. */
+  radius: 4 / Math.PI,
   /** From the middle of a wheel to its pin. */
   throw: 0.5,
   /** Length of the rod from the pin to what slides. */
@@ -10,7 +10,8 @@ export const DRIVE = {
 
 /** What the big wheels stand on. */
 export const ROLLER = {
-  radius: 0.42,
+  /** Three turns for one of a big wheel. */
+  radius: 4 / (3 * Math.PI),
   /** How far they sink to let the train go. */
   sinks: 0.62,
   /** The rails are missing between these two places, seen from the middle of the locomotive. */
