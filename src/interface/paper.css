@@ -192,14 +192,15 @@
 .no-ticket { display: block; width: 2.4rem; height: 2.7rem; margin: 0 auto; box-sizing: border-box; border: 0.12rem dashed var(--rule); }
 .face { position: absolute; inset: 0; background: #fffaf0; box-shadow: inset 0 0 0 0.12rem #fffaf0; overflow: hidden; }
 .face svg { position: absolute; inset: 0.14rem; width: calc(100% - 0.28rem); height: calc(100% - 0.28rem); }
-/* A ticket pulled out of its row, with the half that it is compared with. */
+/* A ticket pulled out at the end of its row, with the half that it is compared with. The pegs over it have to stay in sight. */
 .timetable { position: relative; }
-.pulled-out { position: absolute; bottom: 6.75rem; right: calc((7.5 - var(--at)) * var(--column)); translate: 50% 0; z-index: 2; pointer-events: none; filter: drop-shadow(var(--shadow)); }
-.pulled-out.of-day { bottom: 11.6rem; }
+.pulled-out { position: absolute; left: calc(100% + 0.4rem); bottom: 1.95rem; z-index: 2; pointer-events: none; filter: drop-shadow(var(--shadow)); }
+.has-night .pulled-out.of-day { bottom: 6.7rem; }
 .return-ticket { display: grid; grid-template-columns: 1fr 1fr; width: max-content; }
 .half { padding: 0.45rem 0.9rem 0.4rem; display: grid; gap: 0.35rem; justify-items: center; align-content: start; background: var(--sheet); color: var(--ink); }
 .half + .half { border-left: 0.16rem dotted var(--sheet); }
 .half small { font-weight: 600; }
+.half.day + .half.day { border-left-color: var(--ink); }
 .half.night { background: var(--night); color: var(--sheet); }
 .half :is(.ticket-paper, .no-ticket) { width: 5.6rem; height: 5.4rem; }
 .half .punched { width: 1.7rem; height: 1.7rem; }
@@ -286,6 +287,9 @@
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .text { flex: 1; justify-items: center; align-content: space-between; line-height: 1; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
 .rack:is([data-count='7'], [data-count='8']) .name { font-size: 0.88rem; }
+/* What the sheet waits for takes two lines, where a price takes one. */
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .waits .picture { height: 2.1rem; }
+.rack .waits .price { font-size: 0.92rem; line-height: 1; text-wrap: balance; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) kbd { right: 0.38rem; }
 .dust-sheet { position: absolute; left: -0.1rem; right: -0.1rem; top: 0; height: 72%; background: var(--lilac-light); clip-path: polygon(22% 6%, 78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 100%, 52% 84%, 36% 98%, 20% 82%, 0 96%, 8% 42%); }
 /* Lilac cloth on a lilac ticket would be a ghost. */

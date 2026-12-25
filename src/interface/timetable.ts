@@ -263,7 +263,6 @@ export class Timetable {
     this.#pulled = shown?.serial ?? null;
     if (!shown) return;
     this.#return.replaceChildren(drawReturn(shown));
-    this.#return.style.setProperty('--at', String(this.#pointed!.column.peg));
     setClass(this.#return, 'of-day', shown.time === 'day');
   }
 

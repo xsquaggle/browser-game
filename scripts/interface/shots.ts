@@ -260,6 +260,8 @@ const scenes: Record<string, Scene> = {
     act: (page) => page.evaluate(() => document.querySelector('.rows')!.scrollTo(0, 60)),
   },
   late: { layout: late, change: (state) => { state.money = 48_210; }, seconds: 120 },
+  // Money enough for the next delivery, which waits for the splice all the same.
+  waiting: { layout: late, change: (state) => { state.money = 48_210; state.unlocked = state.unlocked.filter((id) => !['weather-loft', 'shaker'].includes(id)); }, seconds: 60 },
   // People wait on the platform, and the Company says so.
   notice: {
     layout: { ...pegs, levels: { boiler: 2 }, sectionsPerMinute: 12 },
@@ -291,6 +293,13 @@ const scenes: Record<string, Scene> = {
     change: (state) => { state.money = 6_200; },
     seconds: 130,
     act: turnOver('Shaker', (page) => page.locator('.part').first().hover()),
+  },
+  // The land has come round once. A ticket is compared with what the place looked like then.
+  'last-lap': {
+    layout: loop,
+    change: (state) => { state.money = 48_210; },
+    seconds: 280,
+    act: (page) => page.locator('.tickets.day .slot').nth(4).hover(),
   },
   stop: { layout: finished, seconds: 100 },
   // Close enough to let go.

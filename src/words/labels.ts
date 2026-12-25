@@ -164,6 +164,9 @@ export const pegs = {
   shaker: { peg: 'Shake', gap: 'Leave be' },
 } as const;
 
+/** Over the two pictures of one place, a lap apart. */
+export const laps = { lastLap: 'Last time round', thisLap: 'This time round' } as const;
+
 /** The one part that a machine can carry. */
 export const fittings = {
   title: 'Fitting',
@@ -210,6 +213,8 @@ export const shop = {
   /** In place of a price of nothing. */
   free: 'Free',
   after: 'After: {name}',
+  /** In place of the price, for something that is not delivered before the splice, whatever the player can pay. */
+  afterSplice: 'After the splice',
   carriage: 'Seats for {n}',
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',

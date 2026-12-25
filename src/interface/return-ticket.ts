@@ -10,19 +10,21 @@ import type { Ticket, Time } from './journal.ts';
 import { drawBefore, drawTicket } from './ticket.ts';
 
 const text = labels.night;
-const heads: Readonly<Record<Time, string>> = { day: text.byDay, night: text.byNight };
+const times: Readonly<Record<Time, string>> = { day: text.byDay, night: text.byNight };
 
-/** Whether somebody saw the place by night, before or now. Then the ticket has two halves. */
+/** Whether somebody has seen the place before. Then there are two halves to compare. */
 export function isReturn({ time, last }: Ticket): boolean {
-  return time === 'night' || last?.time === 'night';
+  return time === 'night' || last !== null;
 }
 
 export function drawReturn(ticket: Ticket): HTMLElement {
-  const before: Time = ticket.last?.time ?? (ticket.time === 'day' ? 'night' : 'day');
-  const half = (time: Time, picture: HTMLElement) => h('div', `half ${time}`, h('small', '', heads[time]), picture);
+  const before: Time = ticket.last?.time ?? 'day';
+  const { lastLap, thisLap } = labels.laps;
+  const heads = before === ticket.time ? [lastLap, thisLap] as const : [times[before], times[ticket.time]] as const;
+  const half = (time: Time, head: string, picture: HTMLElement) => h('div', `half ${time}`, h('small', '', head), picture);
   const now = drawTicket({ ...ticket, change: null });
   return h('div', `return-ticket${ticket.seen ? ' alike' : ''}`,
-    half(before, h('div', 'printed-ticket', drawBefore(ticket) ?? h('i', 'no-ticket'))), half(ticket.time, now));
+    half(before, heads[0], h('div', 'printed-ticket', drawBefore(ticket) ?? h('i', 'no-ticket'))), half(ticket.time, heads[1], now));
 }
 
 /** What came of it, in a sentence. */
