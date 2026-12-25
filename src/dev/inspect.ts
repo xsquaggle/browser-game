@@ -19,6 +19,7 @@ const THUMBNAIL = { width: 32, height: 18 };
 /** Reads the frame the view shows, then leaves the same frame on screen. */
 export function inspectFrame(view: View): FrameReport {
   const { content, backdrop } = view.stage;
+  const hasBackdrop = backdrop.visible;
   // The outline of the content is measured without the backdrop, so that shadows
   // falling on the ground do not count as content.
   backdrop.visible = false;
@@ -27,7 +28,8 @@ export function inspectFrame(view: View): FrameReport {
   content.visible = false;
   view.redraw();
   const empty = readPixels(view).data;
-  backdrop.visible = content.visible = true;
+  backdrop.visible = hasBackdrop;
+  content.visible = true;
   view.redraw();
   const frame = readPixels(view);
   // Three.js resets these counts on each render, so this is the full frame alone.
@@ -39,7 +41,8 @@ export function inspectFrame(view: View): FrameReport {
   let touchesEdge = false;
   for (let i = 0; i < data.length; i += 4) {
     colors.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
-    if (difference(outline, empty, i) <= 6) continue;
+    // Whatever the floor hides looks different once the floor is there.
+    if (difference(outline, empty, i) <= 6 || difference(outline, data, i) > 6) continue;
     changed += 1;
     const x = (i / 4) % width;
     const y = Math.floor(i / 4 / width);

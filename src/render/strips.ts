@@ -4,6 +4,7 @@ import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { Ground } from './ground.ts';
 import { Headroom } from './headroom.ts';
 import type { Moment } from './motion.ts';
+import type { Quality } from './quality.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
 
@@ -29,6 +30,11 @@ export class Strips {
   constructor(parent: Object3D) {
     this.#ground = new Ground(parent, this.#placement);
     this.#things = new Things(parent, this.#placement);
+  }
+
+  setQuality(quality: Quality): void {
+    this.#ground.setQuality(quality);
+    this.#things.setQuality(quality);
   }
 
   /**

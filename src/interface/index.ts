@@ -14,7 +14,7 @@ export interface InterfaceLink {
   view: Pick<
     View,
     | 'builder' | 'director' | 'controls' | 'toScreen' | 'machineOnScreen' | 'windowOnScreen'
-    | 'setMargins' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
+    | 'setMargins' | 'setDetail' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
   >;
   playCue(name: string): void;
   /** `volume` from 0 to 1. */

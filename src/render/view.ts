@@ -7,8 +7,10 @@ import type { Bay } from './bays.ts';
 import { Builder } from './builder.ts';
 import type { BuildLink } from './builder.ts';
 import { CameraDirector } from './camera/director.ts';
-import type { Margins } from './camera/free-camera.ts';
+import type { Margins } from './camera/margins.ts';
 import { Controls } from './controls.ts';
+import { Governor, QUALITY } from './quality.ts';
+import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
 import type { Stage } from './stage.ts';
 import { Turntable } from './turntable.ts';
@@ -40,6 +42,9 @@ export class View {
   #passed = 0;
   #state: ReadonlyState | null = null;
   #margins: Readonly<Margins> = { top: 0, right: 0, bottom: 0, left: 0 };
+  readonly #governor = new Governor();
+  #detail: Detail | 'auto' = 'auto';
+  #quality = QUALITY.high;
 
   constructor(canvas: HTMLCanvasElement, link: BuildLink) {
     this.renderer = createRenderer(canvas);
@@ -65,8 +70,8 @@ export class View {
     this.#turntable = turntable;
     this.controls.suspended = true;
     return (pose) => {
-      fitToCanvas(this.renderer);
-      turntable.pose(pose, this.#aspect());
+      fitToCanvas(this.renderer, this.#quality.pixelRatio);
+      turntable.pose(pose, this.#aspect(), this.#covered());
     };
   }
 
@@ -75,9 +80,29 @@ export class View {
   }
 
   /**
+   * How much work goes into the picture. `auto` starts high and takes away only what this computer
+   * cannot keep up with.
+   */
+  setDetail(detail: Detail | 'auto'): void {
+    this.#detail = detail;
+    this.#use(detail === 'auto' ? this.#governor.detail : detail);
+  }
+
+  /** What is drawn now, whether chosen or found. */
+  get detail(): Detail {
+    return (Object.keys(QUALITY) as Detail[]).find((name) => QUALITY[name] === this.#quality)!;
+  }
+
+  /** Call once per frame that is really shown, with the seconds since the last, for `auto`. */
+  pace(seconds: number): void {
+    const found = this.#governor.frame(seconds);
+    if (this.#detail === 'auto') this.#use(found);
+  }
+
+  /**
    * How much of the canvas something covers along each edge, in pixels of the page. The works are
-   * fitted into what is left, and glide there when it changes. Only for what stays: a pop-up that
-   * is gone in a moment should not move the picture.
+   * fitted into what is left, and glide there when it changes. So is a model on the turntable.
+   * Only for what stays: a pop-up that is gone in a moment should not move the picture.
    */
   setMargins(margins: Readonly<Margins>): void {
     this.#margins = { ...margins };
@@ -121,10 +146,10 @@ export class View {
 
   /** Everything that a frame needs before it is drawn. The part of a frame that our code spends. */
   prepare(state: ReadonlyState, alpha: number, seconds: number): void {
-    fitToCanvas(this.renderer);
+    fitToCanvas(this.renderer, this.#quality.pixelRatio);
     if (this.#turntable) return;
     this.advance(state, seconds);
-    this.#world.sync(state, alpha, this.#camera.position, this.builder, this.#passed);
+    this.#world.sync(state, alpha, this.#camera.position, this.director.inside, this.builder, this.#passed);
     this.#passed = 0;
   }
 
@@ -132,7 +157,7 @@ export class View {
   advance(state: ReadonlyState, seconds: number): void {
     this.#passed += seconds;
     this.#state = state;
-    this.#makeRoom();
+    this.director.free.setMargins(this.#covered());
     const works = worksOf(state);
     if (this.#viewpoint) this.director.hold(viewpoints[this.#viewpoint](state, works, this.#aspect()));
     this.#viewpoint = null;
@@ -164,12 +189,17 @@ export class View {
     return { ...this.toScreen(point), visible: !this.#turntable && Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) <= 1 };
   }
 
-  #makeRoom(): void {
+  #use(detail: Detail): void {
+    if (this.#quality === QUALITY[detail]) return;
+    this.#quality = QUALITY[detail];
+    this.#world.setQuality(this.#quality);
+  }
+
+  /** The margins as shares of the canvas. */
+  #covered(): Margins {
     const { clientWidth, clientHeight } = this.renderer.domElement;
     const { top, right, bottom, left } = this.#margins;
-    this.director.free.setMargins({
-      top: top / clientHeight, right: right / clientWidth, bottom: bottom / clientHeight, left: left / clientWidth,
-    });
+    return { top: top / clientHeight, right: right / clientWidth, bottom: bottom / clientHeight, left: left / clientWidth };
   }
 
   /** The stage on screen now. */

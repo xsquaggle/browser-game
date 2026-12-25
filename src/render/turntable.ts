@@ -6,6 +6,9 @@ import { getModel } from '../models/registry.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import { inks } from '../techart/style/inks.ts';
+import { roomIn } from './camera/margins.ts';
+import type { Margins } from './camera/margins.ts';
+import { shiftLens } from './camera/pose.ts';
 import { demoInput } from './demo.ts';
 import { InstancePool } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -28,6 +31,7 @@ export interface TurntablePose {
   light?: 'day' | 'night';
 }
 
+const NOTHING: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
@@ -63,7 +67,7 @@ export class Turntable {
     }
   }
 
-  pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number): void {
+  pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
     const { center, radius } = this.#bounds;
     const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0);
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
@@ -78,9 +82,10 @@ export class Turntable {
     this.#far?.end();
 
     const { camera } = this;
-    camera.aspect = aspect;
-    const halfHeight = (camera.fov * Math.PI) / 360;
-    const halfWidth = Math.atan(Math.tan(halfHeight) * aspect);
+    const { width, height, x, y } = roomIn(covered);
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    const halfHeight = Math.atan(half * height);
+    const halfWidth = Math.atan(half * aspect * width);
     // The margin leaves room for parts that move beyond their rest pose.
     const distance = (radius * 1.2) / Math.sin(Math.min(halfHeight, halfWidth));
     const down = (tilt * Math.PI) / 180;
@@ -92,7 +97,7 @@ export class Turntable {
     camera.near = distance / 100;
     camera.far = distance * 20;
     camera.lookAt(center);
-    camera.updateProjectionMatrix();
+    shiftLens(camera, aspect, { x, y });
   }
 
   #switchTo(light: 'day' | 'night', place: Matrix4): void {

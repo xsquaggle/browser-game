@@ -12,6 +12,7 @@ import { HILL_REACH, addToStrip, isHidden, landHeight, stripWidth } from './land
 import { lookOf } from './looks.ts';
 import type { Moment } from './motion.ts';
 import { NearSections } from './near-sections.ts';
+import type { Quality } from './quality.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -114,6 +115,10 @@ export class Things {
     this.#parent = parent;
     this.#placement = placement;
     this.#clock = placement.things.uniforms['thingClock'] as { value: number };
+  }
+
+  setQuality({ nearDistance }: Quality): void {
+    this.#near.setReach(nearDistance);
   }
 
   /** `stirred` is true if any land has changed since the last call. */
