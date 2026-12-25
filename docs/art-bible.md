@@ -139,11 +139,12 @@ A machine carries one fitting at a time, and the player sees which before readin
 
 - **A fitting changes the outline.** If the machine looks the same in black at its size in the shed, about 90 pixels high, it
   is a decoration and not a fitting.
-- **Each kind is one thing with one place, on every machine:** the feeler is a signal post ahead of the machine, the mallet
-  swings under the left half of the sill, and the flywheel hangs under its right end. So a player who knows one knows them all.
+- **Each kind is one thing with one place, on every machine:** the feeler is a signal post ahead of the machine, and the mallet
+  swings under the left half of the sill. So a player who knows one knows them all. What fits only one machine belongs to its
+  tool: the Crimper gets a snow plough of brass ahead of its rollers, and the Shaker's beaters get woollen mittens.
 - **Its movement says what it does, and the land answers.** The feeler's roller strokes the land and its arm drops for go. The
-  mallet knocks half a cell after the machine, and what has just been set gives a small start and sits. The flywheel's weights
-  creep out to the rim as it fills and back to the hub as it empties.
+  mallet knocks half a cell after the machine, and what has just been set gives a small start and sits. What the plough shoves
+  off falls towards the player, never out of sight.
 - **It stands before the line shaft, never in it,** and it leaves its neighbour's lamp free.
 - **Its icon is a drawing of the part,** not of the idea: whoever has seen one finds the other.
 - **It is a little overdressed,** like the locomotive with its hats, but in no new colour, and nothing stands in front of the
