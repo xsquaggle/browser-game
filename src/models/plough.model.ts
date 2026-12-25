@@ -2,7 +2,7 @@
  * Plough, a fitting for the Crimper: a brass snow plough that shoves whatever stands off the land, ahead of the roller.
  *
  * What the silhouette says: the blade of a locomotive, a beak at the entrance of the bay. Two wings sweep back from
- * a sharp prow. Two red arms hold it, and a weight on the end of their shaft goes down when it is lifted.
+ * a sharp prow. Two red arms hold it, and the ball on the lever of their shaft goes up when it is lifted.
  */
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
@@ -20,17 +20,17 @@ const NUTS = [[-1.06, -0.36], [-0.68, -0.36]] as const;
 /** Half as wide as the blade, which ends between the land and the legs. */
 const HALF = 2.84;
 /** How far the wings sweep back, and how high the blade is at the prow and at their ends. */
-const SWEEP = 0.86;
+const SWEEP = 0.95;
 const HIGH = { prow: 1.7, end: 0.78 };
 /** Where the outlines are taken, from the prow to the end of a wing. */
 const STATIONS = [0, 0.1, 0.32, 0.64, 1];
 /** The face from the cutting edge to the lip: how far back it lies, and how high. The lip curls over. */
 const FACING = [[0, 0], [0.17, 0.11], [0.33, 0.33], [0.4, 0.58], [0.36, 0.83]] as const;
-const LIP = [[0.36, 0.83], [0.24, 1], [0.35, 1.02], [0.5, 0.82]] as const;
-const BACK = [[0.5, 0.82], [0.54, 0.56], [0.46, 0.27], [0.28, 0.05], [0, 0]] as const;
+const LIP = [[0.36, 0.83], [0.24, 1], [0.33, 1.02], [0.44, 0.82]] as const;
+const BACK = [[0.44, 0.82], [0.47, 0.56], [0.41, 0.27], [0.26, 0.05], [0, 0]] as const;
 
 /** Where a wing stands along the strip: a sharp prow, and nearly straight across further out. */
-const sweep = (s: number): number => PLOUGH.prow + SWEEP * s ** 0.72;
+const sweep = (s: number): number => PLOUGH.prow + SWEEP * s ** 0.5;
 
 function wing(side: 1 | -1): BufferGeometry[] {
   const sheet = (outline: readonly (readonly [number, number])[]): Point[][] => STATIONS.map((s) => {
@@ -42,10 +42,11 @@ function wing(side: 1 | -1): BufferGeometry[] {
   const end = [...FACING, ...LIP.slice(1), ...BACK.slice(1, -1)];
   const cap = sheet(end).at(-1)!;
   return [
-    ink(loft(sheet(FACING), open), 'brass'),
+    // Dark at the foot and light under the lip, which shows how hollow it is.
+    ink(loft(sheet(FACING), open), 'brass', { tone: ({ y }) => (y + HELD.y) * 0.55 - 0.4 }),
     ink(loft(sheet(LIP), open), 'paper'),
-    ink(loft(sheet(BACK), open), 'brass', { tone: -0.1 }),
-    ink(loft([cap, cap.map(() => middleOf(cap))], { caps: false, flip }), 'brass', { tone: 0.1 }),
+    ink(loft(sheet(BACK), open), 'vermilion', { tone: -0.2 }),
+    ink(loft([cap, cap.map(() => middleOf(cap))], { caps: false, flip }), 'vermilion', { tone: -0.1 }),
   ];
 }
 
@@ -61,10 +62,10 @@ function arms(): BufferGeometry {
   const reach = HALF + 0.1;
   return join(
     ...[-1, 1].map((side) => ink(plate(arm, 0.14, { bevel: 0.03 }).rotateZ(angle).translate(0, 0, side * reach), 'vermilion')),
-    ...[-1, 1].map((side) => ink(turned([[0.1, 0], [0.1, 1.32]], 8).rotateX((side * Math.PI) / 2).translate(0, 0, side * reach), 'vermilion', { tone: -0.2 })),
-    // The arm that the player sees, before the leg.
-    ink(plate([[-0.2, -0.14], [0, -0.22], [0.75, -0.12], [0.75, 0.12], [0, 0.22], [-0.2, 0.14]], 0.16, { bevel: 0.035 }).rotateZ(angle).translate(0, 0, 4.14), 'vermilion'),
-    ink(turned([[0, -0.12], [0.24, -0.12], [0.24, 0.08], [0.16, 0.14], [0, 0.14]], 10).rotateX(Math.PI / 2).translate(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 4.14), 'navy'),
+    ...[-1, 1].map((side) => ink(turned([[0.1, 0], [0.1, 1.24]], 8).rotateX((side * Math.PI) / 2).translate(0, 0, side * reach), 'vermilion', { tone: -0.2 })),
+    // The lever that the player sees, before the leg. Red on the red crank it would be lost, so only its ball is.
+    ink(plate([[-0.2, -0.14], [0, -0.22], [0.75, -0.12], [0.75, 0.12], [0, 0.22], [-0.2, 0.14]], 0.16, { bevel: 0.035 }).rotateZ(angle).translate(0, 0, 4.14), 'navy'),
+    ink(turned([[0, -0.12], [0.24, -0.12], [0.24, 0.08], [0.16, 0.14], [0, 0.14]], 10).rotateX(Math.PI / 2).translate(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 4.14), 'vermilion'),
   );
 }
 

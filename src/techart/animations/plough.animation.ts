@@ -5,17 +5,17 @@ import { nuts } from '../fitting-moment.ts';
 /** The model is built from the same numbers. In metres, from the middle of the bay on the bare strip. */
 export const PLOUGH = {
   /** The shaft that lifts it, and where the arms hold the blade while it lies on the ground. */
-  shaft: { x: -1, y: 1.08 },
+  shaft: { x: -1, y: 0.88 },
   held: { x: -1.65, y: 0.455 },
   /** The tip, and the middle of what lies below the blade while it is down and up. */
-  prow: -2.7,
+  prow: -2.6,
   below: { down: -1.4, up: -1.9 },
   /** How far it is lifted, and how deep it bites into a hill. */
-  lifts: 1.2,
+  lifts: 0.85,
   bites: 0.55,
 } as const;
 /** Radians that the nose goes up when the blade is off the land. */
-const NOSE = 0.16;
+const NOSE = 0.1;
 
 const { shaft, held } = PLOUGH;
 const long = Math.hypot(shaft.x - held.x, shaft.y - held.y);

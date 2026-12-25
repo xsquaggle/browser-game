@@ -32,8 +32,11 @@ const LANDING: Record<Landing, number> = { land: 0.55, boards: 1.9, net: 1.25, p
 /** Things lie on the boards until here, and then go. */
 const LIES = 1.6;
 
-/** A throw: how fast it goes up, in how many seconds it is clear, and in which last share of its way it comes in under the works. */
-const THROW = { up: 5.6, clear: 0.85, in: 0.2 };
+/**
+ * A throw: how fast it goes up, and in how many seconds it is clear. It comes in under the works this many metres above
+ * the net, which hangs further than that below the last run.
+ */
+const THROW = { up: 5.6, clear: 0.8, in: 3.1 };
 /** Seconds in which it is flattened by what hits it, and gets its shape back. */
 const HIT = 0.3;
 
@@ -51,7 +54,7 @@ export function fallLasts(fall: Pick<Fall, 'from' | 'to' | 'onto' | 'over'>): nu
 
 const p0 = new Vector3(), p1 = new Vector3(), s0 = new Vector3(), s1 = new Vector3();
 const q0 = new Quaternion(), q1 = new Quaternion(), tip = new Quaternion();
-const axis = new Vector3();
+const axis = new Vector3(), arm = new Vector3(), up = new Vector3();
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /**
@@ -78,20 +81,25 @@ export function fallPose(fall: Fall, t: number, out: Matrix4): boolean {
   const lift = lies ? Math.min(-box.min.x, box.max.x, -box.min.z, box.max.z) * s1.x * 0.8 : 0;
 
   if (fall.over !== undefined) {
-    // It tumbles head first towards the audience, as many times as there is room for, and ends on its face.
+    // It tumbles head first towards the audience, as many times as there is time for, and ends on its face.
     axis.set(Math.cos(heading * 0.4), 0, Math.sin(heading * 0.4));
     const turns = Math.PI * (2 * Math.max(0, Math.round(lands / 0.95 - 0.25)) + (lies ? 0.46 : 0));
     q1.copy(q0).premultiply(tip.setFromAxisAngle(axis, turns));
     if (t < lands) {
       const u = t / lands;
-      const clear = p0.z + (fall.over - p0.z) * (1 - (1 - Math.min(1, t / THROW.clear)) ** 2);
       const hit = 0.45 * Math.max(0, 1 - t / HIT) ** 2 * Math.cos((t / HIT) * 9);
+      // It turns around its own middle, which is what flies.
+      const middle = (box.min.y + box.max.y) / 2;
+      const [low, high] = [arm.set(0, middle * s1.y, 0).applyQuaternion(q1).add(p1), up.set(0, middle * s0.y, 0).applyQuaternion(q0).add(p0)];
+      low.y += lift;
+      const y = high.y + (low.y - high.y) * u ** 2 + THROW.up * t * (1 - u);
+      const clear = high.z + (fall.over - high.z) * (1 - (1 - Math.min(1, t / THROW.clear)) ** 2);
+      const under = Math.max(0, Math.min(1, (y - low.y) / THROW.in)) ** 0.6;
+      const [x, z] = [high.x + (low.x - high.x) * u, low.z + (clear - low.z) * under];
       s0.lerp(s1, u);
-      out.compose(
-        p0.set(p0.x + (p1.x - p0.x) * u, p0.y + THROW.up * t - (GRAVITY / 2) * t * t + lift * u, clear + (p1.z - clear) * smooth(Math.max(0, 1 - (1 - u) / THROW.in))),
-        q0.premultiply(tip.setFromAxisAngle(axis, turns * u)),
-        s0.set(s0.x * (1 - hit), s0.y * (1 + hit), s0.z),
-      );
+      q0.premultiply(tip.setFromAxisAngle(axis, turns * u));
+      p0.set(0, -middle * s0.y, 0).applyQuaternion(q0).add(arm.set(x, y, z));
+      out.compose(p0, q0, s0.set(s0.x * (1 - hit), s0.y * (1 + hit), s0.z));
       return true;
     }
   } else if (t < SLIP) {
