@@ -7,7 +7,7 @@ import type { Fall } from '../techart/effects/index.ts';
 import { Arrivals, FELL, KINDS, standAt } from './arrivals.ts';
 import { drop } from './falls.ts';
 import { travelOf } from './motion.ts';
-import { NET_DROP } from './net-loads.ts';
+import { NET_FLOOR } from './net-loads.ts';
 
 const geometry = new BufferGeometry();
 const kindOf = (thing: string) => KINDS.findIndex(({ field }) => field === thing);
@@ -82,11 +82,8 @@ describe.each([1, 3])('things that fall, with %i ticks to a frame', (ticksPerFra
 
   it('land in the net under their bay', () => {
     const nets = seen.filter(({ event }) => event.onto === 'net');
-    const height = nets[0]!.fall.to.elements[13]!;
-    for (const { event, fall } of nets) {
-      expect(fall.to.elements[13]).toBeCloseTo(height);
-      if (event.cause === 'shaken') expect(fall.from.elements[13]! - fall.to.elements[13]!).toBeLessThanOrEqual(NET_DROP + 0.01);
-    }
+    expect(nets.length).toBeGreaterThan(0);
+    for (const { fall } of nets) expect(fall.to.elements[13]).toBeCloseTo(NET_FLOOR);
   });
 });
 

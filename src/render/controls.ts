@@ -1,7 +1,9 @@
 import { PerspectiveCamera, Plane, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import type { ReadonlyState } from '../sim/index.ts';
 import { Builder } from './builder.ts';
+import type { BuildStatus } from './builder.ts';
 import type { CameraDirector } from './camera/director.ts';
+import type { Handle } from './handles.ts';
 import type { Works } from './works.ts';
 
 /** Pixels that the pointer may wander during a click. */
@@ -26,7 +28,8 @@ type Gesture =
   | { type: 'press'; machine: number | null }
   | { type: 'pan' }
   | { type: 'carry' }
-  | { type: 'orbit' };
+  | { type: 'orbit' }
+  | { type: 'handle'; handle: Handle };
 
 /** Turns mouse and keyboard into camera movement and building. Listens on the canvas. */
 export class Controls {
@@ -34,11 +37,14 @@ export class Controls {
   enabled = true;
   /** On while a model on the turntable takes the place of the works. */
   suspended = false;
+  /** On while a bay calls the player. A machine held out for it waits there until the pointer moves. */
+  offering = false;
 
   readonly #canvas: HTMLCanvasElement;
   readonly #camera: PerspectiveCamera;
   readonly #director: CameraDirector;
   readonly #builder: Builder;
+  readonly #handles: readonly Handle[];
   readonly #held = new Set<string>();
   readonly #pointer = { x: 0, y: 0, over: false };
   readonly #start = { x: 0, y: 0 };
@@ -46,16 +52,18 @@ export class Controls {
   readonly #caster = new Raycaster();
   readonly #spot = new Vector2();
   #gesture: Gesture = { type: 'none' };
-  /** The arrow keys carry the machine in hand, until the pointer moves again. */
-  #byKeys = false;
+  /** Until the pointer moves again, the arrow keys carry the machine in hand, or it waits. */
+  #still = false;
+  #tool: BuildStatus['tool'] = 'hand';
   #state: ReadonlyState | null = null;
   #works: Works | null = null;
 
-  constructor(canvas: HTMLCanvasElement, camera: PerspectiveCamera, director: CameraDirector, builder: Builder) {
+  constructor(canvas: HTMLCanvasElement, camera: PerspectiveCamera, director: CameraDirector, builder: Builder, handles: readonly Handle[] = []) {
     this.#canvas = canvas;
     this.#camera = camera;
     this.#director = director;
     this.#builder = builder;
+    this.#handles = handles;
     canvas.addEventListener('pointerdown', this.#down);
     canvas.addEventListener('pointermove', this.#move);
     canvas.addEventListener('pointerup', this.#up);
@@ -75,9 +83,13 @@ export class Controls {
     this.#works = works;
     if (!this.#active) this.#held.clear();
     this.#useKeys(Math.min(seconds, 0.1));
+    this.#useHandle(state, works);
     const { type } = this.#gesture;
-    if (this.#builder.status.tool === 'hand') this.#byKeys = false;
-    const free = this.#active && this.#pointer.over && !this.#byKeys;
+    const { tool } = this.#builder.status;
+    if (tool === 'hand') this.#still = false;
+    else if (this.#tool === 'hand' && this.offering) this.#still = true;
+    this.#tool = tool;
+    const free = this.#active && this.#pointer.over && !this.#still;
     const aiming = free && this.#director.mode === 'shed' && type !== 'pan' && type !== 'orbit';
     this.#builder.point(state, aiming ? this.#ray() : null);
     this.#canvas.style.cursor = this.#cursor(aiming);
@@ -93,7 +105,10 @@ export class Controls {
     this.#canvas.setPointerCapture(event.pointerId);
     Object.assign(this.#start, { x: event.clientX, y: event.clientY });
     Object.assign(this.#speed, { x: 0, y: 0, at: event.timeStamp });
-    if (event.button === 0) {
+    const handle = event.button === 0 ? this.#handleUnder() : null;
+    if (handle) {
+      this.#gesture = { type: 'handle', handle };
+    } else if (event.button === 0) {
       // Aim now, in case the pointer has jumped since the last frame.
       if (this.#state && this.#director.mode === 'shed') this.#builder.point(this.#state, this.#ray());
       const { tool, hovered } = this.#builder.status;
@@ -113,6 +128,8 @@ export class Controls {
     const dy = event.clientY - y;
     const { mode, free, carriage } = this.#director;
     if (mode === 'carriage') {
+      // The picture stands still under a hand that is at work.
+      if (this.#gesture.type === 'handle') return;
       const { clientWidth, clientHeight } = this.#canvas;
       carriage.lean((event.offsetX / clientWidth) * 2 - 1, 1 - (event.offsetY / clientHeight) * 2);
       return;
@@ -206,12 +223,14 @@ export class Controls {
     if (arrow && mode === 'shed' && this.#state && this.#builder.status.tool !== 'hand') {
       // With a machine in hand the arrows carry it. W, A, S and D still move the camera.
       event.preventDefault();
-      this.#byKeys = true;
+      this.#still = true;
       const bay = this.#builder.step(this.#state, ...arrow);
       if (bay) free.bringIntoView({ x: bay.matrix.elements[12]!, y: bay.matrix.elements[13]! });
       return;
     }
     this.#held.add(event.code);
+    // Or the page scrolls.
+    if (event.code === 'Space') event.preventDefault();
     if (event.repeat || !this.#state) return;
 
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
@@ -259,6 +278,27 @@ export class Controls {
     if (nearer) free.zoom(Math.pow(KEYS.zoom, -nearer * seconds), null);
   }
 
+  /** Works whatever the player holds on to, with the mouse or the space bar. */
+  #useHandle(state: ReadonlyState, works: Works): void {
+    if (!this.#active) return;
+    if (this.#gesture.type === 'handle') {
+      const { handle } = this.#gesture;
+      if (this.#isInReach(handle)) handle.hold(state, works, this.#ray());
+      else this.#gesture = { type: 'none' };
+    }
+    if (!this.#held.has('Space')) return;
+    for (const handle of this.#handles) if (handle.onSpace && this.#isInReach(handle)) handle.hold(state, works, null);
+  }
+
+  #isInReach(handle: Handle): boolean {
+    return this.#state !== null && this.#works !== null && this.#director.mode === handle.from && handle.reach(this.#state, this.#works) !== null;
+  }
+
+  #handleUnder(): Handle | null {
+    const ray = this.#ray();
+    return this.#handles.find((handle) => this.#isInReach(handle) && ray.intersectsBox(handle.reach(this.#state!, this.#works!)!)) ?? null;
+  }
+
   #click(again: boolean): void {
     if (!this.#state) return;
     if (this.#director.mode === 'shot') this.#director.takeControl();
@@ -272,8 +312,9 @@ export class Controls {
 
   #cursor(aiming: boolean): string {
     const { type } = this.#gesture;
-    if (type === 'pan' || type === 'carry') return 'grabbing';
+    if (type === 'pan' || type === 'carry' || type === 'handle') return 'grabbing';
     if (type === 'orbit') return 'move';
+    if (this.#active && this.#pointer.over && this.#handleUnder()) return 'grab';
     if (!aiming) return 'default';
     const { tool, hovered, spot } = this.#builder.status;
     if (tool !== 'hand') return spot && !spot.fits ? 'not-allowed' : 'copy';
@@ -305,6 +346,6 @@ export class Controls {
     this.#pointer.x = event.clientX;
     this.#pointer.y = event.clientY;
     this.#pointer.over = true;
-    this.#byKeys = false;
+    this.#still = false;
   }
 }
