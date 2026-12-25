@@ -1,11 +1,11 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry, PlaneGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry } from 'three';
 import type { Mesh, Object3D } from 'three';
-import { block, crease, ink, join } from '../models/kit.ts';
 import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { FIELDS, fieldLine, hedgerow } from '../models/parts/fields.ts';
 import { hills } from '../models/parts/hills.ts';
 import { mountains } from '../models/parts/mountains.ts';
 import type { Detail, Landform } from '../models/parts/relief.ts';
+import { slat } from '../models/parts/slats.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
@@ -123,31 +123,6 @@ export class Ground {
     }
     for (const pool of pools) pool.end();
   }
-}
-
-/**
- * One of the boards that carry a strip. Only its two ends are solid. Between them there is just
- * the side that is seen from inside the loop: whoever looks along a board that is solid from end
- * to end sees specks of it through the land, because the depth of such a face is a guess.
- */
-function slat(width: number): BufferGeometry {
-  const [long, wide, high, below, bevel, solid] = [CELL_LENGTH - 0.07, width + 0.3, 0.14, 0.34, 0.03, 0.4];
-  const end = openAt(block(long, high, solid, { bevel }).translate(0, -below, (wide - solid) / 2), wide / 2 - solid + bevel);
-  // Lower than the ends, so that the cellars of the houses stay above it, also where a house tilts on its way round a wheel.
-  const inside = (along: number, y: number) => crease(new PlaneGeometry(along, wide).rotateX(Math.PI / 2)).translate(0, y, 0);
-  return join(
-    ...[end, end.clone().rotateY(Math.PI), inside(long, -0.43)].map((piece) => ink(piece, 'liveryA')),
-    // The dark between two boards. Longer than a cell, because the boards spread where the strip bends to the other side.
-    ink(inside(CELL_LENGTH * 1.25, -0.41), 'plum', { tone: -1 }),
-  );
-}
-
-/** Takes away the faces that lie within `z`, where nobody can look. */
-function openAt(geometry: BufferGeometry, z: number): BufferGeometry {
-  const corners = geometry.getAttribute('position');
-  const kept = Array.from({ length: corners.count / 3 }, (_, i) => [3 * i, 3 * i + 1, 3 * i + 2])
-    .filter((face) => face.some((corner) => corners.getZ(corner) > z + 1e-4));
-  return geometry.setIndex(kept.flat()).toNonIndexed();
 }
 
 type ByDetail = Record<Detail, LandPool>;

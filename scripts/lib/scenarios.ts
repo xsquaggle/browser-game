@@ -1,3 +1,4 @@
+import { manifest } from '../../src/content/manifest.ts';
 import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, stateWith } from '../../src/sim/index.ts';
 import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
 
@@ -7,11 +8,11 @@ export interface Scenario {
   seconds: number;
 }
 
-/** Machines side by side from a bay on, each as its kind and, after a space, its pegs. */
+/** Machines side by side from a bay on, each as its kind and, after a space each, its pegs and what it is fitted with. */
 function row(run: string, from: number, ...machines: string[]): Placed[] {
   return machines.map((text, i) => {
-    const [kind, pegs] = text.split(' ');
-    return { kind: kind!, run, bay: from + i, ...(pegs && { pegs }) };
+    const [kind, pegs, fitting] = text.split(' ');
+    return { kind: kind!, run, bay: from + i, ...(pegs && { pegs }), ...(fitting && { fitting }) };
   });
 }
 
@@ -47,9 +48,9 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     phase: 'loop',
     sectionsPerMinute: 40,
     machines: [
-      ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011', 'shepherd 10010100'),
-      ...row('floor', 1, 'flocker', 'village-press 00010001'),
-      ...row('return', 1, 'shaker 10101010', 'shaker 01010101'),
+      ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011 mallet', 'shepherd 10010100 feeler'),
+      ...row('floor', 1, 'flocker', 'village-press 00010001 mallet'),
+      ...row('return', 1, 'shaker 10101010', 'shaker 01010101 feeler'),
     ],
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
   }),
@@ -90,19 +91,22 @@ function arrived(): SimState {
   return structuredClone(sim.state) as SimState;
 }
 
-/** The most there can ever be: both strips at full length, a machine in every bay, and hills, a tree, a house and a sheep on every cell. */
+/** The most there can ever be: both strips at full length, a machine in every bay with something fitted to it, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {
   const start = stateWith({ phase: 'loop', sectionsPerMinute: 54, machines: [] });
   const kinds = {
     stage: ['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft'],
     return: ['shaker', 'flocker', 'crimper'],
   };
+  const fittings = manifest.flatMap(({ id, kind, design }) => (kind === 'fitting' ? [{ id, fits: (design as { fits: readonly string[] }).fits }] : []));
   for (const strip of start.strips) {
     for (const [run, wanted] of [['stage', kinds.stage], ['floor', kinds.stage], ['ceiling', kinds.return], ['return', kinds.return]] as const) {
       const bays = run === 'stage' ? 4 : strip.path.pieces.some((piece) => piece.id === run) ? 10 : 0;
       for (let bay = 0; bay < bays; bay++) {
+        const kind = wanted[bay % wanted.length]!;
+        const fit = fittings.filter(({ fits }) => fits.includes(kind));
         start.machines.push({
-          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay, given: false, fitting: null, feels: 'clear',
+          id: start.nextId++, kind, strip: strip.id, run, bay, given: false, fitting: fit[bay % fit.length]!.id, feels: 'clear',
           pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, lift: 0, struckAt: 0,
         });
       }

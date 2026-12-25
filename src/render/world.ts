@@ -11,6 +11,7 @@ import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import { Crane } from './crane.ts';
+import { Fittings } from './fittings.ts';
 import { Fixtures } from './fixtures.ts';
 import { Happenings } from './happenings.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -75,6 +76,7 @@ export class World {
   readonly #strips = new Strips(this.stage.content, this.#happenings.falling);
   readonly #motions = new MachineMotions(this.#strips);
   readonly #machines = new Map<string, Machines>();
+  readonly #fittings = new Fittings(this.stage.content, this.#strips);
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
@@ -170,6 +172,7 @@ export class World {
     const { hovered, selected, tool, kind: inHand } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
+    this.#fittings.begin(state, this.#moment, seconds);
     this.#drums.begin();
     this.#lamps?.begin();
     this.#strips.headroom.begin();
@@ -205,12 +208,17 @@ export class World {
       look.seed = input.phase;
       look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : hanging ? IN_SLING : 0;
       if (hanging) matrix.copy(hanging);
-      else matrix.copy(bay.matrix).multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity));
+      else {
+        matrix.copy(bay.matrix)
+          .multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity))
+          .multiply(this.#fittings.jolt(machine.id, settle));
+      }
       // Only the stage lies in the sun, and that comes from the left. Other machines would cast shadows that no one sees.
       const casts = bay.matrix.elements[13]! > stage.y - 1 && bay.matrix.elements[12]! > stage.train - LONGEST_SHADOW;
       batch.add(matrix, input, look, casts);
       this.#happenings.noticeMachine(machine.id, machine.kind, bay.matrix, input, seconds);
       this.#strips.headroom.add(row, strip, bay, underside, batch.poses, routes?.[row]);
+      this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look, casts, routes?.[row]);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);
@@ -218,6 +226,7 @@ export class World {
     }
     if (marked && !outside) lamps.push(callingLight(marked));
     for (const { batch } of this.#machines.values()) batch.end();
+    this.#fittings.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();
     this.#strips.headroom.end();
