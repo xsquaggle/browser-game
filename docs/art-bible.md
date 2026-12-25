@@ -120,7 +120,9 @@ lamp for it. Never use two, and never use it for praise.
 
 **How a machine shows that it works**, readable from the far end of the shed:
 
-1. Its **lamp** is on only while it works. A dark machine is idle, waiting, or switched off for this section.
+1. Its **lamp** is on only while it works, and gives its whole bay true colour: drum, tool, frame and land. A blue machine is
+   idle, waiting, or switched off for this section. No shaft of light hangs under the lamp, so the white cone that calls the
+   player is the only one in the hall. The pool opens from the tool outwards and never blinks more than once a second.
 2. The **tool strikes**: a slow lift, a fast fall, a small jolt at contact, and a slower way back.
 3. The **peg drum** is the same on every machine and in the same place. The peg under the brass pointer is the one
    that counts now. A missing peg is a dark hole.
