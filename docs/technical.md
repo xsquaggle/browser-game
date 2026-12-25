@@ -65,7 +65,7 @@ Use the functions in `src/sim/strip.ts` and `path.ts`, and do not index `land` b
 ## Rules
 
 [The game bible](game-bible.md) says what the rules are, and the code follows it. All numbers come from
-`src/content/manifest.ts` and `tuning.ts`. `src/sim/numbers.ts` reads them once and stops with a clear message if
+`src/content/entries.ts` and `tuning.ts`. `src/sim/numbers.ts` reads them once and stops with a clear message if
 one is missing, so tuning the game never means editing the simulation.
 
 | File in `src/sim` | Holds |
@@ -366,7 +366,7 @@ With 58 sections it is two higher each time, so patterns shift by two sections p
 ## Words
 
 `src/words` holds every text as data. The interface, audio and app folders show it and write none of their own.
-Names and descriptions of things in the game are in the manifest. `fill(text, { n })` puts values into the gaps.
+Names and descriptions of things in the game are in `src/content/names.ts`, and read from the manifest. `fill(text, { n })` puts values into the gaps.
 
 **Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
 speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `braking`
