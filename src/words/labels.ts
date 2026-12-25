@@ -112,6 +112,9 @@ export const pegs = {
   title: 'Pegs',
   /** All machines together. */
   timetable: 'Timetable',
+  /** The last row: what passed the window. Under it stands the scene that passed last. */
+  window: 'At the window',
+  nothingYet: 'No tickets yet',
   allIn: 'All in',
   allOut: 'All out',
   earlier: 'One section earlier',
@@ -173,6 +176,7 @@ export const refusals = {
   locked: 'That has not been delivered yet.',
   money: '£{n} short.',
   steam: 'All the steam is spoken for.',
+  shafts: 'No more runs can go fast.',
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',

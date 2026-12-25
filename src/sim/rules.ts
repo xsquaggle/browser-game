@@ -9,25 +9,29 @@ import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
 import { STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
+  CELLS_PER_CRANK, FAST_SHAFT, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
 } from './numbers.ts';
 import {
   MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, loopPath, mountainPath, openPath,
 } from './shed.ts';
+import { pieceStart } from './path.ts';
 import { cellCount, changePath, createStrip, moveStrip } from './strip.ts';
-import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
+import { CELLS_PER_SECTION, PEGS, SHAFT_RUNS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
 import type {
-  Command, CommandResult, ReadonlyState, Refusal, SimState, Spot, Strip, Upgrade,
+  Command, CommandResult, ReadonlyState, Refusal, Shaft, ShaftRun, SimState, Spot, Strip, Upgrade,
 } from './types.ts';
 import {
-  fittingPrice, fittingRefund, hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, owned, rollCells,
-  speedLimits, stationPartPrice,
+  fastRuns, fittingPrice, fittingRefund, hasSteamFor, isStationOffered, machinePrice, machineRefund, machineSteam, mainStrip,
+  nextUnlock, nextUpgrade, owned, rollCells, speedLimits, stationPartPrice,
 } from './works.ts';
 
 /** A new game: bare boards under the window, the crank, and nothing in hand. */
 export function createState(seed = 1): SimState {
   return beginRun({ tick: 0, random: seed >>> 0, nextId: 1, postcards: [], countries: [], keepsakes: [] });
 }
+
+export const slowShafts = () =>
+  Object.fromEntries(SHAFT_RUNS.map((run) => [run, { setFast: false, fast: false }])) as Record<ShaftRun, Shaft>;
 
 /** What outlasts a run. */
 type Kept = Pick<SimState, 'tick' | 'random' | 'nextId' | 'postcards' | 'countries' | 'keepsakes'>;
@@ -39,7 +43,8 @@ function beginRun(kept: Kept): SimState {
     machines: [],
     money: MONEY_AT_START,
     unlocked: [],
-    levels: { carriage: 0, boiler: 0, gearing: 0, oil: 0, paste: 0 },
+    levels: { carriage: 0, boiler: 0, gearing: 0, oil: 0, shafts: 0, paste: 0 },
+    shafts: slowShafts(),
     splicedAt: 0,
     stationParts: 0,
     arrival: 'running',
@@ -70,7 +75,7 @@ function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, gi
   const id = state.nextId++;
   const pegs = firstPegs(state, kind, strip);
   state.machines.push({
-    id, kind, strip, run, bay, given, fitting: null, feels: 'clear', pegs, charge: CELLS_PER_SECTION, struckAt: 0,
+    id, kind, strip, run, bay, given, fitting: null, feels: 'clear', pegs, charge: CELLS_PER_SECTION, lift: 0, struckAt: 0,
   });
   return id;
 }
@@ -107,13 +112,16 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (fault) return fault;
       if (machineAt(state, command)) return 'taken';
       if (machinePrice(state, command.kind) > state.money) return 'money';
-      return hasSteamFor(state, command.kind) ? null : 'steam';
+      return hasSteamFor(state, machineSteam(state, command.kind, command)) ? null : 'steam';
     }
     case 'move': {
       const machine = findMachine(state, command.machineId);
       if (!machine) return 'invalid';
       const other = machineAt(state, command);
-      return spotRefusal(state, machine.kind, command) ?? (other ? spotRefusal(state, other.kind, machine) : null);
+      const fault = spotRefusal(state, machine.kind, command) ?? (other ? spotRefusal(state, other.kind, machine) : null);
+      if (fault) return fault;
+      const more = (kind: string, from: Spot, to: Spot) => machineSteam(state, kind, to) - machineSteam(state, kind, from);
+      return hasSteamFor(state, more(machine.kind, machine, command) + (other ? more(other.kind, command, machine) : 0)) ? null : 'steam';
     }
     case 'remove':
       return findMachine(state, command.machineId) ? null : 'invalid';
@@ -133,6 +141,18 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
     case 'set-feeler': {
       const { fitting } = findMachine(state, command.machineId) ?? {};
       return fitting && FITTINGS.get(fitting)!.feels.includes(command.feels) ? null : 'invalid';
+    }
+    case 'set-shaft': {
+      const { run, fast } = command;
+      if (!SHAFT_RUNS.includes(run as ShaftRun) || typeof fast !== 'boolean') return 'invalid';
+      if (state.shafts[run as ShaftRun].setFast === fast) return 'done';
+      if (!fast) return null;
+      const { used, available } = fastRuns(state);
+      if (available === 0 || pieceStart(mainStrip(state).path, run) === null) return 'locked';
+      if (used >= available) return 'shafts';
+      const here = state.machines.filter((machine) => machine.strip === MAIN && machine.run === run);
+      const drawn = here.reduce((sum, { kind }) => sum + MACHINES.get(kind)!.steam, 0);
+      return hasSteamFor(state, drawn * (FAST_SHAFT.steam - 1)) ? null : 'steam';
     }
     case 'crank':
       return state.locomotive ? 'done' : null;
@@ -240,6 +260,12 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       const machine = findMachine(state, command.machineId)!;
       machine.feels = command.feels;
       emit({ type: 'feeler-set', machineId: machine.id, kind: machine.kind, feels: machine.feels });
+      break;
+    }
+    case 'set-shaft': {
+      const run = command.run as ShaftRun;
+      state.shafts[run].setFast = command.fast;
+      emit({ type: 'shaft-set', run, fast: command.fast });
       break;
     }
     case 'crank':

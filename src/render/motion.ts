@@ -1,4 +1,4 @@
-import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, outcomeAt } from '../sim/index.ts';
+import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, cellCount, outcomeAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 
@@ -12,6 +12,17 @@ export interface Moment {
   now: number;
   /** Ticks since the last frame. 0 for a frame drawn twice, large after a fast-forward. */
   passed: number;
+}
+
+/** Where a tool has to reach: metres from the middle of the strip to the front, and the height of the land. */
+export interface Spot {
+  across: number;
+  rise: number;
+}
+
+/** Knows where on a cell a kind of machine sets down what it makes. Null if it makes nothing that stands. */
+export interface Spots {
+  spotOf(strip: DeepReadonly<Strip>, slot: number, machine: string): Spot | null;
 }
 
 /** Cells a strip has moved at the moment on screen. Everything that rides on it uses this. */
@@ -32,7 +43,13 @@ export function idleInput(): AnimationInput {
 /** Works out where each machine is in its stroke. */
 export class MachineMotions {
   readonly #motions = new Map<number, MachineMotion>();
+  readonly #spots: Spots | null;
   #strips: ReadonlyState['strips'] | null = null;
+
+  /** Without `spots`, every tool reaches for flat land in the middle of the strip. */
+  constructor(spots: Spots | null = null) {
+    this.#spots = spots;
+  }
 
   /** Call once per frame, before input(). */
   sync(state: ReadonlyState): void {
@@ -51,12 +68,14 @@ export class MachineMotions {
   input(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number, tick: number, alpha: number, moment: Moment, strikeAt: number): AnimationInput {
     let motion = this.#motions.get(machine.id);
     if (!motion) {
-      motion = new MachineMotion(machine);
+      motion = new MachineMotion(machine, this.#spots);
       this.#motions.set(machine.id, motion);
     }
     return motion.at(machine, strip, place, tick, alpha, moment, strikeAt);
   }
 }
+
+const MIDDLE: Spot = { across: 0, rise: 0 };
 
 /**
  * The simulation strikes on the step, at the start of a cell, and says so at once. On screen
@@ -75,8 +94,14 @@ class MachineMotion {
   #rate = 0;
   #seenTick = -1;
   #seenCharge = 1;
+  readonly #spots: Spots | null;
+  /** The step of the strike that the tool reaches for or comes from, where that is, and where the tool was before. */
+  #aimedAt = NaN;
+  #aim: Spot = MIDDLE;
+  #before: Spot = MIDDLE;
 
-  constructor(machine: DeepReadonly<Machine>) {
+  constructor(machine: DeepReadonly<Machine>, spots: Spots | null) {
+    this.#spots = spots;
     this.#input.phase = (machine.id * GOLDEN) % 1;
     this.#input.charge = Math.min(1, machine.charge);
   }
@@ -100,7 +125,9 @@ class MachineMotion {
       this.#pending.push(strip.steps - Math.max(0, ago));
     }
     while (this.#pending[0]! + strikeAt <= travel) {
-      this.#shown = this.#pending.shift()! + strikeAt;
+      const struck = this.#pending.shift()!;
+      this.#aimAt(struck, machine, strip, place);
+      this.#shown = struck + strikeAt;
       this.#shownAt = perTick > 0 ? now - (travel - this.#shown) / perTick : now;
       input.charge = 0;
       passed = now - this.#shownAt;
@@ -124,10 +151,29 @@ class MachineMotion {
       input.striking = perTick > 0 && outcomeAt(strip, machine, place - (step - strip.steps), charge) === 'struck' ? 1 : 0;
     }
 
+    if (input.striking === 1) this.#aimAt(step, machine, strip, place);
+    const moved = this.#aimedAt === step ? smooth(input.beat * 2) : 1;
+    input.across = this.#before.across + (this.#aim.across - this.#before.across) * moved;
+    input.rise = this.#before.rise + (this.#aim.rise - this.#before.rise) * moved;
+
     const target = perTick > 0 && isOn(machine, Math.floor(travel) - place) ? 1 : 0;
     input.working += (target - input.working) * (1 - Math.exp(-frame / (LAMP_EASE * TICKS_PER_SECOND)));
     return input;
   }
+
+  /** Looks up where a strike lands, once. */
+  #aimAt(step: number, { kind }: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number): void {
+    if (step === this.#aimedAt) return;
+    this.#aimedAt = step;
+    this.#before = { across: this.#input.across, rise: this.#input.rise };
+    const cells = cellCount(strip);
+    this.#aim = this.#spots?.spotOf(strip, (((step - place) % cells) + cells) % cells, kind) ?? MIDDLE;
+  }
+}
+
+function smooth(t: number): number {
+  const x = Math.min(1, t);
+  return x * x * (3 - 2 * x);
 }
 
 /** Whether a machine's peg is on for the cell with this running number. */

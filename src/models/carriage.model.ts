@@ -28,7 +28,7 @@ function frame(): BufferGeometry {
   return join(
     ...[-1, 1].map((side) => ink(block(long, 0.36, 0.22, { bevel: 0.05 }).translate(0, -0.42, side * (width * 0.37 - 0.11)), 'bottle')),
     ...[-1, 1].map((end) => ink(block(0.2, 0.24, width * 0.74, { bevel: 0.05 }).translate(end * (long / 2 - 0.1), -0.3, 0), 'bottle')),
-    ...([-1, 1] as const).flatMap((end) => [-1, 1].map((side) => buffer(end).translate(end * (body / 2 + 0.42), -0.19, side * 0.76))),
+    ...([-1, 1] as const).flatMap((end) => [-1, 1].map((side) => buffer(end).translate(end * (body / 2 + 0.42), TRAIN.buffer - TRAIN.floor, side * 0.76))),
     ...bow(1),
     ...bow(-1),
   );

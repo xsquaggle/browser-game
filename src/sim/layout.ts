@@ -4,7 +4,7 @@ import { applyCommand, createState } from './rules.ts';
 import { MAIN, MOUNTAINS } from './shed.ts';
 import { cellCount } from './strip.ts';
 import { PEGS, UPGRADES } from './types.ts';
-import type { Command, Feel, SimState, Upgrade } from './types.ts';
+import type { Command, Feel, ShaftRun, SimState, Upgrade } from './types.ts';
 import { mainStrip, nextUnlock } from './works.ts';
 
 export interface Placed {
@@ -28,6 +28,8 @@ export interface Layout {
   mountains?: readonly Placed[];
   /** Steps bought of each upgrade, none where it is not named. Everything is bought if this is left out. */
   levels?: Partial<Record<Upgrade, number>>;
+  /** Runs whose shaft turns fast. */
+  fast?: readonly ShaftRun[];
 }
 
 /** A state with these machines in place on bare land. Throws if the rules do not allow it. */
@@ -63,6 +65,10 @@ export function stateWith(layout: Layout, seed = 1): SimState {
   }
 
   issue({ type: 'set-speed', sectionsPerMinute: layout.sectionsPerMinute });
+  for (const run of layout.fast ?? []) {
+    issue({ type: 'set-shaft', run, fast: true });
+    state.shafts[run].fast = true;
+  }
   for (const [strip, machines] of [[MAIN, layout.machines], [MOUNTAINS, layout.mountains ?? []]] as const) {
     for (const { kind, run, bay, pegs = '1'.repeat(PEGS), fitting, feels } of machines) {
       issue({ type: 'place', kind, strip, run, bay });

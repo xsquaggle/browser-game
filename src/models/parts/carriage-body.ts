@@ -4,10 +4,10 @@
  * What the silhouette says: a long red box with a cream loaf for a roof, which hangs over a small
  * open platform at each end.
  */
-import { Path, Shape, Vector2 } from 'three';
+import { Path, Shape, TorusGeometry, Vector2 } from 'three';
 import type { BufferGeometry } from 'three';
-import { block, curve, ink, join, plate, rod, turned } from '../kit.ts';
-import { loft } from './loft.ts';
+import { block, crease, curve, ink, join, plate, rod, turned } from '../kit.ts';
+import { arch, loafRoof } from './loaf-roof.ts';
 import { CARRIAGE_SIZE, moulding, windowPath, windowPlaces, windowShape } from './train-parts.ts';
 
 const { length, body, width, eaves, roof, window: pane } = CARRIAGE_SIZE;
@@ -17,43 +17,6 @@ const WAIST = 0.8;
 const DOOR = { width: 0.86, height: 1.98 } as const;
 /** Below the waist the sides curve in a little, down to under the floor. The end walls follow them. */
 const SKIRT = curve([[HALF, WAIST + 0.02], [HALF, 0.5], [HALF - 0.015, 0.2], [HALF - 0.05, -0.1]], 3);
-
-/** Half of the roof's outline across the carriage, from the eaves up to the ridge. */
-function arch(half: number, rise: number, steps: number): [z: number, y: number][] {
-  return Array.from({ length: steps + 1 }, (_, i) => {
-    const angle = (i / steps) * (Math.PI / 2);
-    return [Math.cos(angle) ** 0.82 * half, Math.sin(angle) ** 0.9 * rise];
-  });
-}
-
-/** One thick cream shell. It dips at both ends, like the crust of a loaf. */
-function roofShell(): BufferGeometry {
-  const half = HALF + 0.17;
-  const low = eaves - 0.06;
-  const rise = roof - low;
-  const reach = length / 2 - 0.02;
-  const stations = [-1, -0.985, -0.955, -0.91, -0.86, 0.86, 0.91, 0.955, 0.985, 1];
-  const outlines = stations.map((at) => {
-    const past = Math.max(0, (Math.abs(at) - 0.86) / 0.14);
-    const height = rise * (1 - 0.42 * past ** 2.4);
-    const across = half * (1 - 0.05 * past ** 3);
-    const over = arch(across, height, 9);
-    const under = arch(across - 0.09, height - 0.09, 5).map(([z, y]) => [z, y] as [number, number]);
-    const ring = [...over, ...[...over].reverse().slice(1).map(([z, y]) => [-z, y] as [number, number]), ...under.map(([z, y]) => [-z, y] as [number, number]), ...[...under].reverse().slice(1)];
-    return ring.map(([z, y]) => [at * reach, low + y, z] as const);
-  });
-  // The ends are open rings, so they are closed by the thickness of the crust alone.
-  const skin = loft(outlines, { caps: false, flip: true });
-  const edge = (at: number) => {
-    const outline = outlines[at]!;
-    const top = 19;
-    const outer = outline.slice(0, top);
-    const under = outline.slice(top).reverse();
-    const inner = outer.map((_, i) => under[Math.round((i / (top - 1)) * (under.length - 1))]!);
-    return loft([outer, inner], { closed: false, flip: at !== 0 });
-  };
-  return join(ink(skin, 'paper'), ink(edge(0), 'paper'), ink(edge(outlines.length - 1), 'paper'));
-}
 
 function side(facing: 1 | -1): BufferGeometry[] {
   const z = facing * (HALF - 0.045);
@@ -109,6 +72,16 @@ function end(facing: 1 | -1): BufferGeometry[] {
   ];
 }
 
+/** From the platform at the right-hand end up to the roof. Where carriages are stacked, it leads to the next platform. */
+function ladder(): BufferGeometry[] {
+  const [x, z, half] = [length / 2 - 0.3, HALF + 0.27, 0.23];
+  return [
+    ...[-half, half].map((side) => ink(rod([[x + side, -0.12, z], [x + side, 3.0, z], [x + side, 3.2, z - 0.1], [x + side, 3.24, z - 0.42]], 0.05, { sides: 7 }), 'brass')),
+    ...Array.from({ length: 10 }, (_, i) => ink(rod([[x - half, 0.1 + i * 0.31, z], [x + half, 0.1 + i * 0.31, z]], 0.04, { sides: 6 }), 'brass')),
+    ink(block(half * 2 + 0.14, 0.1, 0.5, { bevel: 0.03 }).translate(x, -0.13, z - 0.22), 'vermilion'),
+  ];
+}
+
 export function carriageBody(): BufferGeometry {
   const vent = turned([[0.19, -0.06], [0.15, 0.1], [0.27, 0.15], ...curve([[0.27, 0.19], [0.2, 0.27], [0, 0.3]], 2)], 14);
   return join(
@@ -116,7 +89,13 @@ export function carriageBody(): BufferGeometry {
     ...side(-1),
     ...end(1),
     ...end(-1),
-    roofShell(),
+    loafRoof({ reach: length / 2 - 0.02, half: HALF + 0.17, low: eaves - 0.06, top: roof }),
     ...[-4.4, 0, 4.4].map((x) => ink(vent.clone().translate(x, roof - 0.02, 0), 'brass')),
+    ...ladder(),
+    // Rings for a crane, which has stacked the carriages and will want them back.
+    ...[-1, 1].flatMap((side) => [
+      ink(block(0.34, 0.1, 0.2, { bevel: 0.03 }).translate(side * CARRIAGE_SIZE.ring, roof - 0.05, 0), 'navy'),
+      ink(crease(new TorusGeometry(0.12, 0.035, 6, 14)).translate(side * CARRIAGE_SIZE.ring, roof + 0.15, 0), 'brass'),
+    ]),
   );
 }

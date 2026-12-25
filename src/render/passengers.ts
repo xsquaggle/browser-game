@@ -1,4 +1,5 @@
-import { Euler, Matrix4, Object3D, Quaternion, Vector3 } from 'three';
+import { Matrix4 } from 'three';
+import type { Object3D } from 'three';
 import { FACES } from '../models/parts/cast.ts';
 import type { Hat } from '../models/parts/hats.ts';
 import { CARRIAGE_SIZE, STOREY } from '../models/parts/train-parts.ts';
@@ -6,17 +7,15 @@ import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
-import type { PartPose } from '../techart/animation.ts';
-import { materialFor } from '../techart/materials.ts';
+import type { AnimationInput } from '../techart/animation.ts';
 import type { Mood } from '../techart/moods.ts';
+import { Crowd } from './crowd.ts';
 import { Feelings } from './feelings.ts';
 import type { Passenger } from './feelings.ts';
-import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
-import type { InstanceLook } from './instance-pool.ts';
 import { lookForModel } from './looks.ts';
-import { ModelBatch } from './model-batch.ts';
 import { idleInput } from './motion.ts';
 import type { Moment } from './motion.ts';
+import { Rig } from './rig.ts';
 import { CARRIAGE } from './works.ts';
 import type { Works } from './works.ts';
 
@@ -26,24 +25,28 @@ const NEAR = 9;
 const BESIDE_CRANK = [CARRIAGE_SIZE.seat.count / 2 - 1, CARRIAGE_SIZE.seat.count / 2];
 
 const { seat } = CARRIAGE_SIZE;
-/** From the shed one looks up at the storeys, where the sills would hide everybody. So they sit higher there. */
-const RAISED = [0, 0.35, 0.5];
-/** Everyone leans and hops alike, as far as one can tell from across the shed. */
-const FROM_AFAR = getAnimation('passenger');
 
-// Scratch values. Nothing below allocates per person.
+/** Where each carriage stands, in metres from the first. In the shed they stand on top of each other. */
+export type Carriages = readonly { x: number; y: number }[];
+export const STACKED: Carriages = [{ x: 0, y: 0 }, { x: 0, y: STOREY }, { x: 0, y: STOREY * 2 }];
+
+/** From the shed one looks up at the storeys, where the sills would hide everybody. The higher up they are, the higher they sit. */
+const raised = (y: number): number => Math.min(y * 0.1, 0.32 + (y - STOREY) * 0.05);
+
+/** Scratch value: the seat of whoever is being placed. */
 const place = new Matrix4();
-const local = new Matrix4();
-const turn = new Quaternion();
-const pose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
-const look: InstanceLook = { ...PLAIN_LOOK };
 
-/** The people on the benches of every carriage. */
+/** Everyone in one carriage, either with every finger or as seen from across the shed. */
+interface Company {
+  crowd: Crowd;
+  rigs: readonly Rig[];
+}
+
+/** The people on the benches of every carriage. Each carriage is one draw call. */
 export class Passengers {
   readonly #parent: Object3D;
   readonly #feelings = new Feelings();
-  readonly #near = new Map<Hat, ModelBatch>();
-  readonly #far = new Map<Hat, InstancePool>();
+  readonly #companies = new Map<number, Company>();
   readonly #input = idleInput();
 
   constructor(parent: Object3D) {
@@ -55,68 +58,90 @@ export class Passengers {
     this.#feelings.act(hat, mood);
   }
 
-  /** `travel` is how many cells the strip at the window has moved at the moment on screen, and `eye` where the camera is. */
-  sync(state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number, eye: { x: number; y: number; z: number }): void {
+  /** One of the carriages lands on its springs, and every hat in it hops. The first is 0. */
+  jolt(carriage: number): void {
+    this.#feelings.jolt(carriage);
+  }
+
+  /**
+   * `travel` is how many cells the strip at the window has moved at the moment on screen, and `eye` where the camera is.
+   * When the train leaves, pass works whose carriage and stage have moved with it, and where the other carriages are by then.
+   */
+  sync(
+    state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number,
+    eye: { x: number; y: number; z: number }, carriages: Carriages = STACKED,
+  ): void {
     this.#feelings.sync(state, events, moment.now);
     const input = this.#input;
     input.time = moment.now / TICKS_PER_SECOND;
     input.travel = travel;
     input.speed = state.strips[0]!.moved * TICKS_PER_SECOND;
 
-    for (const batch of this.#near.values()) batch.begin();
-    for (const pool of this.#far.values()) pool.begin();
-    const entered = distance(works, 0, eye) === 0;
-    for (const person of this.#feelings.people) {
-      const { floor, phase } = person;
-      input.phase = look.seed = phase;
-      input.mood = person.mood;
-      input.moodBefore = person.moodBefore;
-      input.sinceMood = input.time - person.since;
-      input.side = sideOf(person);
-      sit(person, works);
-      // Whoever sits in a carriage sees nothing of the storeys above.
-      if (entered ? floor === 0 : distance(works, floor, eye) < NEAR) this.#nearOf(person.hat).add(place, input, look);
-      else this.#addFar(person.hat);
+    for (const { crowd } of this.#companies.values()) crowd.begin();
+    // Whoever sits in the first carriage sees nobody in the others.
+    const entered = distance(works, carriages[0]!, eye) === 0;
+    const { people } = this.#feelings;
+    for (let floor = 0; floor * seat.count < people.length; floor++) {
+      if (entered && floor > 0) break;
+      const company = this.#companyOf(floor, distance(works, carriages[floor]!, eye) < NEAR);
+      for (let i = 0; i < seat.count; i++) {
+        const person = people[floor * seat.count + i]!;
+        feel(input, person);
+        sit(person, works, carriages[floor]!);
+        const rig = company.rigs[i]!;
+        rig.pose(place, input);
+        for (const pose of rig.poses) company.crowd.add(pose);
+      }
     }
-    for (const batch of this.#near.values()) batch.end();
-    for (const pool of this.#far.values()) pool.end();
+    for (const { crowd } of this.#companies.values()) crowd.end();
   }
 
-  #nearOf(hat: Hat): ModelBatch {
-    let batch = this.#near.get(hat);
-    if (!batch) {
-      const { model, animation } = lookForModel(FACES[hat]);
-      batch = new ModelBatch(this.#parent, model, getAnimation(animation!));
-      batch.begin();
-      this.#near.set(hat, batch);
+  #companyOf(floor: number, near: boolean): Company {
+    const row = floor * 2 + (near ? 0 : 1);
+    let company = this.#companies.get(row);
+    if (!company) {
+      const people = this.#feelings.people.slice(floor * seat.count, (floor + 1) * seat.count);
+      const bodies = people.map(({ hat }) => (near ? inPieces(hat) : inOne(hat)));
+      company = {
+        crowd: new Crowd(this.#parent, row, bodies.map(({ pieces }, i) => ({ pieces, seed: people[i]!.phase }))),
+        rigs: bodies.map(({ rig }) => rig),
+      };
+      company.crowd.begin();
+      this.#companies.set(row, company);
     }
-    return batch;
-  }
-
-  /** From afar they still lean, hop and nod off, but all in one piece. */
-  #addFar(hat: Hat): void {
-    let pool = this.#far.get(hat);
-    if (!pool) {
-      const model = getModel(FACES[hat]);
-      if (model.class !== 'fixture' || !model.far) throw new Error(`Passenger "${hat}" has no far shape`);
-      pool = new InstancePool(this.#parent, model.far, materialFor('solid').surface, false);
-      pool.begin();
-      this.#far.set(hat, pool);
-    }
-    pose.position.set(0, 0, 0);
-    pose.rotation.set(0, 0, 0);
-    pose.scale.set(1, 1, 1);
-    FROM_AFAR['body']!(pose, this.#input);
-    pool.add(place.multiply(local.compose(pose.position, turn.setFromEuler(pose.rotation), pose.scale)), look);
+    return company;
   }
 }
 
+function inPieces(hat: Hat) {
+  const { model, animation } = lookForModel(FACES[hat]);
+  const { parts } = getModel(model);
+  return { pieces: parts.map(({ geometry }) => geometry), rig: new Rig(parts, getAnimation(animation!)) };
+}
+
+/** From afar they still lean, hop and nod off, but all in one piece. */
+function inOne(hat: Hat) {
+  const model = getModel(FACES[hat]);
+  if (model.class !== 'fixture' || !model.far) throw new Error(`Passenger "${hat}" has no far shape`);
+  // Everyone does so alike, as far as one can tell from across the shed.
+  const { body } = getAnimation('passenger');
+  return { pieces: [model.far], rig: new Rig([{ name: 'body', geometry: model.far, material: 'solid' }], { body: body! }) };
+}
+
+function feel(input: AnimationInput, person: Passenger): void {
+  input.phase = person.phase;
+  input.mood = person.mood;
+  input.moodBefore = person.moodBefore;
+  input.sinceMood = input.time - person.since;
+  input.side = sideOf(person);
+}
+
 /** Puts `place` on this person's seat, facing the window. */
-function sit({ floor, seat: number }: Passenger, works: Works): void {
+function sit({ seat: number }: Passenger, works: Works, { x, y }: Carriages[number]): void {
   const { min, max } = works.carriage;
   place.makeRotationY(Math.PI / 2).setPosition(
-    (min.x + max.x) / 2 + (number - (seat.count - 1) / 2) * seat.apart,
-    works.stage.y + CARRIAGE.floor + floor * STOREY + RAISED[floor]! + seat.height,
+    x + (min.x + max.x) / 2 + (number - (seat.count - 1) / 2) * seat.apart,
+    works.stage.y + CARRIAGE.floor + y + raised(y) + seat.height,
     CARRIAGE.z + seat.z,
   );
 }
@@ -128,11 +153,10 @@ function sideOf({ mood, floor, seat: number, neighbour }: Passenger): number {
   return neighbour;
 }
 
-/** From the eye to a storey, in metres. 0 inside it. */
-function distance({ carriage: { min, max } }: Works, floor: number, { x, y, z }: { x: number; y: number; z: number }): number {
-  const up = floor * STOREY;
+/** From the eye to a carriage, in metres. 0 inside it. */
+function distance({ carriage: { min, max } }: Works, { x: along, y: up }: Carriages[number], { x, y, z }: { x: number; y: number; z: number }): number {
   return Math.hypot(
-    Math.max(min.x - x, 0, x - max.x),
+    Math.max(min.x + along - x, 0, x - max.x - along),
     Math.max(min.y + up - y, 0, y - max.y - up),
     Math.max(min.z - z, 0, z - max.z),
   );

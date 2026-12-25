@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -107,12 +107,25 @@ export interface Machine {
   pegs: boolean[];
   /** Cells it could work on right now. It strikes from 1 on and saves up a few when idle. */
   charge: number;
+  /** Cells of work that hoists may bring it right now. This fills up at the machine's own pace. */
+  lift: number;
   /** Tick of its last strike, or 0. */
   struckAt: number;
 }
 
+/** The runs of the main strip. A shaft along each drives the machines there, slow or fast. */
+export const SHAFT_RUNS = ['stage', 'ceiling', 'floor', 'return'] as const;
+export type ShaftRun = (typeof SHAFT_RUNS)[number];
+
+export interface Shaft {
+  /** How the player has set it. Machines draw steam by this. */
+  setFast: boolean;
+  /** How it turns. It follows the setting when the next section begins to pass the machines. */
+  fast: boolean;
+}
+
 /** Everything bought in steps. Each number is an index into the levels in the manifest. */
-export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'paste'] as const;
+export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'shafts', 'paste'] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 
 /**
@@ -149,6 +162,7 @@ export interface SimState {
   /** Manifest ids of what has been unlocked: machines, runs, pegs, the splice. */
   unlocked: string[];
   levels: Record<Upgrade, number>;
+  shafts: Record<ShaftRun, Shaft>;
   /** The main strip's `steps` at the splice, from which laps are counted. 0 before it. */
   splicedAt: number;
   /** Parts of the station that stand. */
@@ -194,6 +208,8 @@ export type Command =
   | { type: 'fit'; machineId: number; id: string | null }
   /** Sets the feeler of a machine that carries one. Free. */
   | { type: 'set-feeler'; machineId: number; feels: Feel }
+  /** Sets the shaft of a run to fast or slow. Free, for as many runs as the upgrade `shafts` allows. */
+  | { type: 'set-shaft'; run: string; fast: boolean }
   /** One turn of the hand crank. */
   | { type: 'crank' }
   | { type: 'set-speed'; sectionsPerMinute: number }
@@ -221,6 +237,8 @@ export type Refusal =
   | 'locked'
   | 'money'
   | 'steam'
+  /** As many runs are fast already as may be. */
+  | 'shafts'
   /** Another machine stands there. */
   | 'taken'
   | 'no-such-bay'
@@ -299,6 +317,9 @@ export type SimEvent =
   /** `id` is what the machine carries now. */
   | { type: 'fitted'; machineId: number; kind: string; id: string | null }
   | { type: 'feeler-set'; machineId: number; kind: string; feels: Feel }
+  | { type: 'shaft-set'; run: ShaftRun; fast: boolean }
+  /** The shaft now turns the way it was set. */
+  | { type: 'shaft-changed'; run: ShaftRun; fast: boolean }
   | MachineBeat
   | ThingFell
   | SectionSeen
