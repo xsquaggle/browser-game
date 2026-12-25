@@ -1,3 +1,6 @@
+import { TRACK } from './shed-measures.ts';
+import { STOREY, TRAIN } from './train-parts.ts';
+
 /** Heights of the crane over the strip on the stage, which its animation shares. A test compares them. */
 export const CRANE = {
   /** Top of the rail on the arcade, and the arm above it. */
@@ -7,4 +10,18 @@ export const CRANE = {
   eye: 7.4,
   /** How much higher everything hangs before it is let down. */
   lift: 5.5,
+} as const;
+
+const RING = 3.45;
+
+/** The same crane with a longer arm, that holds the upper carriages while the lowest one leaves. */
+export const CARRIAGE_CRANE = {
+  /** From a carriage's floor to the ring on its roof. */
+  ring: RING,
+  /** Two chains, to the rings at both ends of the topmost roof. */
+  rings: { x: 3, y: TRACK.top + TRAIN.lift + TRAIN.floor + STOREY * 2 + RING },
+  /** From the rings up to the hook. */
+  above: 2.7,
+  /** Two storeys. */
+  down: STOREY * 2,
 } as const;
