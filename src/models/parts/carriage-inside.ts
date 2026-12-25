@@ -2,7 +2,7 @@
  * What the player sees in the first second: the carriage from within. The floor is y = 0 and the
  * land lies towards -z. Everything here stays dark, so that the window is the brightest thing.
  */
-import { SphereGeometry } from 'three';
+import { SphereGeometry, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import type { InkName } from '../../techart/style/inks.ts';
 import { block, crease, curve, ink, join, plate, rod, turned } from '../kit.ts';
@@ -75,7 +75,7 @@ function lamp(x: number): BufferGeometry[] {
   const y = pane.height + 0.2;
   const z = FAR + 0.24;
   return [
-    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'bulb'),
+    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'globe'),
     ink(turned([[0, -0.07], [0.045, -0.06], [0.085, 0.01], [0.07, 0.035]], 18).translate(x, y, z), 'brass'),
     ink(block(0.05, 0.05, 0.24, { bevel: 0.015 }).translate(x, y - 0.08, FAR + 0.12), 'brass'),
     ink(block(0.11, 0.2, 0.05, { bevel: 0.02 }).translate(x, y - 0.155, FAR + 0.02), 'brass'),
@@ -191,13 +191,18 @@ export function carriageInside(): BufferGeometry {
   return join(...pieces);
 }
 
-/** What swings with the carriage. Its origin is the height that all of it hangs from. */
-export const HANGING = { y: RACK.height + 0.02, z: RACK.front + 0.045 } as const;
+/** Everything that dangles from the front of the rack, at this height. */
+const HANGS = { y: RACK.height + 0.02, z: RACK.front + 0.045 } as const;
 
-export function hangings(): BufferGeometry {
-  return join(
-    ...luggage.flatMap(([x, , , tag], i) => (tag ? [label(tag).rotateZ((i % 3) * 0.12 - 0.12).translate(x + (i % 2 ? 0.16 : -0.14), 0, 0)] : [])),
-  );
+/** Labels by where they hang along the carriage. The two that a passenger looks past come by themselves, and can swing. */
+export function hangings(): { place: Vector3; geometry: BufferGeometry }[] {
+  const labels = luggage.flatMap(([x, , , tag], i) => (tag ? [{ x: x + (i % 2 ? 0.16 : -0.14), geometry: label(tag) }] : []));
+  const inView = (x: number) => Math.abs(x) < 1.5;
+  const others = labels.filter(({ x }) => !inView(x)).map(({ x, geometry }, i) => geometry.rotateZ((i % 3) * 0.12 - 0.12).translate(x, 0, 0));
+  return [
+    { place: new Vector3(0, HANGS.y, HANGS.z), geometry: join(...others) },
+    ...labels.filter(({ x }) => inView(x)).map(({ x, geometry }) => ({ place: new Vector3(x, HANGS.y, HANGS.z), geometry })),
+  ];
 }
 
 /** The inside of a carriage that nobody enters: what shows through its windows from across the shed. */
@@ -219,7 +224,7 @@ export function insideFromAfar(): BufferGeometry {
     ink(box(BENCH, seat.height, 0.6).translate(0, 0, seat.z), 'vermilion'),
     ink(box(BENCH, 0.5, 0.13).translate(0, 0.52, seat.z + 0.38), 'vermilion'),
     ...windowPlaces.flatMap((x) => [cloth(x, 1), cloth(x, -1)]),
-    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'bulb')),
+    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'globe')),
     ...luggage.map(([x, , , , colour, wide, tall]) => ink(box(wide, tall, 0.28).translate(x, RACK.height, (RACK.back + RACK.front) / 2), colour)),
   );
 }

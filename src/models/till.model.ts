@@ -10,7 +10,13 @@ import { crease, ink, join, plate, rod, turned } from './kit.ts';
 import { TILL } from './parts/train-parts.ts';
 import type { BuildModel } from './types.ts';
 
-const { mouth, porthole, elbow } = TILL;
+const { porthole } = TILL;
+
+/** Everything that is held out is modeled with a mouth of 0.46 m, and made as small as this in the end. */
+const mouth = 0.46;
+const SIZE = TILL.mouth / mouth;
+/** Straight in front of the porthole, so that the arm can turn there. */
+const elbow = new Vector3(porthole.x / SIZE, porthole.y / SIZE, -0.24);
 
 /** The cap leans towards the player, who sees the money in it. */
 const LEAN = 0.58;
@@ -33,16 +39,16 @@ function peak(): BufferGeometry {
   return plate(outline, 0.045, { bevel: 0.014 }).rotateX(-Math.PI / 2).translate(mouth, -0.06, 0).rotateZ(-0.4).translate(-mouth, 0, 0);
 }
 
-/** The same coins as those that fly, see `coinShape` in the effects. */
+/** Like those that fly, see `coinShape` in the effects. */
 function coin(): BufferGeometry {
   return join(
-    ink(turned([[0.15, -0.025], [0.15, 0.025], [0.1, 0.027]], 16), 'brass'),
-    ink(turned([[0.105, 0.028], [0, 0.029]], 16), 'glow'),
+    ink(turned([[0.17, -0.025], [0.17, 0.025], [0.118, 0.027]], 16), 'brass'),
+    ink(turned([[0.122, 0.028], [0, 0.029]], 16), 'glow'),
   );
 }
 
 function cap(): BufferGeometry {
-  const coins = [[0.17, 0, 0.16, 0.4], [-0.17, 0, 0.1, -0.4], [0.02, 0.05, -0.06, 0.2], [-0.04, 0.02, 0.27, 0.15], [0.2, 0, -0.14, -0.25]] as const;
+  const coins = [[0.17, 0, 0.16, 0.35], [-0.18, 0, 0.08, -0.35], [0.03, 0.05, -0.07, 0.2], [-0.03, 0.02, 0.24, 0.15]] as const;
   return leaning(join(
     ink(turned(CROWN, 32), 'navy', { tone: 0.12 }),
     ink(ball(0.06, 0.035, 0.06).translate(0, -0.46, 0), 'brass'),
@@ -76,10 +82,9 @@ function glove(): BufferGeometry {
 /** Where the glove ends. */
 const WRIST = new Vector3(0.73, -0.15, -0.02).applyAxisAngle(new Vector3(1, 0, 0), LEAN);
 
-/** The forearm with all that it holds, which turns about the elbow. */
-function forearm(): BufferGeometry {
-  const from = new Vector3(elbow.x, elbow.y, elbow.z);
-  const along = from.clone().sub(WRIST);
+/** The arm with all that it holds, seen from the middle of the porthole. */
+function arm(): BufferGeometry {
+  const along = elbow.clone().sub(WRIST);
   const length = along.length();
   // On a lathe that stands on the wrist and points to the elbow.
   const sleeve = join(
@@ -89,26 +94,28 @@ function forearm(): BufferGeometry {
     ink(ball(0.155, 0.155, 0.155).translate(0, length, 0), 'navy', { tone: 0.12 }),
   );
   sleeve.rotateZ(-Math.acos(along.y / length)).rotateY(-Math.atan2(along.z, along.x)).translate(...WRIST.toArray());
-  return join(cap(), glove(), sleeve).translate(-elbow.x, -elbow.y, -elbow.z);
+  const upper = ink(turned([[0.16, 0], [0.155, elbow.z - porthole.z / SIZE]], 16).rotateX(Math.PI / 2).translate(elbow.x, elbow.y, porthole.z / SIZE), 'navy', { tone: 0.12 });
+  return join(cap(), glove(), sleeve, upper).scale(SIZE, SIZE, SIZE).translate(-porthole.x, -porthole.y, -porthole.z);
 }
 
-/** The porthole, and as much of the upper arm as comes out of it. */
-function arm(): BufferGeometry {
-  const { x, y, z } = porthole;
-  const facing = (piece: BufferGeometry) => piece.rotateX(Math.PI / 2).translate(x, y, z);
+/** A brass ring around a lid. The lid and its knob are seen once the arm has been drawn in. */
+function hole(): BufferGeometry {
   return join(
-    ink(facing(turned([[0.31, -0.02], [0.31, 0.035], [0.28, 0.06], [0.22, 0.06], [0.2, 0.03], [0.2, 0.012]], 24)), 'brass'),
-    ink(facing(turned([[0.21, 0.012], [0, 0.014]], 24)), 'plum', { tone: -0.3 }),
-    ink(facing(turned([[0.16, 0], [0.155, elbow.z - z]], 16)), 'navy', { tone: 0.12 }),
-  );
+    ink(turned([[0.22, -0.02], [0.22, 0.025], [0.2, 0.043], [0.155, 0.043], [0.14, 0.02], [0.14, 0.008]], 24), 'brass'),
+    ink(turned([[0.145, 0.008], [0, 0.01]], 24), 'vermilion', { tone: -0.6 }),
+    ink(turned([[0.028, 0.01], [0.022, 0.03], [0.036, 0.045], [0.026, 0.062], [0, 0.066]], 12), 'brass'),
+  ).rotateX(Math.PI / 2);
 }
 
-const build: BuildModel = () => ({
-  class: 'fixture',
-  parts: [
-    { name: 'arm', material: 'solid', geometry: arm(), castsShadow: false },
-    { name: 'forearm', material: 'solid', geometry: forearm(), position: new Vector3(elbow.x, elbow.y, elbow.z) },
-  ],
-});
+const build: BuildModel = () => {
+  const position = new Vector3(porthole.x, porthole.y, porthole.z);
+  return {
+    class: 'fixture',
+    parts: [
+      { name: 'porthole', material: 'solid', geometry: hole(), position, castsShadow: false },
+      { name: 'arm', material: 'solid', geometry: arm(), position },
+    ],
+  };
+};
 
 export default build;

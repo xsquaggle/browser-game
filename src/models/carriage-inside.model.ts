@@ -3,17 +3,24 @@
  * of its own because only the lowest storey is ever entered: the others show `far`.
  */
 import { Vector3 } from 'three';
-import { HANGING, carriageInside, hangings, insideFromAfar } from './parts/carriage-inside.ts';
+import { carriageInside, hangings, insideFromAfar } from './parts/carriage-inside.ts';
 import { TRAIN } from './parts/train-parts.ts';
 import type { BuildModel } from './types.ts';
 
-const build: BuildModel = () => ({
-  class: 'fixture',
-  parts: [
-    { name: 'inside', material: 'solid', position: new Vector3(0, TRAIN.floor, 0), castsShadow: false, geometry: carriageInside() },
-    { name: 'hanging', material: 'solid', position: new Vector3(0, TRAIN.floor + HANGING.y, HANGING.z), castsShadow: false, geometry: hangings() },
-  ],
-  far: insideFromAfar().translate(0, TRAIN.floor, 0),
-});
+const build: BuildModel = () => {
+  const [others, left, right] = hangings();
+  const hanging = (name: string, { place, geometry }: typeof others & object) =>
+    ({ name, material: 'solid', position: place.setY(place.y + TRAIN.floor), castsShadow: false, geometry }) as const;
+  return {
+    class: 'fixture',
+    parts: [
+      { name: 'inside', material: 'solid', position: new Vector3(0, TRAIN.floor, 0), castsShadow: false, geometry: carriageInside() },
+      hanging('labels', others!),
+      hanging('label-left', left!),
+      hanging('label-right', right!),
+    ],
+    far: insideFromAfar().translate(0, TRAIN.floor, 0),
+  };
+};
 
 export default build;

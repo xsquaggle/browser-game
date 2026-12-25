@@ -47,12 +47,11 @@ export const CARRIAGE_SIZE = {
 
 /**
  * The cap that the fares drop into, held out of a porthole in the side of the lowest carriage: the middle of its mouth
- * from the middle of that carriage, above its floor, and the arm that holds it from there.
+ * from the middle of that carriage and above its floor, and the porthole from there.
  */
 export const TILL = {
-  x: -6.5, y: 0.98, z: 2.2, mouth: 0.46,
-  porthole: { x: 1.62, y: -0.46, z: CARRIAGE_SIZE.width / 2 - 2.2 },
-  elbow: { x: 1.62, y: -0.46, z: -0.26 },
+  x: -6.45, y: 0.88, z: 2.02, mouth: 0.32,
+  porthole: { x: 1.13, y: -0.32, z: CARRIAGE_SIZE.width / 2 - 2.02 },
 } as const;
 
 /** From one floor to the next, where carriages stand on top of each other. */
