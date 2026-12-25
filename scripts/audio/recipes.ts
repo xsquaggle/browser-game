@@ -45,6 +45,7 @@ export interface Recipe {
 
 const DRY = ', close microphone, dry, no reverb';
 const NOT_SHORT = 'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated hits';
+const NOT_GEAR = 'music, melody, speech, words, reverb, echo, hum, background noise, engine, repeated hits, bell';
 const NOT_LONG = 'music, melody, words';
 
 type Cut = readonly [take: number, from: number, seconds: number];
@@ -331,6 +332,28 @@ export const recipes: readonly Recipe[] = [
     'A heavy cast iron flywheel with spokes spinning steadily in oiled bearings, smooth low whirring hum with air brushing past the spokes, constant speed, constant level',
     10, 2, 1305, 'b46c82ba-3ac9-475f-a65c-922851661324', [[0, 0.3, 4.3]],
     'music, melody, words, engine, steam, clanking, squeak',
+  )),
+
+  // The locomotive's power
+  // As generated it lies below what a laptop can play.
+  blow('stroke', { tune: 1.6, highpass: 60 }, request(
+    'One single slow stroke of an old steam engine piston, soft muffled low thump with a short gentle breath of a slide valve' + DRY,
+    2, 4, 1403, 'c1b61cbb-841d-44e8-aa9e-2c77a7d6e33f', [[2, 0.2, 0.36]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, whistle, clanking, repeated strokes',
+  )),
+  blow('pipe', { tune: 0.9, highpass: 60 }, request(
+    'One tall hollow metal pipe lowered into an iron socket, one single deep hollow metallic thunk' + DRY,
+    2, 4, 1404, '9f8bad04-4eba-43e5-9e8b-d6ebd5335964', [[1, 0.24, 0.3]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, repeated hits, bell, gong',
+  )),
+  // Only the end of the slide. At full speed the next gear bites 0.28 s later.
+  blow('gear-out', { tune: 0.75, highpass: 80 }, request(
+    'A heavy cast iron gear slides sideways out of mesh along a greased iron shaft, short metal scrape that ends in one dull iron clunk' + DRY,
+    2, 4, 1401, 'bdaa1477-cc97-4cad-8c81-d0df4c11f677', [[3, 1.22, 0.2]], NOT_GEAR,
+  )),
+  blow('gear-in', { tune: 0.9 }, request(
+    'Two big cast iron gears bite into each other, one single heavy deep iron clunk with a short rattle of teeth' + DRY,
+    2, 4, 1402, '2c665e12-63bc-4b9b-a40f-b0ab96ef1ae8', [[2, 0.7, 0.75], [1, 0.67, 0.65]], NOT_GEAR,
   )),
 
   // Places
