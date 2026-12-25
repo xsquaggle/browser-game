@@ -30,6 +30,11 @@ export function brief(amount: number): string {
   return `${(size / 1000).toFixed(size < 99_950 ? 1 : 0)}k`;
 }
 
+/** A difference, with its sign. */
+export function signed(amount: number): string {
+  return `${amount < 0 ? '−' : '+'}${brief(amount)}`;
+}
+
 export function percent(share: number): string {
   return fill(labels.units.share, { n: Math.round(share * 100) });
 }
