@@ -11,13 +11,12 @@ import { LEVEL, TRACK } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
 const { z, gauge, top, sleepers, from, to } = TRACK;
-/** The deck under the sleepers, and the gap in it where the locomotive's rollers turn. */
+/** The deck under the sleepers, and the gap in it and in the rails, which `roller-bed` fills. */
 const DECK = { top: sleepers - 0.14, thick: 0.4, half: 1.75 } as const;
 const ROLLERS = { from: 19, to: 24.8, half: 0.95, bottom: -3 } as const;
 
 function trestle(): BufferGeometry[] {
   const pieces: BufferGeometry[] = [];
-  const middle = (from + to) / 2;
   const deck = (x0: number, x1: number, z0: number, z1: number) =>
     ink(block(x1 - x0, DECK.thick, z1 - z0, { bevel: 0.06 }).translate((x0 + x1) / 2, DECK.top - DECK.thick, (z0 + z1) / 2), 'bottle', { tone: 0.05 });
   // Two long beams, with boards between them except over the rollers.
@@ -30,7 +29,9 @@ function trestle(): BufferGeometry[] {
     pieces.push(ink(block(0.42, 0.14, 3.0, { bevel: 0.03 }).translate(x, sleepers - 0.14, z), 'timber'));
   }
   for (const side of [-1, 1]) {
-    pieces.push(ink(block(to - from - 0.3, top - sleepers, 0.15, { bevel: 0.03 }).translate(middle, sleepers, z + side * gauge), 'brass'));
+    for (const [x0, x1] of [[from + 0.15, ROLLERS.from], [ROLLERS.to, to - 0.15]] as const) {
+      pieces.push(ink(block(x1 - x0, top - sleepers, 0.15, { bevel: 0.03 }).translate((x0 + x1) / 2, sleepers, z + side * gauge), 'brass'));
+    }
   }
   // Curved brackets reach forward from the posts, under the strip.
   const reach = z + DECK.half - 0.1;
