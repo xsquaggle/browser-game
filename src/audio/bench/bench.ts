@@ -10,7 +10,7 @@ import { blockAt } from '../music/score.ts';
 import { Soundscape } from '../soundscape.ts';
 import { createChecks } from './checks.ts';
 import type { Checks } from './checks.ts';
-import { ALL_PEGS, PretendFactory, crew } from './pretend-factory.ts';
+import { ALL_PEGS, PretendFactory, crew, fitted } from './pretend-factory.ts';
 import type { PretendMachine } from './pretend-factory.ts';
 
 declare global {
@@ -61,7 +61,11 @@ function slider(label: string, value: number, max: number, unit: string, onChang
   return element('label', {}, label, output, input);
 }
 
-const updateMachines = () => factory.change({ machines: [...machines.values()].flat() });
+let withFittings = false;
+const updateMachines = () => {
+  const all = [...machines.values()].flat();
+  factory.change({ machines: withFittings ? fitted(all) : all });
+};
 
 const pegButtons: HTMLButtonElement[][] = [];
 function machineRow({ kind, pace }: PretendMachine): HTMLElement {
@@ -154,6 +158,10 @@ document.querySelector('#room')!.append(
     toggle('Undercroft open', (undercroft) => factory.change({ undercroft })),
     toggle('Spliced', (spliced) => factory.change({ spliced })),
     toggle('Mountains', (mountains) => factory.change({ mountains })),
+    toggle('Fittings', (on) => {
+      withFittings = on;
+      updateMachines();
+    }),
   ),
   element('h2', {}, 'Machines'),
   ...kinds.map(machineRow),

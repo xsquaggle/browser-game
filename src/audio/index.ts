@@ -21,12 +21,24 @@ export interface Listener {
   rolling?: Rolling | undefined;
 }
 
+/** A note of the melody, for whatever moves with the tune. */
+export interface TuneNote {
+  /** From 0 for the lowest note of the melody to 1 for the highest. */
+  height: number;
+  secondsAgo: number;
+}
+
 export interface GameAudio {
   /** Called once per frame with the current state and what happened since the last frame. */
   update(state: ReadonlyState, events: readonly SimEvent[], listener: Listener): void;
   /** For sounds that the interface makes. The names are the files in `cues/`. */
   playCue(name: string): void;
   setVolume(channel: Channel | 'master', volume: number): void;
+  /**
+   * The note of the melody that sounded last. Null while there is none: before the player's first
+   * click, while the belt stands, and in the part of the tune that belongs to the machines alone.
+   */
+  tune(): TuneNote | null;
 }
 
 /** After this many milliseconds without a frame the game counts as paused. */
@@ -84,5 +96,6 @@ export function createAudio(): GameAudio {
       volumes.set(channel, volume);
       soundscape?.setVolume(channel, volume);
     },
+    tune: () => soundscape?.tune ?? null,
   };
 }

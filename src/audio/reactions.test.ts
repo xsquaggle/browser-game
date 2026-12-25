@@ -43,6 +43,15 @@ describe('reactions', () => {
     expect(hear(3, { type: 'unlocked', id: 'splice' }, { type: 'spliced' })).toEqual(['splice']);
   });
 
+  it('bolts a part on, and takes it off again', () => {
+    const fitted = (id: string | null): SimEvent => ({ type: 'fitted', machineId: 1, kind: 'planter', id });
+    expect(hear(0, fitted('feeler'))).toEqual(['fit']);
+    expect(hear(1, { type: 'feeler-set', machineId: 1, kind: 'planter', feels: 'hill' })).toEqual(['plate']);
+    // One part in place of another is a single event.
+    expect(hear(2, fitted('mallet'))).toEqual(['fit']);
+    expect(hear(3, fitted(null))).toEqual(['unfit']);
+  });
+
   it('makes one sound of two machines that change places', () => {
     const moved = (machineId: number): SimEvent => ({ type: 'machine-moved', machineId, kind: 'crimper' });
     expect(hear(0, moved(1), moved(2))).toEqual(['place']);

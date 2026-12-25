@@ -6,8 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
-import { manifest } from '../content/manifest.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace, pathPoints } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
 import { BeltClock, sameMoment } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
@@ -18,7 +17,8 @@ import { Loop } from './engine/loop.ts';
 import { Mixer } from './engine/mixer.ts';
 import { Player } from './engine/player.ts';
 import type { Play } from './engine/player.ts';
-import type { Listener } from './index.ts';
+import { Fittings } from './fittings.ts';
+import type { Listener, TuneNote } from './index.ts';
 import { Journey } from './journey.ts';
 import { JUBILEE_LIFT, LEVELS, playBar } from './music/conductor.ts';
 import type { Factory } from './music/conductor.ts';
@@ -38,13 +38,16 @@ type Spot = { x: number; y: number; z: number };
 const LAG = 0.035;
 /** How far ahead the tune is planned. Longer than the longest frame we expect. */
 const AHEAD = 0.14;
+/** Seconds without a new note after which the melody counts as resting. Its longest notes last about as long. */
+const TUNE_ENDS_AFTER = 3;
+/** More notes of the melody than are ever planned ahead at once. */
+const MELODY_KEPT = 8;
 /** A machine that has not struck for this many sections has left the band. */
 const LEFT_AFTER_SECTIONS = 10;
 
-const design = (id: string) => manifest.find((entry) => entry.id === id)?.design as Record<string, unknown> | undefined;
-/** Cells per second that each kind of machine can cover, and how much faster it gets with each step of oil. */
-const PACE = new Map([...machineSounds.keys()].map((kind) => [kind, ((design(kind)?.['paceSectionsPerMinute'] as number) * CELLS_PER_SECTION) / 60]));
-const OIL = design('oil')?.['paceMultiplier'] as readonly number[];
+/** Turns a second of a flywheel that is full, and the brass weights on it, which can be heard going round. */
+const TURNS = 1.5;
+const WEIGHTS = 3;
 
 export class Soundscape {
   readonly mixer: Mixer;
@@ -62,6 +65,8 @@ export class Soundscape {
   #bar: { index: number; notes: PlannedNote[] } | null = null;
   #running = false;
   #hasRun = false;
+  /** The latest notes of the melody, and those already planned. */
+  #melody: { time: number; height: number }[] = [];
   /** Half-tones by which the bar now playing is raised. */
   #lift = 0;
 
@@ -82,8 +87,11 @@ export class Soundscape {
   });
   #strips: ReadonlyState['strips'] = [];
 
+  readonly #fittings = new Fittings();
   readonly #journey: Journey;
   readonly #loops = new Map<string, Loop>();
+  /** The recording for flywheels, once there has been one. */
+  #flywheel = '';
   readonly #paths = new Map<string, { key: string; points: Spot[] }>();
   #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
 
@@ -123,6 +131,7 @@ export class Soundscape {
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
       this.#setLoops(hasArrived(state));
+      this.#turnFlywheels(main, state);
     }
   }
 
@@ -140,6 +149,12 @@ export class Soundscape {
     const take = cue.take ?? this.player.counts.played;
     const buffer = cue.recording ? this.#bank.recording(cue.recording, take) : undefined;
     if (buffer) this.player.play({ ...common, buffer, time, gain: cue.level * gain, rate: (cue.rate ?? 1) * rate });
+    for (const [i, part] of (cue.parts ?? []).entries()) {
+      const more = this.#bank.recording(part.recording, i);
+      if (!more) continue;
+      const hold = part.lasts === undefined ? {} : { hold: { seconds: part.lasts, release: 0.08 } };
+      this.player.play({ ...common, ...hold, buffer: more, time: time + part.after, gain: cue.level * part.level * gain, rate: (part.rate ?? 1) * rate });
+    }
     for (const { instrument, line, level, secondsPerBeat = 0.25 } of cue.notes ? [cue.notes].flat() : []) {
       const { release } = INSTRUMENTS[instrument];
       for (const [beat, step, strength, beats] of line) {
@@ -156,6 +171,14 @@ export class Soundscape {
     }
     if (cue.makeRoom) this.mixer.makeRoom(time, cue.makeRoom);
     if (cue.then) this.playCue(cue.then.cue, { after: after + cue.then.after });
+  }
+
+  /** The note of the melody that sounded last. Null while no tune plays. */
+  get tune(): TuneNote | null {
+    const now = this.#context.currentTime;
+    const note = this.#melody.findLast(({ time }) => time <= now);
+    if (!this.#running || !note || now - note.time > TUNE_ENDS_AFTER) return null;
+    return { height: note.height, secondsAgo: now - note.time };
   }
 
   setVolume(channel: Channel | 'master', volume: number): void {
@@ -188,6 +211,7 @@ export class Soundscape {
       this.#nextCell = Math.ceil(cell);
       this.#bar = null;
       this.#struck.clear();
+      this.#melody = [];
       this.player.release('music', 0.2);
     }
 
@@ -248,9 +272,11 @@ export class Soundscape {
     if (!found) return;
     const secondsPerBeat = this.#meter.cellsPerBeat / Math.max(0.5, this.#clock.rate);
     const { release } = INSTRUMENTS[note.instrument];
+    const time = this.#clock.timeOf(this.#meter.cellAt(beat)) + LAG;
+    if (note.height !== undefined) this.#melody = [...this.#melody.slice(-MELODY_KEPT), { time, height: note.height }];
     this.player.play({
       ...found,
-      time: this.#clock.timeOf(this.#meter.cellAt(beat)) + LAG,
+      time,
       gain: LEVELS[note.instrument] * note.strength,
       group: 'music',
       channel: 'music',
@@ -279,9 +305,10 @@ export class Soundscape {
 
   #hearMachine(event: MachineBeat, state: ReadonlyState): void {
     const sound = machineSounds.get(event.kind);
-    if (!sound || (event.outcome !== 'struck' && event.outcome !== 'busy')) return;
     const strip = state.strips.find(({ id }) => id === event.strip);
-    if (!strip) return;
+    if (!sound || !strip) return;
+    const fitting = this.#fittings.beat(event, state);
+    if (!fitting && event.outcome !== 'struck' && event.outcome !== 'busy') return;
 
     const mainCell = this.#mainCellOf(event, state);
     const spot = this.#spotOf(strip, event.place);
@@ -290,6 +317,12 @@ export class Soundscape {
     // The busier the shed, the softer and shorter each blow. That leaves air between them.
     const crowd = 1 / Math.sqrt(1 + this.#density / 12);
     const damped = (buffer: AudioBuffer) => ({ seconds: Math.max(0.09, buffer.duration * crowd), release: 0.05 });
+
+    if (fitting) {
+      const buffer = this.#bank.recording(fitting.sound.recording, event.step + event.machineId);
+      const time = this.#timeOf(mainCell + sound.strikeAt + fitting.cells) + fitting.seconds;
+      if (buffer) this.player.play({ ...common, buffer, time, gain: fitting.sound.level * fitting.gain * distance * crowd, rate: fitting.rate });
+    }
 
     if (event.outcome === 'busy') {
       const empty = this.#bank.recording('missed', event.bay);
@@ -301,6 +334,7 @@ export class Soundscape {
       }
       return;
     }
+    if (event.outcome !== 'struck') return;
 
     const lately = this.#struck.get(event.kind) ?? new Map<number, number>();
     this.#struck.set(event.kind, lately.set(event.machineId, mainCell));
@@ -308,7 +342,8 @@ export class Soundscape {
     this.#strikes.set(event.machineId, count);
 
     const time = this.#timeOf(mainCell + sound.strikeAt);
-    const pace = PACE.get(event.kind)! * OIL[state.levels.oil]!;
+    /** Cells that it covers in a second. */
+    const pace = (machinePace(state, event.kind, event) * CELLS_PER_SECTION) / 60;
     // A machine that has rested can strike again before its last strike is over.
     const before = this.#after.get(event.machineId);
 
@@ -401,7 +436,7 @@ export class Soundscape {
     }
     if (isWindingDown(state)) {
       // The band packs up one by one, until only the music box of the first minute is left.
-      const share = (strip.speed * 60) / CELLS_PER_SECTION / state.regulator;
+      const share = speedLeft(strip, state);
       const staying = [...working].slice(0, Math.floor(working.size * share));
       return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false };
     }
@@ -420,6 +455,17 @@ export class Soundscape {
     // Once the train has arrived, even the air falls silent.
     this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);
     this.#loop('carriage', 'ambience', 'carriage')?.set(silent ? 0 : 0.2, 1, silent ? 0.5 : 0.4);
+  }
+
+  #turnFlywheels(strip: Strip, state: ReadonlyState): void {
+    const { sound, level, full } = this.#fittings.turning(state) ?? { sound: undefined, level: 0, full: 0 };
+    if (sound) this.#flywheel = sound.recording;
+    if (!this.#flywheel) return;
+    const loop = this.#loop(this.#flywheel, 'effects', 'shed');
+    // They run down with the belt, and at the station nothing at all is heard.
+    const heard = hasArrived(state) ? 0 : level * (isWindingDown(state) ? speedLeft(strip, state) : 1);
+    loop?.set(heard, 0.45 + 0.6 * full);
+    loop?.flutter(WEIGHTS * TURNS * full, heard * 0.3);
   }
 
   #loop(recording: string, channel: Channel, place: 'shed' | 'carriage'): Loop | undefined {
@@ -471,6 +517,11 @@ function drawnCell({ steps, phase, moved }: Strip, alpha: number): number {
 /** From the first touch of the brake until the belt stands at the station. */
 function isWindingDown({ arrival }: ReadonlyState): boolean {
   return arrival === 'braking' || arrival === 'letting-go';
+}
+
+/** While the brake is on: how much is left of the speed that the regulator asks for. */
+function speedLeft({ speed }: Strip, { regulator }: ReadonlyState): number {
+  return (speed * 60) / CELLS_PER_SECTION / regulator;
 }
 
 /** A number from 0 to 1 that looks random but is the same every time. */

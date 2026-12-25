@@ -119,6 +119,9 @@ A shaft follows its setting when the next section begins to pass the machines, w
 is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
 machines that are placed on a fast run or moved to one.
 
+**The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
+grass they count as bare land.
+
 **Hoists** bring a machine at most as much as its own pace: `machine.lift` fills up like `charge`, and every stroke that comes out of
 the nets takes one from it. What nobody can use yet waits in the nets.
 
@@ -496,16 +499,23 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
   No belt, no beat.
 - **Machines** sound on every `machine-beat`: a blow for `struck`, without its note if nothing took, a dry
-  click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
+  click for `busy`, nothing for `spared`, `held` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
   A second blow, or the end of a breath, comes when the machine has charged so far again: `second` and `breathesUntil`
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
+- **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
+  down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
+  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
+- **Moving with the tune.** `audio.tune()` gives the note of the melody that sounded last: `height`, 0 to 1 from its
+  lowest note to its highest, and `secondsAgo`. It is null before the player's first click, while the belt stands and
+  in the eight bars that belong to the machines alone, so whatever follows it needs something to do without it.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
@@ -524,7 +534,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
