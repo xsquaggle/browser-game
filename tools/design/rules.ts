@@ -26,8 +26,12 @@ export interface Rules {
   steam: Record<Kind, number>;
   /** Seconds a standing thing needs the right way up before it can hang. */
   setSeconds: { trees: number; houses: number; sheep: number };
-  /** Extra sections a machine can cover per section's worth of matching things netted below it. */
-  recovery: number;
+  /** Sections for which a machine saves up work. */
+  store: number;
+  /** Share of the setting time that is left under a mallet. */
+  mallet: number;
+  /** What a fast shaft does to the pace and the steam of every machine on its run. */
+  fast: { pace: number; steam: number };
   /** Fare for each scene. The key lists what stands on the grass, in FEATURES order. */
   scenes: Record<string, number>;
   /** Fare for a mixture that is not a scene. */
@@ -49,9 +53,6 @@ export interface Rules {
 }
 
 const { fares, machines, shed } = tuning;
-/** Sections for which a machine saves up work, without and with a flywheel. */
-const STORE = machines.chargeMaxSections;
-const FLYWHEEL = 6;
 
 /** The rules as the game's own content files state them. */
 export const RULES: Rules = {
@@ -62,7 +63,9 @@ export const RULES: Rules = {
     houses: number('house', 'setSeconds'),
     sheep: number('sheep', 'setSeconds'),
   },
-  recovery: 1,
+  store: machines.chargeMaxSections,
+  mallet: number('mallet', 'setSecondsMultiplier'),
+  fast: { pace: number('shafts', 'paceMultiplier'), steam: number('shafts', 'steamMultiplier') },
   scenes: sceneFares(),
   muddle: fares.muddle,
   bare: number('blank-ground', 'fare'),
@@ -157,8 +160,9 @@ export function buildPath(phase: Phase): Path {
 
 /** What a feeler looks for: nothing standing, something standing, a hill, or flat ground. */
 export const FEELERS = ['feel-clear', 'feel-taken', 'feel-hill', 'feel-flat'] as const;
-export const FITTINGS = [...FEELERS, 'mallet', 'flywheel', 'double', 'felt', 'plough'] as const;
+export const FITTINGS = [...FEELERS, 'mallet', 'plough', 'felt'] as const;
 export type Fitting = (typeof FITTINGS)[number];
+export const isFeeler = (fit: Fitting): boolean => fit.startsWith('feel-');
 
 export interface Machine {
   kind: Kind;
@@ -173,10 +177,8 @@ export interface Machine {
 export function takes(kind: Kind, fit: Fitting): boolean {
   switch (fit) {
     case 'mallet': return standingItem[kind] !== undefined;
-    case 'double': return kind === 'planter' || kind === 'shepherd';
     case 'felt': return kind === 'shaker';
     case 'plough': return kind === 'crimper';
-    case 'flywheel': return true;
     default: return kind !== 'crimper';
   }
 }
@@ -201,7 +203,7 @@ const isFast = (fast: number | undefined, place: Place) => fast !== undefined &&
 
 export function steamUsed(rules: Rules, layout: Layout, path: Path): number {
   let total = 0;
-  for (const m of layout.machines) total += rules.steam[m.kind] * (isFast(layout.fast, path.places[m.at]!) ? 2 : 1);
+  for (const m of layout.machines) total += rules.steam[m.kind] * (isFast(layout.fast, path.places[m.at]!) ? rules.fast.steam : 1);
   for (const m of layout.far) total += rules.steam[m.kind];
   return total;
 }
@@ -265,10 +267,12 @@ export class Strip {
   readonly #netted = new Float64Array(COLUMNS * STANDING);
   #charge: number[];
   readonly #pace: number[];
-  readonly #store: number[];
+  /** Sections that its hoist may still bring each machine. This fills up at the machine's own pace. */
+  readonly #lift: number[];
   #head = 0;
   #steps = 0;
   #now = 0;
+  #half = 0;
   #previous = -1;
   /** Used again for every section, because millions of them are judged. */
   readonly #judged: Judged = { code: 0, fare: 0, full: 0, varied: 0 };
@@ -287,9 +291,8 @@ export class Strip {
     this.#turnsOver = path.places.flatMap((p, i) =>
       !p.upright && path.places[(i + n - 1) % n]!.upright ? [i] : []);
     this.#charge = machines.map(() => 1);
-    this.#pace = machines.map((m) =>
-      rules.pace[m.kind] * (m.fit === 'double' ? 2 : 1) * (isFast(fast, path.places[m.at]!) ? 2 : 1));
-    this.#store = machines.map((m) => (m.fit === 'flywheel' ? FLYWHEEL : STORE));
+    this.#pace = machines.map((m) => rules.pace[m.kind] * (isFast(fast, path.places[m.at]!) ? rules.fast.pace : 1));
+    this.#lift = machines.map(() => 0);
   }
 
   /** Moves the strip on by one section, which takes `seconds`. */
@@ -297,6 +300,7 @@ export class Strip {
     const n = this.path.places.length;
     this.#steps++;
     this.#now += seconds;
+    this.#half = seconds / 2;
     this.#head = (this.#head + 1) % n;
     const first = this.#slot(0);
     if (this.path.loop) {
@@ -358,6 +362,13 @@ export class Strip {
     else if (below !== null) this.landed += this.#stand(this.#slot(below), item, amount);
   }
 
+  /** What a plough shoves off lying land goes over the edge and into the nets, once there are any. */
+  #shed(position: number, item: number, amount: number): void {
+    const { upright, column } = this.path.places[position]!;
+    if (!upright) this.#drop(position, item, amount);
+    else if (this.path.loop) this.#netted[column * STANDING + item]! += amount;
+  }
+
   /** Stands things on a section where there is grass and room. Returns how much took hold. */
   #stand(s: number, item: number, amount: number, firm = false): number {
     const o = s * F;
@@ -366,7 +377,8 @@ export class Strip {
     if (added <= 0) return 0;
     const i = s * STANDING + item;
     const fresh = this.#fresh[i]!;
-    const since = firm ? this.#now - this.#needed(item) / 2 : this.#now;
+    // Machines stand in the middle of a bay, half a section before the place where the step ends.
+    const since = this.#now + this.#half - (firm ? this.#needed(item) * (1 - this.#rules.mallet) : 0);
     this.#since[i] = (this.#since[i]! * fresh + since * added) / (fresh + added);
     this.#fresh[i] = fresh + added;
     this.#land[o + TREES + item] = had + added;
@@ -375,20 +387,27 @@ export class Strip {
 
   #work(i: number, seconds: number): void {
     const m = this.machines[i]!;
-    const rules = this.#rules;
     const item = standingItem[m.kind];
-    let charge = this.#charge[i]! + (this.#pace[i]! * seconds) / 60;
-    if (item !== undefined) charge += rules.recovery * this.#collect(this.path.places[m.at]!.column, item);
-    charge = Math.min(this.#store[i]!, charge);
+    const ready = (this.#pace[i]! * seconds) / 60;
+    const { store } = this.#rules;
+    // It goes on getting ready while a section passes, so only what is left at the end is limited.
+    let charge = this.#charge[i]! + ready;
+    if (item !== undefined) {
+      const lift = Math.min(1, this.#lift[i]! + ready);
+      const brought = this.#collect(this.path.places[m.at]!.column, item, Math.max(0, Math.min(lift, store + ready - charge)));
+      this.#lift[i] = lift - brought;
+      charge += brought;
+    }
     const s = this.#slot(m.at);
     const pegged = ((m.pegs >> (((this.#count[s]! % 8) + 8) % 8)) & 1) === 1;
-    // The Crimper presses every section: a peg makes a hill, a gap makes it flat.
-    if (!pegged && m.kind !== 'crimper') {
-      this.#charge[i] = charge;
+    // The Crimper presses every section: a peg makes a hill, a gap makes it flat. With a plough it goes by its pegs.
+    if (!pegged && (m.kind !== 'crimper' || m.fit === 'plough')) {
+      this.#charge[i] = Math.min(store, charge);
       return;
     }
     const most = Math.min(1, charge);
-    this.#charge[i] = charge - this.#act(m, s, m.fit === undefined ? most : Math.min(most, this.#feel(m, s * F)), pegged);
+    const used = this.#act(m, s, m.fit === undefined ? most : Math.min(most, this.#feel(m, s * F)), pegged);
+    this.#charge[i] = Math.min(store, charge - used);
   }
 
   /** The share of a section's cells on which a feeler lets its machine work. */
@@ -425,7 +444,7 @@ export class Strip {
           land[o + TREES + k]! -= amount;
           this.#fresh[s * STANDING + k]! *= 1 - c;
           this.shaken += amount;
-          if (this.path.loop) this.#netted[Math.max(0, this.path.places[m.at]!.column) * STANDING + k]! += amount;
+          this.#shed(m.at, k, amount);
         }
         const used = m.fit === 'plough' ? c : Math.min(c, 1 - standing);
         land[o + HILL] = land[o + HILL]! * (1 - used) + (pegged ? used : 0);
@@ -474,12 +493,12 @@ export class Strip {
     }
   }
 
-  /** Takes netted things that a hoist can reach: this column and the ones beside it. */
-  #collect(column: number, item: number): number {
+  /** Takes netted things that a hoist can reach, from this column and the ones beside it. */
+  #collect(column: number, item: number, most: number): number {
     let taken = 0;
     const { reach } = this.#rules;
     for (let c = Math.max(0, column - reach); c <= Math.min(COLUMNS - 1, column + reach); c++) {
-      const take = Math.min(1, this.#netted[c * STANDING + item]!);
+      const take = Math.min(most - taken, this.#netted[c * STANDING + item]!);
       this.#netted[c * STANDING + item]! -= take;
       taken += take;
     }

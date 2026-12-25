@@ -5,7 +5,7 @@
  */
 import { number, type Kind } from './content.ts';
 import {
-  buildPath, canStand, run, runFar, RUNS, steamUsed, takes,
+  buildPath, canStand, FEELERS, isFeeler, run, runFar, RUNS, steamUsed, takes,
   type Fitting, type Layout, type Machine, type Outcome, type Path, type Phase, type Rules,
 } from './rules.ts';
 
@@ -19,13 +19,10 @@ export interface Situation {
   pegs: readonly number[];
   /** Whether the mountain strip has been unlocked. */
   far: boolean;
-  /** Levels of the two upgrades that change the rules: how fast machines are, and how fast things set. */
-  oil: number;
-  paste: number;
-  /** Fittings on offer, how many the player can afford, and how many runs can go fast. */
-  parts?: readonly Fitting[];
-  fittings?: number;
-  fastRuns?: number;
+  /** Fittings on offer, how many machines may carry one, and how many runs may go fast. */
+  parts: readonly Fitting[];
+  fittings: number;
+  fastRuns: number;
 }
 
 export interface Found {
@@ -94,13 +91,13 @@ const bits = (mask: number) => mask.toString(2).replaceAll('0', '').length;
 export function fits(rules: Rules, s: Situation, l: Layout): boolean {
   if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l, pathOf(s.phase)) > s.steam) return false;
   if (l.far.length && !s.far) return false;
-  if (l.fast && bits(l.fast) > (s.fastRuns ?? 0)) return false;
+  if (bits(l.fast ?? 0) > s.fastRuns) return false;
   let fitted = 0;
   for (const m of l.machines) if (m.fit) {
     if (!takes(m.kind, m.fit)) return false;
     fitted++;
   }
-  if (fitted > (s.fittings ?? 0)) return false;
+  if (fitted > s.fittings) return false;
   for (const [machines, path] of [[l.machines, pathOf(s.phase)], [l.far, FAR_PATH]] as const) {
     const taken = new Set<number>();
     for (const m of machines) {
@@ -164,14 +161,26 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       if (to.fit && takes(m.kind, to.fit)) m.fit = to.fit; else delete m.fit;
       to.fit = fit;
     } else {
-      const fit = pick(s.parts!);
+      const fit = pick(s.parts);
       if (takes(m.kind, fit)) m.fit = fit;
     }
   };
+  /** What costs nothing with fittings: handing one to another machine, or setting a feeler. */
+  const rehang = (machines: Machine[]) => {
+    const m = pick(machines.filter((x) => x.fit));
+    if (isFeeler(m.fit!) && rnd() < 0.5) m.fit = pick(FEELERS);
+    else {
+      const to = pick(machines);
+      const { fit } = m as { fit: Fitting };
+      if (to === m || !takes(to.kind, fit) || (to.fit && !takes(m.kind, to.fit))) return;
+      if (to.fit) m.fit = to.fit; else delete m.fit;
+      to.fit = fit;
+    }
+  };
   const shift = (l: Layout) => {
-    const run = 1 << Math.floor(rnd() * 4);
+    const run = 1 << Math.floor(rnd() * RUNS.length);
     l.fast = (l.fast ?? 0) ^ run;
-    if (bits(l.fast) > s.fastRuns!) l.fast = run;
+    if (bits(l.fast) > s.fastRuns) l.fast = run;
   };
   const usePegs = (m: Machine, pegs: number) => {
     if (s.pegs.includes(pegs)) m.pegs = pegs;
@@ -235,6 +244,10 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
     for (let i = 1 + Math.floor(rnd() * 2); i > 0; i--) {
       if (s.fastRuns && rnd() < 0.05) {
         shift(l);
+        continue;
+      }
+      if (rnd() < 0.15 && l.machines.some((m) => m.fit)) {
+        rehang(l.machines);
         continue;
       }
       const far = l.far.length > 0 && rnd() < 0.15;
