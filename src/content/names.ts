@@ -150,6 +150,10 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Peg drums',
     description: 'Eight pegs on every machine. Take one out, and it rests for that stretch of land.',
   },
+  'night-carriage': {
+    name: 'Night train',
+    description: 'Return tickets. It hangs under the return run, and its passengers see the land by moonlight.',
+  },
   'mountain-strip': {
     name: 'Mountains',
     description: 'Second-hand, worn brown hills included. They raise the fare for whatever stands in front.',
