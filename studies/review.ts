@@ -9,6 +9,7 @@ import { block, ink } from '../src/models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../src/models/measures.ts';
 import { getModel, modelIds } from '../src/models/registry.ts';
 import { demoInput } from '../src/render/demo.ts';
+import { FittingBatch } from '../src/render/fitting-batch.ts';
 import { InstancePool, PLAIN_LOOK } from '../src/render/instance-pool.ts';
 import type { InstanceLook } from '../src/render/instance-pool.ts';
 import { lookForModel } from '../src/render/looks.ts';
@@ -36,6 +37,8 @@ const paper = sheet.getContext('2d')!;
 
 interface Copy {
   id: string;
+  /** What a machine wears. */
+  fitting?: string | undefined;
   x?: number;
   z?: number;
   /** Degrees around the upright axis. */
@@ -57,6 +60,8 @@ interface Picture {
   at: number;
   light: 'day' | 'night' | 'outline';
   floor?: InkName;
+  /** How far under the strip the floor lies. As deep as the models reach, if left out. */
+  deep?: number;
 }
 
 const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceStrike: 100, cellsSinceStrike: 100, charge: 1, working: 0 };
@@ -64,18 +69,18 @@ const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceSt
 const contact: AnimationInput = { ...demoInput(0), beat: 0, striking: 0, sinceStrike: 0, cellsSinceStrike: 0 };
 
 function draw(picture: Picture, width: number, height: number): HTMLCanvasElement {
-  const { copies, tall, around = 32, up = 12, at, light, floor = light === 'night' ? 'navy' : 'lilac' } = picture;
+  const { copies, tall, around = 32, up = 12, at, light, floor = light === 'night' ? 'navy' : 'lilac', deep } = picture;
   renderer.setSize(width, height, false);
   const stage = new Stage(400);
   stage.setFloor(floor, light === 'outline' ? '#fff4da' : light === 'day' ? inks[floor].day[0] : inks[floor].night[1]);
   if (light === 'night') stage.light.setNight();
-  const lowest = Math.min(...copies.map(({ id }) => boundsOf(getModel(id)).min.y));
+  const lowest = deep === undefined ? Math.min(...copies.map(({ id }) => boundsOf(getModel(id)).min.y)) : -deep;
   const hangs = copies.some((copy) => copy.hanging);
   stage.backdrop.position.y = hangs ? -40 : getModel(copies[0]!.id).class === 'scenery' ? 0 : Math.min(0, lowest) - 0.02;
   if (light === 'outline') { stage.backdrop.visible = false; stage.scene.add(new AmbientLight()); }
 
   const lamps: Lamp[] = [];
-  for (const { id, x = 0, z = 0, turn = 0, hanging = false, far = false, input = idle, look = {} } of copies) {
+  for (const { id, fitting: worn, x = 0, z = 0, turn = 0, hanging = false, far = false, input = idle, look = {} } of copies) {
     const model = getModel(id);
     const place = new Matrix4().makeTranslation(x, 0, z).multiply(new Matrix4().makeRotationY((turn * Math.PI) / 180));
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
@@ -91,6 +96,10 @@ function draw(picture: Picture, width: number, height: number): HTMLCanvasElemen
       batch.begin(); batch.add(where, input, full); batch.end();
     };
     put(id, animation, place);
+    if (worn) {
+      const batch = new FittingBatch(stage.content);
+      batch.begin(); batch.add(worn, place, { ...input }, full); batch.end();
+    }
     if (model.class !== 'machine') continue;
     const fitting = (name: keyof typeof FITTINGS) => {
       const { x: fx, y: fy, z: fz } = FITTINGS[name];
@@ -233,12 +242,47 @@ function fixture(id: string): void {
   ]);
 }
 
+const runsOf = (id: string): string => String((manifest.find((entry) => entry.model === id)!.design as { worksOnRuns: readonly string[] }).worksOnRuns);
+const hangsToo = (id: string): boolean => runsOf(id) === 'upright,hanging';
+
+/** Every machine bare and with each of its fittings: in black, by day, by night, and as large as in the shed. */
+const WORN_ROW = 420;
+const CROWD_ROW = 226;
+function fittings(machines: string[]): void {
+  const full: Partial<AnimationInput> = { under: 1.1, found: 1, seeks: 2 };
+  // The other end of what each can show: a signal at wait, the mallet on its anvil.
+  const empty: Partial<AnimationInput> = { under: 0, found: 0, seeks: 1 };
+  const knock: Partial<AnimationInput> = { cellsSinceStrike: 0.5, sinceStrike: 0.06 };
+  for (const id of machines) {
+    const hanging = runsOf(id) === 'hanging';
+    const works = { tall: 8.6, deep: 2.4 };
+    const worn = manifest.filter((entry) => entry.kind === 'fitting' && (entry.design as { fits: readonly string[] }).fits.includes(id)).map((entry) => entry.id);
+    const all = [undefined, ...worn];
+    const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>, turned = hanging): Picture[] =>
+      all.map((fitting) => ({ ...works, at: turned ? -1 : 1, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...(input === idle ? full : { ...empty, ...(fitting === 'mallet' && knock) }) } }] }));
+    const up = hanging ? -6 : 8;
+    row(`${id}: bare, ${worn.join(', ')}`, WORN_ROW, each(idle, { around: 0, up: up / 2, light: 'outline' }));
+    row('At rest, from the right: go, cocked', WORN_ROW, each(idle, { around: 21, up, light: 'day' }));
+    row('At contact, from the left: wait, landed', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
+    if (hangsToo(id)) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
+    const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full } }));
+    row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, at: hanging ? -1 : 1, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));
+  }
+}
+
 const shoot = (id: string) => {
   y = 0;
+  if (id.startsWith('fittings')) {
+    const machines = id.split('+').slice(1);
+    sheet.width = WIDTH;
+    sheet.height = machines.reduce((sum, machine_) => sum + (hangsToo(machine_) ? 4 : 3) * (WORN_ROW + 30) + CROWD_ROW + 30, 0);
+    fittings(machines);
+    return { machines };
+  }
   const kind = getModel(id).class;
   sheet.width = WIDTH;
   sheet.height = 4 * 30 + 290 + 520 + 230 + (kind === 'scenery' ? 120 : 190);
-  ({ machine, scenery, fixture })[kind](id);
+  ({ machine, scenery, fixture, fitting: fixture })[kind](id);
   const { triangles } = renderer.info.render;
   return { class: kind, lastPictureTriangles: triangles };
 };

@@ -50,11 +50,13 @@ export class Notices {
     if (reason === 'steam') this.#post('no-steam');
   }
 
-  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, saving: string): void {
+  /** `wait` while a scene plays: what happens in it is told afterwards. */
+  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, { saving, wait }: { saving: string; wait: boolean }): void {
     // Another game starts without anything having been said.
     if (state.tick < this.#tick || (this.#tick < 0 && !state.locomotive)) this.#forget();
     this.#tick = state.tick;
     this.#listen(state, events, seconds, saving);
+    if (wait) return;
 
     this.#left -= seconds;
     if (this.#shown && this.#left <= 0) this.#putAway();
@@ -71,6 +73,7 @@ export class Notices {
       if (event.type === 'unlocked' && event.id === 'undercroft') this.#post('undercroft');
       if (event.type === 'unlocked' && event.id === 'peg-drums') this.#post('peg-drums');
       if (event.type === 'unlocked' && event.id === 'mountain-strip') this.#post('mountains');
+      if (event.type === 'upgraded' && event.id === 'shafts') this.#post('shafts');
       if (event.type === 'roll-low') this.#post(event.warning === 1 ? 'roll-quarter' : 'roll-last');
       if (event.type === 'spliced') this.#post('spliced');
       if (event.type === 'time-away-paid' && event.seconds >= TIME_AWAY_FROM && event.paid >= 1) this.#welcomeBack(event.seconds, event.paid);

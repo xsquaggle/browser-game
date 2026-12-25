@@ -77,9 +77,9 @@ export class Turntable {
 
   pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
     const { center, radius } = this.#bounds;
-    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0)
-      .multiply(new Matrix4().makeTranslation(-this.#axis.x, 0, -this.#axis.z));
-    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, hanging ? center.y * 2 - this.#lift : this.#lift, 0);
+    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
+    place.multiply(new Matrix4().makeTranslation(-this.#axis.x, 0, -this.#axis.z));
     this.#strip?.matrix.copy(place);
     this.#switchTo(light, place);
 
@@ -140,10 +140,11 @@ const MOMENTS = [0, 1, 2, 3, 4];
 /**
  * The axis that a model turns around, and a sphere around it, centred on that axis. Machines and scenery turn around
  * the spot they stand on. The pieces of the house share one origin, at the left end of the stage, and most of them are
- * far from it, so a fixture turns around its own middle. Some fixtures travel, such as the splicer. All of the way counts.
+ * far from it, so a fixture turns around its own middle, and so does a fitting, which has the origin of its machine. Some
+ * fixtures travel, such as the splicer. All of the way counts.
  */
 function surround(model: Model, animation: Animation | null): { axis: Vector3; sphere: Sphere } {
-  if (model.class !== 'fixture') {
+  if (model.class === 'machine' || model.class === 'scenery') {
     const { min, max } = boundsOf(model);
     return { axis: new Vector3(), sphere: sphereOf(Math.max(-min.x, max.x, -min.z, max.z), min.y, max.y) };
   }
