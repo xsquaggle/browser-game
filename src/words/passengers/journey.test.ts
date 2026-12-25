@@ -88,7 +88,7 @@ function play(): Journey {
   // The same green hill, until somebody yawns.
   j.do(unlock('shepherd')).ride(120);
   j.do(unlock('peg-drums'), unlock('planter'), unlock('undercroft'), unlock('village-press'));
-  j.do(...upgrade('gearing', 2), ...upgrade('boiler', 5), ...upgrade('carriage', 2), ...upgrade('oil', 3));
+  j.do(...upgrade('gearing', 2), ...upgrade('boiler', 4), ...upgrade('carriage', 2), ...upgrade('oil', 3));
   // Too fast for one of each, then slow again.
   j.do(speed(36)).letLandPass().ride(60);
   j.do(speed(10)).ride(120);
