@@ -4,11 +4,11 @@ import type { BufferAttribute, BufferGeometry } from 'three';
 /** An instance attribute refilled from scratch, which doubles in size when it is full. */
 export class GrowingAttribute {
   readonly #name: string;
-  readonly #size: 2 | 3 | 4;
+  readonly #size: 1 | 2 | 3 | 4;
   #array: Float32Array<ArrayBuffer>;
   #length = 0;
 
-  constructor(name: string, size: 2 | 3 | 4) {
+  constructor(name: string, size: 1 | 2 | 3 | 4) {
     this.#name = name;
     this.#size = size;
     this.#array = new Float32Array(size * 256);
@@ -22,10 +22,10 @@ export class GrowingAttribute {
     this.#length = 0;
   }
 
-  push(x: number, y: number, z = 0, w = 0): void {
+  push(x: number, y = 0, z = 0, w = 0): void {
     this.#reserve(this.#size);
     this.#array[this.#length] = x;
-    this.#array[this.#length + 1] = y;
+    if (this.#size > 1) this.#array[this.#length + 1] = y;
     if (this.#size > 2) this.#array[this.#length + 2] = z;
     if (this.#size > 3) this.#array[this.#length + 3] = w;
     this.#length += this.#size;

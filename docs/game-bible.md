@@ -279,7 +279,7 @@ for itself. Machines lift over it, and it grows by one part with each purchase: 
 The night carriage stays below, where nobody looks. It has nowhere to go: its passengers have a return ticket.
 
 From Stop to the next shed takes about three minutes, and none of it can be lost. A first run is then
-24 to 35 minutes long for the scripted players, who know the rules. Somebody new will take longer.
+24 to 35 minutes long for scripted players who know the rules, and 36 to 40 for a scripted newcomer, who hesitates and misjudges.
 
 ## The next run
 

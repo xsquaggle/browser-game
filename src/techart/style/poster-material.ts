@@ -83,6 +83,7 @@ export const look = {
   uLampLevels: { value: new Vector3(-1e6, -1e6, -1e6) },
   uLampPool: { value: new Vector4(0.7, 1, 1, 1) },
   uLampStop: { value: 1e6 },
+  uSway: { value: new Vector2(0, 0) },
   uCall: { value: new Vector4(0, 0, 0, 1) },
   uCallRow: { value: -1 },
   uMoon: { value: new Vector3(0, 1, 0) },
@@ -115,8 +116,8 @@ export function createPosterMaterial(placement?: Placement): ShaderMaterial {
   });
   if (placement) material.defines['PLACED'] = '';
   Object.assign(material.uniforms, look, placement?.uniforms);
-  // For meshes that say nothing about their copies: no livery, lamps lit, nothing special.
-  Object.assign(material.defaultAttributeValues, { livery: [0, 0], instanceLook: [1, 0, 0, 0.5] });
+  // For meshes that say nothing about their copies: no livery, lamps lit, nothing special. And nothing hangs.
+  Object.assign(material.defaultAttributeValues, { livery: [0, 0], instanceLook: [1, 0, 0, 0.5], sway: [0, 0, 0, 0] });
   return material;
 }
 

@@ -1,5 +1,6 @@
-import { InstancedBufferGeometry } from 'three';
+import { BufferAttribute, InstancedBufferGeometry } from 'three';
 import type { BufferGeometry, Mesh, Object3D } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND, cellCount } from '../sim/index.ts';
@@ -44,7 +45,8 @@ export class Things {
   readonly #near = new NearSections();
   /** Only the main strip has one. */
   readonly #station: Station;
-  readonly #pools = new Map<string, ThingPool[]>();
+  readonly #pools = new Map<Thing, ThingPool[]>();
+  readonly #shadows = new Map<Thing, ThingShadows>();
   readonly #arrivals: Arrivals[] = [];
   readonly #clock: { value: number };
   /** The tick at which thingClock reads zero. Moved up now and then, so that it stays exact. */
@@ -160,9 +162,11 @@ export class Things {
     this.#walkingUntil = Infinity;
     this.#near.beginCount(strips);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.begin();
+    for (const shadows of this.#shadows.values()) shadows.begin();
     this.#holes.begin();
     for (const [index, strip] of strips.entries()) this.#fillStrip(index, strip, now);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.end();
+    for (const shadows of this.#shadows.values()) shadows.end();
     if (strips[0]) this.#station.fill(0, strips[0], now);
     this.#holes.end();
   }
@@ -190,7 +194,8 @@ export class Things {
         const walks = way !== STAYS && now <= walked;
         if (walks) this.#walkingUntil = Math.min(this.#walkingUntil, walked);
         // Every sheep hangs in the sling and walks as the first of its kind. One that grazes or lies down does so on its spot.
-        const pool = this.#poolOf(kind.field, walks ? 0 : variety);
+        const looks = walks ? 0 : variety;
+        const pool = this.#poolOf(kind.field, looks);
         const add = ({ onStrip, stripBase, thingLife, thingWay, instanceLook }: ThingShape) => {
           onStrip.push(along, path.z + across, turn, scale);
           stripBase.push(index, rise, pool.height * scale);
@@ -199,7 +204,11 @@ export class Things {
           instanceLook.push(0, land.snow[slot] === 0 ? 0 : 1, 0, tone);
         };
         add(pool[detail]);
-        if (this.#near.isSunny(index, slot)) add(pool.shadow);
+        if (this.#near.isSunny(index, slot)) {
+          const shadows = this.#shadows.get(kind.field)!;
+          add(shadows);
+          shadows.variety.push(looks);
+        }
         this.#near.count(index, slot);
       }
     }
@@ -218,18 +227,21 @@ export class Things {
       pools = modelsOf(kind).map((id) => new ThingPool(this.#parent, id, this.#placement));
       this.#pools.set(kind, pools);
       for (const pool of pools) pool.begin();
+      const shadows = new ThingShadows(this.#parent, `${kind} in the sun`, pools.map(({ outline }) => outline), this.#placement);
+      this.#shadows.set(kind, shadows);
+      shadows.begin();
     }
     return pools;
   }
 }
 
-/** Every copy of one scenery model, on all strips. Two draw calls and one for the shadows. */
+/** Every copy of one scenery model, on all strips. Two draw calls. */
 class ThingPool {
   readonly near: ThingShape;
   readonly far: ThingShape;
-  /** Those in the sun once more, seen by nothing but the sun. Even a near thing casts the shadow of its far shape. */
-  readonly shadow: ThingShape;
   readonly height: number;
+  /** What it casts the shadow of, whether it is near or far. */
+  readonly outline: BufferGeometry;
   /** The shape for a copy that has left the strip. */
   readonly solid: BufferGeometry;
 
@@ -239,17 +251,17 @@ class ThingPool {
     const [part] = model.parts;
     this.height = boundsOf(model).max.y;
     this.solid = part.geometry;
+    this.outline = model.far;
     this.near = new ThingShape(parent, modelId, part.geometry, part.material, placement);
     this.far = new ThingShape(parent, modelId, model.far, part.material, placement);
-    this.shadow = new ThingShape(parent, modelId, model.far, part.material, placement, true);
   }
 
   begin(): void {
-    for (const shape of [this.near, this.far, this.shadow]) shape.begin();
+    for (const shape of [this.near, this.far]) shape.begin();
   }
 
   end(): void {
-    for (const shape of [this.near, this.far, this.shadow]) shape.end();
+    for (const shape of [this.near, this.far]) shape.end();
   }
 }
 
@@ -263,21 +275,21 @@ export class ThingShape {
   readonly thingWay = new GrowingAttribute('thingWay', 4);
   readonly instanceLook = new GrowingAttribute('instanceLook', 4);
 
-  constructor(parent: Object3D, name: string, shape: BufferGeometry, material: MaterialKey, placement: StripPlacement, onlyShadow = false) {
+  constructor(parent: Object3D, name: string, shape: BufferGeometry, material: MaterialKey, { things, shadows }: StripPlacement, onlyShadow = false) {
     // The buffers of this geometry are freed when they grow, so it needs a copy of its own.
     const own = shape.clone();
     this.geometry.setIndex(own.index);
     for (const [name, attribute] of Object.entries(own.attributes)) this.geometry.setAttribute(name, attribute);
-    this.mesh = addToStrip(parent, name, this.geometry, materialFor(material, placement.things), onlyShadow);
+    this.mesh = addToStrip(parent, name, this.geometry, materialFor(material, onlyShadow ? shadows : things), onlyShadow);
     if (onlyShadow) onlyCastShadow(this.mesh, this.geometry, () => this.onStrip.count);
   }
 
   begin(): void {
-    for (const attribute of this.#attributes()) attribute.begin();
+    for (const attribute of this.attributes()) attribute.begin();
   }
 
   end(): void {
-    for (const attribute of this.#attributes()) attribute.end(this.geometry);
+    for (const attribute of this.attributes()) attribute.end(this.geometry);
     if (!this.mesh.castShadow) this.geometry.instanceCount = this.onStrip.count;
     this.mesh.visible = this.onStrip.count > 0;
   }
@@ -287,7 +299,31 @@ export class ThingShape {
     this.geometry.dispose();
   }
 
-  #attributes(): GrowingAttribute[] {
+  protected attributes(): GrowingAttribute[] {
     return [this.onStrip, this.stripBase, this.thingLife, this.thingWay, this.instanceLook];
   }
+}
+
+/**
+ * The shadows of all things of a kind that are in the sun, in one draw call. The mesh holds every variety, and each copy
+ * shows its own. Nothing but the sun sees it.
+ */
+class ThingShadows extends ThingShape {
+  readonly variety = new GrowingAttribute('variety', 1);
+
+  constructor(parent: Object3D, name: string, outlines: readonly BufferGeometry[], placement: StripPlacement) {
+    super(parent, name, allIn(outlines), 'solid', placement, true);
+  }
+
+  protected override attributes(): GrowingAttribute[] {
+    return [...super.attributes(), this.variety];
+  }
+}
+
+/** One geometry of several, in which every vertex knows which one it came from. */
+function allIn(shapes: readonly BufferGeometry[]): BufferGeometry {
+  return mergeGeometries(shapes.map((shape, number) => {
+    const { count } = shape.getAttribute('position');
+    return shape.clone().setAttribute('ofVariety', new BufferAttribute(new Float32Array(count).fill(number), 1));
+  }));
 }

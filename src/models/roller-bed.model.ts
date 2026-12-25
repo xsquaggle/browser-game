@@ -5,7 +5,7 @@
  * Its origin is that of the locomotive. For the last journey the cradle sinks, and the missing lengths of rail slide
  * out of the ends of the others until they meet.
  */
-import { CircleGeometry, Vector3 } from 'three';
+import { CircleGeometry, Euler, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { ROLLER } from '../techart/drive.ts';
 import { around, block, crease, ink, join, plate, turned } from './kit.ts';
@@ -51,21 +51,24 @@ function cradle(): BufferGeometry {
   );
 }
 
-/** Half of what is missing of the rails, from the end that they slide out of to where they meet. A little thinner than those. */
-function rails(from: number, to: number): BufferGeometry {
-  return join(...SIDES.map((z) => ink(block(Math.abs(to - from), 0.13, 0.13, { bevel: 0.03 }).translate((to - from) / 2, -TRAIN.lift - TRAIN.rail, z * TRAIN.gauge), 'brass')));
-}
-
 const { from, to } = ROLLER.gap;
-const MEET = (from + to) / 2;
+
+/**
+ * Half of what is missing of the rails, from the end that they slide out of to where they meet. A little thinner than
+ * those. The other half is the same one turned round, so that both are one shape to draw.
+ */
+function rails(): BufferGeometry {
+  const half = (to - from) / 2;
+  return join(...SIDES.map((z) => ink(block(half, 0.13, 0.13, { bevel: 0.03 }).translate(half / 2, -TRAIN.lift - TRAIN.rail, z * TRAIN.gauge), 'brass')));
+}
 
 const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
     { name: 'cradle', material: 'solid', geometry: cradle() },
     ...LOCOMOTIVE.driver.places.map((x, i) => ({ name: `roller-${i + 1}`, material: 'solid' as const, position: new Vector3(x, SHAFT, 0), geometry: roller() })),
-    { name: 'rails-left', material: 'solid', position: new Vector3(from, 0, 0), geometry: rails(from, MEET) },
-    { name: 'rails-right', material: 'solid', position: new Vector3(to, 0, 0), geometry: rails(to, MEET) },
+    { name: 'rails-left', material: 'solid', position: new Vector3(from, 0, 0), geometry: rails() },
+    { name: 'rails-right', material: 'solid', position: new Vector3(to, 0, 0), rotation: new Euler(0, Math.PI, 0), geometry: rails() },
   ],
 });
 

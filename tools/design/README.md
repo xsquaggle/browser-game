@@ -5,7 +5,7 @@ questions: does the belt have one obvious best layout, and does a first run take
 
 | Command | What it does | Takes |
 |---|---|---|
-| `node tools/design/playthrough.ts` | Three kinds of player, three runs each, as one table | 2 min |
+| `node tools/design/playthrough.ts` | Four kinds of player, three runs each, as one table | 2 min |
 | `node tools/design/playthrough.ts casual 2` | One run in detail | 15 s |
 | `node tools/design/real.ts` | Reference layouts on the game's own rules, against what the model expects | 5 s |
 | `node tools/design/real.ts DE 150` | Looks for viable layouts on the game's own rules | 5 min |
@@ -162,7 +162,7 @@ works after one lap. With that alone the longest wait after the splice is 142 se
 
 ### Pace of a first run
 
-Twelve runs, three kinds of player with seeds 1 to 4. The arrival scene adds about three minutes.
+Twelve runs by players who know the rules: planner, casual and hasty with seeds 1 to 4. The arrival scene adds about three minutes.
 
 | | Earliest | Latest |
 |---|---|---|
@@ -180,6 +180,11 @@ Twelve runs, three kinds of player with seeds 1 to 4. The arrival scene adds abo
 From the splice it takes 29 to 75 seconds to the night carriage, and 91 to 152 to the first layout that was made for the loop. When old
 land comes back, fares fall to between 42 and 70% of the first lap's. In eleven of the twelve runs that is still more than before the splice.
 Without the night carriage it is less in six of them, down to 63%.
+
+**The newcomer** takes 40 seconds over every purchase, tries only a handful of arrangements, misjudges more often than not and looks at
+the splice for two minutes before doing anything. Four runs reach the arrival after 33:26 to 36:46, which makes a first run of 36 to 40
+minutes. Without the night carriage the same player needs 40 to 42. For the practised players it hardly changes anything, half of them arrive
+before 25:34 with it and 26:33 without. So it helps those most who are slowest after the splice.
 
 ## Limits
 

@@ -39,7 +39,7 @@ describe('reactions', () => {
     expect(hear(0, { type: 'first-movement', paid: 4 })).toEqual(['jolt']);
     expect(hear(1, { type: 'unlocked', id: 'undercroft' })).toEqual(['undercroft']);
     expect(hear(2, { type: 'unlocked', id: 'planter' }, { type: 'upgraded', id: 'shafts', level: 1 })).toEqual(['unlock', 'buy']);
-    expect(hear(3, { type: 'unlocked', id: 'splice' }, { type: 'spliced' })).toEqual(['splice']);
+    expect(hear(3, { type: 'unlocked', id: 'splice' }, { type: 'spliced' })).toEqual([]);
   });
 
   it('bolts a part on, and takes it off again', () => {

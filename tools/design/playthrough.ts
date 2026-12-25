@@ -1,7 +1,7 @@
 /**
  * Plays a first run with scripted players on the game's own simulation, and prints when everything happens.
  * Run: node tools/design/playthrough.ts                          a table of all players
- *      node tools/design/playthrough.ts planner|casual|hasty [seed]   one run in detail
+ *      node tools/design/playthrough.ts planner|casual|hasty|newcomer [seed]   one run in detail
  *
  * The players think with the model in rules.ts, as a person pictures what a change would do, and act
  * through the same commands as a real player. They buy whatever pays for itself soonest, then rearrange
@@ -37,6 +37,7 @@ export const PLAYERS: Record<string, Player> = {
   planner: { name: 'planner', thought: 260, seconds: 7, slips: 0, puzzled: 30 },
   casual: { name: 'casual', thought: 60, seconds: 12, slips: 0.35, puzzled: 75 },
   hasty: { name: 'hasty', thought: 18, seconds: 9, slips: 0.6, puzzled: 60 },
+  newcomer: { name: 'newcomer', thought: 10, seconds: 40, slips: 0.6, puzzled: 240 },
 };
 
 /** `income` is what passengers really paid in the last minute. */
@@ -314,7 +315,7 @@ export function play(player: Player, seed: number): Run {
     }
     const sheet = nextUnlock(state);
     /** The night carriage needs three free bays beside each other. */
-    const checkUnlock = (id: string) => {
+    const hasRoom = (id: string) => {
       const result = sim.check({ type: 'unlock', id });
       return result.ok || result.reason === 'money';
     };
@@ -330,7 +331,7 @@ export function play(player: Player, seed: number): Run {
     };
     const part = stationPartPrice(state);
     // Whatever is under the next dust sheet is always tempting, and so is the way to the end.
-    if (sheet && !sheet.needs && checkUnlock(sheet.id)) offers.push({
+    if (sheet?.delivered && hasRoom(sheet.id)) offers.push({
       what: `UNLOCK ${sheet.id}`, price: sheet.price, ...tempting(sheet.id),
     });
     if (isStationOffered(state) && part !== null) offers.push({
