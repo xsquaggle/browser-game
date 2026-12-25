@@ -43,7 +43,8 @@ fast shafts that the scripted players own by then. The second column is the same
   ceiling onto the floor run, let things fall before they set, press it again, or cover it with snow.
 - **Between the splice and the Weather Loft it is narrowest.** Searching on the game's own rules (`real.ts D 100`) found one
   layout there, with two more at 84%. That time is short, and the player spends it on understanding the loop.
-- **In the late loop** the same search finds three or four.
+- **In the late loop** the same search finds three or four, depending on its seed. It found as many with oil and paste. So fittings
+  and shafts did not widen the late loop. What they add is a choice inside every layout, see below.
 - **Grass is always essential.** Before the splice, going without any other one machine costs at most 14%, once there is
   more than the stage. After it, going without the Village Press costs 34%, and in the late loop at most 10% for any one.
 

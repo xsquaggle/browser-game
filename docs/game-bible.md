@@ -288,6 +288,6 @@ Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits
 
 This was the largest risk, so it was tested before any content was made, with a model of these rules and
 scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice
-ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it is four, and
+ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it is three to four, and
 between the splice and the Weather Loft, for a few minutes, it is narrowest, with two. The best layout changes at every step. No person has played it yet.
 Method, results and limits are in `tools/design/README.md`.
