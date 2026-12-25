@@ -61,6 +61,7 @@ export class Crowd {
     if (!merged) throw new Error('Could not merge a crowd');
     this.#mesh = new Mesh(merged, materialFor('solid', placement).surface);
     this.#mesh.receiveShadow = true;
+    this.#mesh.name = 'passengers';
     // The mesh stands at the origin, wherever its people are.
     this.#mesh.frustumCulled = false;
     this.#mesh.visible = false;

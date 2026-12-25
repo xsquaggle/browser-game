@@ -36,6 +36,7 @@ export class PlacementPreview {
     // A bright line along the rail at the front of the bay.
     const mark = block(MACHINE_SPACE.x * 2 - 0.6, 0.14, 0.14, { bevel: 0.03 }).translate(0, RAIL.foot, RAIL.z + 0.3);
     this.#marks = new InstancePool(parent, ink(mark, 'signal'), materialFor('solid').surface, false);
+    this.#marks.name = 'preview';
   }
 
   sync(state: ReadonlyState, builder: Builder, seconds: number): void {

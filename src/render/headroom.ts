@@ -1,10 +1,12 @@
-import { DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Vector3 } from 'three';
+import { DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Sphere, Vector3 } from 'three';
 import { restMatrices } from '../models/bounds.ts';
 import { LAND_TOP, STRIP_WIDTH } from '../models/measures.ts';
 import type { ModelPart } from '../models/types.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Bay } from './bays.ts';
+import { pointOn } from './route.ts';
+import type { Route } from './route.ts';
 
 const MAX_CELLS = MAX_SECTIONS * CELLS_PER_SECTION;
 /** Cells around the middle of a machine that its tool can reach over. */
@@ -21,12 +23,14 @@ const RECOVERY = 6;
 /** Metres. More room than anything needs. */
 const PLENTY = 1e3;
 
+const placed = new Sphere();
+
 /** What hangs over the strip in one kind of machine. */
 export interface Underside {
   /** Lowest point of the parts that never move, for each cell of the reach. */
   still: Float32Array;
-  /** Outlines of the parts that do, in their own space: x, y, z, x, y, z… */
-  moving: { part: number; outline: Float32Array }[];
+  /** Outlines of the parts that do, in their own space: x, y, z, x, y, z… And a ball around each. */
+  moving: { part: number; outline: Float32Array; ball: Sphere }[];
   /** Where the tool hangs lowest while it rests, and how high. Null if nothing ever has to duck. */
   tool: { cell: number; height: number } | null;
 }
@@ -45,8 +49,8 @@ export function undersideOf(parts: readonly ModelPart[], moves: (part: string) =
     for (const { x, y } of edges) lower(moved ? resting : still, x, y);
     if (!moved || edges.length === 0) continue;
     const back = rest[index]!.clone().invert();
-    const outline = hull(edges).flatMap((point) => point.applyMatrix4(back).toArray());
-    moving.push({ part: index, outline: Float32Array.from(outline) });
+    const outline = hull(edges).map((point) => point.applyMatrix4(back));
+    moving.push({ part: index, outline: Float32Array.from(outline.flatMap((point) => point.toArray())), ball: new Sphere().setFromPoints(outline) });
   }
   let cell = 0;
   for (let i = 0; i < REACH; i++) {
@@ -147,17 +151,21 @@ export class Headroom {
     this.#data.fill(PLENTY);
   }
 
-  /** `poses` holds where each part of the machine is in the world. */
-  add(row: number, strip: DeepReadonly<Strip>, bay: Bay, { still, moving, tool }: Underside, poses: readonly Matrix4[]): void {
+  /** `poses` holds where each part of the machine is in the world, and `route` where a scene has laid the strip. */
+  add(row: number, strip: DeepReadonly<Strip>, bay: Bay, { still, moving, tool }: Underside, poses: readonly Matrix4[], route: Route | null = null): void {
     if (!tool) return;
     const low = this.#low;
     low.set(still);
     const [x, y] = [bay.matrix.elements[12]!, bay.matrix.elements[13]!];
     const way = bay.hanging ? -1 : 1;
-    for (const { part, outline } of moving) {
-      const m = poses[part]!.elements;
+    for (const { part, outline, ball } of moving) {
+      const pose = poses[part]!;
+      const { center, radius } = placed.copy(ball).applyMatrix4(pose);
+      // Nothing on the land reaches up to a part that is this high, which most are most of the time.
+      if ((center.y - y) * way - radius > LAND_TOP) continue;
+      const m = pose.elements;
       for (let i = 0; i < outline.length; i += 3) {
-        const [px, py, pz] = [outline[i]!, outline[i + 1]!, outline[i + 2]!];
+        const px = outline[i]!, py = outline[i + 1]!, pz = outline[i + 2]!;
         const along = m[0]! * px + m[4]! * py + m[8]! * pz + m[12]! - x;
         const up = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]! - y;
         lower(low, along * way, up * way);
@@ -166,10 +174,11 @@ export class Headroom {
     for (let i = 1; i < REACH; i++) low[i] = Math.min(low[i]!, low[i - 1]! + SLOPE);
     for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
 
-    const cells = cellCount(strip);
+    const cells = route ? route.points.length - 1 : cellCount(strip);
+    const middle = route ? Math.round(pointOn(route, bay.place, cellCount(strip))) : bay.place;
     for (let i = 0; i < REACH; i++) {
-      let cell = bay.place + i - MIDDLE;
-      if (strip.joined) cell = (cell + cells) % cells;
+      let cell = middle + i - MIDDLE;
+      if (strip.joined && !route) cell = (cell + cells) % cells;
       else if (cell < 0 || cell >= cells) continue;
       const at = (row * MAX_CELLS + cell) * 4;
       this.#data[at] = Math.min(this.#data[at]!, low[i]!);

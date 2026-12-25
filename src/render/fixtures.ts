@@ -10,22 +10,28 @@ import { WHEEL_RADIUS } from '../models/measures.ts';
 import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
 import { CARRIAGE_SIZE, TRAIN } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
+import { baysOf } from './bays.ts';
+import { hasMoved, storeysOf } from './feelings.ts';
 import { InstancePool } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { ModelBatch } from './model-batch.ts';
 import { idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
+import { NET_DROP } from './net-loads.ts';
+import type { Staging } from './staging.ts';
 import { pointsOf } from './route.ts';
-import { CARRIAGE, SHED, carriagesOf } from './works.ts';
+import { CARRIAGE, SHED } from './works.ts';
 import type { Works } from './works.ts';
 
 /** Seconds in which the wall before the Undercroft goes down. */
 const OPENING = 6;
+/** Seconds in which the nets drop open after the splice. */
+const NETS_OPEN = 1.1;
 /** Seconds in which the crank turns into the lever, and in which a lamp or a lever follows. */
 const LEVER = 1.1;
 const FOLLOW = 0.25;
@@ -41,6 +47,8 @@ interface Spot {
   at: Matrix4;
   /** Which strip it turns with. */
   strip: number;
+  /** The carriage that it rides on, or null. */
+  car: number | null;
   input: AnimationInput;
   look: InstanceLook;
 }
@@ -48,11 +56,15 @@ interface Spot {
 /** What all copies of one fixture are drawn with. */
 interface Shape {
   begin(): void;
-  add(at: Matrix4, input: AnimationInput, look: InstanceLook): void;
+  add(at: Matrix4, input: AnimationInput, look: InstanceLook, casts?: boolean): void;
   end(): void;
 }
 
+const moved = new Matrix4();
+
 const WALL = 'undercroft-wall';
+/** The building. It fills every picture, whether there is anything else in it or not. */
+export const HOUSE: readonly string[] = ['shed', 'sky-cloth', 'stage-frame', WALL, 'shed-doors'];
 const wallInput = idleInput();
 const wallPose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
 let wallDrop = 0;
@@ -74,6 +86,8 @@ function sunk(opened: number): number {
 interface Progress {
   /** 1 once the Undercroft lies open. */
   opened: number;
+  /** 1 once the nets hang under the return run. */
+  nets: number;
   /** 0 while there is a crank, 1 when it has become the regulator. */
   lever: number;
   throttle: number;
@@ -84,7 +98,7 @@ interface Progress {
 export class Fixtures {
   readonly #parent: Object3D;
   readonly #shapes = new Map<string, Shape>();
-  readonly #progress: Progress = { opened: 0, lever: 0, throttle: 0, lamps: 0 };
+  readonly #progress: Progress = { opened: 0, nets: 0, lever: 0, throttle: 0, lamps: 0 };
   #spots: Spot[] = [];
   /** What the spots were worked out for. */
   #laidOut: { paths: object[]; carriages: number } = { paths: [], carriages: 0 };
@@ -94,12 +108,15 @@ export class Fixtures {
     this.#parent = parent;
   }
 
-  /** `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame. */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number): void {
+  /**
+   * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
+   * `staging` is what a scene wants to look different.
+   */
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, turned = 0, hidden, outside, train }: Staging): void {
     this.#advance(state, seconds);
     this.#layOut(state, works);
     const main = mainStrip(state);
-    const { opened, lever, throttle, lamps } = this.#progress;
+    const { opened, nets, lever, throttle, lamps } = this.#progress;
     const left = main.roll === 0 ? 0 : (rollShare(state) * (main.roll - main.phase + main.moved * (1 - alpha))) / main.roll;
     const amounts: Readonly<Record<string, number>> = {
       roll: left,
@@ -107,13 +124,17 @@ export class Fixtures {
       [WALL]: opened,
       'sky-cloth': 1 - inside,
       regulator: throttle,
+      net: nets,
+      'net-mountain': nets,
+      ...staged,
     };
 
     for (const shape of this.#shapes.values()) shape.begin();
-    for (const { model, far, at, strip: index, input, look } of this.#spots) {
+    for (const { model, far, at, strip: index, car, input, look } of this.#spots) {
+      if (hidden?.has(model) || (outside && car === null)) continue;
       const strip = state.strips[index]!;
       input.time = now / TICKS_PER_SECOND;
-      input.travel = travelOf(strip, alpha);
+      input.travel = travelOf(strip, alpha) + (car === null ? turned : 0);
       input.speed = strip.speed;
       input.amount = amounts[model] ?? 0;
       input.working = model === 'regulator' ? lever : 1;
@@ -121,7 +142,19 @@ export class Fixtures {
       if (model === 'roll') at.elements[13] = main.path.y + (works.stage.y - main.path.y) * (1 - sunk(opened));
       look.glow = model.startsWith('carriage') ? lamps : 1;
       look.highlight = model === 'regulator' ? 1 : 0;
-      this.#shapeOf(model, far ?? false).add(at, input, look);
+      if (train && car !== null) {
+        const { x, y } = train.cars[car]!;
+        input.travel += train.rolled / CELL_LENGTH;
+        if (model !== 'regulator') input.amount = train.loose;
+        moved.copy(at);
+        moved.elements[12]! += x;
+        moved.elements[13]! += y;
+        this.#shapeOf(model, far ?? false).add(moved, input, look);
+      } else {
+        // The storeys above would put the land at the player's window in the shade.
+        const casts = car === null || car === 0;
+        this.#shapeOf(model, far ?? false).add(at, input, look, casts);
+      }
     }
     for (const shape of this.#shapes.values()) shape.end();
   }
@@ -130,29 +163,31 @@ export class Fixtures {
     const main = mainStrip(state);
     const goal: Progress = {
       opened: main.path.pieces.some(({ id }) => id === 'floor') ? 1 : 0,
+      nets: main.joined ? 1 : 0,
       lever: state.locomotive ? 1 : 0,
       throttle: Math.min(1, state.regulator / speedLimits(state).fastest),
-      lamps: main.joined || main.steps + main.phase > cellCount(main) ? 1 : 0,
+      lamps: hasMoved(state) ? 1 : 0,
     };
     const loaded = state.strips !== this.#strips;
     this.#strips = state.strips;
     if (loaded) Object.assign(this.#progress, goal);
-    const { opened, lever } = this.#progress;
+    const { opened, nets, lever } = this.#progress;
     this.#progress.opened = Math.min(goal.opened, opened + seconds / OPENING);
+    this.#progress.nets = Math.min(goal.nets, nets + seconds / NETS_OPEN);
     this.#progress.lever = Math.min(goal.lever, lever + seconds / LEVER);
     const share = 1 - Math.exp(-seconds / FOLLOW);
     for (const key of ['throttle', 'lamps'] as const) this.#progress[key] += (goal[key] - this.#progress[key]) * share;
   }
 
   #layOut(state: ReadonlyState, works: Works): void {
-    const carriages = carriagesOf(state);
+    const carriages = storeysOf(state);
     const { paths } = this.#laidOut;
     if (carriages === this.#laidOut.carriages && paths.length === state.strips.length && state.strips.every(({ path }, i) => path === paths[i])) return;
     this.#laidOut = { paths: state.strips.map(({ path }) => path), carriages };
     const known = new Set(modelIds());
-    this.#spots = [...houseAt(works), ...state.strips.flatMap(wheelsOf), ...rollAt(state, works), ...trainAt(works, carriages)]
+    this.#spots = [...houseAt(works), ...state.strips.flatMap(wheelsOf), ...state.strips.flatMap(netsOf), ...rollAt(state, works), ...trainAt(works, carriages)]
       .filter(({ model }) => known.has(model))
-      .map((spot, i) => ({ strip: 0, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
+      .map((spot, i) => ({ strip: 0, car: null, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
   }
 
   #shapeOf(id: string, far: boolean): Shape {
@@ -170,11 +205,12 @@ export class Fixtures {
     const model = getModel(id);
     if (model.class !== 'fixture' || !model.far) throw new Error(`Fixture "${id}" has no far shape`);
     const pool = new InstancePool(this.#parent, model.far, materialFor('solid').surface, false);
+    pool.name = id;
     return { begin: () => pool.begin(), add: (at, _input, look) => pool.add(at, look), end: () => pool.end() };
   }
 }
 
-type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip'>>;
+type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip' | 'car'>>;
 
 const SIZES = Object.keys(WHEEL_RADIUS) as (keyof typeof WHEEL_RADIUS)[];
 
@@ -182,7 +218,7 @@ const at = (x: number, y: number, z = 0) => new Matrix4().makeTranslation(x, y, 
 
 /** The building is modelled around the stage's left end. */
 function houseAt({ stage }: Works): Placing[] {
-  return ['shed', 'sky-cloth', 'stage-frame', WALL, 'shed-doors'].map((model) => ({ model, at: at(stage.from, stage.y) }));
+  return HOUSE.map((model) => ({ model, at: at(stage.from, stage.y) }));
 }
 
 /** A wheel wherever a strip goes round one. Its model follows from its size. */
@@ -202,6 +238,14 @@ function wheelsOf(strip: DeepReadonly<Strip>, index: number): Placing[] {
     if (size === 'great' && index === 0) placings.push({ model: 'wheel-stand', at: axle });
   }
   return placings;
+}
+
+function netsOf(strip: DeepReadonly<Strip>): Placing[] {
+  const model = strip.path.z === 0 ? 'net' : 'net-mountain';
+  return baysOf(strip).filter(({ run }) => run === 'return').map(({ matrix: { elements } }) => ({
+    model,
+    at: at(elements[12]!, elements[13]! - NET_DROP, elements[14]!),
+  }));
 }
 
 function rollAt(state: ReadonlyState, { stage }: Works): Placing[] {
@@ -227,17 +271,17 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const sleepers = y - TRAIN.lift - TRAIN.rail;
   const { along, aside } = CARRIAGE_SIZE.jacks;
   return [
-    { model: 'locomotive', at: at(engine, y, z) },
+    { model: 'locomotive', at: at(engine, y, z), car: 0 },
     { model: 'roller-bed', at: at(engine, y, z) },
-    { model: 'coupling', at: at(hook, y + TRAIN.buffer, z) },
-    ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z) })),
+    { model: 'coupling', at: at(hook, y + TRAIN.buffer, z), car: 0 },
+    ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z), car: 0 })),
     ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),
     { model: 'clack-wheel', at: at(x, sleepers, z + CLACK_WHEEL) },
-    { model: 'regulator', at: at(x, stage.y + crank.y, crank.z) },
+    { model: 'regulator', at: at(x, stage.y + crank.y, crank.z), car: 0 },
     ...Array.from({ length: carriages }, (_, i) => at(x, y + i * storey, z)).flatMap((place, i) => [
-      { model: 'carriage', at: place },
-      { model: 'carriage-inside', at: place, far: i > 0 },
-      ...(i === 0 ? [] : CARRIAGE_SIZE.saddles.map((from) => ({ model: 'carriage-saddle', at: at(x + from, y + i * storey, z) }))),
+      { model: 'carriage', at: place, car: i },
+      { model: 'carriage-inside', at: place, far: i > 0, car: i },
+      ...(i === 0 ? [] : CARRIAGE_SIZE.saddles.map((from) => ({ model: 'carriage-saddle', at: at(x + from, y + i * storey, z), car: i - 1 }))),
     ]),
   ];
 }

@@ -31,12 +31,6 @@ export class GrowingAttribute {
     this.#length += this.#size;
   }
 
-  append(other: GrowingAttribute): void {
-    this.#reserve(other.#length);
-    this.#array.set(other.#array.subarray(0, other.#length), this.#length);
-    this.#length += other.#length;
-  }
-
   /** Hands the values to the geometry, uploading only the part in use. */
   end(geometry: BufferGeometry): void {
     let attribute = geometry.getAttribute(this.#name) as BufferAttribute | undefined;
