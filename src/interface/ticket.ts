@@ -1,6 +1,6 @@
 import { BARE, CELLS_PER_SECTION, MUDDLE } from '../sim/index.ts';
 import { h } from './dom.ts';
-import { brief } from './figures.ts';
+import { brief, signed } from './figures.ts';
 import { addShapes, drawShapes } from './icon.ts';
 import { sceneLayers, scenePicture } from './icons/scene.ts';
 import type { SceneParts } from './icons/scene.ts';
@@ -47,7 +47,7 @@ export function drawTicket(ticket: Ticket): HTMLElement {
   const root = h('div', 'printed-ticket', paper, h('span', 'paid n', brief(ticket.paid)));
   // A change of the pegs answers here: what the column pays now against what it paid before.
   if (change !== null && Math.abs(change) > 0.1 * Math.max(0.5, ticket.paid)) {
-    root.append(h('span', `change n ${change > 0 ? 'more' : 'less'}`, `${change > 0 ? '+' : '−'}${brief(change)}`));
+    root.append(h('span', `change n ${change > 0 ? 'more' : 'less'}`, signed(change)));
   }
   return root;
 }

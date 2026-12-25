@@ -104,6 +104,14 @@
 .beyond span::before { content: ''; border: 0.36rem solid transparent; }
 .beyond .above::before { border-bottom-color: var(--ink); translate: 0 -0.18rem; }
 .beyond .below::before { border-top-color: var(--ink); translate: 0 0.18rem; }
+/* Once there are fittings, every row has a place for one, and says where nothing is yet. */
+.has-places .row { grid-template-columns: 9.95rem 1.95rem repeat(8, var(--column)); }
+.has-places .tickets .stop { grid-column: span 2; }
+.timetable:not(.has-places) .place { display: none; }
+.rows .place { display: grid; place-items: center; }
+.rows .place .icon { width: 1.6rem; height: 1.6rem; }
+.rows .place.free::before { content: ''; width: 1.05rem; height: 1.05rem; border: 0.1rem dashed var(--quiet); }
+.rows :is(.place:hover, .chosen .place) { background: var(--sheet-shade); }
 .stop { display: flex; align-items: center; gap: 0.45rem; padding-left: 0.7rem !important; min-width: 0; }
 .stop .icon { width: 1.75rem !important; height: 1.75rem !important; flex: none; }
 .rows .stop { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); grid-template-rows: 1.15rem 1rem; gap: 0 0.5rem; align-content: center; line-height: 1.15rem; }
@@ -121,6 +129,8 @@
 .peg.bitten i { background: conic-gradient(var(--sheet) var(--done), #0a1536 0); box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
 /* It worked, and nothing took hold: all of it is missing. */
 .peg.hollow i { background: #0a1536; box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
+/* The feeler decides, so the peg only asks: a hole in the middle. What it held back is dark, and no loss. */
+.peg.asks[aria-checked='true']:not(.bitten, .hollow) i { background: radial-gradient(circle, #0a1536 0.24rem, transparent 0.29rem), conic-gradient(var(--sheet) var(--done, 100%), #0a1536 0); box-shadow: inset 0 0 0 0.13rem var(--sheet); }
 .peg:focus-visible { outline-offset: -0.18rem; }
 .peg.turned i { animation: peg 0.16s steps(4, end); }
 @keyframes peg { from { transform: translateY(-0.5rem) scale(1.25); } }
@@ -215,8 +225,10 @@
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .text { flex: 1; justify-items: center; align-content: space-between; line-height: 1; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) kbd { right: 0.38rem; }
-.rack[data-count='8'] { gap: 0.4rem; }
-.rack[data-count='8'] .ticket { width: 4.75rem; }
+.rack[data-count='7'] { gap: 0.4rem; }
+.rack[data-count='7'] .ticket { width: 5.1rem; }
+.rack[data-count='8'] { gap: 0.3rem; }
+.rack[data-count='8'] .ticket { width: 4.55rem; }
 .rack[data-count='8'] .name { font-size: 0.88rem; }
 .dust-sheet { position: absolute; left: -0.1rem; right: -0.1rem; top: 0; height: 72%; background: var(--lilac-light); clip-path: polygon(22% 6%, 78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 100%, 52% 84%, 36% 98%, 20% 82%, 0 96%, 8% 42%); }
 /* Lilac cloth on a lilac ticket would be a ghost. */
@@ -253,8 +265,8 @@
 
 /* ---------- The label of the chosen machine ---------- */
 
-.label { width: 17.5rem; position: relative; filter: drop-shadow(var(--shadow)); pointer-events: auto; }
-.label.on-left { position: fixed; left: 1.8rem; top: 7.4rem; }
+.label { width: 18.6rem; position: relative; filter: drop-shadow(var(--shadow)); pointer-events: auto; }
+.label.on-left { position: fixed; left: var(--left, 1.8rem); top: 7.4rem; }
 .label-paper { background: var(--sheet); clip-path: polygon(2.4rem 0, calc(100% - 2.4rem) 0, 100% 2.4rem, 100% 100%, 0 100%, 0 2.4rem); padding: 3.1rem 1.4rem 1.3rem; display: grid; }
 .eyelet { position: absolute; left: 50%; top: 0.95rem; width: 0.95rem; height: 0.95rem; margin-left: -0.78rem; border-radius: 50%; background: var(--cast); border: 0.3rem solid var(--red); }
 .label dl { display: grid; grid-template-columns: 1fr auto; border-top: 0.12rem solid var(--ink); margin: 0.7rem 0 0.9rem; }
@@ -268,6 +280,65 @@
 .tool .left { border-right-color: var(--sheet); translate: -0.2rem 0; }
 .tool .right { border-left-color: var(--sheet); translate: 0.2rem 0; }
 .label .buttons { display: grid; gap: 0.35rem; }
+.label .turn { display: flex; align-items: center; justify-content: flex-start; margin-top: 0.35rem !important; padding: 0.35rem 1.1rem !important; }
+.label .turn kbd { margin-left: auto; }
+.turn .picture { width: 1.75rem; height: 1.75rem; flex: none; }
+.turn .picture[data-id='nothing'] { box-sizing: border-box; border: 0.12rem dashed var(--quiet); }
+.turn .picture[data-id=''] { display: none; }
+.label .back, .label.over .front { display: none; }
+.label.over .back { display: grid; }
+.label.turned .label-paper { animation: turn-over 0.2s steps(5, end); }
+@keyframes turn-over { from { transform: scaleX(0.1); } }
+
+/* The back of the label: one place, and what could go there. */
+.carries { display: grid; grid-template-columns: 5.4rem 1fr; gap: 0.8rem; align-items: center; height: 6.1rem; margin-top: 0.5rem; }
+.carries p { margin: 0; display: grid; font-size: 0.94rem; line-height: 1.14; }
+.pictures { position: relative; width: 5.4rem; height: 5.4rem; background: var(--sheet-shade); }
+.pictures .machine { position: absolute; left: 1.05rem; top: 1.05rem; width: 3.6rem; height: 3.6rem; }
+/* Each part has the same place on every machine: ahead of it and low, over its tool, or at its side. */
+.pictures .place { position: absolute; width: 2.3rem; height: 2.3rem; padding: 0.12rem; box-sizing: border-box; left: 0.15rem; bottom: 0.15rem; }
+.pictures .place[data-id=''] { border: 0.12rem dashed var(--quiet); }
+.pictures .place[data-id='mallet'] { left: auto; right: 0.15rem; bottom: auto; top: 0.15rem; }
+.pictures .place[data-id='flywheel'] { left: auto; right: 0.15rem; }
+.pictures .place.only-thought { background: var(--sheet); outline: 0.12rem dashed var(--ink); }
+.pictures .place.bolted:not(.only-thought) { animation: bolted 0.24s steps(6, end); }
+@keyframes bolted { from { transform: translateY(-1.6rem); } 60% { transform: translateY(0.2rem); } }
+.heads { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.5rem; }
+.choices, .proofs { border-top: 0.12rem solid var(--ink); }
+.choices { display: grid; }
+.label .choice-of-part { border-bottom: 1px solid var(--rule); position: relative; }
+.part { display: grid !important; grid-template-columns: 2.3rem 1fr auto; gap: 0.6rem; align-items: center; width: 100%; height: 3rem; padding: 0 0.4rem 0 0.3rem !important; }
+.part .picture { width: 2.3rem; height: 2.3rem; }
+.part .text { display: grid; line-height: 1.15; white-space: nowrap; }
+.part .change, .feel .change { position: static; translate: none; background: none; color: var(--quiet); }
+.part .change { font-size: 1.05rem; line-height: 1.5rem; padding: 0 0.45rem; }
+.choice-of-part .change.more { background: var(--ink); color: var(--sheet); }
+.choice-of-part .change.less { background: var(--plum); color: var(--sheet); }
+.part:hover, .part:focus-visible { background: var(--sheet-shade) !important; }
+.fitted { background: var(--ink); color: var(--sheet); margin: 0 -0.5rem; padding: 0 0.5rem; }
+.fitted .part:hover, .fitted .part:focus-visible { background: var(--navy) !important; }
+.fitted .part small { color: var(--sheet-lilac); }
+.fitted .part .picture { background: var(--sheet); }
+.fitted .change { color: var(--sheet-lilac); }
+.fitted .change.more { background: var(--sheet); color: var(--ink); }
+.choice-of-part.far { background: var(--sheet-lilac); margin: 0 -0.5rem; padding: 0 0.5rem; }
+.choice-of-part.far small { color: var(--ink); }
+.choice-of-part.refused { animation: refused 0.24s steps(6, end); }
+.feels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; padding: 0 0 0.45rem; }
+.feel { display: grid !important; justify-items: center; background: var(--sheet) !important; box-shadow: inset 0 0 0 0.1rem var(--rule); padding: 0.2rem 0 0 !important; }
+.feel .icon { width: 2rem !important; height: 2rem !important; }
+.feel .change { justify-self: stretch; text-align: center; color: var(--quiet) !important; min-height: 1.15rem; }
+.feel .change.more { background: var(--navy); color: var(--sheet) !important; }
+.feel .change.less { color: var(--sheet) !important; }
+.feel[aria-checked='true'] { box-shadow: inset 0 0 0 0.18rem var(--ink); }
+.fitted .feel[aria-checked='true'] { box-shadow: 0 0 0 0.18rem var(--brass); }
+.feel:hover { background: var(--sheet-shade) !important; }
+.proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 1.05rem; height: 2.3rem; }
+.proofs.unknown { opacity: 0.4; }
+.proof .ticket-paper, .proof .no-ticket { width: 1.62rem; height: 1.85rem; }
+.proof .paid { display: none; }
+.proof .change { font-size: 0.72rem; line-height: 0.95rem; padding: 0 0.15rem; top: -0.9rem; }
+.proof .postmark { display: none; }
 .string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
 

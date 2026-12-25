@@ -2,7 +2,7 @@
  * What the Company has to say, as slips of paper at the top of the page. One at a time, each once
  * in a game, and never in the first minute. src/words says when each belongs.
  */
-import { cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
+import { cellCount, fittingsFor, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
 import type { ReadonlyState, Refusal, SimEvent } from '../sim/index.ts';
 import { fill, notices, saveNotices } from '../words/index.ts';
 import type { NoticeId } from '../words/index.ts';
@@ -86,6 +86,7 @@ export class Notices {
     if (saving === 'unavailable' || saving === 'failing') this.#post(saving);
     const seat = nextUpgrade(state, 'carriage');
     if (state.levels.carriage === 0 && seat && !seat.needs && seat.price <= state.money) this.#post('platform-full');
+    if (!this.#kept.read.includes('fittings') && state.machines.some(({ kind }) => canBuyFitting(state, kind))) this.#post('fittings');
     const main = mainStrip(state);
     if (!main.joined) return;
     if (main.steps - state.splicedAt >= cellCount(main)) this.#post('second-lap');
@@ -138,4 +139,8 @@ export class Notices {
     this.#kept.read = [];
     this.#save();
   }
+}
+
+function canBuyFitting(state: ReadonlyState, kind: string): boolean {
+  return fittingsFor(state, kind).some(({ needs, price }) => needs === null && price <= state.money);
 }

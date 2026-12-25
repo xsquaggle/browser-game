@@ -10,6 +10,7 @@ import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } fro
 import { h, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
 import { fine } from './figures.ts';
+import { canCarry } from './fitting.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow } from './icons/scene.ts';
 import { signOf } from './icons/signs.ts';
@@ -27,6 +28,8 @@ export interface TimetableLink {
   dispatch(command: Command): CommandResult;
   playCue(name: string): void;
   select(machineId: number): void;
+  /** Opens the machine at the place where its fitting sits. */
+  openPlace(machineId: number): void;
   /** Lights up the sections of land that a column belongs to, or none. */
   markPeg(column: Column | null): void;
 }
@@ -44,6 +47,8 @@ interface Row {
   strip: string;
   root: HTMLElement;
   where: HTMLElement;
+  /** Where its fitting sits, or could. */
+  place: HTMLButtonElement;
   pegs: HTMLElement[];
 }
 
@@ -123,8 +128,12 @@ export class Timetable {
       this.#countHidden();
     }
 
+    const hasPlaces = this.#machines.some(({ kind }) => canCarry(state, kind));
+    setClass(this.root, 'has-places', hasPlaces);
     for (const machine of this.#machines) {
       const row = this.#rows.get(machine.id)!;
+      if (hasPlaces) showPlace(row.place, machine, canCarry(state, machine.kind));
+      const asks = machine.fitting === 'feeler';
       const now = pegAt(stripOf(machine), place(machine));
       const marks = journal.marksOf(machine.id);
       setClass(row.root, 'chosen', machine.id === chosen);
@@ -133,6 +142,7 @@ export class Timetable {
         const isIn = machine.pegs[column]!;
         setAttribute(peg, 'aria-checked', String(isIn));
         setClass(peg, 'now', column === now);
+        setClass(peg, 'asks', asks);
         showMark(peg, isIn ? (marks[column] ?? null) : null);
       }
     }
@@ -147,6 +157,12 @@ export class Timetable {
       if (event.detail > 0) stop.blur();
       this.#link.select(machine.id);
     });
+    const place = h('button', 'place');
+    place.type = 'button';
+    place.addEventListener('click', (event) => {
+      if (event.detail > 0) place.blur();
+      this.#link.openPlace(machine.id);
+    });
     const pegs = Array.from({ length: PEGS }, (_, column) => {
       const peg = h('button', 'peg', h('i'));
       peg.type = 'button';
@@ -159,7 +175,7 @@ export class Timetable {
       return peg;
     });
     const { kind, strip } = machine;
-    return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, ...pegs), where, pegs };
+    return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, place, ...pegs), where, place, pegs };
   }
 
   #showTickets(journal: Journal): void {
@@ -347,7 +363,7 @@ function statusOf(mark: Mark | null): keyof Mark {
   if (!mark) return 'struck';
   const all = Object.values(mark).reduce((sum, cells) => sum + cells, 0);
   if (mark.busy > all * WORTH_SHOWING) return 'busy';
-  for (const status of ['noGrass', 'lifted', 'spared'] as const) if (mark[status] > all / 2) return status;
+  for (const status of ['noGrass', 'lifted', 'held', 'spared'] as const) if (mark[status] > all / 2) return status;
   return 'struck';
 }
 
@@ -357,8 +373,20 @@ function showMark(peg: HTMLElement, mark: Mark | null): void {
   const bitten = status === 'busy';
   setClass(peg, 'bitten', bitten);
   setClass(peg, 'hollow', status === 'noGrass' || status === 'lifted');
-  const done = bitten ? 1 - mark!.busy / (mark!.busy + mark!.struck + mark!.noGrass) : 1;
-  setAttribute(peg, 'style', bitten ? `--done:${Math.round(done * 100)}%` : null);
+  // What a feeler holds back is no loss, but it is worth seeing how much it was.
+  const held = mark ? mark.held / Object.values(mark).reduce((sum, cells) => sum + cells, 0) : 0;
+  const done = bitten ? 1 - mark!.busy / (mark!.busy + mark!.struck + mark!.noGrass) : 1 - held;
+  setAttribute(peg, 'style', done < 1 ? `--done:${Math.round(done * 100)}%` : null);
+}
+
+/** The fitting on a machine's row, or an outline where one could go. */
+function showPlace(place: HTMLButtonElement, { fitting }: ReadonlyMachine, isFree: boolean): void {
+  show(place, true);
+  setClass(place, 'free', isFree && fitting === null);
+  if (place.dataset['id'] === (fitting ?? '')) return;
+  place.dataset['id'] = fitting ?? '';
+  place.replaceChildren(...(fitting ? [drawIcon(fitting)] : []));
+  place.setAttribute('aria-label', fitting ? nameOf(fitting) : labels.fittings.none);
 }
 
 /** The muddle has no entry in the manifest, because nobody can say what it is. */
