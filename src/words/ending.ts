@@ -18,7 +18,7 @@ export interface EndingLine {
 
 export const endingLines = [
   {
-    when: 'The belt has begun to wind down.',
+    when: 'The belt has begun to wind down: `state.arrival` is `braking`.',
     voice: 'bowler',
     mood: 'looking',
     words: 'This will be Nearly.',
@@ -74,14 +74,4 @@ export const arrivalCard = {
   thanks: 'The Company thanks you for standing still with us.',
   keepsake: 'Take one thing along',
   goOn: 'On to the next shed',
-} as const;
-
-/** What can be taken along to the next run, by its id. */
-export const keepsakes = {
-  'peg-drums': { name: 'A pocketful of pegs', text: 'Every machine has its pegs from the start.' },
-  'longer-roll': { name: 'A longer roll', text: 'There is more ground before there is no more ground.' },
-  shepherd: { name: 'A retired Shepherd', text: 'Second-hand, and waiting under the first sheet.' },
-  carriage: { name: 'Regular passengers', text: 'They bring a second carriage and all their opinions.' },
-  paste: { name: 'A jar of quick paste', text: 'Things set sooner from the first minute.' },
-  boiler: { name: 'A spare boiler', text: 'More steam than anybody needs yet.' },
 } as const;

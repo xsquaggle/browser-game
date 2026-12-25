@@ -62,7 +62,7 @@ describe('Chatter', () => {
   it('blames speed only when a machine cannot keep up', () => {
     const thin = [thinWood, thinWood, thinWood];
     expect(new Chatter().notice(outlook(thin), passed)?.condition).toBe('thin-trees');
-    expect(new Chatter().notice(outlook(thin, { outpaced: new Set(['trees']) }), passed)?.condition).toBe('too-fast-for-trees');
+    expect(new Chatter().notice(outlook(thin, { outpaced: new Set(['trees']) }), passed)?.condition).toBe('late-trees');
   });
 
   it('does not complain of sameness before the land can vary', () => {
