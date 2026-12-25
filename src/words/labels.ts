@@ -156,10 +156,15 @@ export const fittings = {
 export const shafts = {
   /** {run} is from `runs.near`. */
   title: 'Shaft, {run}',
-  slow: 'Slow',
-  fast: 'Fast',
+  positions: { slow: 'Slow', fast: 'Fast' },
   /** How many are set to fast, of those that may be. */
   used: '{used} of {n} set to fast',
+  /** While the player points at a slow one that may go fast. If none may, `refusals.shafts` says so. */
+  slow: 'Slow, and can be set to fast',
+  fast: 'Every machine here works at twice the pace',
+  /** What moving the lever would change, whichever way it goes. */
+  gain: 'Moving it would bring £{n} more a minute',
+  loss: 'Moving it would cost £{n} a minute',
 } as const;
 
 /** Things under dust sheets, and improvements. */
