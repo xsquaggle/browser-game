@@ -96,6 +96,8 @@ export const machineStatus = {
   struck: 'At work',
   busy: 'Too slow for this speed',
   off: 'Resting: no peg here',
+  /** Its feeler found something else than it is set to. */
+  held: 'Held back by its feeler',
   spared: 'Nothing to do here',
   /** The Crimper, over anything that stands. */
   lifted: 'Lifted over what stands',

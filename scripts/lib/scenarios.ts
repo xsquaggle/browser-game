@@ -102,7 +102,7 @@ function largest(): SimState {
       const bays = run === 'stage' ? 4 : strip.path.pieces.some((piece) => piece.id === run) ? 10 : 0;
       for (let bay = 0; bay < bays; bay++) {
         start.machines.push({
-          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay, given: false,
+          id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay, given: false, fitting: null, feels: 'clear',
           pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, struckAt: 0,
         });
       }

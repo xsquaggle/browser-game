@@ -222,6 +222,9 @@ describe('saving', () => {
     ['a strip without its stage', replaced('"id":"stage"', '"id":"stairs"')],
     ['a broken machine', changed({ machines: [{ id: 1 }] })],
     ['a machine of an unknown kind', replaced('"kind":"crimper"', '"kind":"windmill"')],
+    ['a machine with an unknown fitting', replaced('"fitting":null', '"fitting":"wings"')],
+    ['a machine with a fitting that does not fit it', replaced('"fitting":null', '"fitting":"mallet"')],
+    ['a feeler with an unknown setting', replaced('"feels":"clear"', '"feels":"warm"')],
     ['a machine with a missing peg', replaced('"pegs":[true,', '"pegs":[')],
     ['a machine where there is no bay', replaced('"run":"stage","bay":0', '"run":"stage","bay":77')],
     ['a number that became null', changed({ tick: Number.NaN })],
@@ -245,6 +248,15 @@ describe('saving', () => {
     expect(readSave(old, migrations)).toEqual({ ok: true, state: good.state });
     const broken = { [STATE_VERSION - 1]: () => { throw new Error('bad'); } };
     expect(readSave(old, broken)).toMatchObject({ ok: false, reason: 'damaged' });
+  });
+});
+
+describe('old saves', () => {
+  it('from before there were fittings load with none', () => {
+    const { state } = scriptedRun(5);
+    const machines = state.machines.map(({ fitting: _, feels: __, ...before }) => before);
+    const old = JSON.stringify({ ...JSON.parse(writeSave(state)), version: 6, state: { ...state, machines } });
+    expect(readSave(old)).toEqual({ ok: true, state });
   });
 });
 

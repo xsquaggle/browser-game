@@ -1,21 +1,23 @@
 /** What things cost, what the player can have next, and how steam and speed limit it. */
 import {
-  FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
+  FITTINGS, FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
 } from './numbers.ts';
 import { MAIN, lapsSince } from './shed.ts';
 import { CELLS_PER_SECTION } from './types.ts';
-import type { Machine, ReadonlyState, Upgrade } from './types.ts';
+import type { Feel, Machine, ReadonlyState, Upgrade } from './types.ts';
 
 export function owned(state: ReadonlyState, kind: string): number {
   return state.machines.filter((machine) => machine.kind === kind).length;
 }
 
-/** Price of the machine of a kind that comes after `count` others, in whole coins. */
-function priceAfter(kind: string, count: number): number {
-  if (kind === 'shaker' && count < FREE_SHAKERS) return 0;
-  let price = MACHINES.get(kind)!.price;
+/** Price of a machine or fitting that comes after `count` others of its kind, in whole coins. */
+function grown(price: number, count: number): number {
   for (let i = 0; i < count; i++) price *= tuning.machines.priceGrowth;
   return Math.round(price);
+}
+
+function priceAfter(kind: string, count: number): number {
+  return kind === 'shaker' && count < FREE_SHAKERS ? 0 : grown(MACHINES.get(kind)!.price, count);
 }
 
 function bought(state: ReadonlyState, kind: string): number {
@@ -27,9 +29,28 @@ export function machinePrice(state: ReadonlyState, kind: string): number {
   return priceAfter(kind, bought(state, kind));
 }
 
-/** What removing a machine pays back: the price of the last one bought of its kind. */
-export function machineRefund(state: ReadonlyState, { kind, given }: Pick<Machine, 'kind' | 'given'>): number {
-  return given ? 0 : priceAfter(kind, bought(state, kind) - 1);
+/** What removing a machine pays back: the price of the last one bought of its kind, and of what it carries. */
+export function machineRefund(state: ReadonlyState, { kind, given, fitting }: Pick<Machine, 'kind' | 'given' | 'fitting'>): number {
+  return (given ? 0 : priceAfter(kind, bought(state, kind) - 1)) + fittingRefund(state, fitting);
+}
+
+const carried = (state: ReadonlyState, id: string) => state.machines.filter((machine) => machine.fitting === id).length;
+
+/** What the next fitting of a kind costs. */
+export function fittingPrice(state: ReadonlyState, id: string): number {
+  return grown(FITTINGS.get(id)!.price, carried(state, id));
+}
+
+/** What taking a fitting off pays back: the price of the last one bought of its kind. */
+export function fittingRefund(state: ReadonlyState, id: string | null): number {
+  return id === null ? 0 : grown(FITTINGS.get(id)!.price, carried(state, id) - 1);
+}
+
+/** What a kind of machine can carry, in the order of the manifest. `needs` if something must be unlocked first. */
+export function fittingsFor(state: ReadonlyState, kind: string): { id: string; price: number; needs: string | null; feels: readonly Feel[] }[] {
+  return [...FITTINGS.values()].filter(({ fits }) => fits.includes(kind)).map(({ id, needs, feels }) => ({
+    id, price: fittingPrice(state, id), needs: needs && !state.unlocked.includes(needs) ? needs : null, feels,
+  }));
 }
 
 /** The next step of an upgrade. Null once there is none, `needs` if something must be unlocked first. */

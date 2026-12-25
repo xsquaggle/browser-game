@@ -1,10 +1,10 @@
 import { bayPlace, pathSections } from './path.ts';
 import { isCountryLand } from './ending.ts';
-import { KEEPSAKES, MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { FITTINGS, KEEPSAKES, MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { isPegs } from './rules.ts';
 import { MAIN, MOUNTAINS, emptyNets, pathsOf } from './shed.ts';
-import { ARRIVALS, CELLS_PER_SECTION, LAND_FIELDS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
-import type { Arrival, DeepReadonly, SimState, Strip } from './types.ts';
+import { ARRIVALS, CELLS_PER_SECTION, FEELS, LAND_FIELDS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
+import type { Arrival, DeepReadonly, Feel, SimState, Strip } from './types.ts';
 
 const FORMAT = 'factory-save';
 
@@ -16,7 +16,13 @@ export type LoadResult =
 /** Migrations[n] turns a version n state into a version n + 1 state. */
 export type Migrations = Readonly<Record<number, (old: unknown) => unknown>>;
 
-const MIGRATIONS: Migrations = {};
+const MIGRATIONS: Migrations = {
+  // Machines had no fittings.
+  6: (old) => {
+    const state = old as { machines: object[] };
+    return { ...state, machines: state.machines.map((machine) => ({ ...machine, fitting: null, feels: 'clear' })) };
+  },
+};
 
 export function writeSave(state: DeepReadonly<SimState>): string {
   return JSON.stringify({ format: FORMAT, version: STATE_VERSION, state });
@@ -93,7 +99,8 @@ function findFault(state: unknown): string | null {
   for (const [i, m] of machines.entries()) {
     const sound =
       isRecord(m) && isCount(m['id']) && isCount(m['struckAt']) && isAmount(m['charge']) &&
-      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) && typeof m['given'] === 'boolean' &&
+      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) && typeof m['given'] === 'boolean' && FEELS.includes(m['feels'] as Feel) &&
+      (m['fitting'] === null || FITTINGS.get(m['fitting'] as string)?.fits.includes(m['kind'] as string)) &&
       strips.some((strip) => strip.id === m['strip'] && bayPlace(strip.path, m['run'] as string, m['bay'] as number) !== null);
     if (!sound) return `state.machines[${i}]`;
   }
