@@ -98,7 +98,7 @@ export class Crossing implements Scene {
     const inNext = rolledAt(t) >= DARK;
     this.#over = t >= CARD;
     const shot = shots[shotAt(shots, t)]!;
-    const riding = shot.outside === true && shot.calm === 'moves';
+    const riding = shot.calm === 'moves';
     const train = inNext ? arriving(t) : { ...leaving(cars, t), shades: !riding, points: riding && t > best - 1.2 && t < best + 1 ? CHILD : null };
     const moved = shifted(inNext ? worksOf(next) : works, train.cars[0]!);
     this.#seat.update(moved, 0);
