@@ -110,9 +110,10 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
 | Shaker | two giant woven carpet beaters that strike the back of the strip in turn, so that one always stands up | hangs, a V with the drum at its foot, on one low sill; one arm in the middle carries both beaters, which lean out like the ears of a hare, all within 2.3 m behind the strip |
 
-**Where the player should look.** One bay at a time can call: a flat yellow cone stands *behind* whatever is there, so that the
+**Where the player should look.** One bay at a time can call: a flat white cone stands *behind* whatever is there, so that the
 machine is dark against it, and an empty bay looks like an open stage. It is the only large bright shape in the works, so it is
-found at once, even in the view of the whole shed. Set `calls` on a lamp for it. Never use two, and never use it for praise.
+found at once, even in the view of the whole shed. It is white, because yellow is lost on the painted sky. Set `calls` on a
+lamp for it. Never use two, and never use it for praise.
 
 ![A bay that calls, with a machine and without](art/calling.jpg)
 
@@ -155,9 +156,9 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
   in `navy` or `plum` on land.
 - **Contrast sits at the feet.** Dark legs on pale grass, pale walls on green. That is how a fallen thing reads as missing.
 - Hills are broad overlapping domes in three rows, never spikes. Only mountains and spires are pointed.
-- **Bare hills are folded paper:** three or four crisp folds, and one flat tone on each face. Grain sprayed across blank paper
-  looks like dirt, and shows square patches when it hangs. A broad light face, then a narrow shaded one, about three to one:
-  faces of the same width turn into stripes by moonlight, and only the station's awning is striped.
+- **Bare hills are folded paper:** a broad light face, one to three narrow creases, and a flat dark valley at the foot, without
+  which white hills melt into one. Creases as wide as the faces turn into stripes by moonlight, and only the station's awning
+  is striped. No grain: on blank paper it looks like dirt, and shows square patches when it hangs.
 - Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
 - Three houses make a section of village. A church turns up in about every seventh group. Its nave has the red roof of the
   houses, because it hangs in front of grass. Only the spire is `bottle`.
@@ -174,7 +175,10 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
 - **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
 - **The works go down into the ground:** boards at the height of the stage, then an arcaded wall, then a stone cellar.
-- **Great wheels** are still at first sight, so one red crescent on each shows that it turns.
+- **Great wheels** are still at first sight, so one red crescent on each shows that it turns. Their spokes are `plum`. Red ones
+  were the loudest thing in the hall, and every red crank and strap of a machine drowned in front of them.
+- **The upper carriages cast no shadow,** or each new one would darken the view that it is sold for. The lowest one does,
+  because the cabin has to be dark.
 - **The great door** stands in the left end wall, about 12 m high, with leaves that swing outwards and a thin line of daylight
   between them from the first minute. One day a train has to fit through it. Its shape returns in the last scene.
 - **Nothing in the window gives the trick away.** What holds up the sun has the sun's own ink, so it only shows from the shed.
