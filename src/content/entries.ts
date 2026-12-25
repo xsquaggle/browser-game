@@ -239,7 +239,7 @@ export const entries = [
   {
     id: 'boiler',
     kind: 'upgrade',
-    design: { prices: [500, 1500, 3500, 7000, 11000], steam: [4, 6, 9, 12, 16, 20] },
+    design: { prices: [500, 1500, 3500, 7000], steam: [4, 6, 8, 10, 12] },
     introducedBy: 'Offered at the steam gauge the first time a machine cannot be placed for want of steam.',
   },
   {
@@ -248,6 +248,7 @@ export const entries = [
     design: { prices: [80, 400, 1500], fastestSectionsPerMinute: [16, 24, 36, 54], needs: ['undercroft', 'undercroft', 'splice'] },
     introducedBy: 'Offered at the regulator with the Undercroft, once the belt has room to outrun its machines.',
   },
+  // Shafts and mallets take the place of oil and paste, which leave as soon as the interface sells the new ones.
   {
     id: 'oil',
     kind: 'upgrade',
@@ -255,45 +256,46 @@ export const entries = [
     introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row.',
   },
   {
-    id: 'shafts',
-    kind: 'upgrade',
-    design: { prices: [1500, 5000, 12000], fastRuns: [0, 1, 2, 3], paceMultiplier: 2, steamMultiplier: 2, needs: ['undercroft'] },
-    introducedBy: null,
-  },
-  {
     id: 'paste',
     kind: 'upgrade',
     design: { prices: [2000, 6000], setSecondsMultiplier: [1, 0.75, 0.55], needs: ['undercroft'] },
     introducedBy: 'Offered the first time something falls because it had not set.',
   },
+  {
+    id: 'shafts',
+    kind: 'upgrade',
+    design: { prices: [1500, 4000], fastRuns: [0, 1, 2], paceMultiplier: 2, needs: ['undercroft'] },
+    introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row, at about minute 8.',
+  },
   // Fittings. A machine carries one at a time.
+  {
+    id: 'mallet',
+    kind: 'fitting',
+    design: { fits: ['shepherd', 'planter', 'village-press'], price: 500, needs: ['undercroft'], setSecondsMultiplier: 0.5 },
+    introducedBy: 'Offered the first time something falls because it had not set, usually soon after the Undercroft opens.',
+  },
   {
     id: 'feeler',
     kind: 'fitting',
     design: {
       fits: ['flocker', 'shepherd', 'planter', 'village-press', 'weather-loft', 'shaker'],
-      price: 400,
-      needs: ['undercroft'],
+      price: 800,
+      needs: ['mountain-strip'],
       feels: ['clear', 'taken', 'hill', 'flat'],
     },
-    introducedBy: null,
+    introducedBy: 'A crate of them comes with the second-hand mountain strip, at about minute 12.',
   },
   {
-    id: 'mallet',
+    id: 'felt',
     kind: 'fitting',
-    design: { fits: ['shepherd', 'planter', 'village-press'], price: 400, needs: ['undercroft'], setSecondsMultiplier: 0.5 },
-    introducedBy: null,
+    design: { fits: ['shaker'], price: 1000, needs: ['splice'], keepsGround: true },
+    introducedBy: 'Offered at a Shaker, the first time one beats grass off the land along with what stood on it.',
   },
   {
-    id: 'flywheel',
+    id: 'plough',
     kind: 'fitting',
-    design: {
-      fits: ['crimper', 'flocker', 'shepherd', 'planter', 'village-press', 'weather-loft', 'shaker'],
-      price: 400,
-      needs: ['undercroft'],
-      savesUpSections: 6,
-    },
-    introducedBy: null,
+    design: { fits: ['crimper'], price: 1500, needs: ['weather-loft'], shovesAhead: 5 },
+    introducedBy: 'Offered at a Crimper once the Weather Loft is open, a few minutes after the splice, when old land keeps the Crimper from its work.',
   },
   // Unlocks.
   {

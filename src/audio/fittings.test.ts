@@ -30,18 +30,5 @@ describe('fittings', () => {
 
   it('adds nothing to a machine that carries nothing', () => {
     expect(fittings.beat(beat('struck'), works({}))).toBeUndefined();
-    expect(fittings.turning(works({}, { fitting: 'mallet', charge: 9 }))).toBeUndefined();
-  });
-
-  it('hears a flywheel louder and faster, the more it has saved up', () => {
-    const turning = (...charges: number[]) => fittings.turning(works(...charges.map((charge) => ({ fitting: 'flywheel', charge }))));
-    expect(turning(0)).toBeUndefined();
-    expect(turning(48)!.full).toBe(1);
-    expect(turning(12)!.full).toBe(0.25);
-    expect(turning(12)!.level).toBeLessThan(turning(48)!.level);
-    // A hall full of them must not drown the rest.
-    expect(turning(...Array.from({ length: 40 }, () => 48))!.level).toBeLessThan(turning(48)!.level * 2);
-    // Those that stand still do not slow the others down.
-    expect(turning(48, 0)!.full).toBe(1);
   });
 });
