@@ -196,6 +196,7 @@ export class View {
     if (this.#turntable) return;
     this.advance(state, seconds, alpha);
     this.#world.watched = this.director.mode === 'shed';
+    this.#world.watch(this.controls.grip);
     this.#world.sync(state, alpha, this.#camera.position, this.director.inside, this.builder, this.#passed, events, this.#staging);
     this.#passed = 0;
   }

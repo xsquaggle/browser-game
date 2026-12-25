@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import type { Color } from 'three';
 import { FITTINGS } from '../models/measures.ts';
 import { getModel, modelIds } from '../models/registry.ts';
+import { TICKS_PER_SECOND } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import type { Mood } from '../techart/moods.ts';
@@ -9,6 +10,7 @@ import { CALL_HEIGHT, CALL_POWER } from '../techart/style/light-rig.ts';
 import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
+import { Bell } from './bell.ts';
 import type { Builder } from './builder.ts';
 import { Crane } from './crane.ts';
 import { Drive } from './drive.ts';
@@ -85,6 +87,7 @@ export class World {
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
   readonly #drive = new Drive(this.stage.content);
+  readonly #bell = new Bell();
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
@@ -111,9 +114,14 @@ export class World {
     this.#passengers.act(hat, mood);
   }
 
+  /** Those who sit beside the lever look at the hand on it. Null once it lets go. */
+  watch(grip: { x: number; z: number } | null): void {
+    this.#passengers.watch(grip);
+  }
+
   /** The sounds that have come due since the last call. */
   takeCues(): string[] {
-    return [...this.#cues.splice(0), ...this.#fixtures.takeCues()];
+    return [...this.#cues.splice(0), ...this.#bell.takeCues(), ...this.#fixtures.takeCues()];
   }
 
   /** A spot above the head of the passenger with this hat, or null if nobody wears it. */
@@ -153,6 +161,7 @@ export class World {
     this.#syncMachines(state, alpha, builder, seconds, staging);
     this.#drive.end(state);
     this.#fixtures.coin = this.#happenings.coinAt(now);
+    this.#fixtures.sinceBell = this.#bell.sync(state, events, now / TICKS_PER_SECOND);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, events, staging);
     this.#syncLight(staging);
@@ -281,11 +290,13 @@ export class World {
     const loaded = state.strips !== this.#strip;
     this.#strip = state.strips;
     const gone = new Set(this.#standing.keys());
+    let landed = false;
     for (const { id, kind, strip, run, bay } of state.machines) {
       gone.delete(id);
       const at = `${strip}/${run}/${bay}`;
       const before = this.#standing.get(id);
       if (before?.at === at && !loaded) {
+        landed ||= before.seconds < DROP && before.seconds + seconds >= DROP;
         before.seconds += seconds;
         continue;
       }
@@ -296,6 +307,8 @@ export class World {
       this.#cues.push('crane');
     }
     for (const id of gone) this.#standing.delete(id);
+    // Two that change places land together, with one thud.
+    if (landed) this.#cues.push('place');
   }
 
   /** A machine in the crane's sling: still, dark, and with every peg in. */
@@ -339,7 +352,7 @@ function callingLight(bay: Bay): Lamp {
 /** How a machine that was put down `seconds` ago differs from one that stands. */
 function landing(seconds: number): Matrix4 {
   if (seconds >= DROP + SETTLE) return settle.identity();
-  if (seconds < DROP) return settle.makeTranslation(0, DROP_HEIGHT * (1 - (seconds / DROP) ** 2), 0);
+  if (seconds < DROP) return settle.makeTranslation(0, DROP_HEIGHT * (1 - (Math.max(0, seconds) / DROP) ** 2), 0);
   const t = (seconds - DROP) / SETTLE;
   const squash = 0.12 * Math.cos(t * Math.PI * 3) * (1 - t) ** 2;
   return settle.makeScale(1 + squash * 0.5, 1 - squash, 1 + squash * 0.5);
