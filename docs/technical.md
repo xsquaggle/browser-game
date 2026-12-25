@@ -229,7 +229,7 @@ The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
 far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
-(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`slat` in `ground.ts`):
+(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`src/models/parts/slats.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
 **Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
@@ -243,21 +243,42 @@ part is one draw call for all its copies, plus one for its shadow. Merge everyth
 The gallery, the renderer and the screenshot script find it by its file name. `types.ts` has the exact
 shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks the limits.
 
-Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
-audience. Every model has one of three classes.
+The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
+`blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
+They are fixtures that the game never places.
 
-| | Machine | Scenery | Fixture |
-|---|---|---|---|
-| What | Fills a bay, placed by the player | Stands on the land and rides with it | Everything else |
-| Draw calls: parts, plus parts that cast a shadow | 12 at most | one part, plus a far shape | 16 at most |
-| Triangles | 9,000 | 900, far shape 100 | 20,000, and 400,000 for all together |
-| Origin | On the bare strip, middle of the bay | Where it touches the land | See the table below |
+Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
+audience. Every model has one of four classes.
+
+| | Machine | Fitting | Scenery | Fixture |
+|---|---|---|---|---|
+| What | Fills a bay, placed by the player | Bolted onto a machine | Stands on the land and rides with it | Everything else |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 12 for all kinds together | one part, plus a far shape | 16 at most |
+| Triangles | 9,000 | 600 | 900, far shape 100 | 20,000, and 400,000 for all together |
+| Origin | On the bare strip, middle of the bay | That of its machine | Where it touches the land | See the table below |
 
 **Machines** straddle the strip on legs outside z = ±3 and stay inside `MACHINE_SPACE` at rest. Leave the
 space up to `LAND_TOP` open for the land to pass, apart from the tool. The same model hangs upside down on
 the hanging runs, so finish it from below too. They stand on the rails, see `RAIL`.
 Do not model the peg drum or the work lamp: they are models of their own, and the renderer hangs them on every
 machine at the spots in `FITTINGS`. `pegDrumMount()` and `lampBeam()` in `src/models/parts/machine-parts.ts` hold them.
+
+**Fittings** (the mechanical upgrades thread owns them) are what `machine.fitting` names. A machine has one or none, and each kind
+has one place on every machine, so one model fits all: it is bolted to the front of the sill, which is the same everywhere.
+
+- **The way in.** Rendering a new kind takes a model and an animation with the id of its entry. `src/render/fittings.ts` puts it
+  on every machine that carries it, with the machine's own `AnimationInput`.
+- **Room.** Stay inside `FITTING_SPACE`. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
+  side, with bearings at the ends of the bay and gears at x = -1.62. Whatever reaches below the sill stands in front of
+  it, on `sleeves()` that pass over it. Nothing may touch it, or cover the peg drum or the tool.
+- **What it costs.** All fittings are in one batch, `FittingBatch`, in which parts that share a geometry share a draw call. Hold
+  each with the same two nuts, `nutsAt()`, which cost one draw call for the whole works. Leave the shadow to the one part that needs it.
+- **The moment it is put on** is the same for all and comes for free: include `nuts` from `src/techart/fitting-moment.ts` in the
+  animation. It comes down on a hook, the nuts spin down, and the machine shakes itself. The sounds keep to the same times.
+- **What it knows of the land.** `Strips.topOf()` says how high a cell reaches, for the feeler's roller. `Headroom.under()` lets
+  things duck under a fitting, and `Headroom.start()` lifts what stands on one slot for a moment, as the mallet does.
+- **Checking one.** `node studies/shoot.ts --review fittings+planter` shows a machine bare and with everything that fits it: in
+  black, by day, by night, hanging, and as large as in the shed. In a layout for the test interface, `fitting: 'mallet'`.
 
 **Scenery** spends half its life upside down and sometimes falls, so close its underside. Keep its good
 side towards +Z. `far` replaces it from 26 m away and in every shadow: the same outline and colours, with
@@ -304,7 +325,7 @@ follow from the path. A new one needs a line here first.
 | `governor-arm`, two | As the governor. It hangs from there, and `phase` 0 or 0.5 says on which side | how far it has swung out, 0 to 1 |
 | `governor-wheel-8`, `-12`, `-18`, `-27`: one for each step of gearing | On the cross shaft | not used |
 | `run-drum`, one to a run with a line shaft | `LINE.drum.x` along the run and `LINE.y` under it, in its middle | where the sliding gear is: 0 slow, 1 fast. `charge` is what the line shaft has turned |
-| `line-shaft`, 8 m of it | Its left end, on its axle. `travel` is what it has turned | not used |
+| `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
 | `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
 | `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
 | `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
@@ -357,6 +378,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
+- **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
+  land, and `seeks` what it feels for. The
+  mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.
 

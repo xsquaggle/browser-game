@@ -119,7 +119,7 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     const sheet: string[] = [];
     for (const [name, pose] of modelPoses(id, classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      const kind = id.startsWith('torn-') ? 'hole' : classes[id] === 'fixture' || onlyHangs(id) ? 'airy' : 'model';
+      const kind = id.startsWith('torn-') ? 'hole' : classes[id] === 'fixture' || classes[id] === 'fitting' || onlyHangs(id) ? 'airy' : 'model';
       const least = MIN_COVERAGE[kind];
       sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), least, true));
     }

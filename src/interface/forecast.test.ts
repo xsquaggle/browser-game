@@ -35,7 +35,7 @@ describe('running the works ahead', () => {
       const sim = worksAfter(130, { ...works, phase });
       const { id, ...place } = machineOf(sim.state, 'planter');
       const commands: Command[] = [{ type: 'fit', machineId: id, id: 'flywheel' }];
-      const span = spanOf(sim.state, place);
+      const span = spanOf(sim.state, [place]);
       const trial = new Trial(sim.state, commands, span);
       expect(trial.run(forever)).toBe(true);
 
@@ -58,7 +58,7 @@ describe('running the works ahead', () => {
     const sim = worksAfter(60);
     const before = structuredClone(sim.state);
     const machine = machineOf(sim.state, 'planter');
-    new Trial(sim.state, [{ type: 'fit', machineId: machine.id, id: 'mallet' }], spanOf(sim.state, machine)).run(forever);
+    new Trial(sim.state, [{ type: 'fit', machineId: machine.id, id: 'mallet' }], spanOf(sim.state, [machine])).run(forever);
     expect(sim.state).toEqual(before);
   });
 });
@@ -73,7 +73,7 @@ describe('comparing fittings', () => {
     const { state } = worksAfter(130);
     const machine = machineOf(state, 'planter');
     const forecast = new Forecast();
-    forecast.update(state, machine, optionsFor(machine.id), null, Infinity);
+    forecast.update(state, 'planter', [machine], optionsFor(machine.id), null, Infinity);
     expect(forecast.of('waiting')!.gain).toBeLessThan(0);
     expect(forecast.of('nothing')!.gain).toBe(0);
     expect(forecast.of('nothing')!.tickets.every((ticket) => ticket!.change === 0)).toBe(true);
@@ -83,7 +83,7 @@ describe('comparing fittings', () => {
     const sim = worksAfter(130);
     const machine = machineOf(sim.state, 'planter');
     const forecast = new Forecast();
-    const look = (milliseconds: number) => forecast.update(sim.state, machine, optionsFor(machine.id), 'nothing', milliseconds);
+    const look = (milliseconds: number) => forecast.update(sim.state, 'planter', [machine], optionsFor(machine.id), 'nothing', milliseconds);
     look(0);
     expect(forecast.asItIs).toBeNull();
     look(Infinity);

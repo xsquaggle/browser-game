@@ -105,8 +105,8 @@ export const LINE = {
   /** Whatever is fitted to a machine turns in front of it, from 4.8 on. */
   z: 4.6,
   radius: 0.1,
-  /** One piece of shaft, two turns of the stripe. */
-  length: 8,
+  /** One piece of shaft, a bay long, which is one turn of the stripe. */
+  length: 4,
   /** The drum under the strip, and the disc with two rings of pegs in front of the rail. */
   drum: { x: 0.85, radius: TEETH.pads / (4 * Math.PI), z: 2.99, disc: 4.15, rings: [0.3, 0.6] },
   slider: { radius: 0.2 },

@@ -36,6 +36,7 @@ export class Game {
     });
     this.interface = mountInterface(interfaceRoot, {
       dispatch: (command) => this.dispatch(command),
+      check: (command) => this.simulation.check(command),
       view: this.view,
       playCue: (name) => this.#audio.playCue(name),
       setVolume: (channel, volume) => this.#audio.setVolume(channel, volume),

@@ -1,4 +1,4 @@
-/** Two bays of the shaft that runs along in front of a run. Its stripe goes with the strip, or twice as fast. */
+/** One bay of the shaft that runs along in front of a run. Its stripe goes with the strip, or twice as fast. */
 import { TURNS } from '../techart/gearing.ts';
 import { LINE } from './parts/drive-measures.ts';
 import { shaft } from './parts/gears.ts';

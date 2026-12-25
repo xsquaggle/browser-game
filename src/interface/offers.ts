@@ -15,7 +15,7 @@ export interface OffersLink {
   tell(text: string): void;
 }
 
-type OfferId = Exclude<Upgrade, 'gearing' | 'shafts'> | 'splice' | 'station';
+type OfferId = Exclude<Upgrade, 'gearing'> | 'splice' | 'station';
 interface Offer {
   text: string;
   price: number;
@@ -29,7 +29,7 @@ interface Ticket {
 
 /** The part of its price at which another carriage comes in sight. */
 const IN_SIGHT = 0.4;
-/** Seconds for which a machine has to miss cells before oil is offered. */
+/** Seconds for which a machine has to miss cells before anything is offered that makes it quicker. */
 const MISSING_FOR = 10;
 /** From this share of cells missed, a machine counts as too slow. */
 const TOO_SLOW = 0.1;
@@ -39,6 +39,7 @@ const COMMANDS: Readonly<Record<OfferId, Command>> = {
   station: { type: 'build-station-part' },
   carriage: { type: 'upgrade', id: 'carriage' },
   boiler: { type: 'upgrade', id: 'boiler' },
+  shafts: { type: 'upgrade', id: 'shafts' },
   oil: { type: 'upgrade', id: 'oil' },
   paste: { type: 'upgrade', id: 'paste' },
 };
@@ -109,7 +110,7 @@ export class Offers {
       return missed > TOO_SLOW * marks.reduce((sum, { struck, busy, noGrass }) => sum + struck + busy + noGrass, 0);
     });
     this.#missing = slow ? this.#missing + seconds : 0;
-    if (this.#missing >= MISSING_FOR || state.levels.oil > 0) this.#found.add('oil');
+    for (const id of ['shafts', 'oil'] as const) if (this.#missing >= MISSING_FOR || state.levels[id] > 0) this.#found.add(id);
 
     if (state.levels.paste > 0 || events.some((event) => event.type === 'thing-fell' && event.cause === 'unset')) this.#found.add('paste');
   }
@@ -129,6 +130,7 @@ export class Offers {
     const numbers = {
       carriage: next.level,
       boiler: next.level,
+      shafts: next.level,
       oil: Math.round((next.level - 1) * 100),
       paste: Math.round((1 - next.level) * 100),
     };

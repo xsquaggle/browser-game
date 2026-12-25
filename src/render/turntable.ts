@@ -36,6 +36,8 @@ export interface TurntablePose {
 
 const NOTHING: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
+/** The model that shows what snow does. */
+const SNOWED = 'snow';
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
 export class Turntable {
@@ -45,6 +47,7 @@ export class Turntable {
   readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
   readonly #strip: Mesh | null = null;
+  readonly #snowed: boolean;
   /** How far the model is raised, so that what a machine has below the strip clears the floor. */
   readonly #lift: number;
   /** The upright axis that the model turns around, in its own space. */
@@ -52,6 +55,7 @@ export class Turntable {
 
   constructor(modelId: string) {
     const model = getModel(modelId);
+    this.#snowed = modelId === SNOWED;
     const { animation } = lookForModel(modelId);
     const moves = animation === null ? null : getAnimation(animation);
     this.#batch = new ModelBatch(this.stage.content, modelId, moves);
@@ -77,16 +81,17 @@ export class Turntable {
 
   pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
     const { center, radius } = this.#bounds;
-    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0)
-      .multiply(new Matrix4().makeTranslation(-this.#axis.x, 0, -this.#axis.z));
-    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, hanging ? center.y * 2 - this.#lift : this.#lift, 0);
+    if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
+    place.multiply(new Matrix4().makeTranslation(-this.#axis.x, 0, -this.#axis.z));
     this.#strip?.matrix.copy(place);
     this.#switchTo(light, place);
 
     this.#batch.begin();
     this.#far?.begin();
     if (far && this.#far) this.#far.add(place, LOOK);
-    else this.#batch.add(place, demoInput(seconds), LOOK);
+    // Snow slides off whatever is turned over.
+    else this.#batch.add(place, demoInput(seconds), { ...LOOK, snow: this.#snowed && !hanging ? 1 : 0 });
     this.#batch.end();
     this.#far?.end();
 
@@ -140,10 +145,11 @@ const MOMENTS = [0, 1, 2, 3, 4];
 /**
  * The axis that a model turns around, and a sphere around it, centred on that axis. Machines and scenery turn around
  * the spot they stand on. The pieces of the house share one origin, at the left end of the stage, and most of them are
- * far from it, so a fixture turns around its own middle. Some fixtures travel, such as the splicer. All of the way counts.
+ * far from it, so a fixture turns around its own middle, and so does a fitting, which has the origin of its machine. Some
+ * fixtures travel, such as the splicer. All of the way counts.
  */
 function surround(model: Model, animation: Animation | null): { axis: Vector3; sphere: Sphere } {
-  if (model.class !== 'fixture') {
+  if (model.class === 'machine' || model.class === 'scenery') {
     const { min, max } = boundsOf(model);
     return { axis: new Vector3(), sphere: sphereOf(Math.max(-min.x, max.x, -min.z, max.z), min.y, max.y) };
   }
