@@ -89,8 +89,8 @@ export async function firstView(page: Page, expect: Expect): Promise<void> {
         game.load(save);
         game.advanceSeconds(60);
         game.advanceCamera(3);
-        // The camera hears of the size of the papers after they have been laid out.
-        await new Promise((done) => setTimeout(done, 100));
+        // The camera hears of the size of the papers in the next frame. A slow browser may take long to get to one.
+        await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
         game.advanceCamera(3);
         // A machine is as tall below its drum as the next one is away.
         const drums = game.drums();
