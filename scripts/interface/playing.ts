@@ -19,8 +19,15 @@ export async function fittings(page: Page, expect: Expect): Promise<void> {
 
   await row.locator('.place').click();
   expect('the outline on a row opens the back of that machine\'s label', (await look()).isOver === true);
-  for (let i = 0; i < 100 && !(await isReckoned(page)); i++) await wait(0.1);
-  expect('every part says what it would add', await isReckoned(page));
+  // Each frame spends a few milliseconds on running the works ahead, so a slow computer needs more of them.
+  let frames = 0;
+  while (frames < 1500 && !(await isReckoned(page))) {
+    await page.evaluate(() => {
+      for (let i = 0; i < 25; i++) window.testInterface!.advanceCamera(1 / 60);
+    });
+    frames += 25;
+  }
+  expect('every part says what it would add', await isReckoned(page), { frames });
 
   await page.locator('.part').first().click();
   const bought = await look();
