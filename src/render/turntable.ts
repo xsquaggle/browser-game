@@ -257,6 +257,10 @@ function roomFor(model: Model, animation: Animation | null, inputAt: (seconds: n
       }
     }
     if (onShow && model.class === 'machine') for (const corner of cornersOfWorn()) see(spot.copy(corner), false);
+    if (model.class === 'scenery') {
+      const corners = model.far.getAttribute('position');
+      for (let v = 0; v < corners.count; v++) see(spot.fromBufferAttribute(corners, v), false);
+    }
   };
   const box = new Box3();
   visit((at, isBeside) => isBeside || box.expandByPoint(at));

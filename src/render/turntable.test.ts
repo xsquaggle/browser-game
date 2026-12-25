@@ -53,6 +53,17 @@ function furthest({ stage, camera }: Turntable): number {
   return most;
 }
 
+it('keeps the far shape of all scenery in the picture', () => {
+  for (const id of modelIds().filter((other) => getModel(other).class === 'scenery')) {
+    const table = new Turntable(id);
+    for (const turn of [0, 90, 180, 270]) {
+      table.pose({ turn, tilt: 10, seconds: 0, far: true }, 1.4);
+      expect(furthest(table), id).toBeLessThan(1);
+    }
+    table.dispose();
+  }
+});
+
 it('keeps every model of the model room in the picture and fills it, whichever way it is turned', () => {
   for (const id of modelIds()) {
     if (getModel(id).firstLook?.beside) continue;
