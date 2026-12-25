@@ -88,7 +88,9 @@
 .arrow.up { visibility: visible; border-bottom-color: var(--meadow); translate: 0 -0.25rem; }
 .arrow.down { visibility: visible; border-top-color: var(--plum); translate: 0 0.25rem; }
 .notches { display: flex; gap: min(0.22rem, 12%); }
-.notches i { flex: 1; height: 1.35rem; background: linear-gradient(to top, var(--ink) var(--filled, 0%), var(--sheet-shade) 0); }
+.notches i { flex: 1; height: 1.35rem; box-sizing: border-box; background: linear-gradient(to top, var(--ink) var(--filled, 0%), var(--sheet-shade) 0); }
+/* What the machine in hand would take. */
+.notches .wanted { border: 0.1rem dashed var(--ink); background: var(--sheet-lilac); }
 
 /* ---------- The timetable, with the tickets as its last row ---------- */
 
@@ -112,6 +114,27 @@
 .rows .place .icon { width: 1.6rem; height: 1.6rem; }
 .rows .row:is(:hover, .chosen, :focus-within) .place.free::before { content: ''; width: 1.05rem; height: 1.05rem; border: 0.1rem dashed var(--quiet); }
 .rows :is(.place:hover, .chosen .place) { background: var(--sheet-shade); }
+/* The line shaft of a run stands beside its rows. It turns twice as fast when it is fast. */
+.shaft { display: none; }
+.has-shafts .run { display: grid; grid-template-columns: 2.1rem auto; }
+.has-shafts .run + .run { box-shadow: 0 -0.12rem 0 var(--ink); }
+.has-shafts .tickets { grid-template-columns: 12.05rem repeat(8, var(--column)); }
+.has-shafts.has-places .tickets { grid-template-columns: 12.05rem 1.95rem repeat(8, var(--column)); }
+.has-shafts .shaft { display: grid; justify-items: center; background: var(--sheet-shade); position: relative; }
+/* A plum rod with a brass band that slants around it, as they are built. The band wanders as the rod turns. */
+.shaft:not(.none)::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 0.3rem); width: 0.6rem; --band: 3.2rem; background: linear-gradient(to right, #0f1f4800 68%, #0f1f4855 0), linear-gradient(to bottom right, var(--brass) 14%, var(--plum) 0 36%, var(--brass) 0 64%, var(--plum) 0 86%, var(--brass) 0); background-size: 100% 100%, 100% var(--band); animation: shaft 2s linear infinite; }
+.shaft.fast::before { --band: 1.6rem; animation-duration: 0.5s; }
+@keyframes shaft { to { background-position-y: 0, var(--band); } }
+.less-motion .shaft::before { animation: none; }
+.gear { align-self: center; position: sticky; top: 0.4rem; bottom: 0.4rem; width: 1.75rem; height: 1.75rem; display: flex !important; align-items: center; justify-content: center; gap: 0.08rem; background: var(--bottle) !important; }
+.gear i { width: 0.48rem; height: 0.8rem; background: var(--sheet); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.gear i:last-child { display: none; }
+.gear[aria-checked='true'] { background: var(--brass) !important; }
+.gear[aria-checked='true'] i { display: block; background: var(--ink); }
+.gear.stuck { background: var(--sheet-lilac) !important; }
+.gear.stuck i { background: var(--ink); }
+.gear:hover { box-shadow: 0 0 0 0.16rem var(--ink); }
+.gear.refused { animation: refused 0.24s steps(6, end); }
 .stop { display: flex; align-items: center; gap: 0.45rem; padding-left: 0.7rem !important; min-width: 0; }
 .stop .icon { width: 1.75rem !important; height: 1.75rem !important; flex: none; }
 .rows .stop { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr); grid-template-rows: 1.15rem 1rem; gap: 0 0.5rem; align-content: center; line-height: 1.15rem; }
@@ -219,17 +242,14 @@
 .rack .picture { width: 3.9rem; height: 4.1rem; padding: 0.15rem; box-sizing: border-box; position: relative; flex: none; }
 .rack .text { display: grid; }
 .rack kbd { position: absolute; right: 0.75rem; top: 0.35rem; }
-/* The more there are, the less each says. */
-.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .ticket { --hole: 2.1rem; flex-direction: column; gap: 0.1rem; height: 6.7rem; width: 5.3rem; padding: 0.4rem 0.2rem 0.45rem; text-align: center; justify-content: flex-start; }
+/* The more there are, the less each says, and the closer they stand. */
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) { flex-wrap: nowrap; align-self: stretch; justify-self: stretch; gap: clamp(0.3rem, 1%, 0.5rem); }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .ticket { --hole: 2.1rem; box-sizing: border-box; flex: 0 1 5.5rem; min-width: 4.3rem; flex-direction: column; gap: 0.1rem; height: 6.7rem; padding: 0.4rem 0.2rem 0.45rem; text-align: center; justify-content: flex-start; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .picture { width: 2.9rem; height: 2.9rem; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .text { flex: 1; justify-items: center; align-content: space-between; line-height: 1; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
+.rack:is([data-count='7'], [data-count='8']) .name { font-size: 0.88rem; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) kbd { right: 0.38rem; }
-.rack[data-count='7'] { gap: 0.4rem; }
-.rack[data-count='7'] .ticket { width: 5.1rem; }
-.rack[data-count='8'] { gap: 0.3rem; }
-.rack[data-count='8'] .ticket { width: 4.55rem; }
-.rack[data-count='8'] .name { font-size: 0.88rem; }
 .dust-sheet { position: absolute; left: -0.1rem; right: -0.1rem; top: 0; height: 72%; background: var(--lilac-light); clip-path: polygon(22% 6%, 78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 100%, 52% 84%, 36% 98%, 20% 82%, 0 96%, 8% 42%); }
 /* Lilac cloth on a lilac ticket would be a ghost. */
 .far .dust-sheet { background: #7b70ab; }
@@ -346,7 +366,7 @@
 
 /* ---------- From the Company ---------- */
 
-.letter { border: 0; padding: 0; background: none; width: min(29rem, 90vw); overflow: visible; color: var(--ink); font: 500 1rem / 1.25 'Jost Variable', sans-serif; }
+.letter { pointer-events: auto; border: 0; padding: 0; background: none; width: min(29rem, 90vw); overflow: visible; color: var(--ink); font: 500 1rem / 1.25 'Jost Variable', sans-serif; }
 .letter:focus { outline: none; }
 .letter::backdrop { background: var(--cast); opacity: 0.72; }
 .letter[open] { animation: spoken 0.16s steps(4, end); }
@@ -385,7 +405,7 @@
 .spoken { animation: spoken 0.16s steps(4, end); }
 @keyframes spoken { from { transform: translateY(0.7rem); opacity: 0; } }
 .hint { padding: 0.4rem 1rem 0.45rem; font-weight: 600; }
-.middle { flex: 1; display: grid; justify-items: center; gap: 0.9rem; }
+.middle { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.9rem; }
 
 /* From the carriage it is a perfect journey, and the works do not exist. */
 .ui[data-place='carriage'] :is(.rack, .rows, .label, .string, .offers, .regulator .offer) { display: none !important; }

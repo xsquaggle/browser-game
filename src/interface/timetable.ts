@@ -6,7 +6,7 @@
  * mountains come first and keep columns of their own, because their land is another land.
  */
 import { BARE, MAIN, MOUNTAINS, MUDDLE, PEGS, bayPlace, pegAt } from '../sim/index.ts';
-import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
+import type { DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
 import { h, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
 import { fine } from './figures.ts';
@@ -17,6 +17,8 @@ import { signOf } from './icons/signs.ts';
 import { reasonFor } from './journal.ts';
 import type { Cause, Journal, Mark } from './journal.ts';
 import { bayName, nameOf } from './names.ts';
+import { ShaftLever, hasShafts } from './shafts.ts';
+import type { ShaftLink } from './shafts.ts';
 import { drawTicket } from './ticket.ts';
 
 /** A loss is named from this share of what could be earned. */
@@ -24,9 +26,7 @@ const WORTH_NAMING = 0.06;
 /** From this share of cells on, something a machine did not do is worth showing on its peg. */
 const WORTH_SHOWING = 0.1;
 
-export interface TimetableLink {
-  dispatch(command: Command): CommandResult;
-  playCue(name: string): void;
+export interface TimetableLink extends ShaftLink {
   select(machineId: number): void;
   /** Opens the machine at the place where its fitting sits. */
   openPlace(machineId: number): void;
@@ -52,10 +52,20 @@ interface Row {
   pegs: HTMLElement[];
 }
 
+/** The rows of the machines on one run, beside the shaft that drives them. */
+interface Group {
+  root: HTMLElement;
+  rows: HTMLElement;
+  lever: ShaftLever | null;
+}
+
 export class Timetable {
   readonly root: HTMLElement;
   readonly #link: TimetableLink;
   readonly #rows = new Map<number, Row>();
+  readonly #groups = new Map<string, Group>();
+  /** The lever under the pointer, or with the focus. */
+  #lever: ShaftLever | null = null;
   readonly #grid = h('div', 'rows');
   readonly #slots: HTMLElement[] = [];
   readonly #lead = h('b', 'lead');
@@ -122,11 +132,23 @@ export class Timetable {
       for (const machine of this.#machines) {
         let row = this.#rows.get(machine.id);
         if (!row) this.#rows.set(machine.id, (row = this.#makeRow(machine)));
-        this.#grid.append(row.root);
+        this.#groupOf(machine).rows.append(row.root);
+      }
+      // In the order in which the strip runs through them.
+      this.#grid.append(...new Set(this.#machines.map((machine) => this.#groupOf(machine).root)));
+      for (const [key, { root, rows, lever }] of this.#groups) {
+        if (rows.childElementCount > 0) continue;
+        root.remove();
+        this.#groups.delete(key);
+        if (lever === this.#lever) this.#lever = null;
       }
       this.#light();
       this.#countHidden();
     }
+
+    const withShafts = hasShafts(state);
+    setClass(this.root, 'has-shafts', withShafts);
+    if (withShafts) for (const { lever } of this.#groups.values()) lever?.update(state);
 
     const hasPlaces = this.#machines.some(({ kind }) => canCarry(state, kind));
     setClass(this.root, 'has-places', hasPlaces);
@@ -146,6 +168,18 @@ export class Timetable {
         showMark(peg, isIn ? (marks[column] ?? null) : null);
       }
     }
+  }
+
+  #groupOf({ strip, run }: ReadonlyMachine): Group {
+    const key = `${strip} ${run}`;
+    let group = this.#groups.get(key);
+    if (!group) {
+      const lever = ShaftLever.for(strip, run, this.#link, (pointed) => (this.#lever = pointed));
+      const rows = h('div');
+      group = { root: h('div', 'run', lever?.root ?? h('div', 'shaft none'), rows), rows, lever };
+      this.#groups.set(key, group);
+    }
+    return group;
   }
 
   #makeRow(machine: ReadonlyMachine): Row {
@@ -206,6 +240,7 @@ export class Timetable {
   }
 
   #lineFor(state: ReadonlyState, journal: Journal): { lead: string; sentence: string; loss?: Cause } {
+    if (this.#lever) return { lead: this.#lever.title, sentence: this.#lever.sentence(state, this.#machines) };
     if (this.#pointed) {
       const { column, machine: id } = this.#pointed;
       const machine = this.#machines.find((each) => each.id === id);
