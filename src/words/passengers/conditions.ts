@@ -277,6 +277,7 @@ const MOOD_FOR: Readonly<Partial<Record<Condition, Mood>>> = {
   mended: 'applause',
   spliced: 'applause',
   'wants-to-arrive': 'bored',
+  'station-2': 'delight',
   'station-6': 'hat-up',
   'more-passengers': 'chat',
   'back-again': 'chat',

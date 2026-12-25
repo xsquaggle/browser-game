@@ -68,7 +68,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   shaker: {
     name: 'Shaker',
-    description: 'Beats hanging land until it lets go. What falls may be caught and used again.',
+    description: 'Beats hanging land until nothing is left on it. What falls may be caught and used again.',
   },
   // Fixed equipment.
   crank: {
