@@ -11,7 +11,7 @@ import { CELL, HILL } from '../measures.ts';
 import { hedgeAlong } from './fields.ts';
 import type { Detail, Landform, Relief } from './relief.ts';
 
-interface HillShape {
+export interface HillShape {
   /** Half its length along the strip and half its width across, in metres. */
   length: number;
   width: number;
@@ -188,7 +188,7 @@ function bareHill(shape: HillShape, detail: Detail): BufferGeometry {
   return join(...pieces);
 }
 
-const landform = (shape: HillShape): Landform => ({
+export const hillOf = (shape: HillShape): Landform => ({
   height: (x, z) => hillHeight(shape, x, z),
   bare: (detail) => bareHill(shape, detail),
   grassed: (detail) => grassedHill(shape, detail),
@@ -199,7 +199,22 @@ const landform = (shape: HillShape): Landform => ({
  * keeps to its section, so that a flat one between two others is seen to be flat.
  */
 export const hills: Relief = {
-  landforms: SHAPES.map(landform),
+  landforms: SHAPES.map(hillOf),
+  stands: {
+    flat: {
+      tree: { squeeze: 1, across: 0, size: 1 },
+      // Never at the very back, because trees have to fit behind them.
+      house: { squeeze: 0.7, across: 0.4, size: 1 },
+      sheep: { squeeze: 1, across: 0, size: 1 },
+    },
+    // At the back, so that the slope in front stays open and a hanger does not look like a wood.
+    raised: {
+      tree: { squeeze: 0.62, across: -1, size: 1 },
+      // Smaller, or the top of the carriage window would cut off their roofs.
+      house: { squeeze: 0.15, across: -1.45, size: 0.8 },
+      sheep: { squeeze: 1, across: 0, size: 1 },
+    },
+  },
   // Next to the sky and next to each other, hills need different inks. Wheat is for the few.
   rises: [
     { cell: 4, across: -0.95, shapes: [0, 1], fields: [['meadow', 'lime'], ['meadow', 'meadow'], ['meadow', 'wheat'], ['lime', 'meadow']] },

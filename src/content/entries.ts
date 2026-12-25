@@ -47,7 +47,7 @@ export const entries = [
   {
     id: 'snow',
     kind: 'resource',
-    design: { layer: 'cover', fareMultiplier: 1.3, survivesTurningOver: false },
+    design: { layer: 'cover', fareMultiplier: 1.2, survivesTurningOver: false },
     introducedBy: 'The Weather Loft shakes it down a few minutes after the splice.',
   },
   // What the works run on.
@@ -161,7 +161,7 @@ export const entries = [
     design: {
       placeable: true,
       paceSectionsPerMinute: 12,
-      steam: 1,
+      steam: 0,
       price: 2500,
       worksOnRuns: ['hanging'],
       strikeAt: 0.5,
@@ -283,7 +283,7 @@ export const entries = [
     id: 'splice',
     kind: 'unlock',
     design: { atRollShare: 0, freeShakers: 1, opensRuns: ['return'] },
-    introducedBy: 'It happens when the roll is empty, at 14 to 24 minutes. The player pulls the lever, and may pull it early.',
+    introducedBy: 'It happens when the roll is empty, at 13 to 20 minutes. The player pulls the lever, and may pull it early.',
   },
   {
     id: 'station',
@@ -301,7 +301,7 @@ export const entries = [
       pulledInFaster: 2,
       fareBonusPerCountry: 0.1,
     },
-    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 27 to 41 minutes.',
+    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 24 to 37 minutes.',
   },
   {
     id: 'next-run',
@@ -368,7 +368,7 @@ export const entries = [
   {
     id: 'scene-fell',
     kind: 'unlock',
-    design: { shows: ['hill', 'grass', 'sheep'], fare: 5.5 },
+    design: { shows: ['hill', 'grass', 'sheep'], fare: 6 },
     introducedBy: 'Sheep are put out on a hill, usually the first thing the Shepherd does.',
   },
   {
@@ -380,13 +380,13 @@ export const entries = [
   {
     id: 'scene-hanger',
     kind: 'unlock',
-    design: { shows: ['hill', 'grass', 'trees'], fare: 5.5 },
+    design: { shows: ['hill', 'grass', 'trees'], fare: 6 },
     introducedBy: 'Trees are planted on a hill.',
   },
   {
     id: 'scene-parkland',
     kind: 'unlock',
-    design: { shows: ['grass', 'trees', 'sheep'], fare: 5.5 },
+    design: { shows: ['grass', 'trees', 'sheep'], fare: 6 },
     introducedBy: 'Trees and sheep share flat land, usually once pegs let the hills pause.',
   },
   {
@@ -398,13 +398,13 @@ export const entries = [
   {
     id: 'scene-hill-village',
     kind: 'unlock',
-    design: { shows: ['hill', 'grass', 'houses'], fare: 6.5 },
+    design: { shows: ['hill', 'grass', 'houses'], fare: 7 },
     introducedBy: 'The Village Press stamps a hill.',
   },
   {
     id: 'scene-farm',
     kind: 'unlock',
-    design: { shows: ['grass', 'houses', 'sheep'], fare: 6.5 },
+    design: { shows: ['grass', 'houses', 'sheep'], fare: 7 },
     introducedBy: 'Houses and sheep share flat land.',
   },
   {

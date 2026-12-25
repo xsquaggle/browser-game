@@ -168,11 +168,12 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 
 **Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
 section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
-ones is seen to be flat. `hills.ts` is the relief so far, and another strip can have its own (`reliefOf` in
-`src/render/land.ts`). Every shape comes bare and with grass, near and far. `landHeight(strip, at, across)` in `land.ts`
-gives the height of the land under anything that stands on it, and a hill reaches at most `HILL_REACH` cells. Fields and hedges
-on flat land are in `fields.ts`. Hills and slats bend with the wheels (`bent` in `strip-placement.ts`), and everything else
-stays rigid.
+ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.
+The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in `src/render/land.ts`): six ranges dealt out in
+turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
+far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
+reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
+(`bent` in `strip-placement.ts`), and everything else stays rigid.
 
 ## Models
 
@@ -209,8 +210,11 @@ follow from the path. A new one needs a line here first.
 |---|---|---|
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
-| Locomotive, carriage | On the rails, under the middle | not used |
-| Regulator | Where its lever turns | how far it is open |
+| Locomotive | On the rails, under the middle | not used |
+| Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
+| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
@@ -221,6 +225,10 @@ follow from the path. A new one needs a line here first.
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
+
+A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
+entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
 (lamps and windows lit), y snow, z highlight (pointed at or chosen), w a constant for small differences in
@@ -250,6 +258,13 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
   pose.position.y = -1.6 * Math.max(fall, 1 - back);
 }
 ```
+
+**Passengers** have moods. `src/techart/moods.ts` lists them, and `src/techart/postures.ts` holds the posture that each
+one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
+feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
+has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
+them. Call `sync` once per frame with the events of that frame, and `act(hat, mood)` when somebody speaks. Note that
+`fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
@@ -461,10 +476,10 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 114 |
-| Triangles | 2,500,000 | 1,758,270 |
+| Draw calls | 250 | 158 |
+| Triangles | 2,500,000 | 1,970,388 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
-| Preparing a frame, on the CPU | 4 ms | 0.7 ms |
+| Preparing a frame, on the CPU | 4 ms | 2.0 ms |
 | Size of a save | 500 kB | 33 kB |
 
 Most models are still test shapes. Preparing a frame is the slowest one in twenty, in a container without a

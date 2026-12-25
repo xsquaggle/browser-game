@@ -14,10 +14,16 @@ import type { EntryId } from './entries.ts';
 export type Exceptions = Readonly<Partial<Record<EntryId | `${string}-*`, string | { notNeeded: string }>>>;
 
 /** Modeling owns these. */
-export const models: Exceptions = {};
+export const models: Exceptions = {
+  // One thing on the ledge: the crank folds up into the lever.
+  crank: 'regulator',
+};
 
 /** Technical art owns these. */
-export const animations: Exceptions = {};
+export const animations: Exceptions = {
+  crank: 'regulator',
+  carriage: { notNeeded: 'The train never moves. Its wheels, and what swings inside, are models of their own.' },
+};
 
 /** Interface owns these. */
 export const icons: Exceptions = {};

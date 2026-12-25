@@ -89,7 +89,8 @@ export function distinct(s: Situation, found: Found[], floor: number): Found[] {
 }
 
 if (!isMainThread) {
-  const job = workerData as Job | undefined;
+  // Other tools import this file into workers of their own, which carry other jobs.
+  const job = workerData && 'polish' in workerData ? (workerData as Job) : undefined;
   if (job?.polish.length) {
     const tries = Math.ceil(job.tries / job.polish.length);
     parentPort!.postMessage(job.polish.map((f, i) => polish(job.rules, job.situation, f, tries, job.seed + i * 10)));

@@ -62,7 +62,7 @@ A rule stays only if a player can see it at work. Every one of these has been ch
    sections a minute and a Planter covers 8, so it plants half of what passes. With every other peg out, it keeps up.*
 3. **Order matters.** Trees, houses and sheep take hold only on grass. The Village Press flattens most
    trees it stamps on, so plant after it. The Crimper lifts over anything that stands, and presses away
-   grass and snow.
+   grass and snow. The Shaker undoes all of it: whatever stands there falls, and what is left is blank ground.
 4. **What hasn't set falls when the strip turns over.** Sheep need 5 seconds upright, trees 10, houses
    20. Until then they lean and wobble, and then they snap straight with a click. Snow always slides off. Once set,
    a thing holds until it is shaken.
@@ -80,7 +80,7 @@ A rule stays only if a player can see it at work. Every one of these has been ch
    machine. A machine that stands things on the land arrives with every other peg out, so that it takes turns at once.
    The loop is 58 sections long, two more than a multiple of eight, so every pattern lands two places further on
    with each lap.
-9. **Steam runs machines.** One each. The boiler sets how many can run.
+9. **Steam runs machines.** One each, and the boiler sets how many can run. The Shaker needs none, because the belt shakes it.
 10. **Mountains lift every scene in front of them**, by 10% for each point of mountain scenery.
 
 Machines can be moved, swapped and re-pegged for free at any time, with the belt running. Selling one pays
@@ -89,9 +89,9 @@ back the price of the last one bought of its kind. Rethinking must never cost an
 ### Scenes
 
 On grass, per passenger: meadow (nothing else) 1, downs (hill) 2, wood (trees) 3, pasture (sheep) 3,
-cottages (houses) 3.5, hanger (hill, trees) 5.5, fell (hill, sheep) 5.5, parkland (trees, sheep) 5.5,
-farm (houses, sheep) 6.5, hill village (hill, houses) 6.5, village (trees, houses) 7. A muddle pays 3,
-bare ground 0.2. Snow multiplies by 1.3 but hides sheep, and a wood in snow is still the same wood. The
+cottages (houses) 3.5. **Any two things together pay 6**: hanger (hill, trees), fell (hill, sheep), parkland (trees,
+sheep). With houses it is 7, because they take longest: farm (houses, sheep), hill village (hill, houses), village (trees,
+houses). A muddle pays 3, bare ground 0.2. Snow multiplies by 1.2 but hides sheep, and a wood in snow is still the same wood. The
 first sight of each scene stamps its postcard, and the set of eleven is a collection.
 
 ## What the player sees
@@ -111,7 +111,7 @@ conclude. The last column is what has to put it right. **Watch the bold rows in 
 | **7, speed** | The belt runs faster, lamps go out, and the land gets patchy | Speed was a bad purchase | Tickets are printed only part of the way up. A second machine, or fewer pegs, fills them |
 | 11, press | Houses come down on trees and flatten them | Nothing, it reads itself | |
 | 13, mountains | A ticket gets a second picture behind the first, and a higher fare | It's only decoration | The same section pays visibly more with a mountain behind it |
-| **Splice, what comes back** | Old trees and houses come round. The Crimper lifts its rollers over them | The Crimper is jammed | It lifts clearly, one group at a time, and presses again in the gaps. The free Shaker hangs right there |
+| **Splice, what comes back** | Old trees and houses come round. The Crimper lifts its rollers over them | The Crimper is jammed | It lifts clearly, one group at a time, and presses again in the gaps. The free Shaker hangs right there, always runs, and blank ground comes out behind it |
 | Splice, last lap | "Seen it!", and tickets torn just like those for a repeat | The belt is worn out | They know the torn ticket since minute 1. Now the match is with last lap's ticket, which is shown under it |
 | After it, snow | White land pays more, and the sheep are gone. "Where have the sheep gone?" | Snow is bad | It pays more everywhere else |
 
@@ -128,7 +128,7 @@ saving up work, passing over finished cells for free, and the pattern moving on 
 | Planter | setting time: it wants a long upright run | upright | 8 |
 | Village Press | the best scenes, slow to make and slow to set | upright | 5 |
 | Weather Loft | a cheap change that clears itself | upright | 10 |
-| Shaker | unmaking, which makes hanging runs the heart of the works | hanging | 12 |
+| Shaker | blank ground, which makes hanging runs the heart of the works | hanging | 12 |
 
 A machine and its load stay under 4.6 m tall. All share a peg drum, and a lamp that is lit only while they work.
 
@@ -149,12 +149,12 @@ Times are from the scripted players in `tools/design/`.
 | 4 | Planter | a third thing for the land, so now things must take turns |
 | 3 to 5 | Second carriage | lowered by crane onto the roof of the first, ten passengers waving |
 | 5 to 7 | Undercroft, faster gearing | the floor slides open and the roll sinks two storeys. The first things fall |
-| 9 to 12 | Village Press | the first houses, and the first trees flattened |
-| 12 to 15 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again |
-| 14 to 24 | **Splice**, Shaker, nets | see below |
-| 15 to 29 | Weather Loft | the first dust sheet after the splice |
-| 16 to 29 | Station, in six parts | a child asks when they will arrive |
-| 24 to 44 | **Arrival** | the regulator gets a Stop notch |
+| 10 to 14 | Village Press | the first houses, and the first trees flattened |
+| 12 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again |
+| 13 to 20 | **Splice**, Shaker, nets | see below |
+| 17 to 25 | Weather Loft | the first dust sheet after the splice |
+| 17 to 27 | Station, in six parts | a child asks when they will arrive |
+| 24 to 37 | **Arrival** | the regulator gets a Stop notch |
 
 One new thing at a time: until the Undercroft, the belt has one speed and four bays, and steam for exactly
 four machines. Upgrades (two more carriages, boiler, gearing, oil, paste) are offered where the need appears: paste when
@@ -194,14 +194,15 @@ The whole carriage applauds, and fares double for the first lap, during which ev
 
 **Then it bites.** On the second lap land comes back with things standing on it. The Crimper lifts its
 rollers, new trees go in between old houses, and passengers call it a muddle. Hanging land was a hazard
-until now. Now it is where the player clears the land, catches it and sends it round again. Fares fall to about half, and
-rearranging the same machines wins most of it back.
+until now. Now it is where the player shakes the land blank, catches what falls and sends it round again. Fares fall to about
+half. A new arrangement takes about four laps to show what it can do, and five to ten minutes after the splice fares have
+passed their old height.
 
 ## The ending
 
 Two laps after the splice, a child asks: "Are we nearly there?" The station takes one section of the strip
-for itself. Machines lift over it, and it grows by one part with each purchase: platform, bench, lamps, waiting room,
-clock, and last the name board, which says **Nearly**. Passengers see it come nearer to finished on every lap.
+for itself. Machines lift over it, and it grows by one part with each purchase: platform, a name board that says
+**Nearly**, waiting room, roof, awning and last the clock. Passengers see it come nearer to finished on every lap.
 
 1. With six parts built, the regulator gains a Stop notch. The belt winds down over about 20 seconds and
    the player lets go when the station stands at the window. A near miss is pulled into place.
@@ -214,7 +215,7 @@ clock, and last the name board, which says **Nearly**. Passengers see it come ne
 6. Bare boards outside the window again. "Are we there?" "Nearly." That is the last line of the game.
 
 From Stop to the next shed takes about three minutes, and none of it can be lost. A first run is then
-27 to 47 minutes long, and half of them take less than 39.
+27 to 40 minutes long for the scripted players, who know the rules. Somebody new will take longer.
 
 ## The next run
 
@@ -256,7 +257,7 @@ Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits
 ## Is one belt deep enough?
 
 This was the largest risk, so it was tested before any content was made, with a model of these rules and
-scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice about a
-dozen clearly different layouts earn within 15% of the best one found, just after the splice three, and in the late loop
-four. The best layout changes at every step. No person has played it yet.
+scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice
+seven to twelve clearly different layouts earn within 15% of the best one found. After the splice it is three, on the game's own
+rules, which is enough to choose from but still the narrowest part. The best layout changes at every step. No person has played it yet.
 Method, results and limits are in `tools/design/README.md`.
