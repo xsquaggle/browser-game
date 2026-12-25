@@ -9,9 +9,13 @@ import { around, block, crease, ink, join, turned } from '../kit.ts';
  */
 export const TRAIN = {
   lift: 0.16,
+  /** From the top of the sleepers to the top of the rails. */
+  rail: 0.14,
   /** Middle of the wheels from the middle of the train. The rails lie under them. */
   gauge: 1.12,
   wheel: 0.46,
+  /** Middle of the buffers and of the hooks, on every vehicle. */
+  buffer: 0.89,
   /** Top of the carriage floor. Everything inside is measured from here. */
   floor: 1.08,
 } as const;
@@ -20,12 +24,20 @@ export const TRAIN = {
 export const CARRIAGE_SIZE = {
   /** From one end platform to the other, and of the closed body between them. */
   length: 13.4,
+  /** From the middle to the faces of the buffers. */
+  reach: 6.97,
   body: 12.36,
   width: 2.9,
   eaves: 2.55,
   roof: 3.25,
   /** From the middle of the carriage to the middle of each truck. */
   truck: 4.35,
+  /** And to each of the rings on the roof that it is lifted by. */
+  ring: 3,
+  /** And to each saddle, under a carriage that stands on another's roof. They keep clear of the bow. */
+  saddles: [-5.4, -3.7, 3.7, 5.4],
+  /** The jacks that hold the lowest one up, and how far out they are, under the sills. */
+  jacks: { along: [-5.95, -2.35, 2.35, 5.95], aside: 0.96 },
   window: { count: 5, width: 2.02, tall: 1.2, height: 1.66, apart: 2.42 },
   /** Where people sit, on one bench that faces the land. Two to a window. */
   seat: { height: 0.58, z: -0.5, apart: 1.21, count: 10 },

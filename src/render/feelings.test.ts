@@ -167,4 +167,15 @@ describe('passengers', () => {
       expect(others.map(({ hat }) => hat)).not.toContain(person.hat);
     }
   });
+
+  it('hop all at once when their carriage lands, and nobody else does', () => {
+    const { state, feelings, go } = journey();
+    state.levels.carriage = 1;
+    go(6);
+    feelings.jolt(1);
+    const hopping = feelings.people.filter(({ mood }) => mood === 'hop');
+    expect(hopping.map(({ floor }) => floor)).toEqual(Array(10).fill(1));
+    go(MOODS.hop + 1);
+    expect(feelings.people.some(({ mood }) => mood === 'hop')).toBe(false);
+  });
 });

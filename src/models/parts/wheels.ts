@@ -1,6 +1,6 @@
 /**
  * Wheels that carry the strip. They are the driving wheels of a locomotive, enlarged: a brass rim,
- * tapered red spokes, a crank pin, and opposite the pin a red crescent of balance weight. The
+ * tapered dark spokes, a crank pin, and opposite the pin a red crescent of balance weight. The
  * crescent lets you see from afar that the wheel turns, which equal spokes do not.
  */
 import { Shape, Vector2 } from 'three';
@@ -48,7 +48,7 @@ function half({ radius, spokes, dogs, rim, hub }: WheelShape): BufferGeometry[] 
     // The rim: a broad tyre with a raised lip that holds the land's edge.
     ink(turned([[inner, 0.02], [outer, 0], [outer, 0.2], [outer - 0.07, 0.27], [inner + rim * 0.55, 0.27], [inner + rim * 0.45, 0.2], [inner + 0.04, 0.2], [inner, 0.15], [inner, 0.02]], sides).rotateX(Math.PI / 2), 'brass'),
     ...around(spokes, () => spoke(hub, inner, radius), 'z').map((g) =>
-      ink(g, 'vermilion', { tone: ({ x, y }) => (Math.hypot(x, y) < radius * SHADE ? -0.42 : 0.2) })),
+      ink(g, 'plum', { tone: ({ x, y }) => (Math.hypot(x, y) < radius * SHADE ? -0.42 : 0.2) })),
     ink(plate(new Shape(crescent.map(([x, y]) => new Vector2(x, y))), 0.26, { bevel: 0.06 }).translate(0, 0, 0.17), 'vermilion', { tone: 0.06 }),
     ...grips(radius, outer, dogs),
     // The hub is stepped and capped, and carries the crank pin.
