@@ -392,10 +392,12 @@ export class Strip {
         return used;
       }
       case 'shaker': {
-        const standing = Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
-        if (standing === 0) return 0;
-        const used = Math.min(c, standing);
-        const share = used / standing;
+        // It leaves blank ground: hills, grass and whatever stands there all come off.
+        const covered = Math.max(land[o + HILL]!, land[o + GRASS]!, land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+        if (covered === 0) return 0;
+        const used = Math.min(c, covered);
+        const share = used / covered;
+        for (const k of [HILL, GRASS, SNOW]) land[o + k]! *= 1 - share;
         for (let k = 0; k < STANDING; k++) {
           const amount = land[o + TREES + k]! * share;
           if (amount === 0) continue;

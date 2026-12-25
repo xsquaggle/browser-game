@@ -1,16 +1,18 @@
 # Design tools
 
-A headless model of the belt rules with scripted players. It answers two questions before content is
-built: does the belt have one obvious best layout, and does a first run take 30 to 45 minutes?
+A headless model of the belt rules, and scripted players who play the game's own simulation. They answer two
+questions: does the belt have one obvious best layout, and does a first run take 30 to 45 minutes?
 
 | Command | What it does | Takes |
 |---|---|---|
-| `node tools/design/playthrough.ts` | Three kinds of player, three runs each, as one table | 30 s |
-| `node tools/design/playthrough.ts casual 2` | One run in detail | 5 s |
-| `node tools/design/depth.ts` | Looks for viable layouts at five points in the game | 10 min |
+| `node tools/design/playthrough.ts` | Three kinds of player, three runs each, as one table | 1 min |
+| `node tools/design/playthrough.ts casual 2` | One run in detail | 15 s |
+| `node tools/design/real.ts` | Reference layouts on the game's own rules, against what the model expects | 5 s |
+| `node tools/design/real.ts DE 150` | Looks for viable layouts on the game's own rules | 5 min |
+| `node tools/design/depth.ts` | Looks for viable layouts at five points in the game, with the model | 10 min |
 | `node tools/design/depth.ts 100 plain D` | The same for one point | 2 min |
 
-`rules.ts` is the rules, `search.ts` and `explore.ts` find layouts, `economy.ts` holds what the players can
+The model in `rules.ts` is about two hundred times faster than the game, so it does the searching. `rules.ts` is the rules, `search.ts` and `explore.ts` find layouts, `economy.ts` holds what the players can
 buy. All numbers come from `src/content/`, so a change there shows up here. Don't change them during a run.
 
 ## How depth is tested
@@ -23,26 +25,27 @@ stand on which run, and which scenes earn the money. A layout counts as **viable
 
 ## What it found
 
-From the run that wrote `reference-layouts.json` (250 thousand tries, seed 1). Each point has the steam, speed, oil and
-paste that the scripted players own by then:
+From the run that wrote `reference-layouts.json` (200 thousand tries, seed 1). Each point has the steam, speed, oil and
+paste that the scripted players own by then. The second column is the same layouts on the game's own rules:
 
-| Point in the game | Clearly different viable layouts | Old best layout, unchanged, against the new best |
-|---|---|---|
-| A. Stage only, minute 5 | 1 | |
-| B. Undercroft, minute 11 | 13 | 51% |
-| C. Mountains, minute 17 | 11 | 69% |
-| D. Just after the splice, minute 21 | 3 | 45% |
-| E. Late loop, minute 30 | 4 | 80% |
+| Point in the game | Viable in the model | Of those, viable in the game | Old best layout, unchanged, against the new best |
+|---|---|---|---|
+| A. Stage only, minute 5 | 1 | 1 | |
+| B. Undercroft, minute 11 | 9 | 7 | 51% |
+| C. Mountains, minute 17 | 12 | 12 | 69% |
+| D. Just after the splice, minute 21 | 4 | 3 | 48% |
+| E. Late loop, minute 30 | 5 | 3, and one at 84.8% | 79% |
 
 - **The stage is a lesson and has one answer:** four machines, four bays, sheep and trees taking turns.
 - **From the Undercroft to the splice the choice is wide open.** Many pairs of scenes earn about the same, so what a player
   builds is taste, and how well it keeps up is skill.
 - **After the splice there are several ways to renew the land:** shake it into the nets, shake it from the
-  ceiling onto the floor run, let things fall before they set, or clear it and press it again. The four late layouts each
-  lean on another mixture, and one of them has no Shaker at all.
-- **Grass is always essential.** Before the splice, going without any other one machine costs at most 11%, once there is
-  more than the stage. After it, the **Village Press** matters most: without houses the late loop loses 36%. Any other one
-  costs at most 19%.
+  ceiling onto the floor run, let things fall before they set, or clear it and press it again. The late layouts each
+  lean on another mixture. The one at 84.8% gets by without snow, the three above it all use it.
+- **The late loop is still the narrowest part.** Searching on the game's own rules (`real.ts DE 150`) found one layout at D
+  with the next at 71%, and three at E. That search is short, and it did not reach the best reference layouts.
+- **Grass is always essential.** Before the splice, going without any other one machine costs at most 10%, once there is
+  more than the stage. In the late loop, going without the Village Press costs 29%, and without any other one at most 21%.
 
 ### What had to change to get there
 
@@ -54,12 +57,15 @@ paste that the scripted players own by then:
 
 ### Why the late loop was narrow, and what widened it
 
-The first version of this test found two layouts at point E. There were three causes:
+The first version of this test found two layouts at point E. These were the causes:
 
 - **The test was wrong.** It gave the player the fastest gearing without any oil or paste, which no scripted player ever
   has. At that speed houses can't set, so half of the scenes were out of reach.
 - **Snow did all the renewing.** The same scene in snow counted as a new one, so a forest that never changed could earn
   full fares by snowing on every other section. Now a wood in snow is the same wood.
+- **Snow still paid too much.** At 1.3 every good layout needed it. It is 1.2 now.
+- **Some pairs of things were simply better.** They paid 5.5, 6.5 or 7, so the best mixture was given. Now any two things pay
+  6, or 7 with houses. At 6 for all, the Village Press was not worth buying.
 - **The loop was one section longer than a multiple of eight.** "Unlike the section before" and "unlike last lap" were then the
   same demand on a pattern, and met by accident. At two sections more they are two demands.
 
@@ -67,16 +73,25 @@ Along the way these rules went, and the late loop did not get narrower for it: m
 against two sections, a separate share for each, steam for belt speed and different steam for each machine, grass wear, the
 tension wheel, the reach of hoists, and the exception for mountains that match the land in front.
 
+### Why some players got stuck after the splice
+
+The model starts from bare land, a player from land full of old hills. The Shaker used to take off only what stood on them, and
+the Crimper lifts over things, so old hills stayed under everything and made muddles for good. One player waited
+15 minutes for a single purchase. Now the Shaker leaves blank ground, and whatever was there before, a layout with enough
+Shakers earns the same within eight laps. The free Shaker could also be refused when all steam was in use, so
+Shakers need none.
+
 ### The first ten minutes
 
 Real first moves on the stage, at 16 sections a minute with ten passengers, in fares a minute:
 
 | Land | Old rules and order | Now |
 |---|---|---|
-| Hills, grass and sheep, all pegs in | 293 | 367 |
-| Then every other peg out on the Crimper | 222 | 547 |
-| Then every other peg out on the Shepherd | 225 | 600 |
-| Or a first Planter, just put down | 125 | 577 |
+| Hills, grass and sheep, all pegs in | 293 | 400 |
+| Then every other peg out on the Crimper | 222 | 580 |
+| Then every other peg out on the Shepherd | 225 | 640 |
+| Or a first Planter, just put down | 125 | 610 |
+| Sheep and trees taking turns | | 960 |
 
 Under the old rules the first thing any player would try with pegs lowered fares, and so did the first Planter. The old
 column was measured at 12 sections a minute, the speed the belt started at then.
@@ -87,25 +102,28 @@ Nine runs by three kinds of player. The arrival scene adds about three minutes.
 
 | | Earliest | Latest |
 |---|---|---|
-| Peg drums | 2:22 | 3:43 |
-| Planter | 3:37 | 4:31 |
-| Undercroft | 5:08 | 6:35 |
-| Roll empty, splice | 13:56 | 23:48 |
-| First part of the station | 16:18 | 28:36 |
-| Arrival begins | 24:21 | 43:40 |
+| Peg drums | 2:31 | 3:20 |
+| Planter | 3:54 | 4:27 |
+| Undercroft | 5:20 | 6:12 |
+| Village Press | 9:44 | 14:01 |
+| Mountains | 11:56 | 16:29 |
+| Roll empty, splice | 13:23 | 19:30 |
+| First part of the station | 17:28 | 27:04 |
+| Arrival begins | 24:11 | 37:10 |
 
-At the splice, fares drop to between 33% and 50% of what they were, and rearranging the same machines with
-the free Shaker brings them back to between 42% and 78%. The longest wait for one purchase was 212 seconds. Before the
-splice no purchase lowers fares for a scripted player.
+After the splice, fares drop to between 37% and 75% of what they were. Eight of the nine players pass their old fares
+again within five to ten minutes. The ninth got back to 90% and then bought badly. The longest wait for one purchase was
+214 seconds.
 
 ## Limits
 
-- The model works in whole sections, the game in cells of 0.5 m. It jumps to the steady state and ignores
-  the minutes in between. It leaves out the double fares on the first lap after the splice, and offers
-  the station at once instead of two laps later.
+- The model works in whole sections, the game in cells of 0.5 m. It starts from bare land, jumps to the steady state and
+  ignores the minutes in between. A real belt remembers: without a Shaker, old hills can stay under what stands on
+  them for good.
+- The scripted players think with the model, so they never react to what they see. They stop at the arrival.
 - The search is random. After the splice, repeated runs differ by up to about 12% in the best fare
   found, so read the percentages as approximate. A figure over 100% for "without one kind" means only that.
 - The scripted players know the rules. Real ones have to learn them, and only playtests can show how long
   that takes or whether the splice feels fair.
-- `reference-layouts.json` holds the viable layouts with the fares this model expects. The game's own
-  simulation should land within about 10%. Once it does, the scripted players should move onto it.
+- `reference-layouts.json` holds the viable layouts with the fares this model expects. On the game's own rules
+  29 of the 31 land within 12% of that. Two late ones fall 20% and 23% short.
