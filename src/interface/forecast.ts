@@ -6,12 +6,10 @@
 import {
   CELLS_PER_SECTION, MAIN, PEGS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, mainStrip,
 } from '../sim/index.ts';
-import type { Command, DeepReadonly, Machine, ReadonlyState, SimState } from '../sim/index.ts';
+import type { Command, Machine, ReadonlyState, SimState } from '../sim/index.ts';
 import { tuning } from '../content/tuning.ts';
 import { Journal } from './journal.ts';
 import type { Ticket } from './journal.ts';
-
-type ReadonlyMachine = DeepReadonly<Machine>;
 
 /** The last eight tickets of a run ahead, and what a minute pays by then. */
 export interface Outlook {
@@ -22,6 +20,10 @@ export interface Outlook {
 /** An outlook beside that of the works as they are, without the change. */
 export interface Comparison extends Outlook {
   gain: number;
+}
+
+export function isWorthSaying({ gain, perMinute }: Comparison): boolean {
+  return Math.abs(gain) > NOTICED * Math.max(1, perMinute);
 }
 
 export interface Option {
@@ -35,11 +37,26 @@ const AS_IT_IS = '';
 const AT_ONCE = 40;
 /** After this many ticks of the game, the land that comes has changed enough to look again. */
 const FRESH_FOR = 20 * TICKS_PER_SECOND;
+/** Of a frame, for running ahead while somebody looks. */
+export const MILLISECONDS = 3;
+/** Less than this share of all fares is no difference that anybody could plan with. */
+const NOTICED = 0.005;
 /** No run ahead takes longer, however slow the belt. */
 const MOST_TICKS = 24_000;
 
-/** How many cells have to pass before a machine's work has shown at the window, and how many to judge it by. */
-export function spanOf(state: ReadonlyState, machine: Pick<ReadonlyMachine, 'strip' | 'run' | 'bay'>): { ahead: number; judged: number } {
+export type Place = Pick<Machine, 'strip' | 'run' | 'bay'>;
+interface Span {
+  ahead: number;
+  judged: number;
+}
+
+/** How many cells have to pass before the work of all these machines has shown at the window, and how many to judge it by. */
+export function spanOf(state: ReadonlyState, machines: readonly Place[]): Span {
+  const spans = machines.map((machine) => spanOfOne(state, machine));
+  return { ahead: Math.max(...spans.map(({ ahead }) => ahead)), judged: Math.max(...spans.map(({ judged }) => judged)) };
+}
+
+function spanOfOne(state: ReadonlyState, machine: Place): Span {
   const main = mainStrip(state);
   const strip = state.strips.find(({ id }) => id === machine.strip)!;
   const cells = cellCount(main);
@@ -66,7 +83,7 @@ export class Trial {
   #paid = 0;
   #seen = 0;
 
-  constructor(state: ReadonlyState, commands: readonly Command[], span: { ahead: number; judged: number }) {
+  constructor(state: ReadonlyState, commands: readonly Command[], span: Span) {
     const copy = structuredClone(state) as SimState;
     // Nobody has to pay for a look, and the roll must not run out in the middle of it.
     copy.money = 1e12;
@@ -106,12 +123,12 @@ export class Trial {
   }
 }
 
-/** Compares what one machine could carry. Every option starts from the same moment, so nothing but the option differs. */
+/** Compares what could be done to some machines. Every option starts from the same moment, so nothing but the option differs. */
 export class Forecast {
   readonly #ready = new Map<string, Comparison>();
   #start: ReadonlyState | null = null;
   #key = '';
-  #machine = -1;
+  #about = '';
   #waiting: Option[] = [];
   #running: { id: string; trial: Trial } | null = null;
   #asItIs: Outlook | null = null;
@@ -128,12 +145,15 @@ export class Forecast {
     return this.of(AS_IT_IS);
   }
 
-  /** Call once per frame for as long as somebody looks. Spends about `milliseconds`, and starts with the option `first`. */
-  update(state: ReadonlyState, machine: ReadonlyMachine, options: readonly Option[], first: string | null, milliseconds: number): void {
+  /**
+   * Call once per frame for as long as somebody looks. Spends about `milliseconds`, and starts with the option `first`.
+   * `about` names what is being compared, and `machines` are those whose work would change.
+   */
+  update(state: ReadonlyState, about: string, machines: readonly Place[], options: readonly Option[], first: string | null, milliseconds: number): void {
     const key = keyOf(state, options);
-    if (machine.id !== this.#machine) this.#ready.clear();
-    if (machine.id !== this.#machine || key !== this.#key || state.tick < this.#start!.tick || state.tick > this.#start!.tick + FRESH_FOR) {
-      this.#machine = machine.id;
+    if (about !== this.#about) this.#ready.clear();
+    if (about !== this.#about || key !== this.#key || state.tick < this.#start!.tick || state.tick > this.#start!.tick + FRESH_FOR) {
+      this.#about = about;
       this.#key = key;
       this.#start = structuredClone(state) as ReadonlyState;
       this.#waiting = [{ id: AS_IT_IS, commands: [] }, ...options];
@@ -146,7 +166,7 @@ export class Forecast {
         // Everything is compared with the works as they are, so that comes before what was asked for.
         const next = this.#asItIs ? Math.max(0, this.#waiting.findIndex(({ id }) => id === first)) : 0;
         const [{ id, commands }] = this.#waiting.splice(next, 1) as [Option];
-        this.#running = { id, trial: new Trial(this.#start!, commands, spanOf(this.#start!, machine)) };
+        this.#running = { id, trial: new Trial(this.#start!, commands, spanOf(this.#start!, machines)) };
       }
       const { id, trial } = this.#running;
       if (!trial.run(() => performance.now() >= end)) return;
@@ -168,9 +188,9 @@ function compare({ tickets, perMinute }: Outlook, asItIs: Outlook): Comparison {
 }
 
 /** Everything that the player can change about the works. */
-function keyOf({ machines, regulator, levels, unlocked }: ReadonlyState, options: readonly Option[]): string {
+function keyOf({ machines, regulator, levels, unlocked, shafts }: ReadonlyState, options: readonly Option[]): string {
   return JSON.stringify([
-    regulator, levels, unlocked.length, options.map(({ id }) => id),
+    regulator, levels, unlocked.length, Object.values(shafts).map(({ setFast }) => Number(setFast)), options.map(({ id }) => id),
     machines.map(({ id, run, bay, pegs, fitting, feels }) => [id, run, bay, pegs.map(Number).join(''), fitting, feels]),
   ]);
 }

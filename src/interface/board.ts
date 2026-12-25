@@ -34,7 +34,8 @@ export class Board {
     this.root.hidden = true;
   }
 
-  update(state: ReadonlyState, journal: Journal, seconds: number): void {
+  /** `wanted` is the steam that the machine in the player's hand would draw. */
+  update(state: ReadonlyState, journal: Journal, seconds: number, wanted = 0): void {
     const main = mainStrip(state);
     // Nothing is on screen until passengers have paid for the first time.
     show(this.root, state.money > 0 || state.machines.length > 0);
@@ -52,7 +53,7 @@ export class Board {
     const { used, available } = steam(state);
     // The first machine that lacks steam brings the gauge out.
     show(this.#cells.steam, state.locomotive && (state.unlocked.length > 2 || available - used < 1));
-    this.#showSteam(used, available);
+    this.#showSteam(used, available, wanted);
 
     show(this.#cells.roll, !main.joined && rollShare(state) <= 0.25);
     setText(this.#roll, percent(rollShare(state)));
@@ -70,14 +71,15 @@ export class Board {
     setClass(this.#arrow, 'down', change < -NOTABLE);
   }
 
-  /** One notch for every unit of steam, filled by what draws on it. */
-  #showSteam(used: number, available: number): void {
+  /** One notch for every unit of steam, filled by what draws on it. Those that are `wanted` are dashed. */
+  #showSteam(used: number, available: number, wanted: number): void {
     while (this.#notches.childElementCount > available) this.#notches.lastElementChild!.remove();
     while (this.#notches.childElementCount < available) this.#notches.append(h('i'));
     setAttribute(this.#notches, 'style', `width:${Math.min(available, 12) * 0.84}rem`);
     for (const [i, notch] of [...this.#notches.children].entries()) {
       const filled = Math.max(0, Math.min(1, used - i));
       setAttribute(notch, 'style', `--filled:${Math.round(filled * 100)}%`);
+      setClass(notch, 'wanted', i >= used && i < used + wanted);
     }
     setAttribute(this.#notches, 'title', fill(labels.board.steamUsed, { used: +used.toFixed(1), n: available }));
   }

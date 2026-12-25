@@ -78,8 +78,8 @@ const LIFE = /* glsl */ `
     uniform float thingClock;
     uniform highp sampler2D stripHeadroom;
 
-    /** The share of its height that a thing is left with under whatever hangs over it. */
-    float duck() {
+    /** The share of its height that a thing is left with under whatever hangs over it, and how far a mallet has made it start, in metres. */
+    vec2 duck() {
       float top = stripBase.z;
       int row = int(stripBase.x + 0.5);
       int cells = int(stripPoints[row] + 0.5);
@@ -93,7 +93,8 @@ const LIFE = /* glsl */ `
       float since = max(0.0, here.y + into * float(${CELL_LENGTH}));
       float pressed = clamp(1.0 - (here.z - GAP - stripBase.y) / top, 0.0, 0.8);
       float back = 1.0 - pressed * exp(-1.7 * since) * cos(3.4 * since);
-      return clamp(min((room - GAP - stripBase.y) / top, back), 0.12, 1.1);
+      float start = ceil(onStrip.x) == floor(here.w) ? fract(here.w) : 0.0;
+      return vec2(clamp(min((room - GAP - stripBase.y) / top, back), 0.12, 1.1), start);
     }
 
     /** 0 to 1 with a little overshoot, so that things arrive with a bounce. */
@@ -162,7 +163,9 @@ const LIFE = /* glsl */ `
       bool house = thingLife.z > 0.5 && thingLife.z < 1.5;
       bool sheep = thingLife.z > 1.5 && thingLife.z < 2.5;
       float old = smoothstep(0.0, 0.3, age - (sheep ? 0.7 : 0.4));
-      float free = mix(1.0, duck(), house ? 1.0 : old);
+      vec2 ducks = duck();
+      float free = mix(1.0, ducks.x, house ? 1.0 : old);
+      lift += ducks.y;
       size *= vec2(1.0 + 0.4 * (1.0 - free) * old, free);
 
       position = vec3(position.x * size.x, position.y * size.y + lift, position.z * size.x);

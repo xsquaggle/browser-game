@@ -55,6 +55,40 @@ describe('what hangs over the strip in a machine', () => {
     }
   });
 
+  it('ends at what lies across the strip', () => {
+    const [strip] = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] }).strips;
+    const [, bay] = baysOf(strip!);
+    const headroom = new Headroom();
+    const data = headroom.texture.image.data as Float32Array;
+    headroom.begin();
+    headroom.under(0, strip!, bay!, -1.9, 2);
+    const over = (cells: number) => data[(bay!.place + cells) * 4]!;
+    expect([over(-5), over(-4), over(-3)]).toEqual([2, 2, 2]);
+    expect(over(-2)).toBeGreaterThan(2);
+    expect(over(0)).toBeGreaterThan(100);
+  });
+
+  it('says what a mallet gives a start, on any run, and forgets it on the next frame', () => {
+    const [strip] = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] }).strips;
+    const headroom = new Headroom();
+    const data = headroom.texture.image.data as Float32Array;
+    // What the shader makes of it: how far a thing on this slot is lifted along the strip's own up.
+    const lifted = (cell: number, slot: number) => (Math.floor(data[cell * 4 + 3]!) === slot ? data[cell * 4 + 3]! % 1 : 0);
+    const bays = baysOf(strip!);
+    for (const bay of [bays[1]!, bays.find(({ hanging }) => hanging)!]) {
+      headroom.begin();
+      headroom.start(0, strip!, bay, 77, 0.8, 0.05);
+      // Whatever stands on the slot is on its way from the first of these cells to the second.
+      expect(lifted(bay.place, 77)).toBeCloseTo(0.05, 3);
+      expect(lifted(bay.place + 1, 77)).toBeCloseTo(0.05, 3);
+      expect(lifted(bay.place, 76), 'its neighbour').toBe(0);
+      expect(data[bay.place * 4], 'the room over it').toBeGreaterThan(100);
+      // The mallet is gone, or has come to rest.
+      headroom.begin();
+      expect(lifted(bay.place, 77)).toBe(0);
+    }
+  });
+
   it('goes with a strip that a scene has laid elsewhere', () => {
     const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
     const [strip] = state.strips;

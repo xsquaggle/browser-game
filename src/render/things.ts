@@ -10,7 +10,7 @@ import type { MaterialKey } from '../techart/materials.ts';
 import { Arrivals, KINDS, SHEEP, touchOf } from './arrivals.ts';
 import { drop } from './falls.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, isHidden, onlyCastShadow } from './land.ts';
+import { addToStrip, isHidden, landHeight, onlyCastShadow, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment, Spot } from './motion.ts';
@@ -94,6 +94,20 @@ export class Things {
     const k = KINDS.findIndex(({ maker }) => maker === machine);
     const arrivals = this.#arrivals.find(({ path }) => path === strip.path);
     return k < 0 || !arrivals ? null : arrivals.spotOf(strip, slot, k);
+  }
+
+  /** How high the land on a cell reaches, with whatever stands there. In metres from the bare strip. */
+  topOf(strip: ReadonlyStrip, slot: number): number {
+    const half = stripWidth(strip.id) / 2 - 1;
+    let top = Math.max(...[-half, -half / 2, 0, half / 2, half].map((across) => landHeight(strip, slot - 0.5, across)));
+    const arrivals = this.#arrivals.find(({ path }) => path === strip.path);
+    if (!arrivals) return top;
+    for (const [k, { field }] of KINDS.entries()) {
+      if (strip.land[field][slot] === 0) continue;
+      const { rise, scale, variety } = arrivals.stand(strip, slot, k);
+      top = Math.max(top, rise + this.#poolOf(field, variety).height * scale);
+    }
+    return top;
   }
 
   /** Compares the land with how it was, and notes what has come up and what has gone. */
