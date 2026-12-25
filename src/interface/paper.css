@@ -185,7 +185,7 @@
 .night .ticket-paper { filter: drop-shadow(0.12rem 0.14rem 0 #18235a); }
 .night .no-ticket { border-color: #5b69ad; }
 .night .slot.lit, .night .stop:hover, .row.night.chosen .stop { background: #3c4d94 !important; }
-.night small { color: var(--sheet-lilac); }
+.night small { color: #d5c8f0 !important; }
 .by-night { --blank: #dfe3f7; --sky: #33498f; --wheat: #fff4da; --lime: #7fa3cf; --meadow: #4d74ad; --pine: #1c3c66; --paper: #dfe3f7; --paper-dark: #9fa9d3; --lilac-light: #a9b0de; --vermilion: #d0506a; --navy: #0f1c47; }
 .by-night .face { background: #dfe3f7; box-shadow: none; }
 /* Where a ticket will be. */
@@ -194,8 +194,7 @@
 .face svg { position: absolute; inset: 0.14rem; width: calc(100% - 0.28rem); height: calc(100% - 0.28rem); }
 /* A ticket pulled out at the end of its row, with the half that it is compared with. The pegs over it have to stay in sight. */
 .timetable { position: relative; }
-.pulled-out { position: absolute; left: calc(100% + 0.4rem); bottom: 1.95rem; z-index: 2; pointer-events: none; filter: drop-shadow(var(--shadow)); }
-.has-night .pulled-out.of-day { bottom: 6.7rem; }
+.pulled-out { position: absolute; left: calc(100% + 0.4rem); bottom: 7.4rem; z-index: 2; pointer-events: none; filter: drop-shadow(var(--shadow)); }
 .return-ticket { display: grid; grid-template-columns: 1fr 1fr; width: max-content; }
 .half { padding: 0.45rem 0.9rem 0.4rem; display: grid; gap: 0.35rem; justify-items: center; align-content: start; background: var(--sheet); color: var(--ink); }
 .half + .half { border-left: 0.16rem dotted var(--sheet); }
@@ -210,9 +209,9 @@
 .halves .half.day { background: var(--sheet-shade); }
 .verdict { margin: 0.6rem 0 0; min-height: 2.5rem; text-wrap: balance; }
 /* Seen here last time round: the ink has faded to two lilacs, and there is a hole in it. */
-.used { --sky: #e2d8ec; --paper: #e2d8ec; --paper-dark: #e2d8ec; --lilac-light: #e2d8ec; --wheat: var(--sheet-lilac); --lime: var(--sheet-lilac); --meadow: var(--sheet-lilac); --pine: #7f74ab; --vermilion: #7f74ab; --navy: #7f74ab; --bottle: #7f74ab; --brass: #7f74ab; }
+.used { --sky: #e2d8ec; --paper: #f3ebee; --paper-dark: #e2d8ec; --lilac-light: #cfc3e0; --wheat: var(--sheet-lilac); --lime: var(--sheet-lilac); --meadow: var(--sheet-lilac); --pine: #7f74ab; --vermilion: #7f74ab; --navy: #7f74ab; --bottle: #7f74ab; --brass: #7f74ab; }
 .used .face { background: #f3ebee; box-shadow: none; }
-.by-night.used { --blank: #8d9ad0; --sky: #5a69ab; --paper: #5a69ab; --paper-dark: #5a69ab; --lilac-light: #5a69ab; --wheat: #7887c2; --lime: #7887c2; --meadow: #7887c2; --pine: #435196; --vermilion: #435196; --navy: #435196; --bottle: #435196; --brass: #435196; }
+.by-night.used { --blank: #6373b6; --sky: #5262a6; --paper: #b9c2e8; --paper-dark: #98a4d6; --lilac-light: #7d8bc6; --wheat: #98a4d6; --lime: #98a4d6; --meadow: #7d8bc6; --pine: #2b3a7c; --vermilion: #2b3a7c; --navy: #2b3a7c; --bottle: #2b3a7c; --brass: #2b3a7c; }
 .by-night.used .face { background: #6b79b8; }
 .by-night .face.muddle { background: #8d9ad0; }
 /* Land that was cleared too soon is new by night, and nothing to be proud of. */
@@ -291,8 +290,8 @@
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
 .rack:is([data-count='7'], [data-count='8']) .name { font-size: 0.88rem; }
 /* What the sheet waits for takes two lines, where a price takes one. */
-.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .waits .picture { height: 2.1rem; }
-.rack .waits .price { font-size: 0.92rem; line-height: 1; text-wrap: balance; }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .waits .picture { height: 1.85rem; }
+.rack .waits .price { margin-top: 0.25rem; font-size: 0.92rem; line-height: 1; text-wrap: balance; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) kbd { right: 0.38rem; }
 .dust-sheet { position: absolute; left: -0.1rem; right: -0.1rem; top: 0; height: 72%; background: var(--lilac-light); clip-path: polygon(22% 6%, 78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 100%, 52% 84%, 36% 98%, 20% 82%, 0 96%, 8% 42%); }
 /* Lilac cloth on a lilac ticket would be a ghost. */
@@ -404,13 +403,13 @@
 .proof .face svg { inset: 0; width: 100%; height: 100%; }
 .proof .face:empty { background: #fffaf0; box-shadow: inset 0 0 0 1px var(--rule); }
 .proof .punched { width: 0.5rem; height: 0.5rem; }
-.proof .change { padding: 0 0.08rem; letter-spacing: -0.03em; top: -1.12rem; line-height: 1.05rem; }
+.proof .change { box-shadow: 0 0 0 1px var(--sheet); padding: 0 0.08rem; letter-spacing: -0.03em; top: -1.12rem; line-height: 1.05rem; }
 .proof :is(.paid, .postmark) { display: none; }
 /* Day over night. */
 .proofs.return { height: 3.35rem; }
 .return .proof :is(.ticket-paper, .no-ticket) { height: 1.6rem; }
 .return .proof .face svg { height: 2.05rem; top: -0.3rem; }
-.proof .by-night .face { background: var(--night); }
+.proof .by-night .face:not(.muddle) { background: var(--night); }
 .string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
 

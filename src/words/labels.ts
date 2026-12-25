@@ -69,6 +69,9 @@ export const ticketReasons = {
   'new-by-night': 'It has changed since the day. Full fare.',
 } as const;
 
+/** In front of a reason from above, for a place that is new again and still falls short of a full fare. */
+export const ticketLeads = { 'new-by-day': 'New again.', 'new-by-night': 'Changed since the day.' } as const;
+
 /** The one line that says what costs the most just now. It names the cause and leaves the cure to the player. */
 export const losses = {
   repeat: 'Repeated views cost £{n} a minute',

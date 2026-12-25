@@ -91,6 +91,13 @@ const BOTH = {
   'seen-last-lap': 'seen-and-repeated', 'seen-by-day': 'seen-by-day-and-repeated', 'seen-by-night': 'seen-by-night-and-repeated',
 } as const satisfies Record<Seen, keyof typeof labels.ticketReasons>;
 
+/** Whether a place looks different from what the other carriage has seen there last. Null if not. */
+export function newness({ time, because, last }: Ticket): 'new-by-day' | 'new-by-night' | null {
+  if (because !== 'fresh' && because !== 'repeat') return null;
+  if (!last || last.time === time || last.sight === STATION) return null;
+  return time === 'day' ? 'new-by-day' : 'new-by-night';
+}
+
 /** The sentence that a ticket is explained with: what cost it the most, or else what became of it. */
 export function reasonFor(ticket: Ticket): keyof typeof labels.ticketReasons {
   const dearest = CAUSES.reduce<Cause | null>((best, cause) => {
@@ -101,8 +108,7 @@ export function reasonFor(ticket: Ticket): keyof typeof labels.ticketReasons {
   if (dearest) return dearest;
   if (ticket.scene === BARE) return 'bare';
   if (ticket.because === 'seen-last-lap') return seen;
-  const isNew = ticket.because === 'fresh' && ticket.last !== null && ticket.last.time !== ticket.time && ticket.last.sight !== ticket.sight;
-  return isNew ? (ticket.time === 'day' ? 'new-by-day' : 'new-by-night') : ticket.because;
+  return newness(ticket) ?? ticket.because;
 }
 
 export class Journal {

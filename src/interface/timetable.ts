@@ -15,7 +15,7 @@ import { canCarry } from './fitting.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow } from './icons/scene.ts';
 import { signOf } from './icons/signs.ts';
-import { reasonFor } from './journal.ts';
+import { newness, reasonFor } from './journal.ts';
 import type { Cause, Journal, Mark, Ticket, Time } from './journal.ts';
 import { bayName, nameOf } from './names.ts';
 import { drawReturn, isReturn } from './return-ticket.ts';
@@ -263,7 +263,6 @@ export class Timetable {
     this.#pulled = shown?.serial ?? null;
     if (!shown) return;
     this.#return.replaceChildren(drawReturn(shown));
-    setClass(this.#return, 'of-day', shown.time === 'day');
   }
 
   #ticketUnder({ tickets, nights }: Journal): Ticket | null {
@@ -295,7 +294,10 @@ export class Timetable {
         return { lead: on ? words.peg : words.gap, sentence: labels.machineStatus[on ? statusOf(mark) : 'off'] };
       }
       const ticket = this.#ticketUnder(journal);
-      if (ticket) return { lead: '', sentence: labels.ticketReasons[reasonFor(ticket)] };
+      if (ticket) {
+        const [news, reason] = [newness(ticket), reasonFor(ticket)];
+        return { lead: news && news !== reason ? labels.ticketLeads[news] : '', sentence: labels.ticketReasons[reason] };
+      }
     }
     const losses = journal.losses(state);
     const [worst] = losses;
@@ -417,16 +419,20 @@ export class Timetable {
 
   /** `tell` passes it on to the scene, unless the scene is where it came from. */
   #lightColumn(column: Column | null, tell: boolean): void {
-    if (isSame(column, this.#column)) return;
+    const isNew = !isSame(column, this.#column);
     this.#column = column;
     this.#light();
-    if (tell) this.#link.markPeg(column);
+    if (tell && isNew) this.#link.markPeg(column);
   }
 
   #light(): void {
     const isLit = (strip: string, peg: number) => isSame({ strip, peg }, this.#column);
     for (const { strip, pegs } of this.#rows.values()) pegs.forEach((peg, i) => setClass(peg, 'lit', isLit(strip, i)));
-    for (const { slots } of Object.values(this.#tickets)) slots.forEach((slot, i) => setClass(slot, 'lit', isLit(MAIN, i)));
+    // A peg is about both rows. A ticket is not about the one over or under it, which is another piece of land.
+    const only = this.#pointed?.machine === null ? this.#pointed.time : null;
+    for (const [time, { slots }] of Object.entries(this.#tickets)) {
+      slots.forEach((slot, i) => setClass(slot, 'lit', (only === null || only === time) && isLit(MAIN, i)));
+    }
   }
 }
 

@@ -54,12 +54,12 @@ function misprint(face: HTMLElement, parts: SceneParts): void {
   face.classList.add('muddle');
 }
 
-/** The picture of how passengers saw the same place last. Null if nobody has. */
-export function drawBefore({ last, station }: Ticket): HTMLElement | null {
+/** The picture of how passengers saw the same place last, without snow if they take it for the same. Null if nobody has. */
+export function drawBefore({ last, station, seen }: Ticket): HTMLElement | null {
   if (!last) return null;
   const scene = sceneOf(last.sight);
   const face = h('div', 'face');
-  const parts = showing({ scene, snowy: last.sight.endsWith(SNOW), cover: null, station: scene === STATION ? Math.max(1, station) : 0 });
+  const parts = showing({ scene, snowy: last.sight.endsWith(SNOW) && !seen, cover: null, station: scene === STATION ? Math.max(1, station) : 0 });
   if (scene === MUDDLE) misprint(face, parts);
   else if (scene !== BARE) face.append(drawShapes(scenePicture(parts), '', VIEW));
   return h('div', `ticket-paper by-${last.time}${scene === BARE ? ' bare' : ''}`, face);
