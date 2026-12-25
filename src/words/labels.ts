@@ -152,6 +152,16 @@ export const fittings = {
   } satisfies Record<Feel, string>,
 } as const;
 
+/** The lever on the shaft that drives a row of machines. */
+export const shafts = {
+  /** {run} is from `runs.near`. */
+  title: 'Shaft, {run}',
+  slow: 'Slow',
+  fast: 'Fast',
+  /** How many are set to fast, of those that may be. */
+  used: '{used} of {n} set to fast',
+} as const;
+
 /** Things under dust sheets, and improvements. */
 export const shop = {
   next: 'Next delivery',
@@ -163,6 +173,7 @@ export const shop = {
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
   oil: 'Machines {n}% quicker',
+  shafts: 'Fast shafts: {n}',
   paste: 'Things set {n}% sooner',
   station: 'Next part: {name}',
   stationParts: '{n} of 6 built',
@@ -176,7 +187,7 @@ export const refusals = {
   locked: 'That has not been delivered yet.',
   money: '£{n} short.',
   steam: 'All the steam is spoken for.',
-  shafts: 'No more runs can go fast.',
+  shafts: 'No more shafts can go fast. Slow one first.',
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',
