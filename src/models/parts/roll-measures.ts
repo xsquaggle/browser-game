@@ -13,3 +13,9 @@ export function rollRadius(left: number): number {
   const { full, core } = ROLL;
   return Math.sqrt(core ** 2 + Math.max(0, Math.min(1, left)) * (full ** 2 - core ** 2));
 }
+
+/** How far the bell's hammer stands off at rest, in radians. */
+export const HAMMER_SET = 0.5;
+
+/** How far the pointer pushes the rod down before it stands at the red mark. */
+export const TRIP_DROP = 0.16;

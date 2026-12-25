@@ -43,7 +43,7 @@ const DELAY = 1 / TICKS_PER_SECOND + 0.035 + 0.006;
 /** Cells that a Shaker covers in a second, before oil. */
 const SHAKER_PACE = ((manifest.find(({ id }) => id === 'shaker')!.design as { paceSectionsPerMinute: number }).paceSectionsPerMinute * CELLS_PER_SECTION) / 60;
 
-const full: Partial<Moment> = { machines: crew(20), undercroft: true, spliced: true, mountains: true };
+const full: Partial<Moment> = { machines: crew(20), locomotive: true, undercroft: true, spliced: true, mountains: true };
 const quiet = { music: 0, ambience: 0 } as const;
 
 const failures: string[] = [];
@@ -95,7 +95,9 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
       if (loudness < belt.loudness - 5) fail(`${machine.kind} is lost in the noise of the belt: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
       if (peak > -5) fail(`${machine.kind} is too loud by itself: ${db(peak)} dB`);
     }
-    return `${heard.join(', ')}. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
+    const engine = await measure(page, 5, [{ ...empty[0]!, locomotive: true }], empty);
+    if (engine.peak < belt.peak - 10 || engine.loudness > belt.loudness + 1) fail(`the locomotive does not sit under the machines: ${db(engine.loudness)} LUFS and ${db(engine.peak)} dB`);
+    return `${heard.join(', ')}. The locomotive: ${db(engine.loudness)} LUFS and ${db(engine.peak)} dB. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
   }],
 
   ['every fitting is heard', async (page) => {
@@ -174,7 +176,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
   ['levels with the real rules', async (page) => {
     const heard: string[] = [];
-    const starts = [['a late factory at 30', lateFactory(30)], [`a late factory at ${TOP_SPEED}`, lateFactory(TOP_SPEED)], [`one with fittings at ${TOP_SPEED}`, fittedFactory(TOP_SPEED)]] as const;
+    const starts = [['a late factory at 30', lateFactory(30)], [`a late factory at ${TOP_SPEED}`, lateFactory(TOP_SPEED)], [`one with fittings and fast shafts at ${TOP_SPEED}`, fittedFactory(TOP_SPEED)]] as const;
     for (const [name, start] of starts) {
       const { peak, loudness } = await measure(page, 40, [start]);
       const music = await measure(page, 40, [{ ...start, volumes: { effects: 0, ambience: 0 } }]);

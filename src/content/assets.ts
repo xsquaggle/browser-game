@@ -17,12 +17,25 @@ export type Exceptions = Readonly<Partial<Record<EntryId | `${string}-*`, string
 export const models: Exceptions = {
   // One thing on the ledge: the crank folds up into the lever.
   crank: 'regulator',
+  'scene-*': { notNeeded: 'A scene is what the land shows. Its hills, trees, houses and sheep have models of their own, and the album has its postcard.' },
+  'great-wheel': 'wheel-great',
+  nets: 'net',
+  undercroft: 'undercroft-wall',
+  splice: 'splicer',
+  // The train goes out through them.
+  arrival: 'shed-doors',
 };
 
 /** Technical art owns these. */
 export const animations: Exceptions = {
   crank: 'regulator',
   carriage: { notNeeded: 'The train never moves. Its wheels, and what swings inside, are models of their own.' },
+  'great-wheel': 'wheel-great',
+  nets: 'net',
+  undercroft: 'undercroft-wall',
+  splice: 'splicer',
+  arrival: 'shed-doors',
+  station: { notNeeded: 'Rendering lets each of its six parts rise out of the land, as it does with houses.' },
 };
 
 /** Interface owns these. */

@@ -10,7 +10,7 @@ import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
 import { BeltClock, sameMoment } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
-import { BELT, knockAt } from './beat/wheels.ts';
+import { BELT, ENGINE, knockAt } from './beat/wheels.ts';
 import { cues, machineSounds } from './catalogue.ts';
 import type { Bank } from './engine/bank.ts';
 import { Loop } from './engine/loop.ts';
@@ -141,9 +141,9 @@ export class Soundscape {
       console.error(`There is no cue "${name}". There are: ${[...cues.keys()].join(', ')}`);
       return;
     }
-    const { after = 0, gain = 1, rate = 1, pan = 0 } = change;
+    const { after = 0, cell, gain = 1, rate = 1, pan = 0, steps = 0 } = change;
     const now = this.#context.currentTime + after;
-    const time = cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
+    const time = cell !== undefined ? this.#timeOf(cell) + after : cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
     const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
 
     const take = cue.take ?? this.player.counts.played;
@@ -158,7 +158,7 @@ export class Soundscape {
     for (const { instrument, line, level, secondsPerBeat = 0.25 } of cue.notes ? [cue.notes].flat() : []) {
       const { release } = INSTRUMENTS[instrument];
       for (const [beat, step, strength, beats] of line) {
-        const note = this.#bank.note(instrument, midiOf(step) + this.#lift);
+        const note = this.#bank.note(instrument, midiOf(step + steps) + this.#lift);
         if (!note) continue;
         this.player.play({
           ...common,
@@ -247,7 +247,10 @@ export class Soundscape {
     // Towards the station the music runs down with the belt, like a music box.
     this.#meter.follow(horizon, this.#clock.rate, isWindingDown(state));
 
-    for (; this.#nextCell < horizon; this.#nextCell++) this.#clack(this.#nextCell);
+    for (; this.#nextCell < horizon; this.#nextCell++) {
+      this.#clack(this.#nextCell);
+      if (state.locomotive) this.#stroke(this.#nextCell);
+    }
 
     const until = this.#meter.beatAt(horizon);
     while (this.#nextBeat < until) {
@@ -299,6 +302,24 @@ export class Soundscape {
       group: 'cues',
       channel: 'effects',
       place: BELT.place,
+      weight: 0.1,
+    });
+  }
+
+  /** One piston of the parked locomotive after the other, the near one louder. */
+  #stroke(cell: number): void {
+    if (cell % ENGINE.every !== 0) return;
+    const near = cell % (2 * ENGINE.every) === 0;
+    const buffer = this.#bank.recording(ENGINE.recording);
+    if (!buffer) return;
+    this.player.play({
+      buffer,
+      time: this.#clock.timeOf(cell) + LAG,
+      gain: ENGINE.level * (near ? 1 : 0.6),
+      rate: near ? 1 : 0.92,
+      group: 'cues',
+      channel: 'effects',
+      place: 'shed',
       weight: 0.1,
     });
   }

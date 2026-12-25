@@ -6,16 +6,19 @@
  * mountains come first and keep columns of their own, because their land is another land.
  */
 import { BARE, MAIN, MOUNTAINS, MUDDLE, PEGS, bayPlace, pegAt } from '../sim/index.ts';
-import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
+import type { DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
 import { h, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
 import { fine } from './figures.ts';
+import { canCarry } from './fitting.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow } from './icons/scene.ts';
 import { signOf } from './icons/signs.ts';
 import { reasonFor } from './journal.ts';
 import type { Cause, Journal, Mark } from './journal.ts';
 import { bayName, nameOf } from './names.ts';
+import { ShaftLever, hasShafts } from './shafts.ts';
+import type { ShaftLink } from './shafts.ts';
 import { drawTicket } from './ticket.ts';
 
 /** A loss is named from this share of what could be earned. */
@@ -23,10 +26,10 @@ const WORTH_NAMING = 0.06;
 /** From this share of cells on, something a machine did not do is worth showing on its peg. */
 const WORTH_SHOWING = 0.1;
 
-export interface TimetableLink {
-  dispatch(command: Command): CommandResult;
-  playCue(name: string): void;
+export interface TimetableLink extends ShaftLink {
   select(machineId: number): void;
+  /** Opens the machine at the place where its fitting sits. */
+  openPlace(machineId: number): void;
   /** Lights up the sections of land that a column belongs to, or none. */
   markPeg(column: Column | null): void;
 }
@@ -44,13 +47,25 @@ interface Row {
   strip: string;
   root: HTMLElement;
   where: HTMLElement;
+  /** Where its fitting sits, or could. */
+  place: HTMLButtonElement;
   pegs: HTMLElement[];
+}
+
+/** The rows of the machines on one run, beside the shaft that drives them. */
+interface Group {
+  root: HTMLElement;
+  rows: HTMLElement;
+  lever: ShaftLever | null;
 }
 
 export class Timetable {
   readonly root: HTMLElement;
   readonly #link: TimetableLink;
   readonly #rows = new Map<number, Row>();
+  readonly #groups = new Map<string, Group>();
+  /** The lever under the pointer, or with the focus. */
+  #lever: ShaftLever | null = null;
   readonly #grid = h('div', 'rows');
   readonly #slots: HTMLElement[] = [];
   readonly #lead = h('b', 'lead');
@@ -117,14 +132,30 @@ export class Timetable {
       for (const machine of this.#machines) {
         let row = this.#rows.get(machine.id);
         if (!row) this.#rows.set(machine.id, (row = this.#makeRow(machine)));
-        this.#grid.append(row.root);
+        this.#groupOf(machine).rows.append(row.root);
+      }
+      // In the order in which the strip runs through them.
+      this.#grid.append(...new Set(this.#machines.map((machine) => this.#groupOf(machine).root)));
+      for (const [key, { root, rows, lever }] of this.#groups) {
+        if (rows.childElementCount > 0) continue;
+        root.remove();
+        this.#groups.delete(key);
+        if (lever === this.#lever) this.#lever = null;
       }
       this.#light();
       this.#countHidden();
     }
 
+    const withShafts = hasShafts(state);
+    setClass(this.root, 'has-shafts', withShafts);
+    if (withShafts) for (const { lever } of this.#groups.values()) lever?.update(state);
+
+    const hasPlaces = this.#machines.some(({ kind }) => canCarry(state, kind));
+    setClass(this.root, 'has-places', hasPlaces);
     for (const machine of this.#machines) {
       const row = this.#rows.get(machine.id)!;
+      if (hasPlaces) showPlace(row.place, machine, canCarry(state, machine.kind));
+      const asks = machine.fitting === 'feeler';
       const now = pegAt(stripOf(machine), place(machine));
       const marks = journal.marksOf(machine.id);
       setClass(row.root, 'chosen', machine.id === chosen);
@@ -133,9 +164,22 @@ export class Timetable {
         const isIn = machine.pegs[column]!;
         setAttribute(peg, 'aria-checked', String(isIn));
         setClass(peg, 'now', column === now);
+        setClass(peg, 'asks', asks);
         showMark(peg, isIn ? (marks[column] ?? null) : null);
       }
     }
+  }
+
+  #groupOf({ strip, run }: ReadonlyMachine): Group {
+    const key = `${strip} ${run}`;
+    let group = this.#groups.get(key);
+    if (!group) {
+      const lever = ShaftLever.for(strip, run, this.#link, (pointed) => (this.#lever = pointed));
+      const rows = h('div');
+      group = { root: h('div', 'run', lever?.root ?? h('div', 'shaft none'), rows), rows, lever };
+      this.#groups.set(key, group);
+    }
+    return group;
   }
 
   #makeRow(machine: ReadonlyMachine): Row {
@@ -146,6 +190,12 @@ export class Timetable {
     stop.addEventListener('click', (event) => {
       if (event.detail > 0) stop.blur();
       this.#link.select(machine.id);
+    });
+    const place = h('button', 'place');
+    place.type = 'button';
+    place.addEventListener('click', (event) => {
+      if (event.detail > 0) place.blur();
+      this.#link.openPlace(machine.id);
     });
     const pegs = Array.from({ length: PEGS }, (_, column) => {
       const peg = h('button', 'peg', h('i'));
@@ -159,7 +209,7 @@ export class Timetable {
       return peg;
     });
     const { kind, strip } = machine;
-    return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, ...pegs), where, pegs };
+    return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, place, ...pegs), where, place, pegs };
   }
 
   #showTickets(journal: Journal): void {
@@ -190,6 +240,7 @@ export class Timetable {
   }
 
   #lineFor(state: ReadonlyState, journal: Journal): { lead: string; sentence: string; loss?: Cause } {
+    if (this.#lever) return { lead: this.#lever.title, sentence: this.#lever.sentence(state, this.#machines) };
     if (this.#pointed) {
       const { column, machine: id } = this.#pointed;
       const machine = this.#machines.find((each) => each.id === id);
@@ -347,7 +398,7 @@ function statusOf(mark: Mark | null): keyof Mark {
   if (!mark) return 'struck';
   const all = Object.values(mark).reduce((sum, cells) => sum + cells, 0);
   if (mark.busy > all * WORTH_SHOWING) return 'busy';
-  for (const status of ['noGrass', 'lifted', 'spared'] as const) if (mark[status] > all / 2) return status;
+  for (const status of ['noGrass', 'lifted', 'held', 'spared'] as const) if (mark[status] > all / 2) return status;
   return 'struck';
 }
 
@@ -357,8 +408,20 @@ function showMark(peg: HTMLElement, mark: Mark | null): void {
   const bitten = status === 'busy';
   setClass(peg, 'bitten', bitten);
   setClass(peg, 'hollow', status === 'noGrass' || status === 'lifted');
+  // What a feeler holds back is no loss. The hole that every one of its pegs has gets larger with it.
+  const held = mark ? mark.held / Object.values(mark).reduce((sum, cells) => sum + cells, 0) : 0;
   const done = bitten ? 1 - mark!.busy / (mark!.busy + mark!.struck + mark!.noGrass) : 1;
-  setAttribute(peg, 'style', bitten ? `--done:${Math.round(done * 100)}%` : null);
+  setAttribute(peg, 'style', bitten || held > 0 ? `--done:${Math.round(done * 100)}%;--held:${held.toFixed(2)}` : null);
+}
+
+/** The fitting on a machine's row, or an outline where one could go. */
+function showPlace(place: HTMLButtonElement, { fitting }: ReadonlyMachine, isFree: boolean): void {
+  show(place, true);
+  setClass(place, 'free', isFree && fitting === null);
+  if (place.dataset['id'] === (fitting ?? '')) return;
+  place.dataset['id'] = fitting ?? '';
+  place.replaceChildren(...(fitting ? [drawIcon(fitting)] : []));
+  place.setAttribute('aria-label', fitting ? nameOf(fitting) : labels.fittings.none);
 }
 
 /** The muddle has no entry in the manifest, because nobody can say what it is. */

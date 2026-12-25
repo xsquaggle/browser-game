@@ -90,8 +90,11 @@ const LIFE = /* glsl */ `
     uniform float thingClock;
     uniform highp sampler2D stripHeadroom;
 
-    /** The share of its height that whatever hangs over a thing leaves it (x), and how far it has sprung back behind a tool (y). */
-    vec2 duck() {
+    /**
+     * The share of its height that whatever hangs over a thing leaves it (x), how far it has sprung back behind a tool (y),
+     * and how far a mallet has made it start, in metres (z).
+     */
+    vec3 duck() {
       float top = stripBase.z;
       int strip = int(stripBase.x + 0.5);
       int row = strip * ${ROWS};
@@ -113,7 +116,8 @@ const LIFE = /* glsl */ `
       float since = max(0.0, here.y + into * float(${CELL_LENGTH}));
       float pressed = clamp(1.0 - (height - GAP - stripBase.y) / top, 0.0, 0.8);
       float back = 1.0 - pressed * exp(-1.7 * since) * cos(3.4 * since);
-      return clamp(vec2((room - GAP - stripBase.y) / top, back), 0.12, 1.1);
+      float start = ceil(onStrip.x) == floor(here.w) ? fract(here.w) : 0.0;
+      return vec3(clamp(vec2((room - GAP - stripBase.y) / top, back), 0.12, 1.1), start);
     }
 
     /** 0 to 1 with a little overshoot, so that things arrive with a bounce. */
@@ -187,7 +191,8 @@ const LIFE = /* glsl */ `
       size *= vec2(1.0 + 0.4 * gone, 1.0 - gone);
       if (age < 0.0 || gone >= 1.0) size = vec2(0.0);
 
-      vec2 room = duck();
+      vec3 room = duck();
+      lift += room.z;
       if (thingLife.z > 0.5 && thingLife.z < 1.5) {
         // A house comes up under the die, however much it would like to jump, and is too stiff to bulge.
         size *= vec2(1.0 + 0.1 * (1.0 - room.x) * step(room.x, 1.0) * smoothstep(0.4, 0.7, age), room.y);

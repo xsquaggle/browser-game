@@ -48,7 +48,7 @@ const TILTS = { side: 12, high: 50 };
  * no shadow on the floor, and much of it is air. So is much of a fixture, such as a ring or a trestle. What a fallen
  * thing leaves is a hole, flat on the ground, and that of a sheep is four small feet.
  */
-const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.01, hole: 0.004 };
+const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.006, hole: 0.004 };
 
 const failures: string[] = [];
 
@@ -119,7 +119,7 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     const sheet: string[] = [];
     for (const [name, pose] of modelPoses(id, classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      const kind = id.startsWith('torn-') ? 'hole' : classes[id] === 'fixture' || onlyHangs(id) ? 'airy' : 'model';
+      const kind = id.startsWith('torn-') ? 'hole' : classes[id] === 'fixture' || classes[id] === 'fitting' || onlyHangs(id) ? 'airy' : 'model';
       const least = MIN_COVERAGE[kind];
       sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), least, true));
     }

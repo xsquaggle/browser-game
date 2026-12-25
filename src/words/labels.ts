@@ -163,8 +163,8 @@ export const shafts = {
   slow: 'Slow, and can be set to fast',
   fast: 'Every machine here works at twice the pace',
   /** What moving the lever would change, whichever way it goes. */
-  gain: 'Moving it would bring £{n} more a minute',
-  loss: 'Moving it would cost £{n} a minute',
+  gain: '£{n} more a minute',
+  loss: '£{n} less a minute',
 } as const;
 
 /** Things under dust sheets, and improvements. */
@@ -225,6 +225,7 @@ export const settings = {
     { key: 'Arrows', does: 'Choose a bay' },
     { key: 'Enter', does: 'Place it there' },
     { key: 'M', does: 'Move it' },
+    { key: 'F', does: 'Turn its label over' },
     { key: 'V', does: 'Another of the same kind' },
     { key: 'X', does: 'Sell it' },
     { key: 'Escape', does: 'Put it away' },

@@ -2,7 +2,7 @@
  * What the Company has to say, as slips of paper at the top of the page. One at a time, each once
  * in a game, and never in the first minute. src/words says when each belongs.
  */
-import { cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
+import { cellCount, fittingsFor, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
 import type { ReadonlyState, Refusal, SimEvent } from '../sim/index.ts';
 import { fill, notices, saveNotices } from '../words/index.ts';
 import type { NoticeId } from '../words/index.ts';
@@ -50,11 +50,13 @@ export class Notices {
     if (reason === 'steam') this.#post('no-steam');
   }
 
-  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, saving: string): void {
+  /** `wait` while a scene plays: what happens in it is told afterwards. */
+  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, { saving, wait }: { saving: string; wait: boolean }): void {
     // Another game starts without anything having been said.
     if (state.tick < this.#tick || (this.#tick < 0 && !state.locomotive)) this.#forget();
     this.#tick = state.tick;
     this.#listen(state, events, seconds, saving);
+    if (wait) return;
 
     this.#left -= seconds;
     if (this.#shown && this.#left <= 0) this.#putAway();
@@ -71,6 +73,7 @@ export class Notices {
       if (event.type === 'unlocked' && event.id === 'undercroft') this.#post('undercroft');
       if (event.type === 'unlocked' && event.id === 'peg-drums') this.#post('peg-drums');
       if (event.type === 'unlocked' && event.id === 'mountain-strip') this.#post('mountains');
+      if (event.type === 'upgraded' && event.id === 'shafts') this.#post('shafts');
       if (event.type === 'roll-low') this.#post(event.warning === 1 ? 'roll-quarter' : 'roll-last');
       if (event.type === 'spliced') this.#post('spliced');
       if (event.type === 'time-away-paid' && event.seconds >= TIME_AWAY_FROM && event.paid >= 1) this.#welcomeBack(event.seconds, event.paid);
@@ -86,6 +89,7 @@ export class Notices {
     if (saving === 'unavailable' || saving === 'failing') this.#post(saving);
     const seat = nextUpgrade(state, 'carriage');
     if (state.levels.carriage === 0 && seat && !seat.needs && seat.price <= state.money) this.#post('platform-full');
+    if (!this.#kept.read.includes('fittings') && state.machines.some(({ kind }) => canBuyFitting(state, kind))) this.#post('fittings');
     const main = mainStrip(state);
     if (!main.joined) return;
     if (main.steps - state.splicedAt >= cellCount(main)) this.#post('second-lap');
@@ -138,4 +142,8 @@ export class Notices {
     this.#kept.read = [];
     this.#save();
   }
+}
+
+function canBuyFitting(state: ReadonlyState, kind: string): boolean {
+  return fittingsFor(state, kind).some(({ needs, price }) => needs === null && price <= state.money);
 }

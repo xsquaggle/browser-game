@@ -1,0 +1,136 @@
+/** What check-playing.ts does with the paper: a machine's label, turned over, and the parts on its back. */
+import type { Page } from 'playwright-core';
+import type {} from '../../src/dev/test-interface.ts';
+import { stateWith, writeSave } from '../../src/sim/index.ts';
+
+type Expect = (what: string, held: boolean, detail?: unknown) => void;
+
+export async function fittings(page: Page, expect: Expect): Promise<void> {
+  const wait = (seconds: number) => page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
+  const row = page.locator('.rows .row', { hasText: 'Village Press' }).first();
+  const look = async () => {
+    await wait(0.1);
+    return page.evaluate(() => {
+      const { machines, money } = window.testInterface!.state();
+      const { fitting, feels } = machines.find(({ kind }) => kind === 'village-press')!;
+      return { fitting, feels, money, isOver: document.querySelector('.label:not([hidden])')?.classList.contains('over') ?? null };
+    });
+  };
+  const before = await look();
+
+  await row.locator('.place').click();
+  expect('the outline on a row opens the back of that machine\'s label', (await look()).isOver === true);
+  // Each frame spends a few milliseconds on running the works ahead, so a slow computer needs more of them.
+  let frames = 0;
+  while (frames < 1500 && !(await isReckoned(page))) {
+    await page.evaluate(() => {
+      for (let i = 0; i < 25; i++) window.testInterface!.advanceCamera(1 / 60);
+    });
+    frames += 25;
+  }
+  expect('every part says what it would add', await isReckoned(page), { frames });
+
+  await page.locator('.part').first().click();
+  const bought = await look();
+  expect('a click fits a part, for its price', bought.fitting === 'feeler' && bought.money < before.money, bought);
+  await page.locator('.feel').nth(2).click();
+  expect('a click sets the feeler, for nothing', (await look()).feels === 'hill' && (await look()).money === bought.money);
+
+  await page.locator('.part').last().hover();
+  await wait(0.1);
+  const thought = await page.locator('.pictures .place').evaluate((place) => ({ id: place.dataset['id'], isThought: place.classList.contains('only-thought') }));
+  expect('pointing at another part only shows it', thought.id === 'flywheel' && thought.isThought && (await look()).fitting === 'feeler', thought);
+
+  await page.keyboard.press('f');
+  expect('F turns the label to its front', (await look()).isOver === false);
+  expect('which names the part that it carries', (await page.locator('.turn').innerText()).includes('Feeler'));
+  await page.keyboard.press('f');
+  await look();
+  await page.locator('.part').first().click();
+  const after = await look();
+  expect('a second click takes the part off and pays all of it back', after.fitting === null && after.money === before.money, { before, after });
+  await page.keyboard.press('Escape');
+  expect('Escape puts the label away', (await look()).isOver === null);
+}
+
+function isReckoned(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const gains = [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')];
+    return gains.length > 0 && gains.every(({ textContent }) => textContent !== '');
+  });
+}
+
+export async function shafts(page: Page, expect: Expect): Promise<void> {
+  const look = async () => {
+    await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+    return page.evaluate(() => Object.values(window.testInterface!.state().shafts).map(({ setFast }) => setFast));
+  };
+  const before = await look();
+  const lever = page.locator('.gear:not(.stuck)').first();
+  await lever.click();
+  const moved = await look();
+  expect('a click on a lever moves the shaft of that run, and no other', moved.filter((fast, i) => fast !== before[i]).length === 1, { before, moved });
+  expect('the line below names the shaft', /^Shaft/.test(await page.locator('.line').innerText()));
+  await lever.click();
+  expect('a second click moves it back', (await look()).every((fast, i) => fast === before[i]));
+  await page.mouse.move(3, 3);
+}
+
+/** Until there is a cellar, the camera stands close. No paper may lie on the stage then, whatever stands there. */
+export async function firstView(page: Page, expect: Expect): Promise<void> {
+  const before = page.viewportSize()!;
+  const kinds = ['crimper', 'flocker', 'shepherd', 'planter'];
+  for (const size of [{ width: 1600, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    for (const count of [2, 4]) {
+      const machines = kinds.slice(0, count).map((kind, bay) => ({ kind, run: 'stage', bay }));
+      const covered = await page.evaluate(async (save) => {
+        const game = window.testInterface!;
+        game.load(save);
+        game.advanceSeconds(60);
+        game.advanceCamera(3);
+        // The camera hears of the size of the papers after they have been laid out.
+        await new Promise((done) => setTimeout(done, 100));
+        game.advanceCamera(3);
+        // A machine is as tall below its drum as the next one is away.
+        const drums = game.drums();
+        const height = drums[1]!.x - drums[0]!.x;
+        return drums.filter(({ x, y }) => [0, 0.5, 1].some((down) => !(document.elementFromPoint(x, y + down * height) instanceof HTMLCanvasElement)));
+      }, writeSave(stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: {}, machines })));
+      expect(`with ${count} machines at ${size.width}x${size.height} no paper lies on a machine`, covered.length === 0, covered);
+    }
+  }
+  await page.setViewportSize(before);
+}
+
+/** The letters that lie on the picture, and the end of a run. */
+export async function letters(page: Page, expect: Expect): Promise<void> {
+  const wait = (seconds: number) => page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
+  await page.evaluate(() => window.testInterface!.openMenu('title'));
+  await wait(0.1);
+  await page.locator('.entry').last().click();
+  await page.locator('.letter .choices button').first().click();
+  expect('a click answers the letter about a new journey', (await page.locator('.letter').count()) === 0);
+  await page.evaluate(() => window.testInterface!.openMenu(null));
+
+  await page.evaluate((save) => {
+    const game = window.testInterface!;
+    game.load(save);
+    game.playSeconds(130);
+    game.dispatch({ type: 'stop' });
+    for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
+    game.dispatch({ type: 'cut' });
+  }, writeSave(stateWith({ phase: 'loop', sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3 }, machines: [{ kind: 'crimper', run: 'floor', bay: 0 }] })));
+  // The last scene may play first.
+  for (let i = 0; i < 100 && (await page.locator('.arrival').count()) === 0; i++) {
+    await page.evaluate(() => window.testInterface!.playSeconds(1));
+    await wait(0.1);
+  }
+  const offered = await page.evaluate(() => window.testInterface!.state().offered);
+  await page.locator('.keepsake').nth(1).click();
+  expect('a click takes a keepsake', (await page.locator('.keepsake[aria-pressed="true"]').count()) === 1);
+  await page.locator('.go-on').click();
+  await wait(0.1);
+  const { arrival, keepsakes, countries } = await page.evaluate(() => window.testInterface!.state());
+  expect('a click starts the next run with it', arrival === 'running' && keepsakes.includes(offered[1]!) && countries.length === 1, { arrival, keepsakes });
+}

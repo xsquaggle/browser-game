@@ -1,6 +1,7 @@
-import { MAIN, hasArrived } from '../sim/index.ts';
+import { MAIN, hasArrived, machineSteam } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { Passengers, labels } from '../words/index.ts';
+import type { Remark } from '../words/index.ts';
 import { Board } from './board.ts';
 import { Ending } from './ending.ts';
 import { h, press, setAttribute, setClass, setText, show } from './dom.ts';
@@ -43,6 +44,8 @@ export class Hud {
   readonly #seatName = h('span');
   readonly #menu: HTMLButtonElement;
   #state: ReadonlyState | null = null;
+  /** What somebody said while a scene played. */
+  #unsaid: Remark | null = null;
   /** Everything stands on the stage, above the timetable, until there is a cellar. */
   #stageOnly = true;
 
@@ -60,21 +63,32 @@ export class Hud {
 
     this.#timetable = new Timetable({
       dispatch,
+      check: (command) => link.check(command),
       playCue,
       select: (id) => builder.select(builder.status.selected === id ? null : id),
+      openPlace: (id) => {
+        builder.select(id);
+        this.#label.turn(true);
+      },
       markPeg: (column) => link.view.markPeg(column?.strip ?? MAIN, column?.peg ?? null),
     });
     this.#rack = new Rack({ dispatch, playCue, tell, choose: (kind) => builder.choose(kind) });
     this.#regulator = new Regulator({ dispatch, playCue, tell });
     this.#offers = new Offers({ dispatch, playCue, tell });
     this.#label = new MachineLabel({
+      dispatch,
+      playCue,
+      tell,
       machineOnScreen: (id) => link.view.machineOnScreen(id),
       move: (id) => this.#state && builder.pickUp(this.#state, id),
       sell: (id) => void dispatch({ type: 'remove', machineId: id }),
       another: (kind) => builder.choose(kind),
       shift: (id, by) => this.#timetable.shift(id, by),
       setAll: (id, on) => this.#timetable.setAll(id, on),
-      close: () => builder.select(null),
+      freeOnLeft: (bottom) => {
+        const { top, left, right } = this.#timetable.root.getBoundingClientRect();
+        return top < bottom ? right + left : left;
+      },
     });
     this.#seat = press('pass', () => this.#changePlace(),
       h('span', 'picture', drawShapes(carriageWindow, 'icon to-carriage'), drawShapes(shedArch, 'icon to-shed')), this.#seatName, h('kbd', '', 'C'));
@@ -101,10 +115,14 @@ export class Hud {
     this.#opening = new Opening(link.view);
     this.#ending = new Ending(parent, { dispatch, playCue, say: (line) => (line ? this.#speech.say({ ...line, seconds: Infinity }) : this.#speech.hush()) });
 
-    // In the last scene there is nothing to press, and Escape goes on to its end.
+    // While a scene plays there is nothing to press, and Escape goes on to its end.
     window.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !this.root.classList.contains('bare') || document.querySelector('dialog[open]')) return;
       if (!this.root.inert && link.view.skipEnding?.()) event.stopImmediatePropagation();
+    }, { capture: true });
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'KeyF' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.root.inert) return;
+      if (this.#label.useKey()) event.stopImmediatePropagation();
     }, { capture: true });
     // P takes all paper off the picture, and puts it back. So does Escape, before it does anything else.
     window.addEventListener('keydown', (event) => {
@@ -122,18 +140,19 @@ export class Hud {
   /** Tells the camera which edges are covered, so that no machine ends up under paper. */
   makeRoom(): void {
     const { width, height } = this.root.getBoundingClientRect();
-    if (this.root.inert || width === 0) return;
+    // While a scene has the picture to itself, the camera stays as it was for the papers that come back.
+    if (this.root.inert || width === 0 || this.root.classList.contains('bare')) return;
     if (this.root.classList.contains('winding')) {
       this.#link.view.setMargins({ top: 0, right: 0, bottom: 0, left: 0 });
-      return;
-    }
-    if (this.#stageOnly) {
-      this.#link.view.setMargins({ top: this.#board.root.offsetParent ? this.#board.root.getBoundingClientRect().bottom : 0, right: 0, bottom: 0, left: 0 });
       return;
     }
     const covered = (paper: HTMLElement) => (paper.offsetParent ? paper.getBoundingClientRect() : null);
     const board = covered(this.#board.root);
     const timetable = covered(this.#timetable.root);
+    if (this.#stageOnly) {
+      this.#link.view.setMargins({ top: board?.bottom ?? 0, right: 0, bottom: timetable ? height - timetable.top : 0, left: 0 });
+      return;
+    }
     const dial = covered(this.#regulator.dial);
     const passes = covered(this.#seat);
     const top = board ? board.bottom : 0;
@@ -149,7 +168,10 @@ export class Hud {
 
   update(state: ReadonlyState, events: readonly SimEvent[], seconds: number): void {
     // Another game, in which nobody has said that.
-    if (state.tick < (this.#state?.tick ?? 0)) this.#speech.hush();
+    if (state.tick < (this.#state?.tick ?? 0)) {
+      this.#speech.hush();
+      this.#unsaid = null;
+    }
     this.#state = state;
     this.#journal.update(state, events);
     const stageOnly = !state.unlocked.includes('undercroft');
@@ -168,7 +190,8 @@ export class Hud {
     setText(this.#seatName, seated ? labels.views.toShed : labels.views.toCarriage);
 
     this.#opening.update(state, events, seconds);
-    this.#board.update(state, this.#journal, seconds);
+    const wanted = status.tool === 'place' && status.kind !== null ? machineSteam(state, status.kind, status.spot ?? { strip: MAIN, run: 'stage' }) : 0;
+    this.#board.update(state, this.#journal, seconds, wanted);
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
@@ -177,10 +200,15 @@ export class Hud {
     const urgent = this.#offers.update(state, events, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
     this.#label.update(state, this.#journal, status.tool === 'hand' ? status.selected : null);
-    this.#notices.update(state, events, seconds, this.#link.saving.status);
+    const isStaged = this.#link.view.bare === true;
+    this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged });
 
-    const remark = this.#passengers.update(state, events, seconds);
-    if (remark) this.#speech.say(remark);
+    this.#unsaid = this.#passengers.update(state, events, seconds) ?? this.#unsaid;
+    if (isStaged) this.#speech.hush();
+    else if (this.#unsaid) {
+      this.#speech.say(this.#unsaid);
+      this.#unsaid = null;
+    }
     // In the shed they are heard through the window. Among them, there is nobody to point at.
     this.#speech.update(seconds, seated ? null : this.#link.view.windowOnScreen());
     // Before the locomotive has started nothing is explained. What does not fit is seen in the picture.
@@ -198,7 +226,7 @@ export class Hud {
       setClass(this.root, 'winding', winding);
       this.makeRoom();
     }
-    setClass(this.root, 'bare', hasArrived(state));
+    setClass(this.root, 'bare', hasArrived(state) || this.#link.view.bare === true);
   }
 
   #changePlace(): void {

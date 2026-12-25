@@ -25,6 +25,8 @@ export const LAND_TOP = 3.45;
  * Below the strip there is room for a counterpart of the tool.
  */
 export const MACHINE_SPACE = { x: BAY / 2, bottom: -2.3, top: 4.6, z: 4.4 } as const;
+/** The space for whatever is bolted onto one. The line shaft runs through it, at y = -1.295 and z = 4.6, and is 0.1 thick to every side. */
+export const FITTING_SPACE = { x: BAY / 2 + 0.12, bottom: -2.1, top: 4.4, z: 5.5 } as const;
 /** Machines stand on the rails beside the strip: this far out, with their feet this far down. */
 export const RAIL = { z: 3.45, foot: -0.62 } as const;
 
@@ -49,6 +51,8 @@ export const WHEEL_RADIUS = {
 export const MODEL_LIMITS = {
   machine: { triangles: 9_000, drawCalls: 12 },
   scenery: { triangles: 900, drawCalls: 2 },
+  /** One on every machine. All kinds together take at most 12 draw calls, see docs/technical.md. */
+  fitting: { triangles: 600, drawCalls: 6 },
   /** All fixtures share 400,000 triangles. A bigger one than this needs agreeing first. */
   fixture: { triangles: 20_000, drawCalls: 16 },
   /** The far shape of a scenery model. */

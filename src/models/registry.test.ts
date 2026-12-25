@@ -2,7 +2,7 @@ import { Box3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boundsOf, trianglesIn } from './bounds.ts';
-import { MACHINE_SPACE, MODEL_LIMITS, SCENERY_HEIGHT } from './measures.ts';
+import { FITTING_SPACE, MACHINE_SPACE, MODEL_LIMITS, SCENERY_HEIGHT } from './measures.ts';
 import { getModel, modelIds, varietiesOf } from './registry.ts';
 
 /** Room for rounding, in metres. */
@@ -26,8 +26,10 @@ describe.each(modelIds())('model %s', (id) => {
     const limits = MODEL_LIMITS[model.class];
     const triangles = model.parts.reduce((sum, part) => sum + trianglesIn(part.geometry), 0);
     expect(triangles, 'triangles').toBeLessThanOrEqual(limits.triangles);
-    const shadows = model.parts.filter((part) => part.castsShadow !== false);
-    expect(model.parts.length + shadows.length, 'draw calls').toBeLessThanOrEqual(limits.drawCalls);
+    // Parts of a fitting that share a shape share a draw call.
+    const drawn = model.class === 'fitting' ? [...new Map(model.parts.map((part) => [part.geometry, part])).values()] : model.parts;
+    const shadows = drawn.filter((part) => part.castsShadow !== false);
+    expect(drawn.length + shadows.length, 'draw calls').toBeLessThanOrEqual(limits.drawCalls);
     if (model.class === 'scenery') {
       expect(trianglesIn(model.far), 'triangles in the far shape').toBeLessThanOrEqual(MODEL_LIMITS.far.triangles);
     }
@@ -40,6 +42,17 @@ describe.each(modelIds())('model %s', (id) => {
       expect(Math.max(-min.z, max.z), 'reach across the strip').toBeLessThanOrEqual(MACHINE_SPACE.z + SLACK);
       expect(max.y, 'height').toBeLessThanOrEqual(MACHINE_SPACE.top + SLACK);
       expect(min.y, 'lowest point').toBeGreaterThanOrEqual(MACHINE_SPACE.bottom - SLACK);
+    });
+  }
+
+  if (model.class === 'fitting') {
+    it('stays out of the way of the bays beside it', () => {
+      const { min, max } = boundsOf(model);
+      expect(min.x, 'reach against the travel').toBeGreaterThanOrEqual(-FITTING_SPACE.x);
+      expect(max.x, 'reach along the travel').toBeLessThanOrEqual(FITTING_SPACE.x);
+      expect(Math.max(-min.z, max.z), 'reach to the audience').toBeLessThanOrEqual(FITTING_SPACE.z);
+      expect(max.y, 'height').toBeLessThanOrEqual(FITTING_SPACE.top);
+      expect(min.y, 'lowest point').toBeGreaterThanOrEqual(FITTING_SPACE.bottom);
     });
   }
 

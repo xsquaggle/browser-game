@@ -25,7 +25,7 @@ export function lateFactory(sectionsPerMinute: number): Moment {
   return { at: 0, rules: writeSave(scenarios['whole']!.start), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
 
-/** The same, where every machine carries a fitting. */
+/** The same, where every machine carries a fitting and three runs are set fast. */
 export function fittedFactory(sectionsPerMinute: number): Moment {
   const { start } = scenarios['whole']!;
   const asked: Command[] = start.machines.flatMap(({ id, kind }, i): Command[] => {
@@ -33,13 +33,13 @@ export function fittedFactory(sectionsPerMinute: number): Moment {
     const fitting = possible[i % possible.length];
     return fitting ? [{ type: 'fit', machineId: id, id: fitting.id }] : [];
   });
-  const game = play(start, asked);
+  const game = play(start, [...asked, ...['stage', 'floor', 'return'].map((run): Command => ({ type: 'set-shaft', run, fast: true }))]);
   // Long enough for the flywheels to fill up.
   for (let tick = 0; tick < 60 * TICKS_PER_SECOND; tick++) game.step();
   return { at: 0, rules: writeSave(game.state as SimState), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
 
-/** The same without parts, on its way to the station. The brake takes hold after `lead` seconds, and `near` is when the player may let go. */
+/** The same without them, on its way to the station. The brake takes hold after `lead` seconds, and `near` is when the player may let go. */
 export function approach(lead: number): { from: Moment; near: number } {
   const commands: Command[] = [
     { type: 'set-speed', sectionsPerMinute: TOP_SPEED },
@@ -167,6 +167,23 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
         ...Array.from({ length: 48 }, (_, i): Moment => ({ at: 24 + i * 0.17, ...carrying('flywheel', i + 1) })),
         { at: 34, cue: 'unfit' },
         { at: 34.5, machines: [planter] },
+      ],
+    };
+  },
+  /** A small factory: a bigger boiler at second 4, a run set fast at 10 and slow again at 22. */
+  power: () => {
+    const start = structuredClone(scenarios['undercroft']!.start) as SimState;
+    start.money = 1e6;
+    start.levels.boiler = 2;
+    start.levels.shafts = 1;
+    const stage = (fast: boolean): Command[] => [{ type: 'set-shaft', run: 'stage', fast }];
+    return {
+      seconds: 30,
+      moments: [
+        { at: 0, rules: writeSave(start), commands: [{ type: 'set-speed', sectionsPerMinute: 24 }] },
+        { at: 4, commands: [{ type: 'upgrade', id: 'boiler' }] },
+        { at: 10, commands: stage(true) },
+        { at: 22, commands: stage(false) },
       ],
     };
   },

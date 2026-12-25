@@ -6,7 +6,7 @@
  */
 import type { Hat } from '../models/parts/hats.ts';
 import { BARE, cellCount, MAIN, TICKS_PER_SECOND } from '../sim/index.ts';
-import type { ReadonlyState, SectionSeen, SimEvent } from '../sim/index.ts';
+import type { Arrival, ReadonlyState, SectionSeen, SimEvent } from '../sim/index.ts';
 import { MOODS } from '../techart/moods.ts';
 import type { Mood } from '../techart/moods.ts';
 
@@ -19,14 +19,16 @@ const BENCHES: readonly (readonly Hat[])[] = [
 /** Hats that come off. The others are tied, pinned, wound or pulled on. */
 const LIFTS: ReadonlySet<Hat> = new Set<Hat>(['topper', 'bowler', 'boater', 'wide-brim', 'feather', 'cap']);
 
-/** Where the applause for the splice begins: with the child in the middle of the player's own carriage. */
-const FIRST_TO_CLAP = { floor: 0, seat: 5 };
+/** Who begins, when all of them clap or wave: the child in the middle of the player's own carriage. */
+const FIRST = { floor: 0, seat: 5 };
 
 const GOLDEN = 0.618033988749895;
 /** The same view for this many seconds sends people to sleep, the last ones after twice as long. */
 const SLEEPY = 25;
 /** How many sections of bare boards they watch before that is dull too. The first minute has some, and should not begin with a yawn. */
 const PATIENCE = 6;
+/** Seconds for which nobody stirs once the belt has stopped. It is the first silence of the game. */
+const HUSH = 2.4;
 /** A lasting mood is not left before it has shown for this many seconds. */
 const SETTLED = 1.2;
 
@@ -119,21 +121,37 @@ export class Feelings {
         for (const person of this.people) this.#soon(person, 'startled', person.phase * 0.12);
         return;
       case 'spliced':
-        this.#ovation();
+        this.#spread('applause', 0.2);
         return;
       case 'first-movement':
       case 'station-part-built':
         for (const person of this.people) this.#soon(person, 'applause', 0.2 + person.phase * 0.8);
         return;
+      case 'arrival':
+        this.#arrive(event.now);
+        return;
       default:
     }
   }
 
-  /** The child claps first, then it spreads from neighbour to neighbour, and the hats come off last. */
-  #ovation(): void {
+  #arrive(now: Arrival): void {
+    if (now === 'braking') {
+      // The brakes wake whoever was asleep. The others only look up.
+      for (const person of this.people) if (person.mood === 'asleep') this.#soon(person, 'startled', person.phase * 0.8);
+    } else if (now === 'running') {
+      this.#some(Math.round(this.#now), 0.5, 'puzzled');
+    } else if (now === 'arrived') {
+      this.#spread('wave', HUSH);
+    } else if (now === 'cut') {
+      for (const person of this.people) this.#begin(person, 'startled');
+    }
+  }
+
+  /** The child begins, then it goes from neighbour to neighbour, and the hats come off last. */
+  #spread(mood: Mood, delay: number): void {
     for (const person of this.people) {
-      const away = Math.abs(person.seat - FIRST_TO_CLAP.seat) + 2 * Math.abs(person.floor - FIRST_TO_CLAP.floor);
-      person.next = { mood: 'applause', at: this.#now + 0.2 + away * 0.28, ...(LIFTS.has(person.hat) && { then: 'hat-up' }) };
+      const away = Math.abs(person.seat - FIRST.seat) + 2 * Math.abs(person.floor - FIRST.floor);
+      person.next = { mood, at: this.#now + delay + away * 0.28, ...(LIFTS.has(person.hat) && { then: 'hat-up' }) };
     }
   }
 
@@ -211,7 +229,10 @@ export class Feelings {
   }
 
   #lasting({ phase, hat }: Passenger, state: ReadonlyState): Mood {
-    if (!hasMoved(state)) return 'waiting';
+    // Sitting up, with an eye on the crank: before the first journey, and again when the land is drawn into the station.
+    if (!hasMoved(state) || state.arrival === 'letting-go') return 'waiting';
+    // Nobody sleeps through the arrival.
+    if (state.arrival !== 'running' && state.arrival !== 'stopping') return 'looking';
     if (this.#dull <= Math.floor(phase * 3)) return 'looking';
     // He has farmed. He is up before all of them, and never dozes.
     const asleep = hat !== 'cap' && this.#now - this.#dullSince > SLEEPY * (1 + phase);
