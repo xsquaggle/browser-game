@@ -22,10 +22,12 @@ export const BEATS = {
   /** From here on the next shed stands at the far end of the page. */
   nextShed: 21.4,
   laid: 33.8,
-  /** The locomotive comes down off its rollers. */
-  lower: 36,
-  whistle: 38,
-  go: 40.4,
+  /** The hooks slip, and the chains that have held the locomotive all game fall to the deck. */
+  chains: 35.2,
+  /** It comes down off its rollers. */
+  lower: 36.8,
+  whistle: 38.8,
+  go: 41.2,
 } as const;
 
 /** The train's journey, in metres it has rolled. Agreed with the music, which counts one beat for every 4 m. */

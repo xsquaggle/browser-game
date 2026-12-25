@@ -8,12 +8,13 @@ import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { WHEEL_RADIUS } from '../models/measures.ts';
 import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
-import { CARRIAGE_SIZE, TRAIN } from '../models/parts/train-parts.ts';
+import { CARRIAGE_SIZE, TILL, TRAIN } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
+import { CHAIN } from '../techart/drive.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import { hasMoved, storeysOf } from './feelings.ts';
@@ -117,7 +118,7 @@ export class Fixtures {
    * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
    * `staging` is what a scene wants to look different.
    */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, turned = 0, hidden, outside, train }: Staging): void {
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train }: Staging): void {
     this.#advance(state, seconds);
     this.#layOut(state, works);
     const main = mainStrip(state);
@@ -142,7 +143,7 @@ export class Fixtures {
       input.travel = travelOf(strip, alpha) + (car === null ? turned : 0);
       input.speed = strip.speed;
       input.amount = amounts[model] ?? 0;
-      input.working = model === 'regulator' ? (train?.lever ?? lever) : 1;
+      input.working = model === 'regulator' ? (train?.lever ?? lever) : (working?.[model] ?? 1);
       // The roll stands on the yard, and goes down with it.
       if (model === 'roll') at.elements[13] = main.path.y + (works.stage.y - main.path.y) * (1 - sunk(opened));
       look.glow = model.startsWith('carriage') ? (train?.lit ?? lamps) : 1;
@@ -279,14 +280,17 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const engine = hook - LOCOMOTIVE.reach;
   const sleepers = y - TRAIN.lift - TRAIN.rail;
   const { along, aside } = CARRIAGE_SIZE.jacks;
+  const { pin } = LOCOMOTIVE;
   return [
     { model: 'locomotive', at: at(engine, y, z), car: 0 },
     { model: 'roller-bed', at: at(engine, y, z) },
+    { model: 'chain', at: at(engine + pin.x + CHAIN.reach, y + pin.y - CHAIN.rise - CHAIN.ring, z) },
     { model: 'coupling', at: at(hook, y + TRAIN.buffer, z), car: 0 },
     ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z), car: 0 })),
     ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),
     { model: 'clack-wheel', at: at(x, sleepers, z + CLACK_WHEEL) },
     { model: 'regulator', at: at(x, stage.y + crank.y, crank.z), car: 0 },
+    { model: 'till', at: at(x + TILL.x, y + TRAIN.floor + TILL.y, z + TILL.z), car: 0 },
     ...Array.from({ length: carriages }, (_, i) => at(x, y + i * storey, z)).flatMap((place, i) => [
       { model: 'carriage', at: place, car: i },
       { model: 'carriage-inside', at: place, far: i > 0, car: i },

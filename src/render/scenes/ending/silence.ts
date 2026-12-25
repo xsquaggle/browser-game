@@ -47,6 +47,8 @@ export class Braking implements Scene {
 
 /** Seconds after the last clack. */
 export const SILENCE = {
+  /** Nothing more is earned, and the arm with the cap goes back in. */
+  paid: 0.4,
   /** The passenger gets up, and leans to the window to look. */
   leans: 1,
   looks: 6,
@@ -104,7 +106,7 @@ export class Silence implements Scene {
       director.play({ seconds: Infinity, frame: (pose) => void copyPose(pose, this.#pose) }, { then: 'hold', firm: true, cut: director.mode !== 'carriage' });
     }
     frameShots(this.#shots, Infinity, this.#pose, t, calm);
-    return { amounts: { shears: shearsAt(t) }, lamps: [overShears(works, share(t, SILENCE.follow + 1, SILENCE.ready))] };
+    return { amounts: { shears: shearsAt(t) }, working: { till: 1 - share(t, SILENCE.paid, SILENCE.paid + 0.6) }, lamps: [overShears(works, share(t, SILENCE.follow + 1, SILENCE.ready))] };
   }
 
   ending(_frame: SceneFrame, t: number): EndingStatus {

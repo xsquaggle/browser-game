@@ -279,7 +279,9 @@ follow from the path. A new one needs a line here first.
 | `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | 0 while the train is bolted down, 1 when it travels |
 | `carriage-saddle`, four under each upper carriage | That of the upper carriage, at each of `CARRIAGE_SIZE.saddles` along it | not used |
 | `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
-| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| `chain`, both that hold the locomotive back | On the deck, in the middle of the track, between their rings | 0 while they hold, 1 when they have fallen to the deck |
+| `till`, where fares land | The middle of its mouth, at `TILL` from the middle of the lowest carriage | 1 the moment a coin lands, then fading to 0. `working` from 1 to 0 draws the arm in and leaves the porthole shut |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1. Then it slides aside along `slideAt()` |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Station, `station-1` to `station-6` | On the land, in the middle of its section. All six share it. `station-1` is one cell of the platform: lay eight, 0.5 m apart, each square to the strip | not used |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
@@ -308,7 +310,8 @@ the roll goes down by `rollSunk(amount)`, and the loop's last wheel stands `behi
 A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
-entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+entered, so the storeys above it show the `far` shape of `carriage-inside`. Passengers have none: a carriage full of them
+is one draw call (`src/render/crowd.ts`), and from across the shed their hats and arms are all that one sees of a mood.
 Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
@@ -405,7 +408,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 |---|---|
 | `state` | Another state is drawn in place of the game's own. Keep one object for as long as it says the same: a new one counts as a loaded game |
 | `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
-| `amounts`, `hidden`, `turned` | The `amount` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
+| `amounts`, `working`, `hidden`, `turned` | The `amount` and the `working` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |

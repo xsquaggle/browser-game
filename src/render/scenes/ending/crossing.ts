@@ -115,7 +115,7 @@ export class Crossing implements Scene {
     props.begin(train.shades);
     if (inNext) {
       props.end();
-      return { state: next, train, works: moved, light: (rig) => lightCarriage(rig, moved) };
+      return { state: next, train, working: { till: share(t, STANDS - 1.6, STANDS - 1) }, works: moved, light: (rig) => lightCarriage(rig, moved) };
     }
     const gone = runOutAt(t, lay.out);
     set.sync(t, outside, -lay.out - 1.5, train.shades);
@@ -127,7 +127,8 @@ export class Crossing implements Scene {
       ...(t < BEATS.doors && { lamps: [overShears(works, 1)] }),
       routes: outside ? routes : [routes[0]!],
       turned: -gone / 0.5,
-      amounts: { 'shed-doors': doorsAt(t), jack: ease(share(t, BEATS.lower - 1.4, BEATS.lower + 0.3)), 'roller-bed': ease(share(t, BEATS.lower - 2.6, BEATS.lower - 0.8)), shears: shearsAfter(t) },
+      amounts: { 'shed-doors': doorsAt(t), chain: share(t, BEATS.chains, BEATS.chains + 0.8), jack: ease(share(t, BEATS.lower - 1.4, BEATS.lower + 0.3)), 'roller-bed': ease(share(t, BEATS.lower - 1.2, BEATS.lower - 0.1)), shears: shearsAfter(t) },
+      working: { till: 0 },
       outside,
       train,
       works: moved,

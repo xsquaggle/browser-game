@@ -42,8 +42,8 @@ export function crossingShots(origin: Vector3, seat: CarriageCamera, whole: numb
     // Out it comes, into the day, and the camera goes with it to the doors of the next shed.
     { from: OUT, frame: (pose, u) => out(pose, mix(OUT, OUT + 5.6, u)), calm: 0.2, outside: true },
     { from: OUT + 5.6, frame: (pose, u) => out(pose, mix(OUT + 5.6, BEATS.laid + 1, u)), calm: 1, outside: true },
-    // The locomotive comes down off its rollers.
-    still(BEATS.laid + 1, { eye: [15.5, -1.2, 11.5], target: [22, -1.5, 5.3], fov: 27 }),
+    // The chains fall, and the locomotive comes down off its rollers.
+    still(BEATS.laid + 0.8, { eye: [19.5, -0.9, 12.5], target: [25, -1.5, 5.3], fov: 29 }),
     still(BEATS.lower + 1.2, { eye: [11, -0.2, 15.5], target: [23, 0, 5.3], fov: 36 }),
     window(BEATS.go - 1.2, false),
     // The tower turns into a line.

@@ -1,7 +1,6 @@
 import { Matrix4 } from 'three';
 import type { Object3D } from 'three';
 import { FACES } from '../models/parts/cast.ts';
-import type { Hat } from '../models/parts/hats.ts';
 import { CARRIAGE_SIZE, STOREY } from '../models/parts/train-parts.ts';
 import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND } from '../sim/index.ts';
@@ -19,24 +18,36 @@ import { Rig } from './rig.ts';
 import { CARRIAGE } from './works.ts';
 import type { Works } from './works.ts';
 
-/** From this far away, in metres from their carriage, people are drawn in one simple piece. */
-const NEAR = 9;
 /** The two in the middle have the crank between them, and never fall asleep over it. */
 const BESIDE_CRANK = [CARRIAGE_SIZE.seat.count / 2 - 1, CARRIAGE_SIZE.seat.count / 2];
 
 const { seat } = CARRIAGE_SIZE;
 
+/** Where the camera is. */
+interface Eye { x: number; y: number; z: number }
+
 /** Where each carriage stands, in metres from the first. In the shed they stand on top of each other. */
 export type Carriages = readonly { x: number; y: number }[];
 export const STACKED: Carriages = [{ x: 0, y: 0 }, { x: 0, y: STOREY }, { x: 0, y: STOREY * 2 }];
 
-/** From the shed one looks up at the storeys, where the sills would hide everybody. The higher up they are, the higher they sit. */
-const raised = (y: number): number => Math.min(y * 0.1, 0.32 + (y - STOREY) * 0.05);
+/**
+ * Whoever looks up at a carriage sees its sills and nobody behind them, so there people sit higher, by as much as the
+ * sill hides. From level with them or from above, they would bump the tops of the windows, and sit as they are.
+ */
+function raised(floor: number, { y, z }: Eye): number {
+  const { window: pane, z: middle, width } = CARRIAGE;
+  const sill = floor + pane.height - pane.tall / 2;
+  const steepness = (sill - y) / Math.max(1, z - (middle + width / 2));
+  return Math.max(0, Math.min(0.5, 0.1 + 2.1 * steepness));
+}
 
 /** Scratch value: the seat of whoever is being placed. */
 const place = new Matrix4();
 
-/** Everyone in one carriage, either with every finger or as seen from across the shed. */
+/**
+ * Everyone in one carriage. They are drawn with arms and hats from any distance: across the shed, what one sees of a
+ * mood is just that.
+ */
 interface Company {
   crowd: Crowd;
   rigs: readonly Rig[];
@@ -46,7 +57,7 @@ interface Company {
 export class Passengers {
   readonly #parent: Object3D;
   readonly #feelings = new Feelings();
-  readonly #companies = new Map<number, Company>();
+  readonly #companies: Company[] = [];
   readonly #input = idleInput();
 
   constructor(parent: Object3D) {
@@ -69,7 +80,7 @@ export class Passengers {
    */
   sync(
     state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number,
-    eye: { x: number; y: number; z: number }, carriages: Carriages = STACKED, ridingOn = false,
+    eye: Eye, carriages: Carriages = STACKED, ridingOn = false,
   ): void {
     this.#feelings.sync(state, events, moment.now, ridingOn);
     const input = this.#input;
@@ -77,55 +88,40 @@ export class Passengers {
     input.travel = travel;
     input.speed = state.strips[0]!.moved * TICKS_PER_SECOND;
 
-    for (const { crowd } of this.#companies.values()) crowd.begin();
+    for (const { crowd } of this.#companies) crowd.begin();
     // Whoever sits in the first carriage sees nobody in the others.
-    const entered = distance(works, carriages[0]!, eye) === 0;
     const { people } = this.#feelings;
+    const entered = distance(works, carriages[0]!, eye) === 0;
     for (let floor = 0; floor * seat.count < people.length; floor++) {
       if (entered && floor > 0) break;
-      const company = this.#companyOf(floor, distance(works, carriages[floor]!, eye) < NEAR);
+      const company = this.#companyOf(floor);
       for (let i = 0; i < seat.count; i++) {
         const person = people[floor * seat.count + i]!;
         feel(input, person);
-        sit(person, works, carriages[floor]!);
+        sit(person, works, carriages[floor]!, eye);
         const rig = company.rigs[i]!;
         rig.pose(place, input);
         for (const pose of rig.poses) company.crowd.add(pose);
       }
     }
-    for (const { crowd } of this.#companies.values()) crowd.end();
+    for (const { crowd } of this.#companies) crowd.end();
   }
 
-  #companyOf(floor: number, near: boolean): Company {
-    const row = floor * 2 + (near ? 0 : 1);
-    let company = this.#companies.get(row);
+  #companyOf(floor: number): Company {
+    let company = this.#companies[floor];
     if (!company) {
       const people = this.#feelings.people.slice(floor * seat.count, (floor + 1) * seat.count);
-      const bodies = people.map(({ hat }) => (near ? inPieces(hat) : inOne(hat)));
+      const looks = people.map(({ hat }) => lookForModel(FACES[hat]));
+      const parts = looks.map(({ model }) => getModel(model).parts);
       company = {
-        crowd: new Crowd(this.#parent, row, bodies.map(({ pieces }, i) => ({ pieces, seed: people[i]!.phase }))),
-        rigs: bodies.map(({ rig }) => rig),
+        crowd: new Crowd(this.#parent, floor, parts.map((own, i) => ({ pieces: own.map(({ geometry }) => geometry), seed: people[i]!.phase }))),
+        rigs: parts.map((own, i) => new Rig(own, getAnimation(looks[i]!.animation!))),
       };
       company.crowd.begin();
-      this.#companies.set(row, company);
+      this.#companies[floor] = company;
     }
     return company;
   }
-}
-
-function inPieces(hat: Hat) {
-  const { model, animation } = lookForModel(FACES[hat]);
-  const { parts } = getModel(model);
-  return { pieces: parts.map(({ geometry }) => geometry), rig: new Rig(parts, getAnimation(animation!)) };
-}
-
-/** From afar they still lean, hop and nod off, but all in one piece. */
-function inOne(hat: Hat) {
-  const model = getModel(FACES[hat]);
-  if (model.class !== 'fixture' || !model.far) throw new Error(`Passenger "${hat}" has no far shape`);
-  // Everyone does so alike, as far as one can tell from across the shed.
-  const { body } = getAnimation('passenger');
-  return { pieces: [model.far], rig: new Rig([{ name: 'body', geometry: model.far, material: 'solid' }], { body: body! }) };
 }
 
 function feel(input: AnimationInput, person: Passenger): void {
@@ -137,11 +133,12 @@ function feel(input: AnimationInput, person: Passenger): void {
 }
 
 /** Puts `place` on this person's seat, facing the window. */
-function sit({ seat: number }: Passenger, works: Works, { x, y }: Carriages[number]): void {
+function sit({ seat: number }: Passenger, works: Works, { x, y }: Carriages[number], eye: Eye): void {
   const { min, max } = works.carriage;
+  const floor = works.stage.y + CARRIAGE.floor + y;
   place.makeRotationY(Math.PI / 2).setPosition(
     x + (min.x + max.x) / 2 + (number - (seat.count - 1) / 2) * seat.apart,
-    works.stage.y + CARRIAGE.floor + y + raised(y) + seat.height,
+    floor + raised(floor, eye) + seat.height,
     CARRIAGE.z + seat.z,
   );
 }
@@ -154,7 +151,7 @@ function sideOf({ mood, floor, seat: number, neighbour }: Passenger): number {
 }
 
 /** From the eye to a carriage, in metres. 0 inside it. */
-function distance({ carriage: { min, max } }: Works, { x: along, y: up }: Carriages[number], { x, y, z }: { x: number; y: number; z: number }): number {
+function distance({ carriage: { min, max } }: Works, { x: along, y: up }: Carriages[number], { x, y, z }: Eye): number {
   return Math.hypot(
     Math.max(min.x + along - x, 0, x - max.x - along),
     Math.max(min.y + up - y, 0, y - max.y - up),
