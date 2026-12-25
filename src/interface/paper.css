@@ -58,7 +58,7 @@
 .ui small { font-size: 0.88rem; color: var(--quiet); }
 .ui h2 { margin: 0; font-weight: 700; font-size: 1.5rem; line-height: 1; letter-spacing: 0.07em; text-transform: uppercase; }
 .ui .n { font-variant-numeric: tabular-nums; }
-.ui button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; text-align: left; cursor: pointer; }
+:is(.ui, .letter) button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; text-align: left; cursor: pointer; }
 .ui kbd { font: 600 0.88rem 'Jost Variable', sans-serif; color: var(--quiet); }
 .ui :focus-visible { outline: 0.18rem solid var(--brass); outline-offset: 0.15rem; }
 .ui svg.icon { display: block; width: 100%; height: 100%; }
@@ -70,7 +70,7 @@
 .offers .offer { box-sizing: border-box; margin: 0 !important; height: 3.2rem; padding: 0 1.05rem 0 0.8rem !important; }
 .offers .offer .text { flex: 1; grid-template-columns: 1fr auto; line-height: 1.12; }
 .offers .offer small { grid-column: span 2; line-height: 1.1; white-space: nowrap; }
-.offers .offer.go small { display: none; }
+.offers .offer small:empty { display: none; }
 .top-middle { flex: 1; display: grid; justify-items: center; min-width: 0; }
 .top-right { display: grid; gap: 1.1rem; justify-items: end; }
 .desk { position: absolute; left: 1.8rem; right: 1.9rem; bottom: 1.9rem; display: flex; gap: 1.4rem; align-items: flex-end; justify-content: space-between; }
@@ -86,7 +86,7 @@
 .board .pair { display: flex; align-items: center; gap: 0.5rem; height: 2.05rem; }
 .arrow { width: 0; height: 0; border: 0.5rem solid transparent; visibility: hidden; }
 .arrow.up { visibility: visible; border-bottom-color: var(--meadow); translate: 0 -0.25rem; }
-.arrow.down { visibility: visible; border-top-color: var(--red); translate: 0 0.25rem; }
+.arrow.down { visibility: visible; border-top-color: var(--plum); translate: 0 0.25rem; }
 .notches { display: flex; gap: min(0.22rem, 12%); }
 .notches i { flex: 1; height: 1.35rem; background: linear-gradient(to top, var(--ink) var(--filled, 0%), var(--sheet-shade) 0); }
 
@@ -108,10 +108,10 @@
 .peg i { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
 .peg[aria-checked='true'] i { background: var(--sheet); box-shadow: inset -0.2rem -0.2rem 0 #c9b8d0; }
 .peg.now::after { content: ''; position: absolute; inset: 0; margin: auto; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 0.16rem solid var(--brass); }
-/* It could not keep up: a slice of the peg is missing, as large as what it missed. */
-.peg.bitten i { background: conic-gradient(var(--sheet) var(--done), var(--sheet-lilac) 0); box-shadow: none; }
-/* It worked, and nothing took hold. */
-.peg.hollow i { background: transparent; box-shadow: inset 0 0 0 0.25rem var(--sheet-lilac); }
+/* It could not keep up: a slice of the peg is missing, as large as what it missed. A rim says that there is a peg at all. */
+.peg.bitten i { background: conic-gradient(var(--sheet) var(--done), #0a1536 0); box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
+/* It worked, and nothing took hold: all of it is missing. */
+.peg.hollow i { background: #0a1536; box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
 .peg:focus-visible { outline-offset: -0.18rem; }
 .peg.turned i { animation: peg 0.16s steps(4, end); }
 @keyframes peg { from { transform: translateY(-0.5rem) scale(1.25); } }
@@ -133,10 +133,11 @@
 .ticket-paper { width: 2.4rem; height: 2.7rem; position: relative; filter: drop-shadow(0.12rem 0.14rem 0 var(--rule)); }
 .face { position: absolute; inset: 0; background: #fffaf0; box-shadow: inset 0 0 0 0.12rem #fffaf0; overflow: hidden; }
 .face svg { position: absolute; inset: 0.14rem; width: calc(100% - 0.28rem); height: calc(100% - 0.28rem); }
-/* The ticket that was sold here last time round, in faded ink. */
-.ticket-paper:has(.last-lap) { translate: -0.15rem 0; }
-.face.last-lap { translate: 0.3rem 0.22rem; background: var(--sheet-lilac); box-shadow: none; }
-.face.last-lap svg { opacity: 0.38; filter: grayscale(1); }
+/* Seen here last time round: the ink has faded to two lilacs, and there is a hole in it. */
+.used { --sky: #e2d8ec; --paper: #e2d8ec; --paper-dark: #e2d8ec; --lilac-light: #e2d8ec; --wheat: var(--sheet-lilac); --lime: var(--sheet-lilac); --meadow: var(--sheet-lilac); --pine: #7f74ab; --vermilion: #7f74ab; --navy: #7f74ab; --bottle: #7f74ab; --brass: #7f74ab; }
+.used .face { background: #f3ebee; box-shadow: none; }
+.punched { position: absolute; left: 50%; top: 54%; width: 0.92rem; height: 0.92rem; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
+.punched.aside { left: 27%; }
 .face.muddle svg { mix-blend-mode: multiply; }
 .face.muddle path:first-child { fill: transparent !important; }
 .face .misprint-a { transform: translate(-0.16rem, 0.08rem); }
@@ -145,7 +146,7 @@
 .face .misprint-b path { fill: #9ccfca !important; }
 .paid { font-weight: 600; font-size: 0.95rem; line-height: 1.35rem; }
 .change { position: absolute; top: -0.85rem; left: 50%; translate: -50% 0; padding: 0 0.3rem; font-weight: 700; font-size: 0.88rem; line-height: 1.15rem; background: var(--ink); color: var(--sheet); }
-.change.less { background: var(--red); }
+.change.less { background: var(--plum); }
 .postmark { position: absolute; right: -0.45rem; bottom: -0.3rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 0.16rem solid var(--red-shade); background: repeating-linear-gradient(115deg, transparent 0 0.16rem, var(--red-shade) 0.16rem 0.26rem); }
 .slot.latest::before { content: ''; position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0; height: 0.22rem; background: var(--brass); }
 .slot.fresh .printed-ticket { animation: print 0.22s steps(5, end); }
@@ -193,6 +194,7 @@
 .ticket.refused { animation: refused 0.24s steps(6, end); }
 @keyframes refused { 25% { transform: translateX(-0.35rem); } 75% { transform: translateX(0.35rem); } }
 .ticket.plain { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 1.1rem; font-weight: 600; --bg: var(--sheet-shade); filter: none; }
+.ticket.plain.go { --bg: var(--red); }
 
 .rack { display: flex; gap: 0.5rem; flex-wrap: wrap-reverse; justify-content: center; }
 .rack .ticket { display: flex; align-items: center; gap: 0.7rem; height: 5.6rem; padding: 0.6rem 1.3rem 0.6rem 1.1rem; }
@@ -219,6 +221,8 @@
 .dial:active { cursor: grabbing; }
 .dial-paper { fill: var(--sheet); }
 .dial-shadow { fill: var(--cast); }
+.stop-notch { fill: var(--red); }
+.stop-mark { fill: var(--sheet) !important; }
 .dial-boss { fill: var(--bottle); }
 .dial-pin { fill: var(--brass); }
 .lever-arm { fill: var(--vermilion); }
@@ -265,6 +269,7 @@
 .letter-paper { background: var(--sheet); box-shadow: var(--shadow); padding: 1.3rem 1.8rem 1.6rem; display: grid; gap: 0.8rem; justify-items: start; }
 .letter-head { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 0.92rem; color: var(--quiet); border-bottom: 0.12rem solid var(--ink); padding-bottom: 0.7rem; width: 100%; }
 .letter-head .icon { width: 1.9rem !important; height: 1.9rem !important; }
+.letter h2 { margin: 0.3rem 0 0; font-size: 1.5rem; line-height: 1.1; }
 .letter p { margin: 0; font-size: 1.2rem; line-height: 1.35; }
 .letter .choices { display: flex; gap: 0.7rem; margin-top: 0.4rem; }
 .letter .ticket { font-size: 1.1rem; padding: 0.6rem 1.7rem 0.65rem; }
@@ -300,3 +305,27 @@
 
 /* From the carriage it is a perfect journey, and the works do not exist. */
 .ui[data-place='carriage'] :is(.rack, .rows, .label, .string, .offers, .regulator .offer) { display: none !important; }
+
+/* ---------- The end of a run ---------- */
+
+/* Also on demand, for whoever wants to look. */
+.ui.put-by, .ui.bare > :not(.says) { display: none !important; }
+.country { display: grid; gap: 0.25rem; width: 100%; }
+.country .land { display: block; width: 100%; background: var(--sky); }
+.arrival { width: min(52rem, 94vw); max-width: none; }
+.arrival .letter-paper { gap: 1rem; padding: 1.8rem 2.2rem 2rem; justify-items: stretch; }
+.arrival h2 { margin: 0; font-weight: 700; font-size: 2.6rem; line-height: 1; letter-spacing: 0.07em; text-transform: uppercase; color: var(--red); }
+.arrival h3 { margin: 0.4rem 0 0; font-weight: 600; font-size: 1.2rem; }
+.arrival p { font-size: 1.08rem; }
+.arrival .distances { display: flex; justify-content: space-between; border-bottom: 0.12rem solid var(--ink); padding-bottom: 0.8rem; }
+.arrival .thanks { font-style: italic; }
+.keepsakes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
+.letter .keepsake { background: var(--sheet-shade); padding: 0.9rem 1rem 1rem; display: grid; grid-template-columns: 3rem 1fr; gap: 0.2rem 0.8rem; align-content: start; align-items: center; }
+.keepsake .icon { width: 3rem; height: 3rem; }
+.keepsake b { font-weight: 600; font-size: 1.15rem; }
+.keepsake span { grid-column: span 2; font-size: 0.98rem; line-height: 1.25; }
+.keepsake:hover { background: #ead1a1; }
+.keepsake[aria-pressed='true'] { background: var(--ink); color: var(--sheet); }
+.keepsake[aria-pressed='true'] .icon { background: var(--sheet); outline: 0.25rem solid var(--sheet); }
+.arrival .go-on { justify-self: end; }
+.go-on.waiting { visibility: hidden; }

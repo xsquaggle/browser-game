@@ -9,10 +9,14 @@ export interface SceneParts {
   houses?: boolean;
   sheep?: boolean;
   snow?: boolean;
+  /** How many of its six parts the station has. */
+  station?: number;
 }
 
 const HILL = 'M-2 66V52C6 50 10 24 32 24S58 50 66 52V66Z';
 const HILL_SHADE = 'M32 24C54 24 58 50 66 52V66H40C46 50 44 30 32 24Z';
+/** The same hill in front of another, with a foot that runs out over it. */
+const HILL_IN_FRONT = 'M-20 66C2 60 10 24 32 24S58 50 66 52V66Z';
 const FLAT = 'M-2 66V44Q32 38 66 44V66Z';
 const FLAT_SHADE = 'M-2 66V56Q32 48 66 58V66Z';
 
@@ -25,12 +29,12 @@ function groundAt(x: number, hill: boolean): number {
 
 /** One thing in the picture, and which parts of the scene it stands for. */
 export interface SceneLayer {
-  of: readonly (keyof SceneParts)[];
+  of: readonly Exclude<keyof SceneParts, 'station'>[];
   shapes: Icon;
 }
 
 /** The picture from back to front. */
-export function sceneLayers({ hill = false, grass = true, trees = false, houses = false, sheep: flock = false, snow = false }: SceneParts): SceneLayer[] {
+export function sceneLayers({ hill = false, grass = true, trees = false, houses = false, sheep: flock = false, snow = false, station = 0 }: SceneParts): SceneLayer[] {
   const stand = (x: number, down = 2) => groundAt(x, hill) + down;
   const sky: [IconInk, string][] = [['sky', box(0, 0, 64, 64)]];
   if (!snow) sky.push(['wheat', disc(51, 12, 6)]);
@@ -47,6 +51,7 @@ export function sceneLayers({ hill = false, grass = true, trees = false, houses 
   const shade: IconInk = snow ? 'lilac-light' : grass ? 'meadow' : 'paper-dark';
   layers.push({ of: hill ? ['hill', 'grass'] : ['grass'], shapes: [[light, hill ? HILL : FLAT], [shade, hill ? HILL_SHADE : FLAT_SHADE]] });
 
+  if (station > 0) layers.push({ of: [], shapes: stationPicture(station) });
   if (houses) {
     const shapes: [IconInk, string][] = [];
     for (const [x, size] of [[26, 1], [41, 0.82]] as const) {
@@ -69,8 +74,30 @@ export function sceneLayers({ hill = false, grass = true, trees = false, houses 
   return layers;
 }
 
+/** The station as far as it has been built: platform, bench, lamps, waiting room, clock, name board. */
+export function stationPicture(parts: number): [IconInk, string][] {
+  const built: [IconInk, string][][] = [
+    [['paper', box(2, 48, 60, 7)], ['bottle', box(2, 55, 60, 5)]],
+    [['navy', box(44, 41, 13, 2.5) + box(45, 43, 2, 5) + box(54, 43, 2, 5)]],
+    [['navy', box(5, 28, 2, 20) + box(57, 28, 2, 20)], ['brass', disc(6, 27, 3.4) + disc(58, 27, 3.4)]],
+    [
+      ['lilac-light', box(17, 30, 25, 18)],
+      ['navy', box(21, 37, 6, 11) + box(31, 36, 7, 6)],
+      ['vermilion', shape([13, 31], [18, 20], [41, 20], [46, 31])],
+    ],
+    [['vermilion', shape([22, 13], [29.5, 7], [37, 13])], ['paper', box(24, 13, 11, 12)], ['navy', disc(29.5, 18.5, 4)], ['paper', disc(29.5, 18.5, 2.6)]],
+    [['bottle', box(10, 40, 2, 14) + box(38, 40, 2, 14) + box(8, 40, 34, 10)], ['paper', box(10, 42, 30, 6)], ['navy', box(14, 44, 22, 2)]],
+  ];
+  return built.slice(0, parts).flat();
+}
+
 export function scenePicture(parts: SceneParts): Icon {
   return sceneLayers(parts).flatMap(({ shapes }) => shapes);
+}
+
+/** Only the land of a scene, without its sky. */
+export function landPicture(parts: SceneParts): Icon {
+  return sceneLayers(parts).slice(1).flatMap(({ shapes }) => shapes);
 }
 
 /** The same scene twice as wide, for a postcard: the land goes on, and there is still one sun. */
@@ -81,7 +108,7 @@ export function widePicture(parts: SceneParts): Icon {
     // Flat ground is one long line. Hills come one after the other.
     if (path === FLAT) return [[ink, 'M-2 66V44Q62 38 130 44V66Z']];
     if (path === FLAT_SHADE) return [[ink, 'M-2 66V56Q62 48 130 58V66Z']];
-    return [[ink, path], [ink, path, 62]];
+    return [[ink, path], [ink, path === HILL ? HILL_IN_FRONT : path, 62]];
   })];
 }
 

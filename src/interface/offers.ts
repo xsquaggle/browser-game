@@ -44,6 +44,12 @@ const COMMANDS: Readonly<Record<OfferId, Command>> = {
 };
 const IDS = Object.keys(COMMANDS) as OfferId[];
 
+/** Not enough is left for another machine. */
+function isOutOfSteam(state: ReadonlyState): boolean {
+  const { used, available } = steam(state);
+  return available - used < 1;
+}
+
 /** Improvements under the board. Each is offered when the works show that they could use it. */
 export class Offers {
   readonly root = h('div', 'offers');
@@ -67,7 +73,8 @@ export class Offers {
     }
   }
 
-  update(state: ReadonlyState, events: readonly SimEvent[], journal: Journal, seconds: number): void {
+  /** Returns whether one of them is the one thing to do now. */
+  update(state: ReadonlyState, events: readonly SimEvent[], journal: Journal, seconds: number): boolean {
     if (state.tick < this.#tick) {
       this.#found.clear();
       this.#missing = 0;
@@ -83,15 +90,15 @@ export class Offers {
       setText(ticket.text, offer.text);
       setText(ticket.price, offer.price > 0 ? pounds(offer.price) : '');
       setClass(ticket.root, 'far', ticket.short > 0);
-      setClass(ticket.root, 'go', id === 'splice');
+      setClass(ticket.root, 'go', id === 'splice' || (id === 'boiler' && ticket.short <= 0 && isOutOfSteam(state)));
     }
     show(this.root, IDS.some((id) => !this.#tickets.get(id)!.root.hidden));
+    return IDS.some((id) => !this.#tickets.get(id)!.root.hidden && this.#tickets.get(id)!.root.classList.contains('go'));
   }
 
   /** Watches for the first sign that something would help. */
   #look(state: ReadonlyState, events: readonly SimEvent[], journal: Journal, seconds: number): void {
-    const { used, available } = steam(state);
-    if (state.locomotive && available - used < 1) this.#found.add('boiler');
+    if (state.locomotive && isOutOfSteam(state)) this.#found.add('boiler');
 
     const carriage = nextUpgrade(state, 'carriage');
     if (carriage && state.money >= carriage.price * IN_SIGHT) this.#found.add('carriage');

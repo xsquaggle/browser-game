@@ -55,16 +55,17 @@ export class Meter {
 
   /**
    * Call before planning ahead of `cell`. Plans a gear change if the speed asks for one
-   * and carries out one that is due.
+   * and carries out one that is due. With `keepGear` the music slows down as far as the
+   * belt does.
    */
-  follow(cell: number, cellsPerSecond: number): void {
+  follow(cell: number, cellsPerSecond: number, keepGear = false): void {
     if (this.#next && cell >= this.#next.cell) {
       this.#bar = this.#barAt(this.#next.cell);
       this.#cell = this.#next.cell;
       this.#gear = this.#next.gear;
       this.#next = null;
     }
-    const wanted = gearFor(cellsPerSecond, this.#gear);
+    const wanted = keepGear ? this.#gear : gearFor(cellsPerSecond, this.#gear);
     if (wanted === this.#gear) this.#next = null;
     else if (!this.#next) {
       // The bar line after next, if the next one is too close to have been left unplanned.

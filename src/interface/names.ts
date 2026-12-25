@@ -8,6 +8,20 @@ export function nameOf(id: string): string {
   return names.get(id) ?? id;
 }
 
+const descriptions = new Map(manifest.map(({ id, description }) => [id, typeof description === 'string' ? description : '']));
+
+export function descriptionOf(id: string): string {
+  return descriptions.get(id) ?? '';
+}
+
+/** A number that design has written down for an entry. */
+export function tuningOf(id: string, number: string): number {
+  const design = manifest.find((entry) => entry.id === id)?.design as Readonly<Record<string, unknown>> | undefined;
+  const value = design?.[number];
+  if (typeof value !== 'number') throw new Error(`${id} has no number "${number}"`);
+  return value;
+}
+
 /** Where a machine stands, such as "Bay 3, ceiling". */
 export function bayName({ strip, run, bay }: { strip: string; run: string; bay: number }): string {
   const runs: Readonly<Record<string, string>> = strip === 'far' ? labels.runs.far : labels.runs.near;

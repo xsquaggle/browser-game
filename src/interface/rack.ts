@@ -47,8 +47,8 @@ export class Rack {
     this.root.hidden = true;
   }
 
-  /** `inHand` is the kind being placed. Returns true if the next unlock is the one thing to do. */
-  update(state: ReadonlyState, inHand: string | null): void {
+  /** `inHand` is the kind being placed. `calm` keeps it from asking for anything, while something else does. */
+  update(state: ReadonlyState, inHand: string | null, calm: boolean): void {
     // In the first minute the crane brings the machines. After that, the player chooses.
     show(this.root, state.locomotive);
     if (!state.locomotive) return;
@@ -72,7 +72,7 @@ export class Rack {
       setAttribute(root, 'aria-pressed', String(id === inHand));
       // One red ticket at a time. A machine that has never been used comes before the next sheet.
       const untried = !state.machines.some((machine) => machine.kind === id);
-      setClass(root, 'go', untried && !unveil && !inHand && cost <= state.money && !steamless);
+      setClass(root, 'go', untried && !calm && !unveil && !inHand && cost <= state.money && !steamless);
     }
 
     show(this.#sheet.root, next !== null);
@@ -86,7 +86,7 @@ export class Rack {
     }
     setText(this.#sheet.price, pounds(next.price));
     setClass(this.#sheet.root, 'far', !unveil);
-    setClass(this.#sheet.root, 'go', unveil);
+    setClass(this.#sheet.root, 'go', unveil && !calm);
   }
 
   #makeTicket(id: string | null, key: string, act: () => void): Ticket {

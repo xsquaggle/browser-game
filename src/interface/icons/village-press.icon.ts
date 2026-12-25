@@ -1,13 +1,13 @@
 import type { Icon } from '../icon.ts';
-import { box, shape } from './shapes.ts';
+import { box, disc, shape } from './shapes.ts';
+
+const house = (x: number) => shape([x - 6, 50], [x - 6, 44], [x, 38.5], [x + 6, 44], [x + 6, 50]);
 
 const icon: Icon = [
-  ['bottle', box(5, 12, 9, 50) + box(50, 12, 9, 50) + box(5, 12, 54, 8) + box(2, 56, 60, 6)],
-  ['vermilion', box(14, 2, 36, 5) + box(28, 4, 8, 28)],
-  ['brass', box(17, 30, 30, 8)],
-  ['brass-dark', shape([20, 38], [25, 44], [30, 38]) + shape([34, 38], [39, 44], [44, 38])],
-  ['vermilion', shape([18, 49], [25, 43.5], [32, 49]) + shape([32, 49], [39, 43.5], [46, 49])],
-  ['navy', box(20, 49, 10, 7) + box(34, 49, 10, 7)],
+  ['bottle', box(4, 16, 8, 46) + box(52, 16, 8, 46) + box(4, 16, 56, 7) + box(1, 57, 14, 5) + box(49, 57, 14, 5)],
+  ['vermilion', box(8, 5, 48, 5) + disc(8, 7.5, 6) + disc(56, 7.5, 6) + box(27, 4, 10, 28) + box(14, 29, 36, 6)],
+  ['brass', box(14, 35, 36, 18)],
+  ['navy', house(23) + house(41)],
 ];
 
 export default icon;

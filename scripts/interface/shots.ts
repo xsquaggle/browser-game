@@ -52,7 +52,7 @@ const pegs: Layout = {
 const late: Layout = {
   phase: 'undercroft',
   sectionsPerMinute: 28,
-  levels: { gearing: 2, boiler: 5, carriage: 3, oil: 1 },
+  levels: { gearing: 2, boiler: 5, carriage: 2, oil: 1 },
   machines: [
     { kind: 'crimper', run: 'floor', bay: 0, pegs: '10101100' },
     { kind: 'flocker', run: 'floor', bay: 1 },
@@ -61,15 +61,34 @@ const late: Layout = {
     { kind: 'planter', run: 'floor', bay: 5, pegs: '01100110' },
     { kind: 'planter', run: 'floor', bay: 6, pegs: '01100110' },
     { kind: 'shepherd', run: 'stage', bay: 1, pegs: '11001000' },
-    { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
   ],
 };
+const loop: Layout = {
+  ...late,
+  phase: 'loop',
+  machines: [...late.machines, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' }],
+};
+/** Every part of the station is built, and there is somewhere to stop. */
+const finished: Layout = { ...loop, sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3, boiler: 5, carriage: 2, oil: 1, paste: 1 } };
 const lock = (...kept: string[]) => (state: SimState) => {
   state.unlocked = state.unlocked.filter((id) => kept.includes(id));
 };
 
+/** A finished country that nobody built: a letter for each cell, as in a save. */
+function country(run: number): SimState['countries'][number] {
+  const views = ['CCCCCCCC', 'DDDDDDDD', 'KKCKKCKK', 'LLLLDLLL', 'iiCCiiCi', 'TTDTTDTD', 'SSCSSCCS', 'GGGGGGGG'];
+  const land = Array.from({ length: 58 }, (_, i) => views[(i * (run + 2) + ((i * i) >> 3)) % views.length]).join('');
+  return { land, cells: 9000 * run };
+}
+
 const scenes: Record<string, Scene> = {
   early: { layout: early, change: (state) => { lock('crimper', 'flocker')(state); state.money = 31; }, seconds: 90 },
+  // Four machines hold all the steam there is, and the next boiler can be paid for.
+  steam: {
+    layout: { ...pegs, levels: { gearing: 1 }, machines: [...pegs.machines, { kind: 'shepherd', run: 'stage', bay: 2, pegs: '10001000' }] },
+    change: (state) => { lock('crimper', 'flocker', 'shepherd', 'planter', 'peg-drums')(state); state.money = 460; },
+    seconds: 45,
+  },
   pegs: { layout: pegs, change: (state) => { lock('crimper', 'flocker', 'shepherd', 'planter', 'peg-drums')(state); state.money = 640; }, seconds: 90 },
   chosen: {
     layout: pegs,
@@ -89,11 +108,40 @@ const scenes: Record<string, Scene> = {
   },
   // Once round the loop, passengers know the land.
   lap: {
-    layout: { ...late, phase: 'loop', slack: 0 } as Layout,
+    layout: loop,
     change: (state) => { state.money = 48_210; },
     seconds: 280,
   },
+  stop: { layout: finished, seconds: 100 },
+  // Close enough to let go.
+  'let-go': {
+    layout: finished,
+    seconds: 20,
+    act: (page) => page.evaluate(() => {
+      const game = window.testInterface!;
+      game.dispatch({ type: 'stop' });
+      game.playSeconds(1);
+      for (let i = 0; i < 400 && !document.querySelector('.order:not([hidden])'); i++) game.playSeconds(0.5);
+    }),
+  },
+  // The end of a run, with nobody to play the last scene.
+  card: {
+    layout: finished,
+    seconds: 130,
+    act: async (page) => {
+      await page.evaluate(() => {
+        const game = window.testInterface!;
+        game.dispatch({ type: 'stop' });
+        for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
+        game.dispatch({ type: 'cut' });
+        game.playSeconds(13);
+      });
+      await page.evaluate(() => document.querySelectorAll<HTMLElement>('.keepsake')[1]!.click());
+    },
+  },
+  map: { layout: pegs, change: (state) => { state.countries = [country(1), country(2), country(3)]; }, seconds: 30, view: 'window', page: 'title' },
   title: { layout: pegs, change: (state) => { state.money = 640; }, seconds: 90, view: 'window', page: 'title' },
+  letter: { layout: pegs, seconds: 60, view: 'window', page: 'title', act: (page) => page.locator('.entry').last().click() },
   postcards: { layout: late, seconds: 120, page: 'postcards', act: (page) => page.locator('.postcard:not(.missing)').nth(1).click() },
   gallery: { layout: pegs, seconds: 10, page: 'gallery' },
   night: { layout: pegs, seconds: 10, page: 'gallery', act: async (page) => {
@@ -131,7 +179,7 @@ async function shoot(name: string): Promise<void> {
     const game = window.testInterface!;
     game.pause();
     const loaded = game.load(save);
-    if (!loaded.ok) throw new Error(loaded.reason);
+    if (!loaded.ok) throw new Error(`${loaded.reason}: ${loaded.detail}`);
     if (view) game.lookFrom(view);
     game.playSeconds(seconds);
     game.advanceCamera(2);

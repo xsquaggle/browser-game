@@ -104,10 +104,10 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Crimper | a flower rolled along the ground | round gateway |
 | Flocker | three brass bells on one yoke that ring grass onto the hills; from the front they are one bell | tall A-frame |
 | Shepherd | a giant crook that curls around the drum and bows, with a sheep in its sling | low table on four legs |
-| Planter | one star with a fir on each point, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
+| Planter | one brass star with a fir on each point, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
-| Shaker | a giant woven carpet beater, for the back of the strip | hangs, the beater hinged at the front and tilted so that its loops show, all within 2.3 m behind the strip |
+| Shaker | two giant woven carpet beaters that strike the back of the strip in turn, so that one always stands up | hangs, a V with the drum at its foot, on two feet with a low tie; one arm in the middle carries both beaters, which lean out like the ears of a hare, all within 2.3 m behind the strip |
 
 **Where the player should look.** One bay at a time can call: a flat yellow cone stands *behind* whatever is there, so that the
 machine is dark against it, and an empty bay looks like an open stage. It is the only large bright shape in the works, so it is
@@ -157,7 +157,11 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
 - **Bare hills are folded paper:** three or four crisp folds, and one flat tone on each face. Grain sprayed across blank paper
   looks like dirt, and shows square patches when it hangs.
 - Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
-- Three houses make a section of village. A church turns up in about every seventh group.
+- Three houses make a section of village. A church turns up in about every seventh group. Its nave has the red roof of the
+  houses, because it hangs in front of grass. Only the spire is `bottle`.
+- **Nothing cuts off or covers a roof line.** Houses on hills are 0.8 of their size, so that the window shows them whole, and trees
+  stand beside or behind houses, never in front.
+- **What is far and blank is one step darker** than what is near and blank, or pale peaks melt into pale hills.
 - Windows are `litPane`: they show sky by day and lamplight below.
 
 ## The shed
@@ -237,7 +241,11 @@ thing you chose, a ticket for anything you can press, a red notice when the Comp
   Nothing smaller than 15 px at 900 px height. Numbers use `font-variant-numeric: tabular-nums`, so that they do not jump.
 - **Text colours on paper `#fff4da`:** `#0f1f48` for text (14.7:1), `#5b5a9c` for labels (5.7:1). On red, use `#c9341f` with
   paper text (4.8:1). The vermilion ink itself is too light for small text.
-- **Red is the one thing to do next.** One red ticket on screen at a time. What can't be afforded is lilac paper, not faded.
+- **Red is the one thing to do next.** One red ticket on screen at a time, and nothing else in red: a loss is `plum` with a minus
+  sign, a slider is navy. If something holds the machines up, such as steam, its cure is the red ticket. What can't be afforded
+  is lilac paper, not faded.
+- **A used ticket is punched.** A view that was seen last lap is printed in lilac, with one round hole through it.
+- **A peg on paper is the peg on the drum.** What it misses is as dark as an empty hole, inside a thin lilac rim.
 - **Icons are the machine's silhouette** in two or three inks from the palette, drawn in code, readable at 32 px. No outlines.
 - State never depends on colour alone: a peg that is off is a hole, a chosen ticket stands higher and has a red edge.
 

@@ -5,7 +5,7 @@
  */
 import { number, type Kind } from './content.ts';
 import {
-  buildPath, canStand, COLUMNS, MAX_SLACK, run, runFar, RUNS, steamUsed,
+  buildPath, canStand, run, runFar, RUNS, steamUsed,
   type Layout, type Machine, type Outcome, type Path, type Phase, type Rules,
 } from './rules.ts';
 
@@ -19,6 +19,9 @@ export interface Situation {
   pegs: readonly number[];
   /** Whether the mountain strip has been unlocked. */
   far: boolean;
+  /** Levels of the two upgrades that change the rules: how fast machines are, and how fast things set. */
+  oil: number;
+  paste: number;
 }
 
 export interface Found {
@@ -52,16 +55,11 @@ export const ANY_PEGS = Array.from({ length: 255 }, (_, i) => i + 1);
 
 const FAR_PATH = buildPath('far');
 const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
-const PATHS = {
-  stage: [buildPath('stage')],
-  undercroft: [buildPath('undercroft')],
-  loop: Array.from({ length: MAX_SLACK + 1 }, (_, slack) => buildPath('loop', slack)),
-};
-export const pathOf = (phase: Situation['phase'], layout: Layout): Path =>
-  PATHS[phase][phase === 'loop' ? layout.slack : 0]!;
+const PATHS = { stage: buildPath('stage'), undercroft: buildPath('undercroft'), loop: buildPath('loop') };
+export const pathOf = (phase: Situation['phase']): Path => PATHS[phase];
 
 export function evaluate(rules: Rules, phase: Situation['phase'], layout: Layout): Outcome {
-  const path = pathOf(phase, layout);
+  const path = pathOf(phase);
   const n = path.places.length;
   return path.loop ? run(rules, layout, path, n * 3, n * 4) : run(rules, layout, path, n + 16, 32);
 }
@@ -90,7 +88,7 @@ const speedName = (speed: number, max: number) =>
 export function fits(rules: Rules, s: Situation, l: Layout): boolean {
   if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l) > s.steam) return false;
   if (l.far.length && !s.far) return false;
-  for (const [machines, path] of [[l.machines, pathOf(s.phase, l)], [l.far, FAR_PATH]] as const) {
+  for (const [machines, path] of [[l.machines, pathOf(s.phase)], [l.far, FAR_PATH]] as const) {
     const taken = new Set<number>();
     for (const m of machines) {
       const place = path.places[m.at];
@@ -103,7 +101,7 @@ export function fits(rules: Rules, s: Situation, l: Layout): boolean {
 }
 
 export function nicheOf(s: Situation, layout: Layout, outcome: Outcome): string {
-  const path = pathOf(s.phase, layout);
+  const path = pathOf(s.phase);
   return `${speedName(layout.speed, s.maxSpeed)} | ${path.loop ? refresh(layout, path, outcome) : look(outcome)}`;
 }
 
@@ -119,7 +117,7 @@ function mountainPlans(rules: Rules, s: Situation, rnd: () => number): Machine[]
   for (const speed of [30, 50]) for (const steam of [1, 2, 3, 4.5, 6]) {
     let best: Machine[] = [];
     let score = 0;
-    let layout: Layout = { machines: [], far: [], speed, slack: 0 };
+    let layout: Layout = { machines: [], far: [], speed };
     for (let i = 0; i < 1200; i++) {
       const next = vary(layout, true);
       const cheap = { ...next, machines: [], speed: SLOWEST };
@@ -147,9 +145,8 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
   const fresh = (): Layout => {
     const l: Layout = {
       machines: [], far: [], speed: SLOWEST + Math.floor(rnd() * (s.maxSpeed - SLOWEST + 1)),
-      slack: s.phase === 'loop' ? Math.floor(rnd() * (MAX_SLACK + 1)) : 0,
     };
-    for (let k = 0; k < 8; k++) add(l.machines, pathOf(s.phase, l));
+    for (let k = 0; k < 8; k++) add(l.machines, pathOf(s.phase));
     return l;
   };
   const vary = (from: Layout, onlyFar = false): Layout => {
@@ -160,7 +157,7 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
     for (let i = 1 + Math.floor(rnd() * 3); i > 0; i--) {
       const far = onlyFar || (s.far && rnd() < 0.06);
       const machines = far ? l.far : l.machines;
-      const path = far ? FAR_PATH : pathOf(s.phase, l);
+      const path = far ? FAR_PATH : pathOf(s.phase);
       const r = rnd();
       if (r < 0.17 || machines.length === 0) add(machines, path);
       else if (r < 0.28) machines.splice(Math.floor(rnd() * machines.length), 1);
@@ -180,13 +177,7 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       } else if (r < 0.8) {
         const m = pick(machines);
         usePegs(m, ((m.pegs << 1) | (m.pegs >> 7)) & 255);
-      } else if (r < 0.94) l.speed = Math.round(l.speed + (rnd() - 0.5) * 14);
-      else if (s.phase === 'loop') {
-        const slack = Math.floor(rnd() * (MAX_SLACK + 1));
-        // Everything after the return run moves along the path when the loop is let out.
-        for (const m of l.machines) if (m.at >= COLUMNS) m.at += slack - l.slack;
-        l.slack = slack;
-      }
+      } else l.speed = Math.round(l.speed + (rnd() - 0.5) * 14);
     }
     return l;
   };
@@ -200,16 +191,11 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       const machines = far ? l.far : l.machines;
       const r = rnd();
       if (machines.length === 0 || r < 0.25) l.speed = Math.round(l.speed + (rnd() - 0.4) * 12);
-      else if (r < 0.5) pick(machines).at = pick(far ? FAR_PATH.bays : pathOf(s.phase, l).bays);
+      else if (r < 0.5) pick(machines).at = pick(far ? FAR_PATH.bays : pathOf(s.phase).bays);
       else if (r < 0.6) {
         const [a, b] = [pick(machines), pick(machines)];
         [a.at, b.at] = [b.at, a.at];
-      } else if (r < 0.95) pick(machines).pegs = pick(s.pegs);
-      else if (s.phase === 'loop') {
-        const slack = Math.floor(rnd() * (MAX_SLACK + 1));
-        for (const m of l.machines) if (m.at >= COLUMNS) m.at += slack - l.slack;
-        l.slack = slack;
-      }
+      } else pick(machines).pegs = pick(s.pegs);
     }
     return l;
   };
@@ -221,7 +207,8 @@ export function search(
   rules: Rules, s: Situation, tries: number, seed: number, starts: readonly Layout[] = [],
 ): Found[] {
   const rnd = random(seed);
-  const { fresh, vary, pick } = variations(s, rnd, mountainPlans(rules, s, rnd));
+  const planned = starts.filter((l) => l.far.length > 0).map((l) => l.far);
+  const { fresh, vary, pick } = variations(s, rnd, planned.length ? planned : mountainPlans(rules, s, rnd));
   const found = new Map<string, Found>();
   const offer = (layout: Layout) => {
     if (!fits(rules, s, layout)) return;
@@ -230,7 +217,7 @@ export function search(
     const old = found.get(niche);
     if (!old || outcome.fares > old.outcome.fares) found.set(niche, { layout, outcome, niche });
   };
-  offer({ machines: [], far: [], speed: SLOWEST, slack: 0 });
+  offer({ machines: [], far: [], speed: SLOWEST });
   for (const l of starts) offer(l);
   for (let i = 0; i < 300; i++) offer(fresh());
   let all: Found[] = [];
@@ -272,7 +259,7 @@ export function describe(phase: Situation['phase'], layout: Layout): string {
       const p = path.places[m.at]!;
       return `${m.kind}@${RUNS[p.run]}${p.column + 1}${pegText(m.pegs)}`;
     }).join(' ');
-  const path = pathOf(phase, layout);
+  const path = pathOf(phase);
   const far = layout.far.length ? ` || mountains: ${list(layout.far, FAR_PATH)}` : '';
-  return `speed ${layout.speed}${path.loop ? `, loop ${path.places.length}` : ''}: ${list(layout.machines, path)}${far}`;
+  return `speed ${layout.speed}: ${list(layout.machines, path)}${far}`;
 }

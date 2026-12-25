@@ -92,7 +92,7 @@ export class MachineLabel {
     setText(this.#missed, all > 0 ? percent(missed / all) : '0%');
     setClass(this.#missed, 'bad', missed > all * 0.1);
     show(this.#tools, state.unlocked.includes('peg-drums'));
-    setText(this.#sell, fill(text.sell, { n: coins(machineRefund(state, machine.kind)) }));
+    setText(this.#sell, fill(text.sell, { n: coins(machineRefund(state, machine)) }));
     const price = machinePrice(state, machine.kind);
     setText(this.#another, fill(text.buyAnother, { n: coins(price) }));
     setClass(this.#anotherButton, 'far', price > state.money);

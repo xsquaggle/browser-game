@@ -1,8 +1,9 @@
-import { MAIN } from '../sim/index.ts';
+import { MAIN, hasArrived } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { Passengers, labels } from '../words/index.ts';
 import { Board } from './board.ts';
-import { h, press, setAttribute, setText, show } from './dom.ts';
+import { Ending } from './ending.ts';
+import { h, press, setAttribute, setClass, setText, show } from './dom.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow, shedArch } from './icons/scene.ts';
 import type { InterfaceLink } from './index.ts';
@@ -35,6 +36,7 @@ export class Hud {
   readonly #notices: Notices;
   readonly #speech = new Speech();
   readonly #hint = new Hint();
+  readonly #ending: Ending;
   readonly #seat: HTMLButtonElement;
   readonly #seatName = h('span');
   #state: ReadonlyState | null = null;
@@ -91,6 +93,16 @@ export class Hud {
       this.#speech.root,
     );
     parent.append(this.root);
+    this.#ending = new Ending(parent, { dispatch, playCue, say: ({ voice, mood, words }, stays) => this.#speech.say({ voice, mood, words, seconds: stays }) });
+
+    // P takes all paper off the picture, and puts it back. So does Escape, before it does anything else.
+    window.addEventListener('keydown', (event) => {
+      const away = this.root.classList.contains('put-by');
+      const pressed = event.code === 'KeyP' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !this.root.inert;
+      if (!pressed && !(away && event.key === 'Escape')) return;
+      setClass(this.root, 'put-by', !away);
+      event.stopImmediatePropagation();
+    }, { capture: true });
 
     const watch = new ResizeObserver(() => this.makeRoom());
     for (const paper of [this.root, this.#board.root, this.#timetable.root, this.#regulator.root, this.#offers.root]) watch.observe(paper);
@@ -123,6 +135,9 @@ export class Hud {
     const { status, peg } = builder;
     const seated = director.inside > 0.5;
     setAttribute(this.root, 'data-place', seated ? 'carriage' : 'shed');
+    // From here on the picture is all there is, and what is said in it.
+    setClass(this.root, 'bare', hasArrived(state));
+    this.#ending.update(state, seconds, this.#link.view.ending);
     // Nobody is told that there is a shed before they have seen it.
     show(this.#seat, state.locomotive);
     setText(this.#seatName, seated ? labels.views.toShed : labels.views.toCarriage);
@@ -130,9 +145,9 @@ export class Hud {
     this.#board.update(state, this.#journal, seconds);
     const lit = peg && state.machines.find(({ id }) => id === peg.machine)?.strip === MAIN ? peg.peg : null;
     this.#timetable.update(state, this.#journal, status.selected, lit);
-    this.#rack.update(state, status.tool === 'place' ? status.kind : null);
-    this.#regulator.update(state);
-    this.#offers.update(state, events, this.#journal, seconds);
+    const stops = this.#regulator.update(state) || state.arrival !== 'running';
+    const urgent = this.#offers.update(state, events, this.#journal, seconds);
+    this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
     this.#label.update(state, this.#journal, status.tool === 'hand' ? status.selected : null);
     this.#notices.update(state, events, seconds, this.#link.saving.status);
 

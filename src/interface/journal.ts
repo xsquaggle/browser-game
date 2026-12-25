@@ -6,8 +6,8 @@
 import { manifest } from '../content/manifest.ts';
 import { tuning } from '../content/tuning.ts';
 import {
-  BARE, CELLS_PER_SECTION, MAIN, MUDDLE, PEGS, SNOW, backdrop, bayPlace, cellCount, cellNumber, mainStrip, pegAt,
-  sectionOf, slotAt, upgradeLevel,
+  BARE, CELLS_PER_SECTION, MAIN, MUDDLE, PEGS, SNOW, STATION, backdrop, bayPlace, cellCount, cellNumber, mainStrip, pegAt,
+  sceneOf, sectionOf, slotAt, upgradeLevel,
 } from '../sim/index.ts';
 import { labels } from '../words/index.ts';
 import type { Cover, MachineBeat, ReadonlyState, SectionSeen, SimEvent, Sight } from '../sim/index.ts';
@@ -29,6 +29,8 @@ export interface Ticket {
   repeated: boolean;
   /** Like the same place last time round. */
   seen: boolean;
+  /** Parts of the station on it. */
+  station: number;
   /** How fully its scene is covered, 0 to 1. */
   fullness: number;
   lost: Readonly<Partial<Record<Cause, number>>>;
@@ -54,6 +56,7 @@ export const scenes: readonly { id: string; fare: number; shows: readonly Shown[
   .filter(({ id }) => id.startsWith('scene-'))
   .map(({ id, design }) => ({ id, ...(design as unknown as { fare: number; shows: readonly Shown[] }) }));
 const bareFare = (manifest.find(({ id }) => id === 'blank-ground')!.design as unknown as { fare: number }).fare;
+const station = manifest.find(({ id }) => id === 'station')!.design as unknown as { fare: number; farePerPart: number };
 const snowPays = (manifest.find(({ id }) => id === 'snow')!.design as unknown as { fareMultiplier: number }).fareMultiplier;
 
 /** What covers enough of a section to be part of its scene. */
@@ -72,6 +75,7 @@ export function reasonFor(ticket: Ticket): keyof typeof labels.ticketReasons {
   const dearest = CAUSES.reduce<Cause | null>((best, cause) => {
     return (ticket.lost[cause] ?? 0) > (best ? ticket.lost[best]! : ticket.paid * NOTICED) ? cause : best;
   }, null);
+  if (ticket.seen && ticket.repeated && (dearest === 'repeat' || dearest === 'seen-last-lap')) return 'seen-and-repeated';
   return dearest ?? (ticket.scene === BARE ? 'bare' : ticket.because);
 }
 
@@ -141,8 +145,8 @@ export class Journal {
       const sight = main.seenLast[sectionOf(slotAt(main, place))];
       if (!sight) continue;
       const because = sight !== BARE && sight === before ? 'repeat' : 'fresh';
-      const share = because === 'repeat' ? tuning.fares.repeatedShare : 1;
-      const paid = fullFare(sight) * share * perPassenger(state, sight);
+      const share = because === 'repeat' ? tuning.fares.alreadySeenShare : 1;
+      const paid = fullFare(state, sight) * share * perPassenger(state);
       this.#print(state, { type: 'section-seen', strip: MAIN, peg: pegAt(main, place), sight, because, share, paid });
       before = sight;
     }
@@ -151,20 +155,20 @@ export class Journal {
   #print(state: ReadonlyState, seen: Omit<SectionSeen, 'cover'> & { cover?: Cover }): void {
     const { peg: column, sight, because, share, paid } = seen;
     const cover = seen.cover ?? null;
-    const scene = sight.replace(SNOW, '');
+    const scene = sceneOf(sight);
     const parts = cover ? partsOf(cover) : [];
     const fullness = cover && scene !== BARE && parts.length > 0 ? parts.reduce((sum, part) => sum + cover[part], 0) / parts.length : 1;
-    const worth = perPassenger(state, sight);
-    const full = fullFare(sight) * worth;
+    const worth = perPassenger(state);
+    const full = fullFare(state, sight) * worth;
 
     const lost: Partial<Record<Cause, number>> = {};
     // Gaps cost by the average cover, so each part bears its own share of them.
     if (cover && fullness < 1) for (const part of parts) lost[THIN[part]] = (full * (1 - cover[part])) / parts.length;
     if (share < 1) {
       // Both can be true of one section. Then the repeat is what would be left if it had not been seen before.
-      const seen = because === 'seen-last-lap' || because === 'seen-lap-before' ? because : null;
-      const repeated = seen ? share / tuning.fares[seen === 'seen-last-lap' ? 'seenLastLapShare' : 'seenLapBeforeShare'] : share;
-      if (seen) lost[seen] = full * fullness * (repeated - share);
+      const seen = because === 'seen-last-lap';
+      const repeated = seen ? share / tuning.fares.alreadySeenShare : share;
+      if (seen) lost[because] = full * fullness * (repeated - share);
       if (repeated < 0.99) lost.repeat = full * fullness * (1 - repeated);
     }
     if (scene === MUDDLE) lost.muddle = Math.max(0, (bestWithin(parts)?.fare ?? 0) * worth - full);
@@ -174,7 +178,8 @@ export class Journal {
     const before = this.tickets[column];
     this.tickets[column] = {
       sight, scene, snowy: sight.endsWith(SNOW), cover, because, paid, fullness, lost,
-      repeated: (lost.repeat ?? 0) > 0, seen: because.startsWith('seen'),
+      station: scene === STATION ? state.stationParts : 0,
+      repeated: (lost.repeat ?? 0) > 0, seen: because === 'seen-last-lap',
       change: before ? paid - before.paid : null,
       serial: ++this.#serial,
     };
@@ -215,16 +220,17 @@ function windowPlace(state: ReadonlyState): number {
 }
 
 /** What one passenger pays for a sight that is new and fully covered. */
-function fullFare(sight: Sight): number {
-  const scene = sight.replace(SNOW, '');
+function fullFare(state: ReadonlyState, sight: Sight): number {
+  const scene = sceneOf(sight);
   if (scene === BARE) return bareFare;
+  if (scene === STATION) return station.fare + station.farePerPart * state.stationParts;
   const fare = scenes.find(({ id }) => id === scene)?.fare ?? tuning.fares.muddle;
   return sight.endsWith(SNOW) ? fare * snowPays : fare;
 }
 
 /** Everything that multiplies the fare of one passenger. */
-function perPassenger(state: ReadonlyState, sight: Sight): number {
+function perPassenger(state: ReadonlyState): number {
   const main = mainStrip(state);
   const firstLap = main.joined && main.steps - state.splicedAt < cellCount(main);
-  return upgradeLevel(state, 'carriage') * backdrop(state, sight) * (firstLap ? tuning.fares.firstLapMultiplier : 1);
+  return upgradeLevel(state, 'carriage') * backdrop(state) * (firstLap ? tuning.fares.firstLapMultiplier : 1);
 }

@@ -1,5 +1,5 @@
-import { nextUpgrade, speedLimits } from '../sim/index.ts';
-import type { Command, CommandResult, ReadonlyState } from '../sim/index.ts';
+import { CELLS_PER_SECTION, canLetGo, mainStrip, nextUpgrade, speedLimits } from '../sim/index.ts';
+import type { Arrival, Command, CommandResult, ReadonlyState } from '../sim/index.ts';
 import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { pounds } from './figures.ts';
 import { drawIcon } from './icon.ts';
@@ -16,6 +16,8 @@ export interface RegulatorLink {
 const SVG = 'http://www.w3.org/2000/svg';
 /** Degrees from upright at which the lever stands at the slowest and at the fastest speed. */
 const SWING = 62;
+/** And in the notch marked Stop, which is cut once the station is finished. */
+const STOP = -81;
 const PIVOT = { x: 100, y: 100 };
 
 function draw(name: string, attributes: Record<string, string | number>, parent?: Element): SVGElement {
@@ -34,6 +36,9 @@ export class Regulator {
   readonly #speed = h('b', 'n');
   readonly #offer: HTMLButtonElement;
   readonly #offerPrice = h('span', 'price n');
+  /** Stop, once there is somewhere to stop, and then Let go. */
+  readonly #order: HTMLButtonElement;
+  readonly #orderName = h('b', 'name');
   readonly #dial: SVGElement;
   /** The dial alone, without what is offered above it. */
   readonly dial = h('div', 'dial-stand');
@@ -42,6 +47,8 @@ export class Regulator {
   #set = 0;
   #drawn = '';
   #dragging = false;
+  #arrival: Arrival = 'running';
+  #canStop = false;
 
   constructor(link: RegulatorLink) {
     this.#link = link;
@@ -56,49 +63,75 @@ export class Regulator {
     draw('circle', { cx: 100, cy: 103, r: 5, class: 'dial-pin' }, this.#dial);
 
     this.#offer = press('ticket small offer', () => this.#buyGears(), h('span', 'picture', drawIcon('gearing')), h('span', 'text', h('b', 'name', nameOf('gearing')), this.#offerPrice));
-    this.root = h('section', 'regulator', this.#offer, this.dial, h('div', 'speed', this.#speed, h('small', '', labels.units.speed.replace('{n}', '').trim())));
+    this.#order = press('ticket small offer go order', () => (this.#arrival === 'running' ? this.#stop() : this.#letGo()),
+      h('span', 'picture', drawIcon('arrival')), h('span', 'text', this.#orderName));
+    this.root = h('section', 'regulator', this.#order, this.#offer, this.dial, h('div', 'speed', this.#speed, h('small', '', labels.units.speed.replace('{n}', '').trim())));
     this.dial.append(this.#dial);
     this.root.hidden = true;
     this.#listen();
   }
 
-  update(state: ReadonlyState): void {
+  /** Returns whether it asks for something that comes before anything else. */
+  update(state: ReadonlyState): boolean {
     show(this.root, state.locomotive);
-    if (!state.locomotive) return;
+    if (!state.locomotive) return false;
     const { slowest, fastest } = speedLimits(state);
     this.#slowest = slowest;
     this.#fastest = fastest;
     this.#set = state.regulator;
+    this.#arrival = state.arrival;
+    this.#canStop = state.stationParts === labels.stationParts.length;
     const next = nextUpgrade(state, 'gearing');
     this.#drawScale(next && !next.needs ? next.level : fastest);
 
-    this.#lever.setAttribute('transform', `rotate(${this.#angleOf(state.regulator).toFixed(2)} ${PIVOT.x} ${PIVOT.y})`);
-    setText(this.#speed, String(Math.round(state.regulator)));
-    setAttribute(this.#dial, 'aria-valuenow', String(Math.round(state.regulator)));
+    const stopping = state.arrival !== 'running';
+    const speed = stopping ? (mainStrip(state).speed * 60) / CELLS_PER_SECTION : state.regulator;
+    this.#lever.setAttribute('transform', `rotate(${(stopping ? STOP : this.#angleOf(speed)).toFixed(2)} ${PIVOT.x} ${PIVOT.y})`);
+    setText(this.#speed, String(Math.round(speed)));
+    setAttribute(this.#dial, 'aria-valuenow', String(Math.round(speed)));
+    this.#showOrder(state);
     setAttribute(this.#dial, 'aria-valuemin', String(slowest));
     setAttribute(this.#dial, 'aria-valuemax', String(fastest));
 
     // Offered once the lever has been pushed to its stop.
-    const offered = next !== null && !next.needs && state.regulator >= fastest - 0.5;
+    const offered = next !== null && !next.needs && !stopping && state.regulator >= fastest - 0.5;
     show(this.#offer, offered);
     if (next) {
       setText(this.#offerPrice, pounds(next.price));
       setClass(this.#offer, 'far', next.price > state.money);
       this.#offerShort = next.price - state.money;
     }
+    return !this.#order.hidden;
+  }
+
+  /** The first Stop is a ticket as well as a notch, because nobody has looked for one until now. */
+  #showOrder(state: ReadonlyState): void {
+    const letGo = canLetGo(state);
+    const before = this.#order.hidden;
+    show(this.#order, letGo || (this.#canStop && state.arrival === 'running'));
+    setText(this.#orderName, letGo ? labels.regulator.letGo : labels.regulator.stop);
+    // Whoever has just pressed Stop can press again without looking for the button.
+    if (letGo && before) this.#order.focus({ preventScroll: true });
   }
 
   /** Numbers up to the next gear. What the present one cannot reach is lilac. */
   #drawScale(top: number): void {
-    const key = `${this.#slowest}/${this.#fastest}/${top}`;
+    const key = `${this.#slowest}/${this.#fastest}/${top}/${this.#canStop}`;
     if (key === this.#drawn) return;
     this.#drawn = key;
     this.#scale.replaceChildren();
     this.#top = top;
-    const point = (speed: number, r: number) => {
-      const angle = (this.#angleOf(speed) * Math.PI) / 180;
+    const at = (degrees: number, r: number) => {
+      const angle = (degrees * Math.PI) / 180;
       return { x: PIVOT.x + Math.sin(angle) * r, y: PIVOT.y - Math.cos(angle) * r };
     };
+    const point = (speed: number, r: number) => at(this.#angleOf(speed), r);
+    if (this.#canStop) {
+      const [a, b, c, d] = [at(-93, 92), at(STOP + 10, 92), at(STOP + 10, 44), at(-93, 44)];
+      draw('path', { d: `M${a.x} ${a.y}A92 92 0 0 1 ${b.x} ${b.y}L${c.x} ${c.y}A44 44 0 0 0 ${d.x} ${d.y}Z`, class: 'stop-notch' }, this.#scale);
+      const text = at(STOP - 5, 77);
+      draw('text', { x: text.x, y: text.y + 5, class: 'mark stop-mark' }, this.#scale).textContent = labels.regulator.stop;
+    }
     if (top > this.#fastest) {
       const [a, b] = [point(this.#fastest, 92), point(top, 92)];
       const [c, d] = [point(top, 60), point(this.#fastest, 60)];
@@ -131,6 +164,12 @@ export class Regulator {
       const x = (event.clientX - left) * scale - PIVOT.x;
       const y = PIVOT.y - (event.clientY - top) * scale;
       const angle = (Math.atan2(x, Math.max(y, 8)) * 180) / Math.PI;
+      const inNotch = angle < (STOP - SWING) / 2;
+      if (this.#arrival !== 'running') {
+        if (!inNotch) this.#letGo();
+        return;
+      }
+      if (inNotch && this.#canStop) return this.#stop();
       this.#ask(this.#slowest + ((angle / SWING + 1) / 2) * (this.#top - this.#slowest));
     };
     dial.addEventListener('pointerdown', (event) => {
@@ -150,7 +189,10 @@ export class Regulator {
       const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[event.key];
       const to = event.key === 'Home' ? this.#slowest : event.key === 'End' ? this.#fastest : by ? this.#set + by : null;
       if (to === null) return;
-      this.#ask(to);
+      if (this.#arrival !== 'running') {
+        if (to > this.#set) this.#letGo();
+      } else if (to < this.#slowest && this.#canStop) this.#stop();
+      else this.#ask(to);
       event.preventDefault();
       event.stopPropagation();
     });
@@ -161,7 +203,19 @@ export class Regulator {
     this.#ask(this.#set + by);
   }
 
+  #stop(): void {
+    if (this.#link.dispatch({ type: 'stop' }).ok) this.#link.playCue('lever');
+    this.#order.blur();
+  }
+
+  /** Near the station this brings the train in. Before that, the stop is off. */
+  #letGo(): void {
+    if (this.#link.dispatch({ type: 'let-go' }).ok) this.#link.playCue('lever');
+    this.#order.blur();
+  }
+
   #ask(speed: number): void {
+    if (this.#arrival !== 'running') return;
     const wanted = Math.max(this.#slowest, Math.min(this.#fastest, Math.round(speed)));
     if (Math.round(speed) > this.#fastest && this.#set >= this.#fastest) replay(this.root, 'at-the-stop');
     if (wanted === this.#set) return;

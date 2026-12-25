@@ -1,19 +1,17 @@
 import type { Icon } from '../icon.ts';
-import { around, bar, disc, ring, shape, spokes } from './shapes.ts';
+import { around, box, conifer, disc, shape } from './shapes.ts';
 
-// A star of trees, each with its crown outwards.
-const roots = around(6, 32, 28, 13);
-const trees = around(6, 32, 28, 27).map(([x, y], i) => {
-  const [rootX, rootY] = roots[i]!;
-  const [across, along] = [(y - rootY) * 0.48, (x - rootX) * 0.48];
-  return shape([x, y], [rootX - across, rootY + along], [rootX + across, rootY - along]);
-}).join('');
+// A star with five arms on its shaft. The three upper ones hold up a tree each.
+const tips = around(5, 32, 36, 17);
+const notches = around(5, 32, 36, 8.5, 0.5);
+const [top, right, , , left] = tips as [number, number][];
 
 const icon: Icon = [
-  ['pine', trees],
-  ['bottle', bar(32, 30, 13, 62, 7) + bar(32, 30, 51, 62, 7)],
-  ['vermilion', ring(32, 28, 13, 8.5) + spokes(6, 32, 28, 11, 3.5)],
-  ['brass', disc(32, 28, 5)],
+  ['bottle', shape([2, 62], [8, 38], [16, 38], [22, 62], [15, 62], [12, 48], [9, 62]) + shape([42, 62], [48, 38], [56, 38], [62, 62], [55, 62], [52, 48], [49, 62])],
+  ['vermilion', box(5, 33, 54, 6)],
+  ['pine', conifer(top![0], top![1] + 3, 20) + conifer(right![0] + 2, right![1] + 2, 20) + conifer(left![0] - 2, left![1] + 2, 20)],
+  ['brass', shape(...around(5, 32, 36, 20).flatMap((tip, i) => [tip, notches[i]!]))],
+  ['vermilion', disc(32, 36, 5)],
 ];
 
 export default icon;

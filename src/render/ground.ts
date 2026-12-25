@@ -2,35 +2,33 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeome
 import type { Mesh, Object3D } from 'three';
 import { block, ink } from '../models/kit.ts';
 import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
-import { HILL_ROWS, hillGeometry } from '../models/parts/hills.ts';
+import { FIELDS, fieldLine, hedgerow } from '../models/parts/fields.ts';
+import { hills } from '../models/parts/hills.ts';
+import type { Detail, Landform } from '../models/parts/relief.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
 import { inkNumber } from '../techart/style/inks.ts';
-import type { InkName } from '../techart/style/inks.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, hillsOn, isHidden, stripWidth } from './land.ts';
+import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth } from './land.ts';
+import { NearSections } from './near-sections.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
 const HALF = STRIP_WIDTH / 2;
 
-/** Fields next to each other never share an ink, so their hedge line always shows. */
-const FIELDS: readonly { ink: InkName; furrowed: boolean }[] = [
-  { ink: 'meadow', furrowed: false },
-  { ink: 'wheat', furrowed: true },
-  { ink: 'lime', furrowed: false },
-  { ink: 'meadow', furrowed: false },
-  { ink: 'lime', furrowed: true },
-];
 /** The surface of every strip: a printed sheet on wooden slats, with hills on top. */
 export class Ground {
   readonly #sheet: Sheet;
   /** By the width of the strip. */
   readonly #slats: ReadonlyMap<number, LandPool>;
-  readonly #hills: LandPool[][];
+  readonly #hills = new Map<Landform, { bare: ByDetail; grassed: ByDetail }>();
+  readonly #hedges: ByDetail;
+  readonly #near = new NearSections();
+  /** True once land has changed since the hills were last put in place. */
+  #stirred = true;
 
   constructor(parent: Object3D, placement: StripPlacement) {
     this.#sheet = new Sheet(parent, materialFor('solid', placement.bent));
@@ -39,9 +37,10 @@ export class Ground {
       return new LandPool(parent, ink(slat, 'timber'), materialFor('solid', placement));
     };
     this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
-    this.#hills = HILL_ROWS.map(({ shapes }) =>
-      shapes.map((shape) => new LandPool(parent, hillGeometry(shape), materialFor('solid', placement.bent))),
-    );
+    const pool = (geometry: BufferGeometry) => new LandPool(parent, geometry, materialFor('solid', placement.bent));
+    const land = (shape: (detail: Detail) => BufferGeometry): ByDetail => ({ near: pool(shape('near')), far: pool(shape('far')) });
+    for (const landform of hills.landforms) this.#hills.set(landform, { bare: land(landform.bare), grassed: land(landform.grassed) });
+    this.#hedges = land(hedgerow);
   }
 
   /** After a strip was added, spliced into another path or loaded. */
@@ -53,32 +52,52 @@ export class Ground {
       for (let slot = 0; slot < cellCount(strip); slot++) pool.add(index, slot - 0.5, strip.path.z);
     }
     for (const pool of this.#slats.values()) pool.end();
-    this.#raise(strips);
+    this.#stirred = true;
   }
 
   update(strips: readonly ReadonlyStrip[], changes: readonly (readonly number[])[]): void {
     this.#sheet.update(strips, changes);
     // On an open strip a hill disappears into the roll at every step, changed or not.
-    if (changes.some((slots) => slots.length > 0) || strips.some((strip) => !strip.joined)) this.#raise(strips);
+    if (changes.some((slots) => slots.length > 0) || strips.some((strip) => !strip.joined)) this.#stirred = true;
   }
 
-  #raise(strips: readonly ReadonlyStrip[]): void {
-    const pools = this.#hills.flat();
+  /** Puts the hills in place again if land has changed, or if some came near to `eye` or went. */
+  raise(strips: readonly ReadonlyStrip[], eye: { x: number; y: number; z: number }): void {
+    if (!this.#near.update(strips, eye) && !this.#stirred) return;
+    this.#stirred = false;
+    this.#near.beginCount(strips);
+    const pools = [this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])].flatMap(({ near, far }) => [near, far]);
     for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) {
-      const narrow = stripWidth(strip.id) / STRIP_WIDTH;
-      for (let slot = 0; slot < cellCount(strip); slot += 2) {
+      const { landforms } = reliefOf(strip.id);
+      const { ground, grass, snow } = strip.land;
+      const cells = cellCount(strip);
+      for (let slot = 0; slot < cells; slot++) {
         if (isHidden(strip, slot)) continue;
-        const { grass, snow } = strip.land;
-        for (const { row, shape, size, inks } of hillsOn(strip, slot)) {
-          const [a, b] = grass[slot]! > 0 ? inks : (['paper', 'paper'] as const);
-          const z = strip.path.z + HILL_ROWS[row]!.across * narrow;
-          this.#hills[row]![shape]!.add(index, slot - 0.5, z, size, inkNumber(a), inkNumber(b), snow[slot]! > 0 ? 1 : 0);
+        const detail = this.#near.isNear(index, slot) ? 'near' : 'far';
+        for (const { shape, across, size, turned, inks: [a, b] } of hillsOn(strip, slot)) {
+          const pool = this.#hills.get(landforms[shape]!)![grass[slot]! > 0 ? 'grassed' : 'bare'][detail];
+          pool.add(index, slot - 0.5, strip.path.z + across, { size, turn: turned ? Math.PI : 0, inkA: inkNumber(a), inkB: inkNumber(b), snow: snow[slot]! > 0 });
+          this.#near.count(index, slot);
         }
+        // A hedge stands where two flat fields meet.
+        const before = (slot + cells - 1) % cells;
+        const flat = grass[slot]! > 0 && grass[before]! > 0 && ground[slot] === 0 && ground[before] === 0;
+        if (slot % CELLS_PER_SECTION === 0 && flat) this.#hedges[detail].add(index, slot - 1, strip.path.z, { snow: snow[slot]! > 0 });
       }
     }
     for (const pool of pools) pool.end();
   }
+}
+
+type ByDetail = Record<Detail, LandPool>;
+
+interface LandCopy {
+  size?: number;
+  turn?: number;
+  inkA?: number;
+  inkB?: number;
+  snow?: boolean;
 }
 
 /** Every copy of one thing that belongs to the land itself. One draw call. */
@@ -100,11 +119,11 @@ class LandPool {
     for (const attribute of this.#attributes()) attribute.begin();
   }
 
-  add(strip: number, along: number, z: number, size = 1, inkA = 0, inkB = 0, snow = 0): void {
-    this.#onStrip.push(along, z, 0, size);
+  add(strip: number, along: number, z: number, { size = 1, turn = 0, inkA = 0, inkB = 0, snow = false }: LandCopy = {}): void {
+    this.#onStrip.push(along, z, turn, size);
     this.#stripBase.push(strip, 0);
     this.#livery.push(inkA, inkB);
-    this.#look.push(0, snow, 0, 0.5);
+    this.#look.push(0, snow ? 1 : 0, 0, 0.5);
   }
 
   end(): void {
@@ -117,9 +136,6 @@ class LandPool {
     return [this.#onStrip, this.#stripBase, this.#livery, this.#look];
   }
 }
-
-/** Lines between fields run in a curve across the strip, never straight. In cells. */
-const hedge = (across: number): number => (Math.sin(across * 0.8 + 0.6) * 0.6 + across * 0.12) / CELL_LENGTH;
 
 interface SheetVertex {
   /** How far into the cell, 0 at the rear edge to 1 at the front. */
@@ -209,7 +225,8 @@ class Sheet {
         for (const [i, { into, height, across, normal: facing }] of CELL.entries()) {
           const v = this.#starts[number]! + slot * CELL.length + i;
           // Measured from the middle of the cell, which alone decides where on the strip it lies.
-          position!.setXYZ(v, (into - 0.5 + hedge(across)) * CELL_LENGTH, height, across * narrow);
+          // A hair longer than the cell, or the background shines through the joints.
+          position!.setXYZ(v, (into - 0.5) * (CELL_LENGTH + 0.002) + fieldLine(across), height, across * narrow);
           normal!.setXYZ(v, ...facing);
           onStrip!.setXYZW(v, slot - 0.5, strip.path.z, 0, 1);
           stripBase!.setXY(v, number, 0);

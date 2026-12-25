@@ -17,9 +17,9 @@ const SVG = 'http://www.w3.org/2000/svg';
 let clips = 0;
 
 /**
- * One ticket. Its shape says what went wrong without words: torn down the side for a repeat, torn
- * across with the old ticket behind it for a view seen last lap, unprinted where trees, sheep or
- * whatever it was have gaps, blank for bare ground, misprinted for a muddle.
+ * One ticket. Its shape says what went wrong without words: torn down the side for a repeat, faded
+ * and punched for a view seen last lap, unprinted where trees, sheep or whatever it was have gaps,
+ * blank for bare ground, misprinted for a muddle.
  */
 export function drawTicket(ticket: Ticket): HTMLElement {
   const { scene, repeated, seen, because, change } = ticket;
@@ -32,14 +32,16 @@ export function drawTicket(ticket: Ticket): HTMLElement {
     face.append(print(ticket));
   }
 
-  const paper = h('div', 'ticket-paper');
-  if (seen) paper.append(h('div', 'face last-lap', drawShapes(scenePicture(showing(ticket)), '', VIEW)));
-  if (repeated || seen) {
+  const paper = h('div', 'ticket-paper', face);
+  if (repeated) {
     // The paper tears a little beyond the picture, so that the tear has an edge.
-    face.style.clipPath = tear(repeated, seen, 5);
-    for (const picture of face.children) (picture as SVGElement).style.clipPath = tear(repeated, seen, 0);
+    face.style.clipPath = tear(5);
+    for (const picture of face.children) (picture as SVGElement).style.clipPath = tear(0);
   }
-  paper.append(face);
+  if (seen) {
+    paper.classList.add('used');
+    paper.append(h('i', repeated ? 'punched aside' : 'punched'));
+  }
   if (because === 'first') paper.append(h('i', 'postmark'));
   const root = h('div', 'printed-ticket', paper, h('span', 'paid n', brief(ticket.paid)));
   // A change of the pegs answers here: what the column pays now against what it paid before.
@@ -49,7 +51,8 @@ export function drawTicket(ticket: Ticket): HTMLElement {
   return root;
 }
 
-function showing({ scene, snowy, cover }: Ticket): SceneParts {
+function showing({ scene, snowy, cover, station }: Ticket): SceneParts {
+  if (station > 0) return { station, snow: snowy };
   const shows = scenes.find(({ id }) => id === scene)?.shows ?? (cover ? partsOf(cover) : ['hill', 'grass', 'trees', 'sheep']);
   const parts: SceneParts = { snow: snowy };
   for (const part of shows) parts[part] = true;
@@ -88,13 +91,8 @@ function strips(cover: number): string {
     .join('');
 }
 
-/** What is left of a ticket: the left half if it was torn for a repeat, the upper half if it was torn for the last lap. */
-function tear(side: boolean, across: boolean, edge: number): string {
-  const [right, low] = [side ? 50 + edge : 100, across ? 50 + edge : 100];
-  const ragged = (torn: boolean, i: number) => (torn && i > 0 ? (i % 2 === 0 ? 5 : -5) : 0);
-  const teeth = Array.from({ length: 7 }, (_, i) => i);
-  return `polygon(0 0, ${[
-    ...teeth.map((i) => `${right + ragged(side, i)}% ${(i / 6) * low}%`),
-    ...teeth.map((i) => `${right - (i / 6) * right}% ${low + ragged(across, i)}%`),
-  ].join(', ')})`;
+/** What is left of a ticket that was torn for a repeat: its left half. */
+function tear(edge: number): string {
+  const ragged = (i: number) => 50 + edge + (i === 0 ? 0 : i % 2 === 0 ? 5 : -5);
+  return `polygon(0 0, ${Array.from({ length: 7 }, (_, i) => `${ragged(i)}% ${(i / 6) * 100}%`).join(', ')}, 0 100%)`;
 }

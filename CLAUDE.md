@@ -42,7 +42,7 @@ budget. A pass does not mean that it looks right, so open the pictures.
 |---|---|---|
 | `src/sim` | Simulation | Factory rules, commands, saving. No browser, no three.js. |
 | `src/storage` | Simulation | Keeping the save in the browser: autosave, backup, one tab at a time. |
-| `src/content` | Shared | `manifest.ts`, the list of everything in the game. Edit only the fields you own. |
+| `src/content` | Shared | The list of everything in the game, one file per discipline. See below. |
 | `src/words` | World and writing | Every word the player reads, and what passengers say when. Show text from here, write none elsewhere. |
 | `src/models` | Modeling | One file per model: `<id>.model.ts` |
 | `src/techart` | Technical art | Materials and shaders, effects, `animations/<id>.animation.ts` |
@@ -55,6 +55,21 @@ budget. A pass does not mean that it looks right, so open the pictures.
 | `scripts` | Rendering | Checks and screenshots. `scripts/audio` belongs to audio. |
 
 Models, animations, icons and sounds are found by file name. Adding one never means editing a shared list.
+
+### The content manifest
+
+Everybody reads `manifest` from `src/content/manifest.ts`, and nobody edits that file. It is put together from:
+
+| File in `src/content` | Discipline | Holds |
+|---|---|---|
+| `entries.ts`, `tuning.ts` | Game design | What there is, its design numbers and when it appears. A new entry starts here. |
+| `names.ts` | World and writing | Names and descriptions |
+| `assets.ts` | Whoever makes the files | Exceptions only |
+
+An entry uses the model, animation, icon and sound with its own id: `planter.model.ts` belongs to the entry `planter`,
+and nobody writes that down. Add a line to your part of `assets.ts` only if an entry goes without on purpose, with the
+reason, or shares a file with another entry. A field can therefore name a file that does not exist yet, so ask
+`hasModel()`, `hasAnimation()` or your own registry before you use it.
 
 ## Rules that a check enforces
 

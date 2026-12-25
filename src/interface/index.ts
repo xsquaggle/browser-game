@@ -3,6 +3,7 @@ import type { View } from '../render/index.ts';
 import type { Command, CommandResult, ReadonlyState, SimEvent } from '../sim/index.ts';
 import type { Autosave } from '../storage/index.ts';
 import { newJourney } from '../words/index.ts';
+import type { EndingStage } from './ending.ts';
 import { Hud } from './hud.ts';
 import { keep, recall } from './kept.ts';
 import { openLetter } from './letter.ts';
@@ -11,6 +12,7 @@ import type { PageName } from './menu/menu.ts';
 import { applySettings } from './menu/settings.ts';
 import { SaveNotice } from './save-notice.ts';
 
+export type { EndingStage } from './ending.ts';
 export type { PageName } from './menu/menu.ts';
 
 /** What the interface may do to the game. */
@@ -25,7 +27,10 @@ export interface InterfaceLink {
     View,
     | 'builder' | 'director' | 'controls' | 'machineOnScreen' | 'windowOnScreen'
     | 'setMargins' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
-  >;
+  > & {
+    /** How far the last scene has got, or null outside of it. */
+    readonly ending?: EndingStage | null;
+  };
   playCue(name: string): void;
   /** `volume` from 0 to 1. */
   setVolume(channel: 'master' | 'music' | 'effects' | 'ambience', volume: number): void;
@@ -61,7 +66,8 @@ export function mountInterface(root: HTMLElement, link: InterfaceLink): GameInte
       [newJourney.cancel, () => letter.remove()],
       [newJourney.confirm, () => {
         letter.remove();
-        link.saving.startFresh();
+        // Finished countries, postcards and keepsakes stay.
+        link.dispatch({ type: 'begin-again' });
         menu.close();
       }],
     ], () => letter.remove());

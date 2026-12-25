@@ -15,7 +15,7 @@ export function postcardsPage(link: MenuLink): Page {
     const { place, message } = postcards[id.replace('scene-', '') as Scene];
     const parts: SceneParts = {};
     for (const part of shows) parts[part] = true;
-    const picture = drawShapes(widePicture(parts), 'view', '16 2 92 60');
+    const picture = drawShapes(widePicture(parts), 'view', '13 4 102 58');
     picture.setAttribute('preserveAspectRatio', 'xMidYMax slice');
     const card = press('postcard', () => {
       if (card.classList.contains('missing')) return;

@@ -1,5 +1,5 @@
 import { manifest } from '../../content/manifest.ts';
-import { modelIds } from '../../models/registry.ts';
+import { hasModel, varietiesOf } from '../../models/registry.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
 import type { TurntablePose } from '../../render/index.ts';
 import { labels } from '../../words/index.ts';
@@ -25,12 +25,10 @@ interface Exhibit {
 
 /** Every entry of the manifest that has a model, machines first, as the manifest lists them. */
 function exhibits(): Exhibit[] {
-  const files = modelIds();
   return manifest
     .flatMap(({ id, kind, name, description, model }) => {
-      const models = model ? files.filter((file) => file === model || new RegExp(`^${model}-\\d+$`).test(file)) : [];
-      if (models.length === 0 || typeof name !== 'string') return [];
-      return [{ id, models, name, description: typeof description === 'string' ? description : '', machine: kind === 'machine' }];
+      if (typeof model !== 'string' || !hasModel(model) || typeof name !== 'string') return [];
+      return [{ id, models: varietiesOf(model), name, description: typeof description === 'string' ? description : '', machine: kind === 'machine' }];
     })
     .sort((a, b) => Number(b.machine) - Number(a.machine));
 }
@@ -40,6 +38,7 @@ export class ModelRoom implements Page {
   readonly root: HTMLElement;
   readonly #link: MenuLink;
   readonly #exhibits = exhibits();
+  readonly #catalogue: HTMLElement;
   readonly #list = h('div', 'exhibits');
   readonly #name = h('h2');
   readonly #description = h('p');
@@ -75,14 +74,22 @@ export class ModelRoom implements Page {
     const back = press('ticket plain back', () => link.turnTo('title'), labels.title.back, h('kbd', '', 'Esc'));
     back.dataset['first'] = '';
     const table = h('div', 'table');
-    this.root = h('section', 'page model-room',
-      table,
-      h('div', 'catalogue sheet', h('header', '', h('h2', '', text.title), back), this.#list),
-      h('div', 'plaque sheet', this.#name, this.#description, h('div', 'switches', ...Object.values(this.#switches), this.#varieties)),
+    this.#catalogue = h('div', 'catalogue sheet',
+      h('header', '', h('h2', '', text.title), back),
+      this.#list,
+      h('div', 'plaque', h('div', 'plaque-head', this.#name, this.#varieties), this.#description, h('div', 'switches', ...Object.values(this.#switches))),
     );
+    this.root = h('section', 'page model-room', table, this.#catalogue);
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', text.title);
     this.#listen(table);
+    new ResizeObserver(() => this.#makeRoom()).observe(this.root);
+  }
+
+  /** The table stands in the middle of what the catalogue leaves free. */
+  #makeRoom(): void {
+    if (this.root.offsetParent === null) return;
+    this.#link.game.view.setMargins({ top: 0, right: 0, bottom: 0, left: this.#catalogue.getBoundingClientRect().right });
   }
 
   open(): void {

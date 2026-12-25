@@ -19,7 +19,7 @@ export class Speech {
     this.root.hidden = true;
   }
 
-  say({ words, voice, mood, seconds }: Remark): void {
+  say({ words, voice, mood, seconds }: Omit<Remark, 'condition'>): void {
     this.#text.textContent = words;
     this.#who.replaceChildren(drawShapes(passengerIcon(voice), 'icon'));
     this.root.dataset['mood'] = mood;
