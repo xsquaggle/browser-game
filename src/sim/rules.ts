@@ -9,7 +9,7 @@ import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
 import { HILL, STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, FAST_SHAFT, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, WORN_HILLS,
+  CELLS_PER_CRANK, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, WORN_HILLS,
   tuning,
 } from './numbers.ts';
 import {
@@ -23,7 +23,7 @@ import type {
   Command, CommandResult, ReadonlyState, Refusal, Shaft, ShaftRun, SimState, Spot, Strip, Upgrade,
 } from './types.ts';
 import {
-  fastRuns, fittingPrice, fittingRefund, hasSteamFor, isStationOffered, machinePrice, machineRefund, machineSteam, mainStrip,
+  fastRuns, fittingPrice, fittingRefund, hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip,
   nextUnlock, nextUpgrade, owned, rollCells, speedLimits, stationPartPrice,
 } from './works.ts';
 
@@ -114,16 +114,13 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (fault) return fault;
       if (machineAt(state, command)) return 'taken';
       if (machinePrice(state, command.kind) > state.money) return 'money';
-      return hasSteamFor(state, machineSteam(state, command.kind, command)) ? null : 'steam';
+      return hasSteamFor(state, command.kind) ? null : 'steam';
     }
     case 'move': {
       const machine = findMachine(state, command.machineId);
       if (!machine) return 'invalid';
       const other = machineAt(state, command);
-      const fault = spotRefusal(state, machine.kind, command) ?? (other ? spotRefusal(state, other.kind, machine) : null);
-      if (fault) return fault;
-      const more = (kind: string, from: Spot, to: Spot) => machineSteam(state, kind, to) - machineSteam(state, kind, from);
-      return hasSteamFor(state, more(machine.kind, machine, command) + (other ? more(other.kind, command, machine) : 0)) ? null : 'steam';
+      return spotRefusal(state, machine.kind, command) ?? (other ? spotRefusal(state, other.kind, machine) : null);
     }
     case 'remove':
       return findMachine(state, command.machineId) ? null : 'invalid';
@@ -151,10 +148,7 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (!fast) return null;
       const { used, available } = fastRuns(state);
       if (available === 0 || pieceStart(mainStrip(state).path, run) === null) return 'locked';
-      if (used >= available) return 'shafts';
-      const here = state.machines.filter((machine) => machine.strip === MAIN && machine.run === run);
-      const drawn = here.reduce((sum, { kind }) => sum + MACHINES.get(kind)!.steam, 0);
-      return hasSteamFor(state, drawn * (FAST_SHAFT.steam - 1)) ? null : 'steam';
+      return used < available ? null : 'shafts';
     }
     case 'crank':
       return state.locomotive ? 'done' : null;

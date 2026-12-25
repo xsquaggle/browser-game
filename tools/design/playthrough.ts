@@ -8,14 +8,17 @@
  * what they own. They differ in how long they take, how well they arrange things and how often they misjudge.
  */
 import {
-  isStationOffered, MAIN, machinePrice, mainStrip, MOUNTAINS, nextUnlock, nextUpgrade, Simulation, createState,
-  speedLimits, stationPartPrice, steam, TICKS_PER_SECOND, upgradeLevel, type Command,
+  fastRuns, fittingPrice, fittingsFor, isStationOffered, MAIN, machinePrice, mainStrip, MOUNTAINS, nextUnlock, nextUpgrade, Simulation, createState,
+  speedLimits, stationPartPrice, steam, TICKS_PER_SECOND, upgradeLevel, type Command, type Feel,
 } from '../../src/sim/index.ts';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { number, type Kind } from './content.ts';
-import { MACHINE_PRICE, rulesFor, UPGRADES as LEVELS, type Upgrade } from './economy.ts';
-import { buildPath, canStand, RUNS, type Layout, type Machine, type Path, type Rules } from './rules.ts';
+import { FITTING_IDS, MACHINE_PRICE, UPGRADES as LEVELS, type Upgrade } from './economy.ts';
+import {
+  buildPath, canStand, FEELERS, FITTINGS, isFeeler, RULES, RUNS, takes,
+  type Fitting, type Layout, type Machine, type Path,
+} from './rules.ts';
 import { describe, evaluate, fits, NO_PEGS, pathOf, PLAIN_PEGS, random, variations, type Situation } from './search.ts';
 
 export interface Player {
@@ -38,12 +41,16 @@ export const PLAYERS: Record<string, Player> = {
 
 /** `income` is what passengers really paid in the last minute. */
 export interface Moment { at: number; what: string; income: number }
-export interface Run { moments: Moment[]; layouts: string[]; end: number }
+/** `last` is what stands in the shed at the end. */
+export interface Run { moments: Moment[]; layouts: string[]; end: number; last: Layout }
 
 interface Offer { what: string; price: number; gain: number; buy: () => void }
 
 /** A machine that stands in the shed. Its id lets a new arrangement be carried out move by move. */
 interface Standing extends Machine { id?: number }
+
+/** The model has a fitting for every setting of a feeler, the game has one feeler. */
+const fittingId = (fit: Fitting | undefined): string | null => (fit && FEELERS.some((f) => f === fit) ? 'feeler' : fit ?? null);
 
 const FAR = buildPath('far');
 const LONGEST = 90 * 60;
@@ -60,8 +67,6 @@ export function play(player: Player, seed: number): Run {
   const has = (id: string) => state.unlocked.includes(id);
   const spliced = () => mainStrip(state).joined;
   const level = (u: Upgrade, by = 0) => LEVELS[u].levels[Math.min(state.levels[u] + by, LEVELS[u].levels.length - 1)]!;
-  const rules = (extra: Partial<Record<Upgrade, number>> = {}): Rules =>
-    rulesFor(state.levels.oil + (extra.oil ?? 0), state.levels.paste + (extra.paste ?? 0));
   const situation = (extra: Partial<Record<Upgrade, number>> = {}): Situation => ({
     name: '',
     phase: spliced() ? 'loop' : has('undercroft') ? 'undercroft' : 'stage',
@@ -70,10 +75,11 @@ export function play(player: Player, seed: number): Run {
     kinds: state.unlocked.filter((k): k is Kind => k in MACHINE_PRICE),
     pegs: has('peg-drums') ? PLAIN_PEGS : NO_PEGS,
     far: has('mountain-strip'),
-    oil: state.levels.oil,
-    paste: state.levels.paste,
+    parts: FITTINGS,
+    fittings: Infinity,
+    fastRuns: level('shafts', extra.shafts ?? 0),
   });
-  const expected = (l: Layout, s = situation(), r = rules()) => evaluate(r, s.phase, l).fares * level('carriage');
+  const expected = (l: Layout, s = situation()) => evaluate(RULES, s.phase, l).fares * level('carriage');
   const note = (what: string) =>
     moments.push({ at: time(), what, income: state.recentFares.reduce((sum, paid) => sum + paid, 0) });
   const issue = (command: Command) => {
@@ -114,6 +120,16 @@ export function play(player: Player, seed: number): Run {
       const now = state.machines.find(({ id }) => id === m.id)!.pegs;
       if (has('peg-drums') && pegs.some((peg, i) => peg !== now[i])) issue({ type: 'set-pegs', machineId: m.id, pegs });
     }
+    // Whatever changes hands is taken off first, so that it can be bought again for the same price.
+    const carries = (m: Standing) => state.machines.find(({ id }) => id === m.id)!;
+    for (const { m } of all) if (carries(m).fitting && carries(m).fitting !== fittingId(m.fit)) issue({ type: 'fit', machineId: m.id!, id: null });
+    for (const { m } of all) if (m.fit) {
+      if (!carries(m).fitting) issue({ type: 'fit', machineId: m.id!, id: fittingId(m.fit) });
+      if (isFeeler(m.fit)) issue({ type: 'set-feeler', machineId: m.id!, feels: m.fit.replace('feel-', '') as Feel });
+    }
+    for (const fast of [false, true]) for (const [run, name] of RUNS.entries()) {
+      if ((((to.fast ?? 0) >> run) & 1) === Number(fast) && state.shafts[name].setFast !== fast) issue({ type: 'set-shaft', run: name, fast });
+    }
     if (state.locomotive && to.speed !== state.regulator) {
       const { slowest, fastest } = speedLimits(state);
       issue({ type: 'set-speed', sectionsPerMinute: Math.min(fastest, Math.max(slowest, to.speed)) });
@@ -122,20 +138,20 @@ export function play(player: Player, seed: number): Run {
   };
 
   /** Rearranges the machines already owned: where they stand, their pegs, and the belt speed. */
-  const arrange = (from: Layout, s: Situation, r: Rules, tries: number): { layout: Layout; fares: number } => {
+  const arrange = (from: Layout, s: Situation, tries: number): { layout: Layout; fares: number } => {
     const { move } = variations(s, rnd, []);
     let best = from;
-    let fares = fits(r, s, from) ? evaluate(r, s.phase, from).fares : 0;
+    let fares = fits(RULES, s, from) ? evaluate(RULES, s.phase, from).fares : 0;
     for (let i = 0; i < tries; i++) {
       const l = move(best);
-      if (!fits(r, s, l)) continue;
-      const f = evaluate(r, s.phase, l).fares;
+      if (!fits(RULES, s, l)) continue;
+      const f = evaluate(RULES, s.phase, l).fares;
       if (f > fares) [best, fares] = [l, f];
     }
     return { layout: best, fares };
   };
   /** Tries one more machine in several bays and keeps the best. */
-  const withMachine = (kind: Kind, s: Situation, r: Rules, tries: number) => {
+  const withMachine = (kind: Kind, s: Situation, tries: number) => {
     let best: { layout: Layout; fares: number } | null = null;
     const path = pathOf(s.phase);
     const spots = path.bays.filter((at) => canStand(kind, path.places[at]!) && layout.machines.every((m) => m.at !== at));
@@ -143,19 +159,40 @@ export function play(player: Player, seed: number): Run {
       const at = spots[Math.floor(rnd() * spots.length)]!;
       const pegs = s.pegs[Math.floor(rnd() * s.pegs.length)]!;
       const l = { ...layout, machines: [...layout.machines, { kind, at, pegs }] };
-      if (!fits(r, s, l)) continue;
-      const found = arrange(l, s, r, Math.ceil(tries / 6));
+      if (!fits(RULES, s, l)) continue;
+      const found = arrange(l, s, Math.ceil(tries / 6));
       if (!best || found.fares > best.fares) best = found;
     }
     if (s.far) for (let i = 0; i < 4; i++) {
       const at = FAR.bays[Math.floor(rnd() * FAR.bays.length)]!;
       const pegs = s.pegs[Math.floor(rnd() * s.pegs.length)]!;
       const l = { ...layout, far: [...layout.far, { kind, at, pegs }] };
-      if (!fits(r, s, l)) continue;
-      const fares = evaluate(r, s.phase, l).fares;
+      if (!fits(RULES, s, l)) continue;
+      const fares = evaluate(RULES, s.phase, l).fares;
       if (!best || fares > best.fares) best = { layout: l, fares };
     }
     return best;
+  };
+  /** Holds a fitting to a few machines, then rearranges around the one where it does most. */
+  const withFitting = (id: string, s: Situation, tries: number) => {
+    const choices = layout.machines.flatMap((m, i) =>
+      FITTINGS.filter((fit) => !m.fit && fittingId(fit) === id && takes(m.kind, fit)).map((fit) => ({ i, fit })));
+    let best: { layout: Layout; fares: number } | null = null;
+    for (let i = Math.min(choices.length, Math.ceil(tries / 6)); i > 0; i--) {
+      const [{ i: at, fit }] = choices.splice(Math.floor(rnd() * choices.length), 1) as [{ i: number; fit: Fitting }];
+      const l = { ...layout, machines: layout.machines.map((m, k) => (k === at ? { ...m, fit } : m)) };
+      const fares = evaluate(RULES, s.phase, l).fares;
+      if (!best || fares > best.fares) best = { layout: l, fares };
+    }
+    return best && arrange(best.layout, s, tries);
+  };
+  /** Pictures one more run going fast, whichever of them does most. */
+  const withShaft = (s: Situation, tries: number) => {
+    const fares = (l: Layout) => evaluate(RULES, s.phase, l).fares;
+    const choices = RUNS.flatMap((name, run) => (((layout.fast ?? 0) >> run) & 1 || (s.phase !== 'loop' && name === 'return') ? [] : [run]))
+      .map((run) => ({ ...layout, fast: (layout.fast ?? 0) | (1 << run) })).filter((l) => fits(RULES, s, l));
+    const [best] = choices.sort((a, b) => fares(b) - fares(a));
+    return best ? arrange(best, s, tries) : null;
   };
 
   /** Lets the game run. The splice may come in the middle, and then the player has something to think about. */
@@ -183,8 +220,8 @@ export function play(player: Player, seed: number): Run {
     const lap = (to.places.length / state.regulator) * 60;
     sim.fastForward(Math.round((lap + player.puzzled) * TICKS_PER_SECOND));
     note('the second lap, nothing changed');
-    const free = withMachine('shaker', situation(), rules(), player.thought);
-    const next = arrange(free?.layout ?? layout, situation(), rules(), player.thought * 3);
+    const free = withMachine('shaker', situation(), player.thought);
+    const next = arrange(free?.layout ?? layout, situation(), player.thought * 3);
     carryOut(next.layout);
     sim.fastForward(Math.round(lap * TICKS_PER_SECOND));
     note('rearranged for the loop, one lap later');
@@ -209,15 +246,24 @@ export function play(player: Player, seed: number): Run {
 
   while (time() < LONGEST) {
     const s = situation();
-    const r = rules();
-    const now = expected(layout, s, r);
+    const paid = expected(layout, s);
     const offers: Offer[] = [];
     for (const kind of s.kinds) {
-      const found = withMachine(kind, s, r, player.thought / 4);
+      const found = withMachine(kind, s, player.thought / 4);
       if (found) offers.push({
         what: kind,
         price: machinePrice(state, kind),
-        gain: found.fares * level('carriage') - now,
+        gain: found.fares * level('carriage') - paid,
+        buy: () => carryOut(found.layout),
+      });
+    }
+    for (const id of FITTING_IDS) {
+      if (!layout.machines.some(({ kind }) => fittingsFor(state, kind).some((f) => f.id === id && !f.needs))) continue;
+      const found = withFitting(id, s, player.thought / 4);
+      if (found) offers.push({
+        what: `+ ${id}`,
+        price: fittingPrice(state, id),
+        gain: found.fares * level('carriage') - paid,
         buy: () => carryOut(found.layout),
       });
     }
@@ -225,15 +271,15 @@ export function play(player: Player, seed: number): Run {
       const step = nextUpgrade(state, id);
       if (!step || step.needs) continue;
       const next = situation({ [id]: 1 });
-      const better = rules({ [id]: 1 });
       let gain: number;
-      if (id === 'carriage') gain = now * (level(id, 1) / level(id) - 1);
+      if (id === 'carriage') gain = paid * (level(id, 1) / level(id) - 1);
+      else if (id === 'shafts') gain = (withShaft(next, player.thought / 4)?.fares ?? 0) * level('carriage') - paid;
       else {
         // Steam and speed are worth what the next machine would bring with them.
         const joined = id === 'boiler' || id === 'gearing'
-          ? s.kinds.map((k) => withMachine(k, next, better, player.thought / 8)?.fares ?? 0) : [];
-        const alone = arrange(layout, next, better, player.thought / 4).fares;
-        gain = Math.max(alone * level('carriage') - now, (Math.max(0, ...joined) * level('carriage') - now) * 0.7);
+          ? s.kinds.map((k) => withMachine(k, next, player.thought / 8)?.fares ?? 0) : [];
+        const alone = arrange(layout, next, player.thought / 4).fares;
+        gain = Math.max(alone * level('carriage') - paid, (Math.max(0, ...joined) * level('carriage') - paid) * 0.7);
       }
       offers.push({ what: `${id} ${state.levels[id] + 1}`, price: step.price, gain, buy: () => issue({ type: 'upgrade', id }) });
     }
@@ -241,18 +287,18 @@ export function play(player: Player, seed: number): Run {
     const part = stationPartPrice(state);
     // Whatever is under the next dust sheet is always tempting, and so is the way to the end.
     if (sheet && !('needs' in sheet && sheet.needs)) offers.push({
-      what: `UNLOCK ${sheet.id}`, price: sheet.price, gain: now * 0.35, buy: () => issue({ type: 'unlock', id: sheet.id }),
+      what: `UNLOCK ${sheet.id}`, price: sheet.price, gain: paid * 0.35, buy: () => issue({ type: 'unlock', id: sheet.id }),
     });
     if (isStationOffered(state) && part !== null) offers.push({
-      what: `STATION part ${state.stationParts + 1}`, price: part, gain: now * 0.2, buy: () => issue({ type: 'build-station-part' }),
+      what: `STATION part ${state.stationParts + 1}`, price: part, gain: paid * 0.2, buy: () => issue({ type: 'build-station-part' }),
     });
 
-    const useful = offers.filter((o) => o.gain > now * 0.005);
+    const useful = offers.filter((o) => o.gain > paid * 0.005);
     // Time to afford it, plus time to pay it back.
-    const cost = (o: Offer) => Math.max(0, o.price - state.money) / now + o.price / o.gain;
+    const cost = (o: Offer) => Math.max(0, o.price - state.money) / paid + o.price / o.gain;
     useful.sort((a, b) => cost(a) - cost(b));
     // A slip is a poor buy within easy reach. Nobody saves up for minutes by mistake.
-    const near = useful.filter((o) => (o.price - state.money) / now < 1);
+    const near = useful.filter((o) => (o.price - state.money) / paid < 1);
     if (!useful.length) {
       wait(10);
       continue;
@@ -264,7 +310,7 @@ export function play(player: Player, seed: number): Run {
     while (state.money < choice.price && spliced() === wasSpliced && time() < LONGEST) wait(1);
     if (spliced() !== wasSpliced || time() >= LONGEST) continue;
     choice.buy();
-    const settled = arrange(layout, situation(), rules(), player.thought);
+    const settled = arrange(fastRuns(state).used < fastRuns(state).available ? withShaft(situation(), 0)?.layout ?? layout : layout, situation(), player.thought);
     if (settled.fares * level('carriage') > expected(layout)) carryOut(settled.layout);
     note(choice.what);
     if (/undercroft|weather-loft|STATION part 1/.test(choice.what)) layouts.push(`${choice.what}: ${describe(situation().phase, layout)}`);
@@ -272,8 +318,8 @@ export function play(player: Player, seed: number): Run {
   }
   note('arrival begins');
   const { used, available } = steam(state);
-  layouts.push(`at the end, with ${used} of ${available} steam, oil ${state.levels.oil}, paste ${state.levels.paste}, ${upgradeLevel(state, 'carriage')} passengers: ${describe('loop', layout)}`);
-  return { moments, layouts, end: time() };
+  layouts.push(`at the end, with ${used} of ${available} steam, ${upgradeLevel(state, 'carriage')} passengers: ${describe('loop', layout)}`);
+  return { moments, layouts, end: time(), last: layout };
 }
 
 export const clock = (seconds: number) =>

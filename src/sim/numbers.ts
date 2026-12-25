@@ -61,18 +61,20 @@ export interface Fitting {
   price: number;
   /** What must be unlocked first. */
   needs: string | null;
-  /** Sections of work that the machine can save up. */
-  savesUpSections: number;
   /** How long what it stands on the land takes to set, compared with what other machines stand there. */
   setSecondsMultiplier: number;
   /** What a player can set its feeler to. Empty if it is none. */
   feels: readonly Feel[];
+  /** The machine works only where its peg is in, and first shoves off whatever stands there. */
+  shovesOff: boolean;
+  /** The machine takes off what stands, and leaves hills, grass and snow. */
+  keepsGround: boolean;
 }
 
 /** Everything that fits onto a machine, by id. */
 export const FITTINGS: ReadonlyMap<string, Fitting> = new Map(
   manifest.filter(({ kind }) => kind === 'fitting').map(({ id }): [string, Fitting] => {
-    const { fits, price, needs, savesUpSections, setSecondsMultiplier, feels, ...unknown } = design(id);
+    const { fits, price, needs, setSecondsMultiplier, feels, shovesOff, keepsGround, ...unknown } = design(id);
     // An effect with a wrong name would do nothing, and nobody would notice.
     if (Object.keys(unknown).length > 0) throw new Error(`"${id}" in the manifest: no fitting has ${Object.keys(unknown)}`);
     const fitting: Fitting = {
@@ -80,9 +82,10 @@ export const FITTINGS: ReadonlyMap<string, Fitting> = new Map(
       fits: list<string>(id, 'fits'),
       price: number(id, 'price'),
       needs: needs === undefined ? null : list<string>(id, 'needs')[0]!,
-      savesUpSections: savesUpSections === undefined ? tuning.machines.chargeMaxSections : number(id, 'savesUpSections'),
       setSecondsMultiplier: setSecondsMultiplier === undefined ? 1 : number(id, 'setSecondsMultiplier'),
       feels: feels === undefined ? [] : list<Feel>(id, 'feels'),
+      shovesOff: shovesOff === true,
+      keepsGround: keepsGround === true,
     };
     if (fitting.feels.some((feel) => !FEELS.includes(feel))) throw new Error(`"${id}" in the manifest feels something unknown`);
     if (fitting.fits.some((kind) => !MACHINES.has(kind))) throw new Error(`"${id}" in the manifest fits an unknown machine`);
@@ -118,8 +121,8 @@ export const UPGRADE_NUMBERS = Object.fromEntries(
   }),
 ) as unknown as Record<Upgrade, UpgradeNumbers>;
 
-/** What a fast shaft does to every machine on its run. */
-export const FAST_SHAFT = { pace: number('shafts', 'paceMultiplier'), steam: number('shafts', 'steamMultiplier') };
+/** How much more every machine on a run does when its shaft turns fast. */
+export const FAST_SHAFT_PACE = number('shafts', 'paceMultiplier');
 
 /**
  * What the player unlocks by paying, one after the other, each under a sheet with its price. What
