@@ -11,7 +11,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { number, type Kind } from './content.ts';
-import { buildPath, RULES, RUNS, type Layout, type Machine, type Path, type Rules } from './rules.ts';
+import { rulesFor } from './economy.ts';
+import { buildPath, RUNS, type Layout, type Machine, type Path, type Rules } from './rules.ts';
 import { distinct, explore } from './explore.ts';
 import { describe, evaluate, fits, pathOf, type Found, type Situation } from './search.ts';
 import { situations } from './situations.ts';
@@ -29,7 +30,8 @@ let before: { situation: Situation; found: Found[] } | null = null;
 for (const s of situations(process.argv[3] === 'any' ? 'any' : 'plain')) {
   if (!wanted.includes(s.name[0]!)) continue;
   const starts = before ? before.found.slice(0, 60).map((f) => moved(before!.situation, s, f.layout)) : [];
-  const found = await explore(RULES, s, tries, { starts, seed });
+  const rules = rulesFor(s.oil, s.paste);
+  const found = await explore(rules, s, tries, { starts, seed });
   const best = found[0]!.outcome.fares;
   const viable = distinct(s, found, best * VIABLE);
   console.log(`\n## ${s.name}: best ${best.toFixed(0)}, ${viable.length} clearly different layouts within ${percent(1 - VIABLE)}`);
@@ -45,12 +47,12 @@ for (const s of situations(process.argv[3] === 'any' ? 'any' : 'plain')) {
   });
   const left = await Promise.all(s.kinds.map(async (kind) => {
     const rest = { ...s, kinds: s.kinds.filter((k) => k !== kind) };
-    const f = await explore(RULES, rest, tries / 4, { starts: found.map((x) => without(x.layout, kind)), seed, workers: 1 });
+    const f = await explore(rules, rest, tries / 4, { starts: found.map((x) => without(x.layout, kind)), seed, workers: 1 });
     return `${kind} ${percent(f[0]!.outcome.fares / best)}`;
   }));
   console.log(`Best without one kind: ${left.join(', ')}`);
   if (before) {
-    const kept = before.found.slice(0, 40).map((f) => carriedOver(RULES, s, moved(before!.situation, s, f.layout)));
+    const kept = before.found.slice(0, 40).map((f) => carriedOver(rules, s, moved(before!.situation, s, f.layout)));
     console.log(`The old best, unchanged but for speed: ${percent(kept[0]! / best)} of the new best. Best of the old top 40: ${percent(Math.max(...kept) / best)}`);
   }
   before = { situation: s, found };
@@ -70,8 +72,7 @@ function plain(s: Situation, layout: Layout) {
     }));
   return {
     sectionsPerMinute: layout.speed,
-    ...(s.phase === 'loop' ? { tensionSections: layout.slack } : {}),
-    machines: list(layout.machines, pathOf(s.phase, layout).places),
+    machines: list(layout.machines, pathOf(s.phase).places),
     mountains: list(layout.far, buildPath('far').places),
   };
 }
@@ -94,8 +95,8 @@ function carriedOver(rules: Rules, to: Situation, layout: Layout): number {
 /** The same machines in the same bays, after the path itself has changed. */
 function moved(from: Situation, to: Situation, layout: Layout): Layout {
   if (from.phase === to.phase) return layout;
-  const old = pathOf(from.phase, layout);
-  const next = pathOf(to.phase, layout);
+  const old = pathOf(from.phase);
+  const next = pathOf(to.phase);
   const machines = layout.machines.map((m) => {
     const p = old.places[m.at]!;
     return { ...m, at: next.places.findIndex((q) => q.run === p.run && q.column === p.column) };

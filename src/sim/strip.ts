@@ -38,7 +38,6 @@ export function createStrip(options: {
     joined,
     roll,
     seenLast: new Array<Sight>(sections).fill(''),
-    seenBefore: new Array<Sight>(sections).fill(''),
     passed: ['', ''],
     fare: 0,
     nets: { tree: [], house: [], sheep: [] },
@@ -75,7 +74,7 @@ export function slotAt(strip: ReadonlyStrip, place: number): number {
   return (((strip.steps - place) % cells) + cells) % cells;
 }
 
-/** The index into seenLast and seenBefore of the section to which a slot belongs. */
+/** The index into seenLast of the section to which a slot belongs. */
 export function sectionOf(slot: number): number {
   return Math.floor(slot / CELLS_PER_SECTION);
 }
@@ -115,7 +114,7 @@ export function moveStrip(strip: Strip, cells: number, onStep: () => void): void
       const slot = slotAt(strip, 0);
       clearCell(strip, slot);
       if (cellNumber(strip, 0) % CELLS_PER_SECTION === 0) {
-        strip.seenLast[sectionOf(slot)] = strip.seenBefore[sectionOf(slot)] = '';
+        strip.seenLast[sectionOf(slot)] = '';
       }
       strip.roll -= 1;
     }
@@ -147,7 +146,6 @@ export function changePath(strip: Strip, path: StripPath, place: number): void {
     steps: strip.steps + (place === 0 ? added : 0),
     land: createLand(newCells),
     seenLast: new Array<Sight>(newCells / CELLS_PER_SECTION).fill(''),
-    seenBefore: new Array<Sight>(newCells / CELLS_PER_SECTION).fill(''),
   };
   for (let from = 0; from < oldCells; from++) {
     if (from >= at && from < at - added) continue;
@@ -155,7 +153,6 @@ export function changePath(strip: Strip, path: StripPath, place: number): void {
     const newSlot = slotAt(next, from < at ? from : from + added);
     for (const field of LAND_FIELDS) next.land[field][newSlot] = strip.land[field][oldSlot]!;
     next.seenLast[sectionOf(newSlot)] = strip.seenLast[sectionOf(oldSlot)]!;
-    next.seenBefore[sectionOf(newSlot)] = strip.seenBefore[sectionOf(oldSlot)]!;
   }
   Object.assign(strip, next);
 }
