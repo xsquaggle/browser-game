@@ -8,7 +8,7 @@ import type { Command, CommandResult, DeepReadonly, Feel, Machine, ReadonlyState
 import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setAttribute, setClass, setText } from './dom.ts';
 import { coins, signed } from './figures.ts';
-import { Forecast } from './forecast.ts';
+import { Forecast, MILLISECONDS, isWorthSaying } from './forecast.ts';
 import type { Option } from './forecast.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { feelPictures } from './icons/feels.ts';
@@ -17,10 +17,6 @@ import { refusalText } from './refusals.ts';
 import { drawTicket } from './ticket.ts';
 
 const text = labels.fittings;
-/** Of a frame, for running the works ahead. */
-const MILLISECONDS = 3;
-/** Less than this share of all fares is no difference that anybody could plan with. */
-const NOTICED = 0.005;
 
 type ReadonlyMachine = DeepReadonly<Machine>;
 
@@ -71,7 +67,7 @@ export class FittingSide {
 
   constructor(link: FittingLink) {
     this.#link = link;
-    for (let i = 0; i < PEGS; i++) this.#proofs.append(h('div', 'proof'));
+    for (let i = 0; i < PEGS; i++) this.#proofs.append(h('div', 'proof', h('i', 'no-ticket')));
     this.root = h('div', 'back',
       h('div', 'carries', h('span', 'pictures', this.#picture, this.#place), h('p', '', this.#name, this.#about)),
       h('div', 'heads', h('b', '', text.title), h('small', '', text.gain)),
@@ -97,7 +93,7 @@ export class FittingSide {
     const pointed = this.#pointed;
     const optionFor = (id: string, feel?: Feel) => this.#optionFor(machine, id, feel);
     const first = pointed ? optionFor(pointed.id, pointed.feel) : null;
-    this.#forecast.update(state, machine, optionsOf(machine, fittings), first, MILLISECONDS);
+    this.#forecast.update(state, String(machine.id), [machine], optionsOf(machine, fittings), first, MILLISECONDS);
 
     const refund = fittingRefund(state, machine.fitting);
     for (const [i, choice] of this.#choices.entries()) {
@@ -149,7 +145,7 @@ export class FittingSide {
   /** Null if there is nothing that a press would change. */
   #showGain(badge: HTMLElement, id: string | null): void {
     const found = id === null ? null : this.#forecast.of(id);
-    const much = found !== null && Math.abs(found.gain) > NOTICED * Math.max(1, found.perMinute);
+    const much = found !== null && isWorthSaying(found);
     setText(badge, found === null ? '' : much ? signed(found.gain) : '0');
     setClass(badge, 'more', much && found.gain > 0);
     setClass(badge, 'less', much && found.gain < 0);
