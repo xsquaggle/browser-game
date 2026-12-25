@@ -2,7 +2,7 @@
  * What the locomotive drives: shafts, gears, the governor, a line shaft in front of every run, and the steam organ that
  * makes the steam. Nothing here has a will of its own. All of it follows the travel of the main strip.
  */
-import { Matrix4 } from 'three';
+import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { AXLES, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
 import { ORGAN } from '../models/parts/organ-measures.ts';
@@ -10,7 +10,7 @@ import { BAY } from '../models/measures.ts';
 import { CELLS_PER_SECTION, SHAFT_RUNS, TICKS_PER_SECOND, mainStrip, steam } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, ShaftRun } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
-import type { AnimationInput } from '../techart/animation.ts';
+import type { AnimationInput, PartPose } from '../techart/animation.ts';
 import { TEETH, TURNS, governorLift, governorRatio, lineAt, sectionAt } from '../techart/gearing.ts';
 import { baysOf } from './bays.ts';
 import type { Bay } from './bays.ts';
@@ -23,6 +23,9 @@ import type { Works } from './works.ts';
 /** Seconds in which the needle of the steam gauge follows, in which a new boiler lands, and in which the governor is lifted. */
 const FOLLOW = 0.3;
 const LANDING = 0.9;
+/** From how high it comes, and when, after it has landed, its lid lifts for how long: it says its note. */
+const FALL = 11;
+const SPEAKS = { from: 0.25, for: 1 } as const;
 const LIFTING = 0.7;
 /** From how much of its steam on the organ gets restless. */
 const RESTLESS = 0.8;
@@ -42,6 +45,19 @@ interface Line {
   /** What it has turned, in cells of a slow shaft, and where the sliding gear is: 0 slow, 1 fast. */
   turned: number;
   ring: number;
+}
+
+/** What the return run rests on. It lies on the floor of the cellar until the splice, and its shaft comes up with it. */
+const FRAME = 'return-frame';
+const pose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
+
+/** How high that frame is lifted. Its own animation knows. */
+function raised(amount: number): number {
+  const frame = hasAnimation(FRAME) ? getAnimation(FRAME)['frame'] : undefined;
+  if (!frame) return 0;
+  input.amount = amount;
+  frame(pose, input);
+  return pose.position.y;
 }
 
 const matrix = new Matrix4();
@@ -74,7 +90,7 @@ export class Drive {
   }
 
   /** Call it before the machines, whose feet want to know how far the shafts have turned. */
-  begin(state: ReadonlyState, { stage }: Works, alpha: number, { now }: Moment, seconds: number, { turned = 0, hidden, outside = false }: Staging): void {
+  begin(state: ReadonlyState, { stage }: Works, alpha: number, { now }: Moment, seconds: number, { turned = 0, hidden, outside = false, amounts }: Staging): void {
     for (const batch of this.#batches.values()) batch.begin();
     this.#hidden = hidden;
     this.#outside = outside;
@@ -94,7 +110,8 @@ export class Drive {
     this.#governor(state, stage, travel, speed, loaded, seconds);
     this.#organ(state, stage, travel, speed, loaded, seconds);
     this.#add('main-drive', at(stage.from, stage.y, 0), travel, this.#used);
-    for (const [run, line] of this.#lines) this.#line(state, run, line, travel, loaded);
+    const lying = raised(amounts?.[FRAME] ?? 1) - raised(1);
+    for (const [run, line] of this.#lines) this.#line(state, run, line, travel, loaded, run === 'return' ? lying : 0);
   }
 
   /** Two bevel gears and an upright at the foot of a machine. While the machine rests, the upright does too. */
@@ -138,6 +155,13 @@ export class Drive {
     batch.add(where, input, look, false);
   }
 
+  /** A place on a run, from its start. The run may still be lifted to where it belongs. */
+  #on(line: Line, lift: number, x: number, y: number, z: number): Matrix4 {
+    matrix.copy(line.at).multiply(turn.makeTranslation(x, y, z));
+    matrix.elements[13]! += lift;
+    return matrix;
+  }
+
   #layOut(state: ReadonlyState, train: number): void {
     const runs = new Map<ShaftRun, Bay[]>();
     for (const bay of baysOf(mainStrip(state))) {
@@ -157,7 +181,7 @@ export class Drive {
     }
   }
 
-  #line(state: ReadonlyState, run: ShaftRun, line: Line, travel: number, loaded: boolean): void {
+  #line(state: ReadonlyState, run: ShaftRun, line: Line, travel: number, loaded: boolean, lift: number): void {
     const { fast } = state.shafts[run];
     // A section begins at every bay at the same moment.
     const place = line.bays[0]!.place;
@@ -168,12 +192,12 @@ export class Drive {
     lineAt(since, fast, line.changedAt, line);
     input.charge = line.turned;
     const { x } = LINE.drum;
-    this.#add('run-drum', matrix.copy(line.at).multiply(turn.makeTranslation(x, LINE.y, 0)), since, line.ring);
+    this.#add('run-drum', this.#on(line, lift, x, LINE.y, 0), since, line.ring);
     for (let along = 0; along < line.length; along += LINE.length) {
-      this.#add('line-shaft', matrix.copy(line.at).multiply(turn.makeTranslation(along, LINE.y, LINE.z)), line.turned);
+      this.#add('line-shaft', this.#on(line, lift, along, LINE.y, LINE.z), line.turned);
     }
     for (let along = 0; along < line.length; along += BAY) {
-      this.#add('shaft-hanger', matrix.copy(line.at).multiply(turn.makeTranslation(along, 0, 0)), 0);
+      this.#add('shaft-hanger', this.#on(line, lift, along, 0, 0), 0);
     }
   }
 
@@ -209,11 +233,22 @@ export class Drive {
     for (const [i, standing] of this.#pipes.entries()) {
       this.#pipes[i] = standing + seconds;
       const { x: aside, top } = ORGAN.pipes[i]!;
-      const drop = 12 * (1 - Math.min(1, standing / LANDING)) ** 2;
-      const open = this.#used > RESTLESS && lid.pipe === i ? lid.open : 0;
-      this.#add('organ-pipe', at(stage.from + x + aside, stage.y + y + top + drop, z + ORGAN.pipe.z), travel, open);
+      const open = Math.max(speaking(standing - LANDING), this.#used > RESTLESS && lid.pipe === i ? lid.open : 0);
+      this.#add('organ-pipe', at(stage.from + x + aside, stage.y + y + top + falling(standing), z + ORGAN.pipe.z), travel, open);
     }
   }
+}
+
+/** How high over its place a boiler is, so many seconds after it was bought. It lands hard, and jumps a little. */
+function falling(seconds: number): number {
+  if (seconds < LANDING) return FALL * (1 - (seconds / LANDING) ** 2);
+  const since = seconds - LANDING;
+  return since > 1 ? 0 : 0.2 * Math.abs(Math.sin(since * 13)) * (1 - since) ** 3;
+}
+
+function speaking(since: number): number {
+  const t = (since - SPEAKS.from) / SPEAKS.for;
+  return t <= 0 || t >= 1 ? 0 : Math.min(1, t * 8, (1 - t) * 5) * (0.9 + 0.1 * Math.sin(since * 60));
 }
 
 const ease = (from: number, to: number, seconds: number, over: number) => from + (to - from) * (1 - Math.exp((-3 * seconds) / over));
