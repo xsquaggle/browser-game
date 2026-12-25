@@ -36,6 +36,8 @@ export interface TurntablePose {
 
 const NOTHING: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
+/** The model that shows what snow does. */
+const SNOWED = 'snow';
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
 export class Turntable {
@@ -45,6 +47,7 @@ export class Turntable {
   readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
   readonly #strip: Mesh | null = null;
+  readonly #snowed: boolean;
   /** How far the model is raised, so that what a machine has below the strip clears the floor. */
   readonly #lift: number;
   /** The upright axis that the model turns around, in its own space. */
@@ -52,6 +55,7 @@ export class Turntable {
 
   constructor(modelId: string) {
     const model = getModel(modelId);
+    this.#snowed = modelId === SNOWED;
     const { animation } = lookForModel(modelId);
     const moves = animation === null ? null : getAnimation(animation);
     this.#batch = new ModelBatch(this.stage.content, modelId, moves);
@@ -86,7 +90,8 @@ export class Turntable {
     this.#batch.begin();
     this.#far?.begin();
     if (far && this.#far) this.#far.add(place, LOOK);
-    else this.#batch.add(place, demoInput(seconds), LOOK);
+    // Snow slides off whatever is turned over.
+    else this.#batch.add(place, demoInput(seconds), { ...LOOK, snow: this.#snowed && !hanging ? 1 : 0 });
     this.#batch.end();
     this.#far?.end();
 
