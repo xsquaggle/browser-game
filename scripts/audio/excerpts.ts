@@ -25,7 +25,7 @@ export function lateFactory(sectionsPerMinute: number): Moment {
   return { at: 0, rules: writeSave(scenarios['whole']!.start), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
 
-/** The same, where every machine carries a fitting and three runs are set fast. */
+/** The same, where every machine carries a fitting and two runs are set fast. */
 export function fittedFactory(sectionsPerMinute: number): Moment {
   const { start } = scenarios['whole']!;
   const asked: Command[] = start.machines.flatMap(({ id, kind }, i): Command[] => {
@@ -33,7 +33,7 @@ export function fittedFactory(sectionsPerMinute: number): Moment {
     const fitting = possible[i % possible.length];
     return fitting ? [{ type: 'fit', machineId: id, id: fitting.id }] : [];
   });
-  const game = play(start, [...asked, ...['stage', 'floor', 'return'].map((run): Command => ({ type: 'set-shaft', run, fast: true }))]);
+  const game = play(start, [...asked, ...['stage', 'floor'].map((run): Command => ({ type: 'set-shaft', run, fast: true }))]);
   // Long enough for the machines to save up what they can.
   for (let tick = 0; tick < 60 * TICKS_PER_SECOND; tick++) game.step();
   return { at: 0, rules: writeSave(game.state as SimState), commands: [{ type: 'set-speed', sectionsPerMinute }] };
