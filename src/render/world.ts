@@ -42,7 +42,7 @@ const LAMP = 'work-lamp';
 const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y, FITTINGS[LAMP].z);
 
 /** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
-const DIMMER = 6;
+const DIMMER = 12;
 
 const matrix = new Matrix4();
 const bulb = new Vector3();

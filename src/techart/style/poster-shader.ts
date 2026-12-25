@@ -381,7 +381,7 @@ export const callFragmentShader = /* glsl */ `
 
   void main() {
     float grain = texture2D(uGrain, gl_FragCoord.xy / (uDot * 128.0)).r;
-    if (1.25 - vDown * 0.6 < grain) discard;
+    if ((1.0 - vDown) * 9.0 < grain) discard;
     gl_FragColor = vec4(uColor, 1.0);
   }
 `;
