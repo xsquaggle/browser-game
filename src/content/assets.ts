@@ -74,8 +74,6 @@ export const sounds: Exceptions = {
   carriage: { notNeeded: 'Heard as the cue buy. The murmur of the passengers is the recording carriage.' },
   boiler: { notNeeded: 'Heard as the cue buy.' },
   gearing: { notNeeded: 'Heard as the cue buy.' },
-  oil: { notNeeded: 'Heard as the cue buy.' },
-  paste: { notNeeded: 'Heard as the cue buy.' },
   undercroft: { notNeeded: 'Heard as the cue undercroft. The tune then plays upside down as well.' },
   'peg-drums': { notNeeded: 'Heard as the cue unlock. Pegs are the cues peg-in and peg-out.' },
   'mountain-strip': { notNeeded: 'Heard as the cue unlock. Strings then join the band.' },

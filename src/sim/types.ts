@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 10;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -125,7 +125,7 @@ export interface Shaft {
 }
 
 /** Everything bought in steps. Each number is an index into the levels in the manifest. */
-export const UPGRADES = ['carriage', 'boiler', 'gearing', 'oil', 'shafts', 'paste'] as const;
+export const UPGRADES = ['carriage', 'boiler', 'gearing', 'shafts'] as const;
 export type Upgrade = (typeof UPGRADES)[number];
 
 /**

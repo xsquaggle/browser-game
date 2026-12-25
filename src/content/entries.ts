@@ -248,19 +248,6 @@ export const entries = [
     design: { prices: [80, 400, 1500], fastestSectionsPerMinute: [16, 24, 36, 54], needs: ['undercroft', 'undercroft', 'splice'] },
     introducedBy: 'Offered at the regulator with the Undercroft, once the belt has room to outrun its machines.',
   },
-  // Shafts and mallets take the place of oil and paste, which leave as soon as the interface sells the new ones.
-  {
-    id: 'oil',
-    kind: 'upgrade',
-    design: { prices: [1500, 5000, 12000], paceMultiplier: [1, 1.2, 1.4, 1.6], needs: ['undercroft'] },
-    introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row.',
-  },
-  {
-    id: 'paste',
-    kind: 'upgrade',
-    design: { prices: [2000, 6000], setSecondsMultiplier: [1, 0.75, 0.55], needs: ['undercroft'] },
-    introducedBy: 'Offered the first time something falls because it had not set.',
-  },
   {
     id: 'shafts',
     kind: 'upgrade',
@@ -373,9 +360,9 @@ export const entries = [
     introducedBy: 'One of three that are offered at the end of a run, to take along to the next shed.',
   },
   {
-    id: 'keepsake-paste',
+    id: 'keepsake-shaft',
     kind: 'unlock',
-    design: { keepsake: true, raises: ['paste'] },
+    design: { keepsake: true, raises: ['shafts'] },
     introducedBy: 'One of three that are offered at the end of a run, to take along to the next shed.',
   },
   {

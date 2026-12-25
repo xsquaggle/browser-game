@@ -339,7 +339,7 @@ follow from the path. A new one needs a line here first.
 | Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
-| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
+| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | the sling's: `strapsFor(kind)` from `sling.animation.ts`, which ends its straps on the frame of the machine, or lets them hang for `null` |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
 | `main-drive`: shaft, gears, organ case and gauge | The house | share of the steam in use, for the needle |
 | `governor`, `governor-gear` | Where the spindle meets its axle, `GOVERNOR.rise(gearing)` over the cross shaft | not used |

@@ -120,17 +120,9 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Gearing',
     description: 'Lets the regulator go further.',
   },
-  oil: {
-    name: 'Oil',
-    description: 'Every machine works faster and misses less.',
-  },
   shafts: {
     name: 'Line shafts',
     description: 'Each row of machines has a shaft. This lets one more row work twice as fast, on the same steam.',
-  },
-  paste: {
-    name: 'Paste',
-    description: 'Everything sets sooner, and stays when it is turned over.',
   },
   // Fittings. A machine carries one at a time.
   feeler: {
@@ -195,9 +187,9 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Regulars',
     description: 'They bring a second carriage and all their opinions.',
   },
-  'keepsake-paste': {
-    name: 'Quick paste',
-    description: 'One jar. Everything sets sooner from the start.',
+  'keepsake-shaft': {
+    name: 'Borrowed shaft',
+    description: 'One row of machines may go fast from the start. The old shed has not missed it yet.',
   },
   'keepsake-boiler': {
     name: 'Spare boiler',

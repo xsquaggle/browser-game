@@ -2,7 +2,7 @@
  * What happens to the land each time a strip has moved on by one cell: the strip turns over,
  * things fall, hoists lift them out of the nets and machines work. "The belt rules" in docs/game-bible.md.
  */
-import { FITTINGS, HOIST_REACH, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { FITTINGS, HOIST_REACH, SET_TICKS, tuning } from './numbers.ts';
 import type { Fitting } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { nextRandom } from './random.ts';
@@ -94,7 +94,7 @@ function stand(state: SimState, strip: Strip, slot: number, thing: Thing, setMul
   if (land.grass[slot] === 0 || land[thing][slot] !== 0) return false;
   land[thing][slot] = 1;
   land.torn[slot] = 0;
-  land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * setMultiplier * UPGRADE_NUMBERS.paste.levels[state.levels.paste]!);
+  land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * setMultiplier);
   return true;
 }
 
