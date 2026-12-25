@@ -247,7 +247,7 @@ const hangsToo = (id: string): boolean => runsOf(id) === 'upright,hanging';
 
 /** Every machine bare and with each of its fittings: in black, by day, by night, and as large as in the shed. */
 const WORN_ROW = 420;
-const CROWD_ROW = 204;
+const CROWD_ROW = 226;
 function fittings(machines: string[]): void {
   const full: Partial<AnimationInput> = { stored: 1, spun: 0.5, under: 1.1, found: 1, seeks: 2 };
   // The other end of what each can show: an empty wheel, a signal at wait, the mallet on its anvil.
