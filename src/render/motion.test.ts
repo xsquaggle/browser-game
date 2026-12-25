@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { CELLS_PER_SECTION, Simulation, bayPlace, stateWith } from '../sim/index.ts';
 import type { Placed } from '../sim/index.ts';
 import { MachineMotions } from './motion.ts';
+import type { Spots } from './motion.ts';
+
+/** Every cell has a spot of its own. */
+const spotOf: Spots['spotOf'] = (_strip, slot) => ({ across: (slot % 5) - 2, rise: (slot % 3) / 3 });
 
 function works(machines: Placed[], cellsPerSecond: number): Simulation {
   const state = stateWith({ phase: 'stage', sectionsPerMinute: 10, machines });
@@ -10,6 +14,8 @@ function works(machines: Placed[], cellsPerSecond: number): Simulation {
   return new Simulation(state);
 }
 
+const PLACE = bayPlace(works([], 1).state.strips[0]!.path, 'stage', 1)!;
+
 /** Runs a machine for a while and samples its stroke several times per tick, as a screen would. */
 function record(speed: number, strikeAt: number, seconds = 16) {
   // The first one leaves cells that the second need not touch again.
@@ -17,8 +23,7 @@ function record(speed: number, strikeAt: number, seconds = 16) {
     { kind: 'flocker', run: 'stage', bay: 0, pegs: '10000000' },
     { kind: 'flocker', run: 'stage', bay: 1, pegs: '10110010' },
   ], speed);
-  const place = bayPlace(simulation.state.strips[0]!.path, 'stage', 1)!;
-  const motions = new MachineMotions();
+  const motions = new MachineMotions({ spotOf });
   const frames = [];
   let last = -1;
   for (let i = 0; i < seconds * 20; i++) {
@@ -27,7 +32,7 @@ function record(speed: number, strikeAt: number, seconds = 16) {
       const { state } = simulation;
       const now = state.tick - 1 + alpha;
       motions.sync(state);
-      frames.push({ now, ...motions.input(state.machines[1]!, state.strips[0]!, place, state.tick, alpha, { now, passed: now - last }, strikeAt) });
+      frames.push({ now, ...motions.input(state.machines[1]!, state.strips[0]!, PLACE, state.tick, alpha, { now, passed: now - last }, strikeAt) });
       last = now;
     }
   }
@@ -58,6 +63,30 @@ describe.each([
       const contact = travel - cellsSinceStrike;
       expect(Math.abs(contact - strikeAt - Math.round(contact - strikeAt))).toBeLessThan(1e-6);
     }
+  });
+
+  it('has its tool over the right spot at each strike, and gets there without a jump', () => {
+    const cells = works([], speed).state.strips[0]!.land.seed.length;
+    let strikes = 0;
+    for (const [i, { travel, cellsSinceStrike, striking, across, rise }] of frames.entries()) {
+      const before = frames[i - 1];
+      if (!before) continue;
+      // Twice as fast as the beat, and half as fast again where it is fastest.
+      const most = 3 * (travel - before.travel) + 1e-9;
+      expect(Math.abs(across - before.across), `frame ${i}`).toBeLessThanOrEqual(4 * most);
+      expect(Math.abs(rise - before.rise), `frame ${i}`).toBeLessThanOrEqual(most);
+      if (cellsSinceStrike >= before.cellsSinceStrike) continue;
+      strikes += 1;
+      const step = Math.round(travel - cellsSinceStrike - strikeAt);
+      const spot = spotOf({} as never, (((step - PLACE) % cells) + cells) % cells, 'flocker')!;
+      // A fast strip can skip the end of a beat between two frames, and be on the way to the next strike already.
+      for (const near of [before.beat > 0.5 ? before : null, striking === 0 ? { across, rise } : null]) {
+        if (!near) continue;
+        expect(near.across).toBeCloseTo(spot.across, 5);
+        expect(near.rise).toBeCloseTo(spot.rise, 5);
+      }
+    }
+    expect(strikes).toBeGreaterThan(4);
   });
 
   it('knows before each contact whether it will strike', () => {
