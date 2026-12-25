@@ -21,12 +21,12 @@ function bow(side: number): BufferGeometry[] {
   ];
 }
 
-/** Two long sills and what holds them apart. It is open between them, so that the vents of a roof below fit in. */
+/** Two long sills and what holds them apart. The vents of a roof below fit in between, and the sills hide them. */
 function frame(): BufferGeometry {
   const { body, width } = CARRIAGE_SIZE;
   const long = body + 0.9;
   return join(
-    ...[-1, 1].map((side) => ink(block(long, 0.24, 0.22, { bevel: 0.05 }).translate(0, -0.3, side * (width * 0.37 - 0.11)), 'bottle')),
+    ...[-1, 1].map((side) => ink(block(long, 0.36, 0.22, { bevel: 0.05 }).translate(0, -0.42, side * (width * 0.37 - 0.11)), 'bottle')),
     ...[-1, 1].map((end) => ink(block(0.2, 0.24, width * 0.74, { bevel: 0.05 }).translate(end * (long / 2 - 0.1), -0.3, 0), 'bottle')),
     ...([-1, 1] as const).flatMap((end) => [-1, 1].map((side) => buffer(end).translate(end * (body / 2 + 0.42), -0.19, side * 0.76))),
     ...bow(1),

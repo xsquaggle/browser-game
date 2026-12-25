@@ -76,7 +76,7 @@ export function windowShape(x: number, y: number, width: number, height: number,
  * A pair of wheels on their axle, turning about z. A brass tyre on a red disc with round holes, so
  * that it is seen to turn.
  */
-export function wheelset(radius: number, sides = 18): BufferGeometry {
+export function wheelset(radius: number, sides = 32): BufferGeometry {
   const pieces: BufferGeometry[] = [ink(turned([[0.075, -TRAIN.gauge], [0.075, TRAIN.gauge]], 8).rotateX(Math.PI / 2), 'navy')];
   for (const side of [-1, 1]) {
     const place = (piece: BufferGeometry) => piece.rotateX((side * Math.PI) / 2).translate(0, 0, side * TRAIN.gauge);
@@ -94,7 +94,7 @@ export function wheelset(radius: number, sides = 18): BufferGeometry {
 export function buffer(side: 1 | -1): BufferGeometry {
   return join(
     ink(turned([[0.13, 0], [0.13, 0.14], [0.09, 0.16], [0.09, 0.28]], 10).rotateZ((-side * Math.PI) / 2), 'bottle'),
-    ink(turned([[0.09, 0.26], [0.2, 0.27], [0.21, 0.3], [0.17, 0.345], [0, 0.36]], 14).rotateZ((-side * Math.PI) / 2), 'brass'),
+    ink(turned([[0.09, 0.26], [0.2, 0.27], [0.21, 0.3], [0.17, 0.345], [0, 0.36]], 22).rotateZ((-side * Math.PI) / 2), 'brass'),
   );
 }
 
