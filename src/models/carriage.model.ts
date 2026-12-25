@@ -2,14 +2,24 @@
  * A carriage from outside: body, roof, platforms and the frame that they stand on.
  *
  * Its origin is the top of the rails at mid-length, with windows towards the land at -z and towards the
- * audience. The wheels are the model `carriage-wheels`, because a carriage that stands on another's roof has none.
+ * audience. The wheels are the model `carriage-truck`, because a carriage that stands on another's roof has none.
  */
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { block, ink, join } from './kit.ts';
+import { block, ink, join, rod } from './kit.ts';
 import { carriageBody } from './parts/carriage-body.ts';
 import { CARRIAGE_SIZE, TRAIN, buffer } from './parts/train-parts.ts';
 import type { BuildModel } from './types.ts';
+
+/** A bow under each side keeps a long carriage straight. It stays clear of the roof of a carriage below. */
+function bow(side: number): BufferGeometry[] {
+  const z = side * 1.24;
+  return [
+    ink(rod([[-2.9, -0.3, z], [-1.5, -0.5, z], [1.5, -0.5, z], [2.9, -0.3, z]], 0.045, { sides: 7 }), 'brass'),
+    ...[-2.9, 2.9].map((x) => ink(block(0.18, 0.18, 0.3, { bevel: 0.04 }).translate(x, -0.39, side * 1.17), 'bottle')),
+    ...[-1.5, 1.5].map((x) => ink(block(0.16, 0.32, 0.3, { bevel: 0.03 }).translate(x, -0.53, side * 1.17), 'bottle')),
+  ];
+}
 
 /** Two long sills and what holds them apart. It is open between them, so that the vents of a roof below fit in. */
 function frame(): BufferGeometry {
@@ -19,6 +29,8 @@ function frame(): BufferGeometry {
     ...[-1, 1].map((side) => ink(block(long, 0.24, 0.22, { bevel: 0.05 }).translate(0, -0.3, side * (width * 0.37 - 0.11)), 'bottle')),
     ...[-1, 1].map((end) => ink(block(0.2, 0.24, width * 0.74, { bevel: 0.05 }).translate(end * (long / 2 - 0.1), -0.3, 0), 'bottle')),
     ...([-1, 1] as const).flatMap((end) => [-1, 1].map((side) => buffer(end).translate(end * (body / 2 + 0.42), -0.19, side * 0.76))),
+    ...bow(1),
+    ...bow(-1),
   );
 }
 

@@ -24,6 +24,8 @@ export const CARRIAGE_SIZE = {
   width: 2.9,
   eaves: 2.55,
   roof: 3.25,
+  /** From the middle of the carriage to the middle of each truck. */
+  truck: 4.35,
   window: { count: 5, width: 2.02, tall: 1.2, height: 1.66, apart: 2.42 },
   /** Where people sit, on one bench that faces the land. Two to a window. */
   seat: { height: 0.58, z: -0.5, apart: 1.21, count: 10 },
