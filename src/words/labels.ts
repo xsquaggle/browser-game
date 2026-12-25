@@ -133,6 +133,12 @@ export const fittings = {
   /** Another one is fitted. {n} is what is left to pay, after what the old one pays back. */
   swap: 'Swap for £{n}',
   takeOff: 'Take off for £{n} back',
+  /** Between the two sides of a machine's label. */
+  turnOver: 'Turn over',
+  /** Over what each fitting would add to the fares, or cost. */
+  gain: '£ a minute',
+  /** Over the tickets that would come past the window with it. */
+  proof: 'What they would see',
   /** Heads the four settings, which finish the sentence. */
   feels: 'Works only where',
   settings: {
