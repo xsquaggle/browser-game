@@ -1,6 +1,6 @@
 /**
- * The cloud breathes in slowly. Then the straps pull tight: they bite into it and it bulges out between
- * them, wobbles like the soft thing it is, and the sieve under it shakes the snow out.
+ * Somebody pulls the straps: in a tenth of a second they bite into the cloud. It holds for a moment while the
+ * paper swells out to the sides, and the sieve under it shakes the snow out. Then the cloud breathes in again.
  */
 import type { Animation, AnimationInput, PartPose } from '../animation.ts';
 
@@ -11,7 +11,9 @@ export const SNOWS_UNTIL = 0.6;
  * does, and each part of the cloud draws back from them, so that they bite in and nothing covers them. The
  * model shapes the straps to fit.
  */
-export const TIGHT = { across: 1.11, tall: 0.88, along: 0.93, straps: 0.75 };
+export const TIGHT = { across: 1.18, tall: 0.74, along: 0.93, straps: 0.68 };
+/** Seconds that the pull takes. */
+const PULL = 0.1;
 /** What the renderer gives for a machine that has not struck yet. */
 const NEVER = 1e6;
 
@@ -21,17 +23,32 @@ const smooth = (t: number): number => {
   return x * x * (3 - 2 * x);
 };
 
-/** How tight the straps are, from 0 at rest to 1 at the strike, and a little to both sides as the cloud wobbles. */
-function tightness({ beat, striking, charge, sinceStrike }: AnimationInput): number {
-  const pull = striking * smooth((beat - 0.7) / 0.3);
-  const wobble = Math.sin(sinceStrike * 19) * Math.exp(-sinceStrike * 5) * 0.22;
-  return Math.max(pull, 1 - smooth((charge - 0.08) / 0.84)) - wobble;
+/** 0 to 1 at contact. On a fast strip the pull starts with the beat. */
+function pull({ beat, striking, speed }: AnimationInput): number {
+  const cells = Math.max(0.05, Math.min(0.9, PULL * speed));
+  return striking * smooth(1 - (1 - beat) / cells);
 }
 
-/** What it loses in height it gains to the sides, beside the straps. */
+/** How tight the straps still are from the last pull: 1 while it holds, 0 at rest, and a little less at the top of the breath. */
+function left({ charge }: AnimationInput): number {
+  const breath = clamp((charge - 0.14) / 0.86);
+  return 1 - smooth(breath / 0.85) - 0.1 * Math.sin(clamp((breath - 0.6) / 0.4) * Math.PI);
+}
+
+const mix = (from: number, to: number, t: number): number => from + (to - from) * t;
+
+/** The straps, and the height of the cloud with them. */
+const tightness = (input: AnimationInput): number => mix(left(input), 1, pull(input));
+
+/** The paper goes to the sides a moment later, a little too far at first. */
+function swelling(input: AnimationInput): number {
+  const { sinceStrike: t } = input;
+  return mix(left(input) * (1 - 0.6 * Math.exp(-t * 10) * Math.cos(t * 16)), 0.4, pull(input));
+}
+
 function bulge(pose: PartPose, input: AnimationInput): void {
   const tight = tightness(input);
-  pose.scale.set(1 + (TIGHT.across - 1) * tight, 1 + (TIGHT.tall - 1) * tight, 1 + (TIGHT.along - 1) * tight);
+  pose.scale.set(mix(1, TIGHT.across, swelling(input)), mix(1, TIGHT.tall, tight), mix(1, TIGHT.along, tight));
 }
 
 const animation: Animation = {
@@ -39,7 +56,7 @@ const animation: Animation = {
   'cloud-middle': bulge,
   'cloud-back': bulge,
   straps(pose, input) {
-    pose.scale.y = 1 + (TIGHT.straps - 1) * tightness(input);
+    pose.scale.y = mix(1, TIGHT.straps, tightness(input));
   },
   sieve(pose, { charge, sinceStrike }) {
     if (sinceStrike >= NEVER) return;

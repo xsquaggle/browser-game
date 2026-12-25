@@ -21,9 +21,9 @@ type Puff = readonly [x: number, y: number, z: number, radius: number];
  * right it falls away.
  */
 const CLOUD: Readonly<Record<string, { toward: number; puffs: readonly Puff[] }>> = {
-  front: { toward: 2.6, puffs: [[-0.88, 3.2, 2.42, 0.74], [0.2, 3.22, 2.46, 0.7], [0.9, 3.26, 2.36, 0.6], [1.34, 3.12, 2.2, 0.42], [-0.4, 3.14, 2.8, 0.46], [-1.34, 3.12, 2.62, 0.42]] },
-  middle: { toward: 0.2, puffs: [[-0.76, 3.55, 0.7, 1.02], [0.36, 3.38, 0.84, 0.76], [-0.46, 3.38, -0.42, 0.8], [0.6, 3.26, -0.32, 0.68], [-1.32, 3.16, -0.28, 0.44]] },
-  back: { toward: -2.2, puffs: [[-0.7, 3.42, -1.98, 0.94], [0.42, 3.32, -1.95, 0.8], [1.16, 3.16, -1.85, 0.6], [-0.1, 3.16, -2.8, 0.5], [-1.3, 3.16, -2.55, 0.46]] },
+  front: { toward: 2.6, puffs: [[-0.88, 3.2, 2.42, 0.74], [0.2, 3.22, 2.46, 0.7], [0.9, 3.26, 2.36, 0.6], [1.28, 3.12, 2.2, 0.42], [-0.4, 3.14, 2.8, 0.46], [-1.28, 3.12, 2.62, 0.42]] },
+  middle: { toward: 0.2, puffs: [[-0.7, 3.55, 0.7, 1.02], [0.32, 3.38, 0.84, 0.74], [-0.46, 3.38, -0.42, 0.8], [0.6, 3.26, -0.32, 0.68], [-1.26, 3.16, -0.28, 0.44]] },
+  back: { toward: -2.2, puffs: [[-0.7, 3.42, -1.98, 0.94], [0.42, 3.32, -1.95, 0.8], [1.1, 3.16, -1.85, 0.6], [-0.1, 3.16, -2.8, 0.5], [-1.24, 3.16, -2.55, 0.46]] },
 };
 /** Where the straps go over it, half their width, and the beams on both sides that hold their ends. */
 const STRAPS = [1.7, -1.2];
@@ -62,7 +62,7 @@ function cloud(part: readonly Puff[]): BufferGeometry {
     }
     const shell = new BufferGeometry();
     shell.setAttribute('position', new BufferAttribute(new Float32Array(kept), 3));
-    return ink(crease(shell), 'paper', { tone: (point) => (point.y - 3.75) * 0.35 });
+    return ink(crease(shell), 'cloud', { tone: (point) => (point.y - 3.75) * 0.35 });
   }));
 }
 
