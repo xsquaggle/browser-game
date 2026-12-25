@@ -119,6 +119,9 @@ A shaft follows its setting when the next section begins to pass the machines, w
 is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
 machines that are placed on a fast run or moved to one.
 
+**The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
+grass they count as bare land.
+
 **Hoists** bring a machine at most as much as its own pace: `machine.lift` fills up like `charge`, and every stroke that comes out of
 the nets takes one from it. What nobody can use yet waits in the nets.
 
@@ -177,13 +180,25 @@ Moving a strip, with everything on it, changes one number on the graphics card.
   up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts.
 - The renderer remembers only what is in motion: what has just come up or gone, and where each machine
   is in its stroke. A loaded save starts without that, at rest.
+- What happens at one moment comes in with the events: `view.render(state, alpha, seconds, events)`. Hand over every event
+  once, or things vanish and do not fall. After a jump of more than `JUMP` ticks nothing plays, and only the outcome shows.
+
+**What flies** is drawn by `src/techart/effects/`, which knows nothing of the game. The renderer tells it when and where:
+
+- `falls.ts` turns `thing-fell` into a fall. The thing leaves its place at once, and if it lands on its feet the same one, with
+  its size and variety, stands up there when the fall is over. `arrivals.ts` knows how each thing on a strip stands.
+- `net-loads.ts` draws what lies in the nets, at most four of a kind under each bay, the way each came down.
+- `happenings.ts` lets fares hop out of the carriage, one coin for each that a single passenger pays, lets it snow under a
+  Weather Loft that is at work, and keeps the stitches of the splice on the seam.
 
 **Materials** come from `materialFor(key, placement?)` in `src/techart/materials.ts`, which returns the
 surface and its matching shadow material. A placement brings its own uniforms, attributes and `place()`.
 Without one, the mesh is a three.js `InstancedMesh`, and a custom shader must apply `instanceMatrix`.
 Shared style code goes in `src/techart/style/`.
 
-**One material draws everything** (`solid`). `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
+**One material draws everything** (`solid`). `hall` is the same material for the building itself: walls, floors,
+columns and doors. Only it catches the moonlight from the windows, so give a part that key if it is built into the
+hall, and `solid` if it is a thing that stands in it. `ghost` draws the preview of a placement, cream with `highlight` at 1 (it fits)
 and vermilion at 0. A vertex has no colour. Its attribute
 `ink` holds four bytes: an ink, a tone (128 is none), a second ink, and how far to blend to it. The shader looks the
 ink up in a small palette texture and picks one of seven plates by light and by place. The rules are in
@@ -197,6 +212,11 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 - `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
 - `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
   changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
+- `setMoonlight(moonlight)` lets the moon in through tall windows that nobody sees. It is described by the
+  shapes it throws on the far wall, and the shader works out where the same light meets every other surface of the
+  building. The rows below may have windows of their own (`lower`), it stops where `reach` ends, and `dark` is a room
+  that it never enters. It has no shadow map and no draw call of its own, so nothing casts a shadow in it.
+  `clearMoonlight()` takes it back.
 - `setCabin(min, max)` is the inside of the carriage.
 - `use(canvasHeight)` makes this the light to draw in. Call it before each render, because all scenes share the material.
 
@@ -209,7 +229,12 @@ The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
 far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
-(`bent` in `strip-placement.ts`), and everything else stays rigid.
+(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`slat` in `ground.ts`):
+seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
+
+**Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
+Never turn or mirror one: its rim is flat towards the audience and high at the back, so that a passenger sees the boards
+of the strip inside. They go up and down with the land but do not lean with it, so a steep hill would swallow the rim.
 
 ## Models
 
@@ -256,7 +281,8 @@ follow from the path. A new one needs a line here first.
 | `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
-| Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+| Net, one under each bay of the return run | Lowest point of its cloth, `NET_DROP` below the strip | 0 to 1 as it drops open at the splice |
+| Splicer, shears, station | On the strip or floor below them | how far the work has got |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
 | Shed doors | The house | how far they are open |
@@ -311,7 +337,7 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
 one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
-them. Call `sync` once per frame with the events of that frame, and `act(hat, mood)` when somebody speaks. Note that
+them, and `view.act(voice, mood)` moves the one who speaks. Note that
 `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
@@ -338,7 +364,7 @@ director.play(shot, { then: 'hold', onEnd: () => {} });
 `throughKeys()` rests at the first and last stop and passes through the others. Write a `Shot` by hand for
 one that follows something. The camera glides into the first frame, unless `cut` is set. Afterwards the
 player has it back, `then: 'hold'` waits for them to take it, and `skip()` jumps to the end. For players
-who asked their system for less motion, moves become cuts.
+who asked their system for less motion, moves become cuts, unless the shot is `firm`.
 
 `leaveCarriage({ reveal: true })` is the slow first pull-back through the window. Without `reveal` it is
 the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `works.ts` says where
@@ -353,7 +379,30 @@ good. The works are fitted into the rest, and the picture glides there when it c
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
 says what is drawn now.
 
-`view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
+`view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it. While some scenes are on it also
+says how many metres the train or the works have `rolling`, and how far `outdoors` the picture is, from 0 to 1.
+
+## Scenes
+
+The big moments, in which the world itself changes, are in `src/render/scenes`. A `Scene` is a pure function of the
+state and of the seconds since it began, counted in the game's own ticks (`arrivalSince` and the like). So a reload,
+a hidden tab or a fast-forward lands in the right moment, and any moment can be drawn and looked at. Nothing about a
+scene is saved, and nothing in it changes the rules.
+
+On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `World` draws accordingly:
+
+| Field | What it changes |
+|---|---|
+| `state` | Another state is drawn in place of the game's own. Keep one object for as long as it says the same: a new one counts as a loaded game |
+| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
+| `amounts`, `hidden`, `turned` | The `amount` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
+| `outside` | Draws only the land, the train and what the scene has brought |
+| `train`, `works` | Where each carriage has gone, and the works with the train there, for the camera |
+| `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
+
+What a scene leaves out is drawn as always. It may not cost a draw call while it is not on. Its `cues` are sounds at a
+moment: `Scenes` hands out each one once, as it passes, and not at all after a jump in time. Camera moves of a scene
+play with `firm`, so they need a calm version of their own for players who asked for less motion.
 
 ## Building
 
@@ -487,16 +536,23 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   on speed, and that changes only on a bar line. On a fast belt, eight pegs are four bars of the tune.
   No belt, no beat.
 - **Machines** sound on every `machine-beat`: a blow for `struck`, without its note if nothing took, a dry
-  click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
+  click for `busy`, nothing for `spared`, `held` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
   A second blow, or the end of a breath, comes when the machine has charged so far again: `second` and `breathesUntil`
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
+- **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
+  down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
+  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
+- **Moving with the tune.** `audio.tune()` gives the note of the melody that sounded last: `height`, 0 to 1 from its
+  lowest note to its highest, and `secondsAgo`. It is null before the player's first click, while the belt stands and
+  in the eight bars that belong to the machines alone, so whatever follows it needs something to do without it.
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
@@ -515,7 +571,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
@@ -533,14 +589,21 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 158 |
-| Triangles | 2,500,000 | 1,970,388 |
+| Draw calls | 250 | 211 |
+| Triangles | 2,500,000 | 1,895,272 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
-| Preparing a frame, on the CPU | 4 ms | 2.0 ms |
+| Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
 
-Most models are still test shapes. Preparing a frame is the slowest one in twenty, in a container without a
-graphics card. Half of all frames take 0.2 ms or less.
+Preparing a frame is the slowest one in twenty, in a container without a graphics card. Half of all frames take
+1 ms or less there.
+
+`npm run check:budgets -- --bill window` lists what each model costs from a viewpoint, the dearest first.
+
+**Shadows** are drawn only for what stands in the sun, which is the run past the windows. Whatever lies more than about
+3.5 m below it casts none (`isSunny()` in `near-sections.ts`, `casts` in `InstancePool.add()`). Things on the land cast the
+shadow of their far shape, and all looks of a hill share one. The upper carriages cast none either, or each new one would put
+the land at the player's window in the shade.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
 

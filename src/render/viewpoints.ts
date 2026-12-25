@@ -15,7 +15,8 @@ import type { CameraPose } from './camera/pose.ts';
 import { throughWindow } from './camera/shots.ts';
 import type { Works } from './works.ts';
 
-type Viewpoint = (state: ReadonlyState, works: Works, aspect: number) => CameraPose;
+/** Null while there is nothing to see from there yet. */
+type Viewpoint = (state: ReadonlyState, works: Works, aspect: number) => CameraPose | null;
 
 export const viewpoints = {
   /** The whole works, as a player sees them after opening the game. */
@@ -35,14 +36,14 @@ export const viewpoints = {
   /** The land on its way home, upside down. */
   underside: (state) => {
     const at = middleBay(state, (bay) => bay.hanging);
-    return createPose([at.x - 5, Math.max(1.2, at.y - 3.2), 14], [at.x + 3, at.y - 0.8, 0], 45);
+    return at && createPose([at.x - 5, Math.max(1.2, at.y - 3.2), 14], [at.x + 3, at.y - 0.8, 0], 45);
   },
   /** One machine at work. */
   machine: (state) => {
     const [machine] = state.machines;
     const bay = machine && findBay(state, machine);
     const at = bay ? new Vector3(0, 2, 0).applyMatrix4(bay.matrix) : middleBay(state, () => true);
-    return createPose([at.x + 7, at.y + 3, 11], [at.x, at.y, 0], 40);
+    return at && createPose([at.x + 7, at.y + 3, 11], [at.x, at.y, 0], 40);
   },
 } satisfies Record<string, Viewpoint>;
 
@@ -68,9 +69,9 @@ function reveal(works: Works, aspect: number, at: number): CameraPose {
 }
 
 /** The middle of the longest stretch of bays that qualify, on the main strip. */
-function middleBay(state: ReadonlyState, wanted: (bay: Bay) => boolean): Vector3 {
+function middleBay(state: ReadonlyState, wanted: (bay: Bay) => boolean): Vector3 | null {
   const strip = state.strips[0];
   const bays = strip ? baysOf(strip).filter(wanted) : [];
   const bay = bays[Math.floor(bays.length / 2)];
-  return bay ? new Vector3().setFromMatrixPosition(bay.matrix) : new Vector3();
+  return bay ? new Vector3().setFromMatrixPosition(bay.matrix) : null;
 }

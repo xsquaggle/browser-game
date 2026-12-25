@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_LENGTH, MAIN, MOUNTAINS, stateWith } from '../sim/index.ts';
+import { Arrivals, HOUSE, SHEEP, TREE } from './arrivals.ts';
 import { landHeight, stripWidth } from './land.ts';
-import { Arrivals, HOUSE, SHEEP, TREE } from './things.ts';
 
 describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
   const strip = structuredClone(stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [], mountains: [] }).strips.find((one) => one.id === id)!);
@@ -57,7 +57,7 @@ describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
     for (let slot = 0; slot < cells; slot++) {
       const { across, rise } = arrivals.spotOf(strip, slot, SHEEP);
       const [along, up, front, bulge] = arrivals.wayOf(strip, slot);
-      const stands = slot - arrivals.traits[(slot * 3 + SHEEP) * 6]!;
+      const { along: stands } = arrivals.stand(strip, slot, SHEEP);
       expect(across + front).toBeCloseTo(-1.5, 5);
       expect(landHeight(strip, stands, across) + up).toBeCloseTo(rise, 5);
       // Ahead of the middle of the bay, and there is land under it.

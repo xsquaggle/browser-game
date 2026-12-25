@@ -173,6 +173,8 @@ export const MONEY_AT_START = number('fares', 'atStart');
 export const CELLS_PER_CRANK = CELLS_PER_SECTION / number('crank', 'turnsPerSection');
 export const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
 export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
+/** Whether each section of the mountains arrives with a hill on it. */
+export const WORN_HILLS: readonly boolean[] = Array.from(String(design('mountain-strip')['wornHills']), (hill) => hill === '1');
 export const HOIST_REACH = number('nets', 'hoistReachBays');
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 

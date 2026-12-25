@@ -119,6 +119,15 @@ export const FORM: readonly Block[] = [
   BLOCKS.farHills,
 ];
 
+const STEPS = FORM.flatMap(({ melody }) => melody.map(({ step }) => step));
+const LOWEST = Math.min(...STEPS);
+const HIGHEST = Math.max(...STEPS);
+
+/** How high a step lies among all notes of the melody, from 0 to 1. */
+export function heightOf(step: number): number {
+  return (step - LOWEST) / (HIGHEST - LOWEST);
+}
+
 /** The ending: the question that A7 has asked for the whole game is answered at last. */
 export const ARRIVAL = {
   chords: ['Dmaj7', 'G6', 'A7', 'Dmaj7'] as readonly ChordName[],

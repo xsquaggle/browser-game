@@ -4,7 +4,10 @@
  * and memory that has to come back after building and removing.
  *
  * It says nothing about the frame rate, which needs a real graphics card.
+ *
+ *   npm run check:budgets -- --bill window     only lists what each model costs, seen from one viewpoint
  */
+import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
@@ -16,6 +19,8 @@ import { scenarios } from './lib/scenarios.ts';
 
 /** Places to look from besides the viewpoints. */
 const PLACES = 12;
+
+const { values: options } = parseArgs({ options: { bill: { type: 'string' } } });
 
 const failures: string[] = [];
 
@@ -29,8 +34,11 @@ async function main(): Promise<void> {
     const problems = collectProblems(page);
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
-    await hold(page, 'large');
-    await memory(page);
+    if (options.bill) await bill(page, 'large', options.bill);
+    else {
+      await hold(page, 'large');
+      await memory(page);
+    }
     failures.push(...problems.map((problem) => `page: ${problem}`));
   } finally {
     await browser.close();
@@ -50,6 +58,18 @@ async function open(page: Page, name: string): Promise<void> {
     return result;
   }, { save: writeSave(start), seconds });
   if (!loaded.ok) failures.push(`scenario ${name}: ${loaded.reason}`);
+}
+
+async function bill(page: Page, name: string, view: string): Promise<void> {
+  await open(page, name);
+  const rows = await page.evaluate((view) => {
+    window.testInterface!.lookFrom(view);
+    return window.testInterface!.bill();
+  }, view);
+  const sum = (part: 'drawCalls' | 'triangles') => rows.reduce((total, row) => total + row[part], 0);
+  for (const row of [...rows, { name: `all, from ${view}`, drawCalls: sum('drawCalls'), triangles: sum('triangles') }]) {
+    console.log(`${row.name.padEnd(24)}${String(row.drawCalls).padStart(4)} calls${row.triangles.toLocaleString('en').padStart(12)} triangles`);
+  }
 }
 
 async function hold(page: Page, name: string): Promise<void> {

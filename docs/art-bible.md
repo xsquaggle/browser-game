@@ -15,7 +15,8 @@ it before you make anything visible. The palette is in `src/techart/style/inks.t
 4. **Smooth curves, crisp folds.** This is not low-poly. A round thing has a round outline, and a fold is one
    sharp line. Every cut edge has a bevel that catches the light.
 5. **Day above, night below.** The stage is sunlit. Everything else is deep blue, with a pool of true colour
-   under every lamp that is lit. Land that hangs is lit from below by moonlight.
+   under every lamp that is lit. Land that hangs is lit from below by moonlight. The moon also falls through the
+   windows, but onto the building alone: never on the sky cloth, the train, the works or the land.
 6. **Colour is a code.** Bottle green stands still. Vermilion moves. Brass touches the land. The land has all
    the other colours, and red only on its roofs. The train is the one big red thing that does not move.
 7. **One idea per silhouette.** If the black outline does not say what it is, detail will not help.
@@ -130,6 +131,21 @@ lamp for it. Never use two, and never use it for praise.
 The material does these for every model: **pointed at** is lit all over, a **preview** is cream spray where
 it fits and vermilion where it does not, and **snow** lies on whatever faces up. Do not model any of them.
 
+### Fittings
+
+A machine carries one fitting at a time, and the player sees which before reading it.
+
+- **A fitting changes the outline.** If the machine looks the same in black at its size in the shed, about 90 pixels high, it
+  is a decoration and not a fitting.
+- **Each kind is one thing with one place, on every machine:** the feeler reaches out low, ahead of the machine, the mallet
+  stands high over the tool, and the flywheel turns at the side. So a player who knows one knows them all.
+- **Its movement says what it does.** The feeler strokes the land and lifts when it lets something pass, the mallet taps down what
+  has just been set, the flywheel runs on when the machine rests.
+- **It is a little overdressed,** like the locomotive with its hats, but in no new colour, and nothing stands in front of the
+  drum, the tool or the lamp. It has to work hanging, too.
+- **Fitting one is a moment:** down on a hook, two brass nuts spin, the machine shakes itself once and goes on. Under two
+  seconds, and the player can keep working.
+
 ## In the air
 
 ![A fall that lands on its feet, and the splice](art/effects.jpg)
@@ -165,20 +181,35 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
 - **Nothing cuts off or covers a roof line.** Houses on hills are 0.8 of their size, so that the window shows them whole, and trees
   stand beside or behind houses, never in front.
 - **What is far and blank is one step darker** than what is near and blank, or pale peaks melt into pale hills.
+- **A hole is torn, not dug.** What falls off leaves a pale ragged rim with its flaps turned up, and the boards of the strip show
+  inside. It has the footprint of what is missing: round for a tree, four corners for a house, four feet for a sheep.
+  Without the rim and the boards it is taken for a valley.
 - Windows are `litPane`: they show sky by day and lamplight below.
 
 ## The shed
 
 The shed is a theatre seen from behind the scenery. It stays quiet and dark, so that the strip and the train are the bright things.
 
+![The first view: a new game, and four machines later](art/first-view.jpg)
+
 - **The stage** is by day, with a sky cloth 15.5 m high behind the train. The works below are by night.
 - **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
+- **The first view goes close.** While only the stage exists, the whole roll, the machines, the face of the locomotive and the
+  Great Wheel stand in one line, and the scalloped top edge of the sky cloth stays in the picture. The papers lie on the dark
+  wall below. When the Undercroft opens, the camera glides back, so that the works are seen to grow.
 - **The works go down into the ground:** boards at the height of the stage, then an arcaded wall, then a stone cellar.
 - **Great wheels** are still at first sight, so one red crescent on each shows that it turns. Their spokes are `plum`. Red ones
   were the loudest thing in the hall, and every red crank and strap of a machine drowned in front of them.
 - **The upper carriages cast no shadow,** or each new one would darken the view that it is sold for. The lowest one does,
   because the cabin has to be dark.
+- **The train that never moves drives the land that does.** Power starts at the rollers under the locomotive's big wheels, and
+  a finger can follow it to every machine. Few parts, and big ones: three fat gears say more than thirty small ones. Teeth
+  mesh, and speeds follow from the sizes. Far wheels are `plum` with one red mark that turns, and belts are dark with one
+  pale seam that travels. Pressure shows as a needle, a hopping lid or a climbing weight, never as steam.
+- **The hall may move and may be lit, but only quietly.** Moonlight from the windows is one step lighter than the wall it falls
+  on, flat inside, with grain only along its edge. A wall that it only grazes stays dark, or it turns into a cloud of dots.
+  What hangs swings with the belt, starts late and settles late, and goes still when the belt stops.
 - **The great door** stands in the left end wall, about 12 m high, with leaves that swing outwards and a thin line of daylight
   between them from the first minute. One day a train has to fit through it. Its shape returns in the last scene.
 - **Nothing in the window gives the trick away.** What holds up the sun has the sun's own ink, so it only shows from the shed.
@@ -194,6 +225,9 @@ in the carriage, so **the hat and the hair are the character**: no two neighbour
   picture. What the hands do behind a brim, nobody sees.
 - Inks for skin are `fair`, `tan` and `umber`, spread evenly over every kind of hat and coat.
 - The inside of the carriage is dark, so the view is the brightest thing in the picture. Rims of light come from the window.
+- **Nothing stands in front of the land for long.** The crank is in the middle for the first minute, when there is no land yet.
+  Once it has become the regulator, it slides to the post on the right. The eye sits 1.64 m above the floor: higher, and
+  the trees lose their sky; lower, and a pulley of the sun's wire shows.
 - Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
 
 ## The station
@@ -287,10 +321,7 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 ## Not settled yet
 
 - Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
-- **Tall things on hills run into a resting tool.** A tree on a hilltop reaches about 3.2 m, and the Crimper's roller rests at
-  2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. Rendering is
-  building the way out: trees and roofs duck as they pass under, and spring back up.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
-- In these pictures only the Crimper, the sheep, the drum, the lamp and the hills are final. The rest are stand-ins from
-  `studies/`, and `studies/land.ts` is a fair start for trees, houses and mountains.
+- Many of these pictures are older than the models, and show stand-ins from `studies/`. Where a picture and the running game
+  differ, look at the game.

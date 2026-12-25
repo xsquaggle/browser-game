@@ -7,6 +7,7 @@ import { tuning } from '../content/tuning.ts';
 import { BAY, LAND_TOP, MACHINE_SPACE } from '../models/measures.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
+import { storeysOf } from './feelings.ts';
 import { pointsOf } from './route.ts';
 
 export interface Box {
@@ -25,9 +26,8 @@ export const CARRIAGE = {
   roof: 2.3,
   /** What it stands on, while the train is bolted down a little above the rails. */
   foot: -2.03,
-  /** From one carriage to the next one on its roof, and how many there are at most. */
+  /** From one carriage to the next one on its roof. */
   storey: 3.6,
-  storeys: 3,
   /** From the middle of the carriage to the middle of each truck under it. */
   truck: 4.35,
   /** Axle of the crank on the ledge under the middle window. */
@@ -35,6 +35,9 @@ export const CARRIAGE = {
   /** Middle of the windows above the floor, their size, and from one to the next. */
   window: { height: 1.66, width: 2.02, tall: 1.2, apart: 2.42 },
 } as const;
+
+/** Where fares drop in: beside the first carriage, from its left end, its floor and its middle. */
+export const TILL = { x: -0.9, y: 0.75, z: 0.95 } as const;
 
 /** The building. Heights are above the stage, and everything else from its left end. */
 export const SHED = {
@@ -49,6 +52,9 @@ export const SHED = {
 /** How far the full roll of blank ground reaches back from the strip's start, and up. */
 const ROLL = { reach: 7.4, height: 7.4 };
 
+/** How far below the stage the picture has to reach while there is only a wall. The Great Wheel runs out of it. */
+const YARD_DEPTH = 5;
+
 const STAGE = 'stage';
 /** Bays at the start of the stage that hold machines. The train stands beside the rest. */
 const STAGE_BAYS_BEFORE_TRAIN = 4;
@@ -56,6 +62,11 @@ const STAGE_BAYS_BEFORE_TRAIN = 4;
 export interface Works {
   /** The room taken by the strips, with whatever stands on them and over them, the roll and the train. */
   bounds: Box;
+  /** What the camera shows from its furthest. While the Undercroft is shut, that is the works on the yard and not the wall. */
+  view: Box;
+  /** True until the Undercroft opens. */
+  /** True until the Undercroft opens. */
+  shut: boolean;
   /** The room taken by the strips alone. */
   strips: Box;
   /** The run past the windows: its ends, its height, and where the train and the daylight begin. */
@@ -76,7 +87,7 @@ export interface Works {
 export function worksOf(state: ReadonlyState): Works {
   const main = state.strips[0];
   if (!main) throw new Error('A factory has at least one strip');
-  const carriages = carriagesOf(state);
+  const carriages = storeysOf(state);
   let versions = known.get(main.path);
   if (!versions) known.set(main.path, (versions = new Map()));
   let works = versions.get(carriages);
@@ -85,11 +96,6 @@ export function worksOf(state: ReadonlyState): Works {
 }
 
 const known = new WeakMap<object, Map<number, Works>>();
-
-/** They stand on one another's roofs. Later levels fill them and add none. */
-export function carriagesOf(state: ReadonlyState): number {
-  return Math.min(CARRIAGE.storeys, state.levels.carriage + 1);
-}
 
 function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: number): Works {
   const bounds: Box = {
@@ -140,8 +146,14 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
   };
   const { sides } = SHED;
   const hall = { left: stage.from + sides.left, right: stage.from + sides.right, front: sides.front };
-  const closed = !main.path.pieces.some(({ id }) => id === 'floor');
-  return { bounds, strips, stage, levels, carriage, roof, hall, solids: closed ? [train, wall] : [train] };
+  const shut = !main.path.pieces.some(({ id }) => id === 'floor');
+  const view = structuredClone(bounds);
+  if (shut) {
+    view.min.y = stage.y - YARD_DEPTH;
+    // The yard lies close under the stage, and in its shade.
+    levels[0] = stage.y - 1;
+  }
+  return { bounds, view, shut, strips, stage, levels, carriage, roof, hall, solids: shut ? [train, wall] : [train] };
 }
 
 /** The run that goes past the windows. Where the path starts differs from one chapter to the next. */

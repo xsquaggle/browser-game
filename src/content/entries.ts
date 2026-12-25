@@ -313,7 +313,8 @@ export const entries = [
   {
     id: 'mountain-strip',
     kind: 'unlock',
-    design: { unlockOrder: 8, unlockPrice: 9000, speedShare: 0.25 },
+    // The hills it arrives with, one digit for each of its sections. They begin at a different one in every game.
+    design: { unlockOrder: 8, unlockPrice: 9000, speedShare: 0.25, wornHills: '111111100011110011111101111100011110' },
     introducedBy: 'It arrives at about minute 13, second-hand from a railway that closed, already joined into a loop, with worn brown hills on it.',
   },
   {

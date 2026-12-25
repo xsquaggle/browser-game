@@ -45,9 +45,10 @@ const TURNS = [0, 90, 180, 270];
 const TILTS = { side: 12, high: 50 };
 /**
  * Below this share of the frame, whatever is there is too small to be the subject. A machine that only hangs casts
- * no shadow on the floor, and much of it is air. So is much of a fixture, such as a ring or a trestle.
+ * no shadow on the floor, and much of it is air. So is much of a fixture, such as a ring or a trestle. What a fallen
+ * thing leaves is a hole, flat on the ground, and that of a sheep is four small feet.
  */
-const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.01 };
+const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.01, hole: 0.004 };
 
 const failures: string[] = [];
 
@@ -88,11 +89,6 @@ async function main(): Promise<void> {
 }
 
 async function photographWorld(page: Page, out: string): Promise<void> {
-  const names = await page.evaluate(() => window.testInterface!.viewpoints());
-  if (options.view !== undefined && !names.includes(options.view)) {
-    throw new Error(`No viewpoint "${options.view}". There are: ${names.join(', ')}`);
-  }
-
   const { start, seconds } = scenarios[options.scenario]!;
   const refused = await page.evaluate(({ save, seconds }) => {
     const game = window.testInterface!;
@@ -103,6 +99,10 @@ async function photographWorld(page: Page, out: string): Promise<void> {
   }, { save: writeSave(start), seconds });
   if (refused) failures.push(`scenario ${options.scenario}: ${refused}`);
 
+  const names = await page.evaluate(() => window.testInterface!.viewpoints());
+  if (options.view !== undefined && !names.includes(options.view)) {
+    throw new Error(`No viewpoint "${options.view}", or nothing to see from it yet. There are: ${names.join(', ')}`);
+  }
   if (options.guides) await page.evaluate(() => window.testInterface!.showGuides(true));
   for (const name of options.view === undefined ? names : [options.view]) {
     await page.evaluate((view) => window.testInterface!.lookFrom(view), name);
@@ -119,7 +119,8 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     const sheet: string[] = [];
     for (const [name, pose] of modelPoses(id, classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      const least = classes[id] === 'fixture' || onlyHangs(id) ? MIN_COVERAGE.airy : MIN_COVERAGE.model;
+      const kind = id.startsWith('torn-') ? 'hole' : classes[id] === 'fixture' || onlyHangs(id) ? 'airy' : 'model';
+      const least = MIN_COVERAGE[kind];
       sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), least, true));
     }
     const file = join(out, `model-${id}.png`);

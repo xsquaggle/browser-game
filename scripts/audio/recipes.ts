@@ -303,6 +303,36 @@ export const recipes: readonly Recipe[] = [
     'music, melody, words, tearing, crumpling, footsteps',
   )),
 
+  // Fittings: parts that are bolted onto one machine
+  blow('seat', { tune: 0.9 }, short(
+    'One cast iron bracket dropped onto a thick wooden beam and locking into place, one single short solid clunk',
+    2, 1302, '385f9626-20de-410f-ba76-347c7089bf32', [[2, 1.4, 0.32], [0, 1.38, 0.32]],
+  )),
+  // Most of it lies above 8 kHz as generated. Played slower, it is a bigger nut.
+  phrase('nut', { tune: 0.55, highpass: 200, fade: 0.06 }, request(
+    'One brass nut spun quickly down a threaded iron bolt, fast light ratcheting whirr that ends in one firm tight stop' + DRY,
+    2, 4, 1301, '3e0bd53b-1283-4aba-9721-c40c79d730ea', [[2, 1.05, 0.2], [3, 1.27, 0.2]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, electric drill, motor',
+  )),
+  blow('mallet', { tune: 0.8, highpass: 60 }, short(
+    'One single firm tap of a round wooden mallet on the end of a wooden peg, short dry hollow knock',
+    1, 1303, '7dd1af5a-7dfd-4c0c-a982-d7c1a3a12689', [[3, 0.86, 0.13], [0, 0.9, 0.09], [2, 0.8, 0.15]],
+  )),
+  blow('signal', { tune: 0.75, highpass: 90 }, request(
+    'A small old railway semaphore signal arm drops onto its iron stop, one single light iron clack with a tiny wire rattle' + DRY,
+    2, 4, 1304, 'dcf8830d-ed5d-4ffc-8b3f-671ac5dd1550', [[3, 0, 0.2], [2, 1.3, 0.2], [0, 1.05, 0.2]],
+    NOT_SHORT + ', bell',
+  )),
+  blow('plate', { tune: 0.7, highpass: 120 }, short(
+    'One small enamelled metal sign plate flipped over on its hinge, one single light tinny clack',
+    1, 1306, '803fd26e-d7de-46b3-8138-c845d907f462', [[3, 0.14, 0.2]],
+  )),
+  loop('flywheel', { tune: 0.7, highpass: 50 }, request(
+    'A heavy cast iron flywheel with spokes spinning steadily in oiled bearings, smooth low whirring hum with air brushing past the spokes, constant speed, constant level',
+    10, 2, 1305, 'b46c82ba-3ac9-475f-a65c-922851661324', [[0, 0.3, 4.3]],
+    'music, melody, words, engine, steam, clanking, squeak',
+  )),
+
   // Places
   loop('shed', { highpass: 80 }, long(
     'The quiet interior of an enormous iron and glass railway shed, faint steam in pipes, distant slow drips, air moving, no voices, no birds, constant level',
