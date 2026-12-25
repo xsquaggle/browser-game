@@ -26,6 +26,7 @@ import type { Look } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
 import { JUMP, MachineMotions, idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
+import { NIGHT, NightCarriage } from './night.ts';
 import { Passengers } from './passengers.ts';
 import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
@@ -87,6 +88,7 @@ export class World {
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
   readonly #drive = new Drive(this.stage.content);
+  readonly #night = new NightCarriage();
   readonly #bell = new Bell();
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
@@ -162,6 +164,7 @@ export class World {
     this.#drive.end(state);
     this.#fixtures.coin = this.#happenings.coinAt(now);
     this.#fixtures.sinceBell = this.#bell.sync(state, events, now / TICKS_PER_SECOND);
+    this.#syncNight(state, builder, seconds, staging);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, events, staging);
     this.#syncLight(staging);
@@ -171,6 +174,19 @@ export class World {
       held: preview !== null && Crane.reaches(preview.bay) && this.#crane?.holdsOver(preview.bay, worksOf(state)) === true,
     });
     this.#happenings.end(state, alpha, this.#moment, events, staging);
+  }
+
+  #syncNight(state: ReadonlyState, builder: Builder, seconds: number, staging: Staging): void {
+    const { hovered, selected, tool } = builder.status;
+    const highlight = selected === 'night' ? 1 : hovered === 'night' && tool === 'hand' ? 0.6 : 0;
+    this.#night.sync(state, builder.nightHeldAt, highlight, this.#moment.now, seconds, staging);
+    this.#fixtures.night = this.#night.parts;
+  }
+
+  /** The middle of the night carriage's lower edge, which is its roof. Null while there is none. */
+  get nightEdge(): Vector3 | null {
+    const { place, hangs } = this.#night;
+    return hangs ? new Vector3(place.x, place.y + NIGHT.roof, NIGHT.z + NIGHT.width / 2) : null;
   }
 
   /** Upper carriages that had come down at the last frame. */

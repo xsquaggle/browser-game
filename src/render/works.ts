@@ -11,6 +11,7 @@ import { SHEARS } from '../models/parts/shears-measures.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import { storeysOf } from './feelings.ts';
+import { nightAt } from './night.ts';
 import { pointsOf } from './route.ts';
 
 export interface Box {
@@ -82,19 +83,20 @@ export interface Works {
   solids: Box[];
 }
 
-/** Call it freely: the answer is worked out once per path and length of the train. */
+/** Call it freely: the answer is worked out once per path, length of the train and place of the night carriage. */
 export function worksOf(state: ReadonlyState): Works {
   const main = state.strips[0];
   if (!main) throw new Error('A factory has at least one strip');
   const carriages = storeysOf(state);
   let versions = known.get(main.path);
   if (!versions) known.set(main.path, (versions = new Map()));
-  let works = versions.get(carriages);
-  if (!works) versions.set(carriages, (works = survey(state, main, carriages)));
+  const version = `${carriages}/${state.night}`;
+  let works = versions.get(version);
+  if (!works) versions.set(version, (works = survey(state, main, carriages)));
   return works;
 }
 
-const known = new WeakMap<object, Map<number, Works>>();
+const known = new WeakMap<object, Map<string, Works>>();
 
 function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: number): Works {
   const bounds: Box = {
@@ -152,6 +154,7 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
   const { sides } = SHED;
   const hall = { left: stage.from + sides.left, right: stage.from + sides.right, front: sides.front };
   const shut = !main.path.pieces.some(({ id }) => id === 'floor');
+  const night = nightAt(state);
   const view = structuredClone(bounds);
   // The corner where the shaft from the train turns to the wheels has to be in it, or nobody can follow the power.
   view.max.x = Math.max(view.max.x, stage.from + AXLES.cross.x);
@@ -163,7 +166,7 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
     // The yard lies close under the stage, and in its shade.
     levels[0] = stage.y - 1;
   }
-  return { bounds, view, shut, strips, stage, levels, carriage, roof, hall, solids: shut ? [train, gears, wall] : [train, gears] };
+  return { bounds, view, shut, strips, stage, levels, carriage, roof, hall, solids: [train, gears, ...(shut ? [wall] : []), ...(night ? [night] : [])] };
 }
 
 /** The run that goes past the windows. Where the path starts differs from one chapter to the next. */

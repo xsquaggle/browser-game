@@ -483,12 +483,12 @@ who asked their system for less motion, moves become cuts, unless the shot is `f
 
 `leaveCarriage({ reveal: true })` is the slow first pull-back through the window. Without `reveal` it is
 the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `works.ts` says where
-the carriage stands and what the camera keeps out of, all of it worked out from the path. Add anything
+the carriage stands and what the camera keeps out of, all of it worked out from the path and from where the night carriage hangs. Add anything
 that stands in front of the strips to its `solids`. `npm run shots -- --guides` draws them.
 
 `view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
-`machineOnScreen()` and `speakerOnScreen()` give spots on the page to pin labels to.
+`machineOnScreen()`, also of `'night'`, and `speakerOnScreen()` give spots on the page to pin labels to.
 
 `view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
@@ -514,6 +514,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `outside` | Draws only the land, the train and what the scene has brought |
 | `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
+| `night` | Where the night carriage is instead of under its rail, and how far it is turned over |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
 What a scene leaves out is drawn as always. It may not cost a draw call while it is not on. Its `cues` are sounds at a
@@ -537,9 +538,16 @@ card lies on the picture, and that nothing else does. `view.skipEnding()` goes s
 over, and the bay it aims at with the rules' own reason if the machine does not fit. Everything that
 changes the factory is a command, and the preview asks `check()`, so it never disagrees with the rules.
 
+**The night carriage** goes through the same calls under the name `'night'`: `select('night')`, `pickUp(state, 'night')`, and
+`hovered` and `selected` say it in place of a machine's number. `status.spot` is then the bay at its middle. It hangs on a rail, so in
+the hand it is no ghost: the carriage itself rolls along under the pointer, right up to what is in its way, and stays there when it is
+let go. `remove()` refuses it. `src/render/night.ts` holds its place and size (`NIGHT`): 10.8 m long, in front of the shaft and clear of the
+stands of both wheels. `NightCarriage.matrix` is where the model stands, for whoever sits in it. The model is `night-carriage`, on its wheels as
+the day carriage is, and until there is one nothing is drawn.
+
 | Input | In the shed |
 |---|---|
-| Left drag | Moves along the works. On a machine: carries it to another bay |
+| Left drag | Moves along the works. On a machine: carries it to another bay. On the night carriage: rolls it along its rail |
 | Left click | Selects, places what is in hand, turns a peg, or sits down in the carriage |
 | Right or middle drag | Swings around |
 | Right click, Escape | Puts the tool away |
@@ -549,7 +557,7 @@ changes the factory is a command, and the preview asks `check()`, so it never di
 | Arrows | With a machine in hand: carry it from bay to bay, skipping those that refuse it. Otherwise they slide |
 | Enter | Puts down the machine in hand |
 | 1 to 9 | Takes a machine in hand, in the order of the manifest. Shift keeps it for the next |
-| M, V, Delete or X | Moves, copies the kind of, or removes the machine pointed at |
+| M, V, Delete or X | Moves, copies the kind of, or removes the machine pointed at. The night carriage can only be moved |
 | H or Home | Shows the whole works |
 | C | Into the carriage and out. Escape and scrolling back leave it too |
 
@@ -724,14 +732,14 @@ For one frame of the fullest factory, on an ordinary laptop. Draw calls and tria
 pass. No one has measured a frame rate on real hardware yet.
 
 `npm run check:budgets` fails when the largest factory goes over: the finished loop with a machine in every
-bay, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in
+bay, the night carriage in the place of three of them, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in
 between. Then it builds, removes and changes views over and over, and fails if anything is left behind on the
 graphics card.
 
-| | Budget | `large`: 48 machines, 760 cells |
+| | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
-| Draw calls | 250 | 229 |
-| Triangles | 2,500,000 | 2,234,165 |
+| Draw calls | 250 | 233 |
+| Triangles | 2,500,000 | 2,196,890 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -748,22 +756,20 @@ shadow of their far shape. All trees do so in one draw call, all houses in anoth
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 229 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Plough and felt | 6 | 600 each, about 20,000 | Machines' upgrades |
 | The splicer, parked | 1 | 6,000 | Staging |
 | Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
 | Night carriage: the car | 3 | 40,000 | Train |
 | Night carriage: ten sleepers | 1 | 40,000 | Train |
 | Night carriage: its rail, in the shape of `return-frame` | 0 | 3,000 | Shed |
-| Night carriage: hanging and dragging it | 4 | 17,000 | Rendering |
 | Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -3 | | Who models them |
-| All of it | 15 | 166,000 | |
+| All of it | 5 | 129,000 | |
 
-That makes 244 and 2.4 million, which leaves six. If it gets tight: the six shadows of the hills could be one, as those of
+That makes 238 and 2.3 million, which leaves twelve. If it gets tight: the six shadows of the hills could be one, as those of
 the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
 would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
 of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer

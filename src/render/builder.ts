@@ -1,9 +1,12 @@
 import { Box3, Ray, Vector3 } from 'three';
 import { manifest } from '../content/manifest.ts';
 import { MACHINE_SPACE } from '../models/measures.ts';
+import { MAIN, nightBays } from '../sim/index.ts';
 import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState, Refusal } from '../sim/index.ts';
 import { baysOf, bayUnder, findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
+import { NIGHT_MODEL, aimsAtNight, gripOn, nightBay, nightUnder } from './night.ts';
+import type { Chosen } from './night.ts';
 import { pegUnder } from './peg-drums.ts';
 
 /** What the player's tools may do to the game. */
@@ -18,10 +21,10 @@ export interface BuildStatus {
   tool: 'hand' | 'place' | 'move';
   /** The kind being placed or moved. */
   kind: string | null;
-  /** The machine under the pointer, and the one last clicked. */
-  hovered: number | null;
-  selected: number | null;
-  /** The bay a machine would go to, with the rules' answer. */
+  /** The machine under the pointer, and the one last clicked. Either may be the night carriage. */
+  hovered: Chosen | null;
+  selected: Chosen | null;
+  /** The bay a machine would go to, with the rules' answer. For the night carriage, the bay at its middle. */
   spot: { strip: string; run: string; bay: number; fits: boolean; reason: Refusal | null } | null;
 }
 
@@ -31,6 +34,8 @@ export interface Preview {
   bay: Bay;
   fits: boolean;
 }
+
+type Tool = { type: 'hand' } | { type: 'place'; kind: string } | { type: 'move'; machine: Chosen; kind: string };
 
 const local = new Ray();
 const point = new Vector3();
@@ -42,11 +47,14 @@ const body = new Box3(
 /** Choosing, placing, moving and removing machines. Everything it does is a command. */
 export class Builder {
   readonly #link: BuildLink;
-  #tool: { type: 'hand' } | { type: 'place'; kind: string } | { type: 'move'; machine: number; kind: string } = { type: 'hand' };
+  #tool: Tool = { type: 'hand' };
   #bay: Bay | null = null;
   #verdict: CommandResult = { ok: true };
-  #hovered: number | null = null;
-  #selected: number | null = null;
+  #hovered: Chosen | null = null;
+  #selected: Chosen | null = null;
+  /** Where a hand would have hold of the night carriage, and the last place that would take it. */
+  #grip = 0;
+  #rolledTo: Bay | null = null;
   #peg: { machine: number; peg: number } | null = null;
 
   constructor(link: BuildLink) {
@@ -72,14 +80,33 @@ export class Builder {
   }
 
   get preview(): Preview | null {
-    if (this.#tool.type === 'hand' || !this.#bay) return null;
+    // The night carriage rolls along under the hand itself, so there is no need to show where it would go.
+    if (this.#tool.type === 'hand' || !this.#bay || this.#carriesNight) return null;
     return { kind: this.#tool.kind, bay: this.#bay, fits: this.#verdict.ok };
   }
 
-  /** Whether the machine in hand could go to a bay. */
+  /** Whether the machine in hand could go to a bay. For the night carriage, whether its middle could. */
   wouldFit(bay: Bay): boolean {
     const command = this.#command(bay);
-    return command !== null && this.#link.check(command).ok;
+    return command !== null && this.#check(command).ok;
+  }
+
+  /** The bays that would take what is in hand, for the marks. */
+  free(state: ReadonlyState): Bay[] {
+    const bays = state.strips.flatMap((strip) => baysOf(strip));
+    const fits = bays.filter((bay) => this.wouldFit(bay));
+    if (!this.#carriesNight) return fits;
+    const taken = new Set(fits.flatMap(({ bay }) => nightBays(bay)));
+    return bays.filter(({ strip, run, bay }) => strip === MAIN && run === 'return' && taken.has(bay));
+  }
+
+  /** Where a hand has rolled the night carriage. Null while nobody has it in hand. */
+  get nightHeldAt(): Bay | null {
+    return this.#carriesNight ? this.#rolledTo : null;
+  }
+
+  get #carriesNight(): boolean {
+    return this.#tool.type === 'move' && this.#tool.machine === 'night';
   }
 
   /** The peg under the pointer. A click turns it. */
@@ -100,8 +127,18 @@ export class Builder {
     else this.#take({ type: 'place', kind });
   }
 
-  /** Picks up a machine that stands somewhere. It keeps working until it is put down. */
-  pickUp(state: ReadonlyState, machineId: number): void {
+  /** Picks up a machine that stands somewhere, or takes hold of the night carriage. It keeps working until it is put down. */
+  pickUp(state: ReadonlyState, machineId: Chosen): void {
+    if (machineId === 'night') {
+      const bay = state.night === null ? null : nightBay(state, state.night);
+      if (!bay) return;
+      // Taken with the keyboard or a button, it hangs in the middle of the pointer.
+      if (this.#hovered !== 'night') this.#grip = 0;
+      this.#take({ type: 'move', machine: 'night', kind: NIGHT_MODEL });
+      this.#bay = this.#rolledTo = bay;
+      this.#verdict = { ok: true };
+      return;
+    }
     const machine = state.machines.find((m) => m.id === machineId);
     if (machine) this.#take({ type: 'move', machine: machine.id, kind: machine.kind });
   }
@@ -112,14 +149,15 @@ export class Builder {
     this.#tool = { type: 'hand' };
   }
 
-  select(machineId: number | null): void {
+  select(machineId: Chosen | null): void {
     this.#selected = machineId;
   }
 
   /** Removes the machine under the pointer, or else the selected one. */
   remove(): CommandResult {
     const machineId = this.#hovered ?? this.#selected;
-    if (machineId === null) return { ok: false, reason: 'invalid' };
+    // The night carriage stays for good.
+    if (machineId === null || machineId === 'night') return { ok: false, reason: 'invalid' };
     this.#tool = { type: 'hand' };
     return this.#link.dispatch({ type: 'remove', machineId });
   }
@@ -127,22 +165,27 @@ export class Builder {
   /** Call once per frame with where the pointer aims, or null while it is off the works. */
   point(state: ReadonlyState, ray: Ray | null): void {
     const { machines } = state;
-    if (!machines.some((m) => m.id === this.#selected)) this.#selected = null;
-    const tool = this.#tool;
-    if (tool.type === 'move' && !machines.some((m) => m.id === tool.machine)) this.#tool = { type: 'hand' };
+    const isThere = (one: Chosen | null) => (one === 'night' ? state.night !== null : machines.some(({ id }) => id === one));
+    if (!isThere(this.#selected)) this.#selected = null;
+    if (this.#tool.type === 'move' && !isThere(this.#tool.machine)) this.#tool = { type: 'hand' };
 
     this.#hovered = null;
     this.#peg = null;
     if (this.#tool.type === 'hand') {
       this.#bay = null;
       if (!ray) return;
+      if (aimsAtNight(state, ray)) {
+        this.#hovered = 'night';
+        this.#grip = gripOn(state, ray);
+        return;
+      }
       this.#peg = pegUnder(state, ray);
       this.#hovered = this.#peg?.machine ?? machineUnder(state, ray);
     } else {
       // The preview stays at the last bay while the pointer is between bays.
-      const bay = ray && bayUnder(state, ray);
+      const bay = ray && (this.#carriesNight ? nightUnder(state, ray, this.#grip) : bayUnder(state, ray));
       if (bay) this.#bay = bay;
-      if (this.#bay) this.#verdict = this.#link.check(this.#command(this.#bay)!);
+      this.#judge(state);
     }
   }
 
@@ -172,12 +215,19 @@ export class Builder {
       next = least(beyond.filter((bay) => nearest && level(bay) === level(nearest)), (bay) => Math.abs(x(bay) - x(from)));
     }
     if (next) this.#bay = next;
+    this.#judge(state);
     return next;
   }
 
   /** A click. `again` keeps the tool in hand to place another. Null if there was nothing to do. */
   click(state: ReadonlyState, again: boolean): CommandResult | null {
-    const command = this.#bay && this.#command(this.#bay);
+    // A machine in its way stops the night carriage like a buffer. It stays where it has been rolled to.
+    const bay = this.nightHeldAt ?? this.#bay;
+    const command = bay && this.#command(bay);
+    if (command?.type === 'hang-night' && command.bay === state.night) {
+      this.#tool = { type: 'hand' };
+      return null;
+    }
     if (command) {
       const result = this.#link.dispatch(command);
       if (result.ok && !(again && this.#tool.type === 'place')) this.#tool = { type: 'hand' };
@@ -197,11 +247,31 @@ export class Builder {
   #command({ strip, run, bay }: Bay): Command | null {
     const tool = this.#tool;
     if (tool.type === 'place') return { type: 'place', kind: tool.kind, strip, run, bay };
-    if (tool.type === 'move') return { type: 'move', machineId: tool.machine, strip, run, bay };
-    return null;
+    if (tool.type !== 'move') return null;
+    if (tool.machine !== 'night') return { type: 'move', machineId: tool.machine, strip, run, bay };
+    return strip === MAIN && run === 'return' ? { type: 'hang-night', bay } : null;
   }
 
-  #take(tool: { type: 'place'; kind: string } | { type: 'move'; machine: number; kind: string }): void {
+  /** What the rules say. That the night carriage hangs there already is no reason against it. */
+  #check(command: Command): CommandResult {
+    const result = this.#link.check(command);
+    return command.type === 'hang-night' && !result.ok && result.reason === 'done' ? { ok: true } : result;
+  }
+
+  #judge(state: ReadonlyState): void {
+    const command = this.#bay && this.#command(this.#bay);
+    if (!command) return;
+    this.#verdict = this.#check(command);
+    if (!this.#carriesNight || !this.#rolledTo) return;
+    if (this.#verdict.ok) this.#rolledTo = this.#bay;
+    // However fast the hand was, it rolls right up to what is in its way.
+    else for (let next: Bay | null = this.#rolledTo; next && this.wouldFit(next);) {
+      this.#rolledTo = next;
+      next = nightBay(state, next.bay + Math.sign(this.#bay!.bay - next.bay));
+    }
+  }
+
+  #take(tool: Exclude<Tool, { type: 'hand' }>): void {
     this.#tool = tool;
     this.#bay = null;
     this.#selected = null;

@@ -58,6 +58,11 @@ export interface Staging {
   works?: Works;
   /** What is seen where nothing is. */
   background?: Color;
+  /**
+   * Where the night carriage is instead of under its rail: metres from its place there, measured at its middle. `turned` is 0
+   * while it stands on its wheels and 1 as it hangs, and `hung` is true once the wheels have touched the rail.
+   */
+  night?: { x: number; y: number; z: number; turned: number; hung: boolean };
   /** Lamps beside those of the machines. */
   lamps?: readonly Lamp[];
   /** Changes the light after the shed's own has been set. */
