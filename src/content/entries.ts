@@ -294,7 +294,7 @@ export const entries = [
   {
     id: 'plough',
     kind: 'fitting',
-    design: { fits: ['crimper'], price: 1500, needs: ['weather-loft'], shovesOff: true },
+    design: { fits: ['crimper'], price: 1500, needs: ['weather-loft'], shovesAhead: 5 },
     introducedBy: 'Offered at a Crimper once the Weather Loft is open, a few minutes after the splice, when old land keeps the Crimper from its work.',
   },
   // Unlocks.

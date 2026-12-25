@@ -65,8 +65,11 @@ export interface Fitting {
   setSecondsMultiplier: number;
   /** What a player can set its feeler to. Empty if it is none. */
   feels: readonly Feel[];
-  /** The machine works only where its peg is in, and first shoves off whatever stands there. */
-  shovesOff: boolean;
+  /**
+   * Cells between the machine and a blade ahead of it, which shoves off whatever stands where the peg is in.
+   * The machine then works only there as well. 0 if there is no blade.
+   */
+  shovesAhead: number;
   /** The machine takes off what stands, and leaves hills, grass and snow. */
   keepsGround: boolean;
 }
@@ -74,7 +77,7 @@ export interface Fitting {
 /** Everything that fits onto a machine, by id. */
 export const FITTINGS: ReadonlyMap<string, Fitting> = new Map(
   manifest.filter(({ kind }) => kind === 'fitting').map(({ id }): [string, Fitting] => {
-    const { fits, price, needs, setSecondsMultiplier, feels, shovesOff, keepsGround, ...unknown } = design(id);
+    const { fits, price, needs, setSecondsMultiplier, feels, shovesAhead, keepsGround, ...unknown } = design(id);
     // An effect with a wrong name would do nothing, and nobody would notice.
     if (Object.keys(unknown).length > 0) throw new Error(`"${id}" in the manifest: no fitting has ${Object.keys(unknown)}`);
     const fitting: Fitting = {
@@ -84,10 +87,11 @@ export const FITTINGS: ReadonlyMap<string, Fitting> = new Map(
       needs: needs === undefined ? null : list<string>(id, 'needs')[0]!,
       setSecondsMultiplier: setSecondsMultiplier === undefined ? 1 : number(id, 'setSecondsMultiplier'),
       feels: feels === undefined ? [] : list<Feel>(id, 'feels'),
-      shovesOff: shovesOff === true,
+      shovesAhead: shovesAhead === undefined ? 0 : number(id, 'shovesAhead'),
       keepsGround: keepsGround === true,
     };
     if (fitting.feels.some((feel) => !FEELS.includes(feel))) throw new Error(`"${id}" in the manifest feels something unknown`);
+    if (!Number.isInteger(fitting.shovesAhead) || fitting.shovesAhead < 0) throw new Error(`"${id}" in the manifest shoves between two cells`);
     if (fitting.fits.some((kind) => !MACHINES.has(kind))) throw new Error(`"${id}" in the manifest fits an unknown machine`);
     return [id, fitting];
   }),

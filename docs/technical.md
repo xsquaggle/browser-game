@@ -90,7 +90,7 @@ do with a cell.
 
 **Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
 comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `setSecondsMultiplier`,
-`feels`, `shovesOff` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+`feels`, `shovesAhead` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
 `Fitting` in `numbers.ts` and one place in `land.ts`.
 
 | To | Use |
@@ -103,8 +103,12 @@ comes from the entries of kind `fitting`: which machines it `fits`, and its effe
 
 Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
 machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
-stays with the machine while it carries something else. What a plough shoves off lands where a Shaker in that bay would drop it, with
-the same event `thing-fell`, whose cause is `shaken`.
+stays with the machine while it carries something else.
+
+A plough's blade stands `shovesAhead` cells ahead of its Crimper. Where the peg is in, it shoves off whatever stands there, on every
+step and without a stroke, and the Crimper finds the land bare when it arrives. A Crimper that is too busy leaves the cell cleared
+but not pressed. What stands behind the blade already, or lands there, is lifted over as ever. The event is `thing-fell`, as under a
+Shaker: its cause is `shaken` and its `place` is the blade's.
 
 **Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
 has twice the pace. The upgrade `shafts` says how many runs may be fast.
