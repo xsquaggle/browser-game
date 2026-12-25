@@ -1,8 +1,8 @@
-import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
+import { BackSide, ConeGeometry, DirectionalLight, Group, Mesh, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 import type { DataTexture } from 'three';
 import { inks, parse } from './inks.ts';
 import { LAMP_CELLS, LAMP_ROWS, createLampTexture, look } from './poster-material.ts';
-import { beamFragmentShader, beamVertexShader, callFragmentShader } from './poster-shader.ts';
+import { beamVertexShader, callFragmentShader } from './poster-shader.ts';
 
 export interface Lamp {
   x: number;
@@ -12,6 +12,11 @@ export interface Lamp {
   power: number;
   /** Shines up, at land that hangs from the run above. */
   up?: boolean;
+  /**
+   * What it is for: the middle of the work. Its light fills a ball around this spot as well as its cone, so that
+   * the machine stands in true colour, and not only the land under the lamp. The ball opens with the power.
+   */
+  pool?: { x: number; y: number; z: number; radius: number };
   /**
    * Calls the player to its bay. A flat cone of light stands behind whatever is there, so that
    * a machine is dark against it and an empty bay is an open stage. One at a time.
@@ -78,8 +83,8 @@ export interface Moonlight extends MoonWindows {
 
 /** How far a lamp is aimed. Decides which run of the strip it belongs to. */
 const AIM = 3;
-/** Length of the visible shaft. It ends just above flat land. */
-const SHAFT = 4.3;
+/** About how wide a cone is where it meets the land. */
+const WIDTH = 1.5;
 /** The grain is drawn for a picture this many pixels high, and grows with it. */
 const DRAWN_FOR = 1080;
 const DOT = 0.8;
@@ -90,6 +95,25 @@ const NOWHERE = new Vector3(1e6, 1e6, 1e6);
 const EVERYWHERE = new Vector3(-1e6, -1e6, -1e6);
 /** A window narrower than nothing, which lets no moon in. */
 const NO_WINDOW = new Vector4(-1, 0, 1, 0);
+
+/** A ball of light opens like an iris: slowly at first and at the end. */
+function opened(power: number): number {
+  const t = Math.min(1, Math.max(0, power));
+  return t * t * (3 - 2 * t);
+}
+
+/** What the lamp texture holds for a lamp, and the stretch of its row that its light reaches over. */
+function written({ x, y, z, power, up, pool }: Lamp): { middle: number; reach: number; lamp: number[]; pool: number[] } {
+  const radius = pool ? pool.radius * opened(power) : 0;
+  return {
+    middle: pool?.x ?? x,
+    reach: pool ? radius : WIDTH * power,
+    lamp: [x, y, z, up ? -power : power],
+    pool: pool ? [pool.x, pool.y, pool.z, radius] : NO_LAMP.pool,
+  };
+}
+/** A place that no lamp lights: a lamp far away, and a ball smaller than nothing. */
+const NO_LAMP = { middle: 0, reach: 0, lamp: [0, 0, 1e6, 1], pool: [0, 0, 0, -1e6] };
 
 /** From the calling lamp to the land. Hang it over the middle of the bay, with this much power. */
 export const CALL_HEIGHT = 6;
@@ -130,6 +154,9 @@ export class LightRig {
   readonly #cabinMax = NOWHERE.clone();
   readonly #levels = EVERYWHERE.clone();
   readonly #rows = { left: 0, length: 1 };
+  readonly #pools = new Vector4(0.7, 1, 1, 1);
+  #stop = 1e6;
+  readonly #calling = { light: new Vector4(0, 0, 0, 1), row: -1 };
   readonly #moon = {
     towards: new Vector3(0, 1, 0),
     across: new Vector4(),
@@ -144,12 +171,10 @@ export class LightRig {
     darkMin: NOWHERE.clone(),
     darkMax: NOWHERE.clone(),
   };
-  #shafts: InstancedMesh;
   readonly #call = createCall();
 
   constructor() {
     this.#sun.castShadow = true;
-    this.#shafts = this.#createShafts(16);
     this.group.add(this.#sun, this.#sun.target, this.#call);
   }
 
@@ -253,37 +278,59 @@ export class LightRig {
   }
 
   /**
-   * Switches the work lamps. Any number of them costs one texture lookup, because each
-   * point along a run only knows its nearest lamp. Two cones in a run therefore never
-   * light the same spot. Call it when a lamp changes, not on every frame.
+   * How the light of a work lamp ends: how wide the edge of its pool is sprayed, and how many times its ball
+   * reaches further along each axis than its radius says. A machine is deeper than it is wide. `stop` below
+   * the middle of the ball, or above it where the lamp shines up, the light ends in a line.
+   */
+  setPools(spray: number, stretch = new Vector3(1, 1, 1), stop = 1e6): void {
+    this.#pools.set(spray, 1 / stretch.x, 1 / stretch.y, 1 / stretch.z);
+    this.#stop = stop;
+  }
+
+  /**
+   * Switches the work lamps. Any number of them costs two texture lookups, because each
+   * point along a run only knows the lamp that reaches furthest over it. Two lamps in a run therefore never
+   * light the same spot. The one light that `calls` is counted by itself, on top of them. Call it when a
+   * lamp changes, not on every frame.
    *
    * `levels` are the heights between the runs, from the top, three at most. Lamps stand
    * between `left` and `left + length`.
    */
   setLamps(lamps: readonly Lamp[], levels: readonly number[], left: number, length: number): void {
-    const lit = lamps.filter((lamp) => lamp.power > 0);
+    const rowOf = (lamp: Lamp): number => {
+      const aim = lamp.y + (lamp.up ? AIM : -AIM);
+      return levels.filter((level) => aim <= level).length;
+    };
+    const lit = lamps.filter((lamp) => lamp.power > 0 && !lamp.calls);
     const data = this.#lamps.image.data as Float32Array;
     this.#levels.set(levels[0] ?? -1e6, levels[1] ?? -1e6, levels[2] ?? -1e6);
     this.#rows.left = left;
     this.#rows.length = length;
     for (let row = 0; row < LAMP_ROWS; row++) {
-      const here = lit.filter((lamp) => {
-        const aim = lamp.y + (lamp.up ? AIM : -AIM);
-        return levels.filter((level) => aim <= level).length === row;
-      });
+      const here = lit.filter((lamp) => rowOf(lamp) === row).map(written);
       for (let cell = 0; cell < LAMP_CELLS; cell++) {
         const x = left + ((cell + 0.5) / LAMP_CELLS) * length;
-        let nearest: Lamp | undefined;
-        for (const lamp of here) if (!nearest || Math.abs(lamp.x - x) < Math.abs(nearest.x - x)) nearest = lamp;
-        const texel = nearest ? [nearest.x, nearest.y, nearest.z, nearest.up ? -nearest.power : nearest.power] : [0, 0, 1e6, 1];
-        data.set(texel, (row * LAMP_CELLS + cell) * 4);
+        // A spot belongs to the lamp whose light reaches furthest over it, so that a lamp which is only just coming
+        // on takes nothing from the one beside it.
+        let mine = NO_LAMP;
+        let furthest = -Infinity;
+        for (const one of here) {
+          const over = one.reach - Math.abs(one.middle - x);
+          if (over <= furthest) continue;
+          mine = one;
+          furthest = over;
+        }
+        data.set(mine.lamp, (row * LAMP_CELLS + cell) * 4);
+        data.set(mine.pool, ((row + LAMP_ROWS) * LAMP_CELLS + cell) * 4);
       }
     }
     this.#lamps.needsUpdate = true;
-    this.#placeShafts(lit.filter((lamp) => !lamp.calls));
-    const call = lit.find((lamp) => lamp.calls);
+    // It is a light of its own, so it lights its whole bay whatever the lamps beside it do.
+    const call = lamps.find((lamp) => lamp.calls && lamp.power > 0);
     this.#call.visible = call !== undefined;
+    this.#calling.row = call ? rowOf(call) : -1;
     if (call) {
+      this.#calling.light.set(call.x, call.y, call.z, call.up ? -call.power : call.power);
       this.#call.position.copy(call);
       this.#call.scale.set(call.power, call.up ? -1 : 1, call.power);
     }
@@ -296,6 +343,10 @@ export class LightRig {
     look.uLampRows.value.x = this.#rows.left;
     look.uLampRows.value.y = this.#rows.length;
     look.uLampLevels.value.copy(this.#levels);
+    look.uLampPool.value.copy(this.#pools);
+    look.uLampStop.value = this.#stop;
+    look.uCall.value.copy(this.#calling.light);
+    look.uCallRow.value = this.#calling.row;
     look.uStageMin.value.copy(this.#dayMin);
     look.uStageMax.value.copy(this.#dayMax);
     look.uDoor.value.copy(this.#door);
@@ -320,57 +371,8 @@ export class LightRig {
   dispose(): void {
     this.#sun.dispose();
     this.#lamps.dispose();
-    this.#disposeShafts();
     this.#call.geometry.dispose();
     this.#call.material.dispose();
     this.group.removeFromParent();
-  }
-
-  #disposeShafts(): void {
-    this.#shafts.removeFromParent();
-    this.#shafts.geometry.dispose();
-    (this.#shafts.material as ShaderMaterial).dispose();
-    this.#shafts.dispose();
-  }
-
-  #placeShafts(lamps: readonly Lamp[]): void {
-    if (lamps.length > this.#shafts.instanceMatrix.count) {
-      this.#disposeShafts();
-      this.#shafts = this.#createShafts(lamps.length * 2);
-    }
-    const matrix = new Matrix4();
-    for (const [i, { x, y, z, power, up }] of lamps.entries()) {
-      matrix.makeRotationX(up ? Math.PI : 0).scale(new Vector3(power, 1, power)).setPosition(x, y, z);
-      this.#shafts.setMatrixAt(i, matrix);
-    }
-    this.#shafts.count = lamps.length;
-    this.#shafts.visible = lamps.length > 0;
-    this.#shafts.instanceMatrix.needsUpdate = true;
-  }
-
-  #createShafts(capacity: number): InstancedMesh {
-    const spread = look.uLampRows.value.z;
-    const geometry = new ConeGeometry(spread * SHAFT, SHAFT, 40, 1, true).translate(0, -SHAFT / 2, 0);
-    const [r, g, b] = parse(inks.glow.day[2]);
-    const material = new ShaderMaterial({
-      name: 'lamp shaft',
-      vertexShader: beamVertexShader,
-      fragmentShader: beamFragmentShader,
-      uniforms: {
-        uGrain: look.uGrain,
-        uDot: look.uDot,
-        uColor: { value: new Vector3(r / 255, g / 255, b / 255) },
-        uDensity: { value: 0.8 },
-      },
-      side: DoubleSide,
-      transparent: true,
-      depthWrite: false,
-    });
-    const mesh = new InstancedMesh(geometry, material, capacity);
-    mesh.count = 0;
-    mesh.visible = false;
-    mesh.frustumCulled = false;
-    this.group.add(mesh);
-    return mesh;
   }
 }

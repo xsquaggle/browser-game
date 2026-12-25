@@ -59,6 +59,8 @@ describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
       const [along, up, front, bulge] = arrivals.wayOf(strip, slot);
       const { along: stands } = arrivals.stand(strip, slot, SHEEP);
       expect(across + front).toBeCloseTo(-1.5, 5);
+      // Clear of the spot where the next one comes down.
+      expect(front, `sheep ${slot}`).toBeLessThan(-1);
       expect(landHeight(strip, stands, across) + up).toBeCloseTo(rise, 5);
       // Ahead of the middle of the bay, and there is land under it.
       expect(along).toBeGreaterThan(0.5);

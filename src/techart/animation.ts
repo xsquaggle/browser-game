@@ -57,6 +57,8 @@ export interface AnimationInput {
   sinceMood: number;
   /** Passengers: at which side something concerns them, a neighbour or the crank. -1 is their left, 1 their right. */
   side: number;
+  /** Passengers: how far to their right the crank is, or the lever that it has become, in radians. */
+  toLever: number;
 }
 
 /** How long a cell is, in metres. */

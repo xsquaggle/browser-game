@@ -34,7 +34,7 @@ export interface HillShape {
   valley?: { height: number; between?: readonly [crease: number, crease: number]; tone?: 'shade' };
 }
 
-const SHAPES: readonly HillShape[] = [
+export const hillShapes: readonly HillShape[] = [
   // The big ones at the back make the horizon.
   { length: 2.7, width: 1.9, height: HILL, skew: 0.35, turn: -0.1, curl: 0.4, hedge: 0.18, furrows: true, creases: [[-1.0, 0.24], [0.8, 0.34]], valley: { height: 0.6, between: [0, 1] } },
   { length: 2.4, width: 1.8, height: HILL * 0.86, skew: -0.3, turn: 0.1, curl: -0.4, hedge: -0.2, furrows: false, creases: [[-0.7, 0.32], [0.65, 0.22]], valley: { height: 0.59, between: [0, 1] } },
@@ -173,9 +173,8 @@ function furrow(shape: HillShape, lines: readonly number[], steps: number, at: V
  * look like snow, and the creases swing a little, because a straight one is an upright line for
  * whoever looks along it.
  */
-function bareHill(shape: HillShape, detail: Detail): BufferGeometry {
+export function bareHill(shape: HillShape, { folded: steps, piece }: { folded: number; piece: number }): BufferGeometry {
   const { length, width, creases } = shape;
-  const { folded: steps, piece } = GRID[detail];
   const spot = (start: number, along: number, lift: number): Vector3 => {
     const v = Math.sqrt(Math.max(0, 1 - (start / length) ** 2)) * along;
     const x = start + FOLD.swing * Math.sin(Math.PI * along) * (1 - (start / length) ** 2);
@@ -225,7 +224,7 @@ function flat(positions: number[], tone: number): BufferGeometry {
 
 export const hillOf = (shape: HillShape): Landform => ({
   height: (x, z) => hillHeight(shape, x, z),
-  bare: (detail) => bareHill(shape, detail),
+  bare: (detail) => bareHill(shape, GRID[detail]),
   grassed: (detail) => grassedHill(shape, detail),
 });
 
@@ -234,20 +233,21 @@ export const hillOf = (shape: HillShape): Landform => ({
  * keeps to its section, so that a flat one between two others is seen to be flat.
  */
 export const hills: Relief = {
-  landforms: SHAPES.map(hillOf),
+  landforms: hillShapes.map(hillOf),
   stands: {
     flat: {
       tree: { squeeze: 1, across: 0, size: 1 },
       // Never at the very back, because trees have to fit behind them.
       house: { squeeze: 0.7, across: 0.4, size: 1 },
-      sheep: { squeeze: 1, across: 0, size: 1 },
+      // In front of where the Shepherd lets go of them, so that no sheep is let down onto another.
+      sheep: { squeeze: 0.6, across: 1.05, size: 1 },
     },
     // At the back, so that the slope in front stays open and a hanger does not look like a wood.
     raised: {
       tree: { squeeze: 0.62, across: -1, size: 1 },
       // Smaller, or the top of the carriage window would cut off their roofs.
       house: { squeeze: 0.15, across: -1.45, size: 0.8 },
-      sheep: { squeeze: 1, across: 0, size: 1 },
+      sheep: { squeeze: 0.6, across: 1.05, size: 1 },
     },
   },
   // Next to the sky and next to each other, hills need different inks. Wheat is for the few.
