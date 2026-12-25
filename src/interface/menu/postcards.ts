@@ -5,6 +5,7 @@ import { drawIcon, drawShapes } from '../icon.ts';
 import { widePicture } from '../icons/scene.ts';
 import type { SceneParts } from '../icons/scene.ts';
 import { scenes } from '../journal.ts';
+import { drawPostmark } from '../postmark.ts';
 import type { MenuLink, Page } from './menu.ts';
 import { sheetPage } from './parts.ts';
 
@@ -23,7 +24,7 @@ export function postcardsPage(link: MenuLink): Page {
       link.game.playCue('press');
     },
       h('span', 'front', picture, h('b', '', place)),
-      h('span', 'back', h('span', 'message', message), h('span', 'stamp', drawIcon('fares'), h('i', 'postmark')), h('span', 'address', h('i'), h('i'), h('i'))),
+      h('span', 'back', h('span', 'message', message), h('span', 'stamp', drawIcon('fares'), drawPostmark()), h('span', 'address', h('i'), h('i'), h('i'))),
       h('span', 'blank', album.notYet),
     );
     return { id, card, place };
