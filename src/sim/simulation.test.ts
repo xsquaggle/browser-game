@@ -272,6 +272,14 @@ describe('old saves', () => {
     expect(load(7, before)).toEqual({ ...now, machines, levels: { ...levels, shafts: 0 }, shafts });
   });
 
+  it('with more steps than there are now, or with a flywheel, load without them', () => {
+    const { machines, ...state } = scriptedRun(5).state;
+    const old = { ...state, levels: { ...state.levels, boiler: 5, shafts: 3 }, machines: machines.map((machine) => ({ ...machine, fitting: 'flywheel' })) };
+    const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version: 8, state: old }));
+    expect(loaded).toMatchObject({ ok: true, state: { levels: { boiler: 4, shafts: 2 }, shafts: createState().shafts } });
+    if (loaded.ok) expect(loaded.state.machines).toEqual(machines.map((machine) => ({ ...machine, fitting: null })));
+  });
+
   it('from before there were fittings load with none', () => {
     expect(load(6, before.map(({ fitting: _, feels: __, ...machine }) => machine))).toEqual(load(7, before));
   });

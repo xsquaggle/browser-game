@@ -84,13 +84,13 @@ over (snow slides off, whatever has not set falls), hoists bring what lies in th
 use for it, shafts change gear if a section begins, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
-**Machines** save up strokes in `charge`, for at most two sections unless a fitting allows more, and spend one per cell. They keep the stroke
+**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
 
 **Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
-comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `savesUpSections`,
-`setSecondsMultiplier` and `feels`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `setSecondsMultiplier`,
+`feels`, `shovesAhead` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
 `Fitting` in `numbers.ts` and one place in `land.ts`.
 
 | To | Use |
@@ -99,25 +99,30 @@ comes from the entries of kind `fitting`: which machines it `fits`, and its effe
 | fit, swap or take off (`id: null`) | the command `fit`, then the event `fitted` |
 | know what comes back for it | `fittingRefund()`. `machineRefund()` includes it |
 | set a feeler, for free | the command `set-feeler`, then the event `feeler-set` |
+| know what an empty peg means | `worksWithoutPeg()`: true for a Crimper, which then presses flat, unless it has a plough |
 
 Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
 machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
 stays with the machine while it carries something else.
 
+A plough's blade stands `shovesAhead` cells ahead of its Crimper. Where the peg is in, it shoves off whatever stands there, on every
+step and without a stroke, and the Crimper finds the land bare when it arrives. A Crimper that is too busy leaves the cell cleared
+but not pressed. What stands behind the blade already, or lands there, is lifted over as ever. The event is `thing-fell`, as under a
+Shaker: its cause is `shaken` and its `place` is the blade's.
+
 **Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
-has twice the pace and draws twice the steam. The upgrade `shafts` says how many runs may be fast.
+has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 | To | Use |
 |---|---|
 | set a run fast or slow, for free | the command `set-shaft`, then the event `shaft-set` |
-| see the setting, and what steam is counted by | `state.shafts[run].setFast` |
+| see the setting | `state.shafts[run].setFast` |
 | see how it turns now, and what pace follows | `state.shafts[run].fast`, and the event `shaft-changed` |
-| ask what a machine does or draws on a run | `machinePace()` and `machineSteam()` |
+| ask how much a machine does on a run | `machinePace()` |
 | show how many may still be fast | `fastRuns()` |
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
-is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
-machines that are placed on a fast run or moved to one.
+is refused for `shafts` if no more runs may be fast.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -589,8 +594,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
-  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
-  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher

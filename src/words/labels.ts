@@ -120,6 +120,8 @@ export const pegs = {
   earlier: 'One section earlier',
   later: 'One section later',
   crimper: { peg: 'Hill', gap: 'Flat' },
+  /** The Crimper, while it carries a plough. */
+  plough: { peg: 'New hill', gap: 'Lift over' },
   flocker: { peg: 'Grass', gap: 'Rest' },
   shepherd: { peg: 'Sheep', gap: 'Rest' },
   planter: { peg: 'Trees', gap: 'Rest' },

@@ -88,7 +88,7 @@ function play(): Journey {
   // The same green hill, until somebody yawns.
   j.do(unlock('shepherd')).ride(120);
   j.do(unlock('peg-drums'), unlock('planter'), unlock('undercroft'), unlock('village-press'));
-  j.do(...upgrade('gearing', 2), ...upgrade('boiler', 5), ...upgrade('carriage', 2), ...upgrade('oil', 3));
+  j.do(...upgrade('gearing', 2), ...upgrade('boiler', 4), ...upgrade('carriage', 2), ...upgrade('oil', 3));
   // Too fast for one of each, then slow again.
   j.do(speed(36)).letLandPass().ride(60);
   j.do(speed(10)).ride(120);
@@ -124,8 +124,7 @@ function play(): Journey {
   j.do(unlock('weather-loft'));
   const loft = j.place('weather-loft', 'stage', 0, all);
   j.do(speed(16)).ride(240).do(...scrap(loft), speed(36));
-  j.place('shaker', 'return', 5, all);
-  j.place('shaker', 'return', 3, all);
+  const shakers = [j.place('shaker', 'return', 5, all), j.place('shaker', 'return', 3, all)];
   compose(all, none, all, none);
   compose(all, none, all, none);
   compose(none, all, none, all);
@@ -136,6 +135,13 @@ function play(): Journey {
   compose(none, none, none, none);
   compose(none, none, all, none);
   compose(none, none, all, none);
+  // Slowly, so that houses set. Then nothing shakes them off any more, but a plough comes.
+  j.do(speed(16));
+  compose(none, all, none, none);
+  compose(none, all, none, none);
+  j.do(...scrap(...shakers), { type: 'fit', machineId: crimper, id: 'plough' });
+  compose(all, none, none, none);
+  compose(all, none, none, none);
   j.do({ type: 'time-away', seconds: 3600 }).ride(1);
   // As fast as it goes, with everything at the edge.
   j.do(...scrap(shepherd, planter, press), ...upgrade('gearing'), speed(54));

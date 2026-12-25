@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -118,7 +118,7 @@ export const SHAFT_RUNS = ['stage', 'ceiling', 'floor', 'return'] as const;
 export type ShaftRun = (typeof SHAFT_RUNS)[number];
 
 export interface Shaft {
-  /** How the player has set it. Machines draw steam by this. */
+  /** How the player has set it. */
   setFast: boolean;
   /** How it turns. It follows the setting when the next section begins to pass the machines. */
   fast: boolean;
