@@ -4,9 +4,9 @@
  * What the silhouette says: a big hammer, about to swing. Right after the machine has set something down it
  * comes down and hits the anvil, which knocks on the bed, and what stands on the land sits firm.
  */
-import { Vector3 } from 'three';
+import { Euler, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { HAMMER } from '../techart/animations/mallet.animation.ts';
+import { COCKED, HAMMER } from '../techart/animations/mallet.animation.ts';
 import { block, curve, ink, join, plate, turned } from './kit.ts';
 import { FRONT, nutsAt, sleeves, smallBox } from './parts/fitting-parts.ts';
 import type { BuildModel } from './types.ts';
@@ -31,7 +31,7 @@ function bed(): BufferGeometry {
   );
 }
 
-/** Hanging straight down, with the striking face to the left. */
+/** Drawn as it hangs when it has landed, with the striking face to the left. */
 function hammer(): BufferGeometry {
   const { reach, long, thick } = HAMMER;
   const r = thick / 2;
@@ -53,7 +53,7 @@ const build: BuildModel = () => ({
   class: 'fitting',
   parts: [
     { name: 'bed', material: 'solid', castsShadow: false, geometry: bed() },
-    { name: 'hammer', material: 'solid', position: HINGE, geometry: hammer() },
+    { name: 'hammer', material: 'solid', position: HINGE, rotation: new Euler(0, 0, COCKED), geometry: hammer() },
     ...nutsAt(FRONT, ...NUTS),
   ],
 });

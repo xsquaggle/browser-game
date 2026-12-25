@@ -4,8 +4,8 @@ import { nuts } from '../fitting-moment.ts';
 
 /** The model is built from the same numbers. In metres: from the hinge to the middle of the head, and its size. */
 export const HAMMER = { reach: 1.24, long: 0.92, thick: 0.56 };
-/** Radians to the right of straight down, where it meets the anvil: cocked, and how much further it draws back before the blow. */
-const COCKED = 1.02;
+/** Radians to the right of straight down, where it meets the anvil: at rest, and how much further it draws back before the blow. */
+export const COCKED = 1.02;
 const BACK = 0.12;
 /** Cells after contact at which it lands. Blow and knock take turns, at any speed. The sound counts the same. */
 export const LANDS = 0.5;
@@ -35,21 +35,25 @@ export function startOf(input: AnimationInput): number {
 const animation: Animation = {
   ...nuts,
   hammer(pose, input) {
-    const { cellsSinceStrike, speed } = input;
-    if (cellsSinceStrike < LANDS) {
-      const left = (LANDS - cellsSinceStrike) / Math.max(speed, 1e-3);
-      const t = clamp(1 - left / Math.min(FALLS, LANDS / Math.max(speed, 1e-3)));
-      const back = smooth(t / 0.45);
-      const fall = clamp((t - 0.4) / 0.6) ** 2;
-      pose.rotation.z = (COCKED + BACK * back) * (1 - fall);
-      return;
-    }
-    // It is up again after half a cell at the latest.
-    const since = sinceLanded(input);
-    const up = Math.max(smooth((since - 0.1) / RISES), smooth((cellsSinceStrike - LANDS) / LANDS));
-    const bounce = 0.22 * Math.abs(Math.sin(since * 20)) * Math.exp(-since * 12);
-    pose.rotation.z = COCKED * up + bounce * (1 - up);
+    pose.rotation.z = angleOf(input) - COCKED;
   },
 };
+
+/** Radians from straight down. */
+function angleOf(input: AnimationInput): number {
+  const { cellsSinceStrike, speed } = input;
+  if (cellsSinceStrike < LANDS) {
+    const left = (LANDS - cellsSinceStrike) / Math.max(speed, 1e-3);
+    const t = clamp(1 - left / Math.min(FALLS, LANDS / Math.max(speed, 1e-3)));
+    const back = smooth(t / 0.45);
+    const fall = clamp((t - 0.4) / 0.6) ** 2;
+    return (COCKED + BACK * back) * (1 - fall);
+  }
+  // It is up again after half a cell at the latest.
+  const since = sinceLanded(input);
+  const up = Math.max(smooth((since - 0.1) / RISES), smooth((cellsSinceStrike - LANDS) / LANDS));
+  const bounce = 0.22 * Math.abs(Math.sin(since * 20)) * Math.exp(-since * 12);
+  return COCKED * up + bounce * (1 - up);
+}
 
 export default animation;

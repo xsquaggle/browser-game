@@ -5,6 +5,7 @@ import { boundsOf } from '../models/bounds.ts';
 import { getModel } from '../models/registry.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, FEELS, TICKS_PER_SECOND, cellCount, outcomeAt, slotAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
+import { getAnimation } from '../techart/animation.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { FEELER } from '../techart/animations/feeler.animation.ts';
 import { startOf } from '../techart/animations/mallet.animation.ts';
@@ -63,7 +64,7 @@ export class Fittings {
 
   constructor(parent: Object3D, land: Tops) {
     this.#batch = new FittingBatch(parent);
-    this.#hooks = new ModelBatch(parent, 'fitting-hook', null);
+    this.#hooks = new ModelBatch(parent, 'fitting-hook', getAnimation('fitting-hook'));
     this.#land = land;
   }
 
@@ -95,7 +96,7 @@ export class Fittings {
     return into.makeRotationZ(tilt).setPosition(0, up, 0);
   }
 
-  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this completes. `row` counts strips, `casts` is false where the sun does not reach, and `route` is where a scene has laid the strip. */
+  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this makes that of the fitting. `row` counts strips, `casts` is false where the sun does not reach, and `route` is where a scene has laid the strip. */
   add(machine: DeepReadonly<Machine>, row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean, route: Route | null = null): void {
     const worn = this.#worn.get(machine.id);
     if (!worn) return;
@@ -159,6 +160,8 @@ class Worn {
   /** Where the arm is, and where it is going. */
   #wanted = 0;
   #found = NaN;
+  /** The last blow before it was bolted on, which it has no part in. Counted in cells of travel. */
+  #before = NaN;
   /** The tops of the cells around the roller, the step at which the first of them is under the tool, and where that was. */
   readonly #tops = new Float32Array(AROUND);
   #first = NaN;
@@ -184,6 +187,9 @@ class Worn {
   /** Completes the machine's input with what its fitting shows. */
   move(machine: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number, input: AnimationInput, strikeAt: number, { passed }: Moment, tops: Tops, seconds: number, comingIn: boolean): void {
     const time = passed / TICKS_PER_SECOND;
+    const struck = Math.round(input.travel - input.cellsSinceStrike - strikeAt);
+    if (this.since < FITTED.shakes) this.#before = struck;
+    if (struck === this.#before) input.sinceStrike = input.cellsSinceStrike = LONG_AGO;
     // The coming blow, and how many steps the strip has to make until then.
     const steps = Math.floor(input.travel - strikeAt) + 1 - strip.steps;
     switch (machine.fitting) {

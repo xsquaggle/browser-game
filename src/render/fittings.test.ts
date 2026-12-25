@@ -165,6 +165,26 @@ describe('a mallet', () => {
   });
 });
 
+describe('a mallet that has just been bought', () => {
+  it('waits until it is bolted on, and lands for the first time after the next blow', () => {
+    const watched = new Watched({});
+    (watched.sim.state as { money: number }).money = 1e6;
+    watched.look(1);
+    watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: 'mallet' });
+    let blows = 0;
+    let before = 1e6;
+    watched.play(6, ({ sinceFitted, cellsSinceStrike }) => {
+      if (sinceFitted < FITTED.shakes) expect(cellsSinceStrike).toBe(1e6);
+      else if (cellsSinceStrike < before) {
+        expect(cellsSinceStrike, 'from its beginning').toBeLessThan(0.1);
+        blows += 1;
+      }
+      before = cellsSinceStrike;
+    });
+    expect(blows).toBeGreaterThan(3);
+  });
+});
+
 describe('a flywheel', () => {
   it('turns as fast as it is full, and stands while the game is paused', () => {
     const watched = new Watched({ fitting: 'flywheel', pegs: '00000000' });
@@ -199,9 +219,10 @@ describe('putting one on', () => {
     watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: 'feeler' });
     expect(watched.look(1, 0).sinceFitted).toBe(0);
     expect(watched.look(1, 0.3).sinceFitted).toBeCloseTo(0.3);
+    // The hook has a rope.
     const withHook = watched.drawn();
     for (let i = 0; i < 20; i++) watched.look(1, 0.1);
-    expect(watched.drawn()).toBe(withHook - 1);
+    expect(watched.drawn()).toBe(withHook - 2);
 
     // The old one leaves while the new one comes.
     watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: 'flywheel' });

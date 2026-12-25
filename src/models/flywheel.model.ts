@@ -37,7 +37,7 @@ function hanger(): BufferGeometry {
 function wheel(): BufferGeometry {
   const rim = [[R - 0.2, -0.12], [R - 0.05, -0.14], [R, 0], [R - 0.05, 0.14], [R - 0.2, 0.12], [R - 0.2, -0.12]] as const;
   return join(
-    ink(facing(turned(rim, 26)), 'vermilion'),
+    ink(facing(turned(rim, 24)), 'vermilion'),
     ...around(SPOKES, () => ink(rod([[0, 0.1, 0], [0, R - 0.18, 0]], 0.055, { sides: 6 }), 'vermilion', { tone: -0.2 }), 'z'),
     ink(facing(turned([[0.16, -0.18], [0.16, 0.09], [0.09, 0.17], [0, 0.17]], 10)), 'vermilion', { tone: -0.1 }),
   );

@@ -38,7 +38,7 @@ export function nutsAt(plate: Readonly<typeof FACE>, ...spots: Spots): ModelPart
 /** Two stout sleeves from the sill to a frame at FRONT, one behind each nut. They pass over the line shaft. */
 export function sleeves(...spots: Spots): BufferGeometry {
   return join(...spots.map(([x, y]) =>
-    ink(turned([[0.17, FACE.z - 0.04], [0.17, FRONT.z + 0.02]], 6).rotateX(Math.PI / 2).translate(x, y, 0), 'bottle')));
+    ink(turned([[0, FACE.z - 0.04], [0.17, FACE.z - 0.04], [0.17, FRONT.z + 0.02]], 5).rotateX(Math.PI / 2).translate(x, y, 0), 'bottle')));
 }
 
 /** A box with sharp edges around the origin, for pieces too small to show a cut edge. Open ones have no top and bottom. */
