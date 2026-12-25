@@ -28,15 +28,32 @@ export interface ModelPart {
   castsShadow?: boolean;
 }
 
+/**
+ * How the model room shows a model until the player takes hold of it. Write one only if the usual start does not suit
+ * the model: a machine starts from the left, over its drum, and everything else with its front to the player.
+ */
+export interface FirstLook {
+  /** Degrees on the turntable, as in `npm run shots:model`. */
+  turn?: number;
+  /** Degrees that the camera looks down from. Less than 0 looks up. */
+  tilt?: number;
+  /** For what is only ever used hanging. `turn` and `tilt` are then those of the hanging model. */
+  hanging?: true;
+}
+
+interface Shown {
+  firstLook?: FirstLook;
+}
+
 /** Fills one bay and works on the land going through it. Placed by the player. */
-export interface MachineModel {
+export interface MachineModel extends Shown {
   class: 'machine';
   /** Without the peg drum and the work lamp. The renderer adds those, see FITTINGS. */
   parts: readonly ModelPart[];
 }
 
 /** Stands on the land and travels with it, right way up or not. Drawn by the hundred. */
-export interface SceneryModel {
+export interface SceneryModel extends Shown {
   class: 'scenery';
   /** One part only. The renderer makes it pop up, wobble, tip over and fall. */
   parts: readonly [ModelPart];
@@ -48,7 +65,7 @@ export interface SceneryModel {
 }
 
 /** Everything else: wheels, the train, the building. The renderer knows where each belongs. */
-export interface FixtureModel {
+export interface FixtureModel extends Shown {
   class: 'fixture';
   parts: readonly ModelPart[];
   /** For fixtures that come in numbers, such as people: the same outline, in one cheap piece. */
@@ -59,7 +76,7 @@ export interface FixtureModel {
  * Something the player bolts onto a machine to change what it does. Its origin is the machine's, so
  * one model fits every sill.
  */
-export interface FittingModel {
+export interface FittingModel extends Shown {
   class: 'fitting';
   parts: readonly ModelPart[];
 }

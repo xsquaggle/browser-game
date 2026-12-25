@@ -43,6 +43,16 @@ export function getModel(id: string): Model {
   return model;
 }
 
+/** Looks a little down at what stands, and up at what hangs, or the boards that it hangs from would hide it. */
+const TILT = 14;
+
+/** Where the turntable of the model room starts: with what the model asks for, or else with what suits its class. */
+export function firstLookOf(id: string): { turn: number; tilt: number; hanging: boolean } {
+  const { class: kind, firstLook } = getModel(id);
+  const hanging = firstLook?.hanging ?? false;
+  return { turn: firstLook?.turn ?? (kind === 'machine' ? -24 : 44), tilt: firstLook?.tilt ?? (hanging ? -TILT : TILT), hanging };
+}
+
 /** Catches the mistakes that would otherwise show up as a black or missing part. */
 function checkParts(id: string, parts: readonly ModelPart[]): void {
   if (parts.length === 0) throw new Error(`Model "${id}" has no parts`);
