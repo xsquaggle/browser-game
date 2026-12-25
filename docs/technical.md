@@ -349,6 +349,7 @@ follow from the path. A new one needs a line here first.
 | `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
 | `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
 | `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
+| `run-flywheel`, at the far end of a line shaft, and its three `flywheel-weight` | Where its axle meets the shaft, and each weight turned to its spoke. `travel` is what the shaft has turned | how far the weight has gone from the hub, 0 slow, to the rim, 1 fast |
 | `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
@@ -369,7 +370,8 @@ and those turn the line shaft in front of the run, which every machine stands on
 - `src/render/drive.ts` places all of it. Everything follows `travel`, so it stands still, runs backwards and is skipped
   along with the strip. Only four things need real time: the needle, a governor that rises, a boiler that lands, and lids.
 - A line shaft changes speed when its gap in the pegs comes round, at most a section after `set-shaft`. The sliding gear moves
-  from the ring of 9 pegs to that of 18 then, and never between two pegs.
+  from the ring of 9 pegs to that of 18 then, and never between two pegs. The weights of the flywheel at the other end go to
+  the rim with it, which shows from across the hall which run is fast.
 - Stripes wind so that they run away from the drive, at the speed of the strip on a slow shaft.
 - `ORGAN.pipes` needs one place for each size of the boiler, and `TEETH.gearing` one wheel for each step of gearing.
 
@@ -481,6 +483,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
 | `amounts`, `working`, `hidden`, `turned` | The `amount` and the `working` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
+| `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
