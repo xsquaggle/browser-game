@@ -40,11 +40,16 @@ export interface FittingSound {
   /**
    * signal: when it lets its machine work again, and softer when it holds it back.
    * struck: with every strike, `cellsLater`.
-   * stored: all the time, the louder and higher the more work the machine has saved up.
+   * instead: in place of the machine's own blows.
+   * shoved: whenever it pushes something off the land.
    */
-  when: 'signal' | 'struck' | 'stored';
+  when: 'signal' | 'struck' | 'instead' | 'shoved';
   /** For `struck`: cells after the machine's own contact. */
   cellsLater?: number;
+  /** For `shoved`: when it comes down, where pegs begin. */
+  lands?: { recording: string; level: number };
+  /** How far ahead of its machine it works. Not for the sound's file: it is `shovesAhead` in the content manifest. */
+  cellsAhead?: number;
 }
 
 /** A line of notes in the key of the tune, for one instrument. */
@@ -65,6 +70,8 @@ export interface CuePart {
   rate?: number;
   /** Fades out after this many seconds. */
   lasts?: number;
+  /** Runs down as it lasts, to this share of its speed and loudness. */
+  slowsTo?: number;
 }
 
 export interface Cue {

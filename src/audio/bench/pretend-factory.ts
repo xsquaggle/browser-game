@@ -15,8 +15,6 @@ export interface PretendMachine {
   pegs: readonly boolean[];
   /** What it carries. A feeler here holds it back wherever a peg is off. */
   fitting?: string;
-  /** Cells of work that it has saved up, which a flywheel is heard by. 1 if not given. */
-  charge?: number;
 }
 
 export interface Settings {
@@ -71,7 +69,7 @@ export class PretendFactory {
     this.state.locomotive = this.settings.locomotive;
     // Nothing stops a loop but the station.
     this.state.arrival = spliced && speed === 0 ? 'arrived' : 'running';
-    this.state.machines = machines.map(({ kind, pegs, fitting, charge }, i) => ({
+    this.state.machines = machines.map(({ kind, pegs, fitting }, i) => ({
       id: i + 1,
       kind,
       strip: MAIN,
@@ -81,7 +79,7 @@ export class PretendFactory {
       fitting: fitting ?? null,
       feels: 'clear',
       pegs: [...pegs],
-      charge: charge ?? 1,
+      charge: 1,
       lift: 0,
       struckAt: 0,
     }));
@@ -153,13 +151,12 @@ export function crew(count: number): PretendMachine[] {
 
 const FITTINGS = manifest
   .filter(({ kind }) => kind === 'fitting')
-  .map(({ id, design }) => ({ id, ...(design as { fits: readonly string[]; savesUpSections?: number }) }));
+  .map(({ id, design }) => ({ id, fits: (design as { fits: readonly string[] }).fits }));
 
-/** The same machines, each with a fitting that it can carry, taking turns. Flywheels are full. */
+/** The same machines, each with a fitting that it can carry, taking turns. */
 export function fitted(machines: readonly PretendMachine[]): PretendMachine[] {
   return machines.map((machine, i) => {
     const possible = FITTINGS.filter(({ fits }) => fits.includes(machine.kind));
-    const { id, savesUpSections = 0 } = possible[i % possible.length]!;
-    return { ...machine, fitting: id, charge: Math.max(1, savesUpSections * CELLS_PER_SECTION) };
+    return { ...machine, fitting: possible[i % possible.length]!.id };
   });
 }

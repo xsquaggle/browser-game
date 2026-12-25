@@ -1,10 +1,9 @@
 /**
- * What the fittings of machines add to the sound of the works, worked out from the state and
- * from every machine's beat. Knows no browser, so it can be tested.
+ * What the fittings of machines add to the sound of the works, worked out from every machine's
+ * beat. Knows no browser, so it can be tested.
  */
-import { manifest } from '../content/manifest.ts';
-import { CELLS_PER_SECTION } from '../sim/index.ts';
-import type { MachineBeat, ReadonlyState } from '../sim/index.ts';
+import { bayPlace, pegAt } from '../sim/index.ts';
+import type { MachineBeat, ReadonlyState, ThingFell } from '../sim/index.ts';
 import { fittingSounds } from './catalogue.ts';
 import type { FittingSound } from './sound.ts';
 
@@ -18,25 +17,53 @@ export interface FittingBlow {
   rate: number;
 }
 
+type Machine = ReadonlyState['machines'][number];
+
 /** The signal arm starts to move half a cell before the contact, and takes this many seconds to its stop. */
 const ARM = { cells: -0.5, seconds: 0.12 } as const;
-
-/** Cells of work that a machine can save up with a flywheel. */
-const STORE = new Map(
-  manifest
-    .filter(({ kind }) => kind === 'fitting')
-    .map(({ id, design }) => [id, ((design as { savesUpSections?: number } | null)?.savesUpSections ?? 0) * CELLS_PER_SECTION]),
-);
 
 export class Fittings {
   /** Machines whose signal arm is down, which lets them work. */
   readonly #down = new Map<number, boolean>();
 
+  /** The sound of the machine's own blows, if what it carries changes them. */
+  replaces(machineId: number, state: ReadonlyState): FittingSound | undefined {
+    const sound = carried(machineId, state);
+    return sound?.when === 'instead' ? sound : undefined;
+  }
+
+  /** The machine whose fitting pushed this thing off the land. */
+  shover({ cause, strip, place }: ThingFell, state: ReadonlyState): { sound: FittingSound; machine: Machine } | undefined {
+    const path = state.strips.find(({ id }) => id === strip)?.path;
+    if (cause !== 'shaken' || !path) return undefined;
+    for (const machine of state.machines) {
+      const sound = carried(machine.id, state);
+      if (machine.strip !== strip || sound?.when !== 'shoved') continue;
+      if (bayPlace(path, machine.run, machine.bay) === place + (sound.cellsAhead ?? 0)) return { sound, machine };
+    }
+    return undefined;
+  }
+
+  /** A blade stays down for as long as pegs are in. */
+  #comesDown(cellsAhead: number, { machineId, strip: id, place, step }: MachineBeat, { machines, strips }: ReadonlyState): boolean {
+    const machine = machines.find((candidate) => candidate.id === machineId);
+    const strip = strips.find((candidate) => candidate.id === id);
+    if (!machine || !strip) return false;
+    // A slow frame can bring several cells at once, and the strip is then further on than this beat.
+    const since = strip.steps - step;
+    const pegIn = (ahead: number) => machine.pegs[pegAt(strip, place + since - ahead)] === true;
+    return pegIn(cellsAhead) && !pegIn(cellsAhead - 1);
+  }
+
   /** What to play for this beat besides the machine's own blow. */
-  beat({ machineId, outcome }: MachineBeat, state: ReadonlyState): FittingBlow | undefined {
-    const id = state.machines.find((machine) => machine.id === machineId)?.fitting;
-    const sound = id ? fittingSounds.get(id) : undefined;
+  beat(event: MachineBeat, state: ReadonlyState): FittingBlow | undefined {
+    const { machineId, outcome } = event;
+    const sound = carried(machineId, state);
     if (sound?.when !== 'signal') this.#down.delete(machineId);
+    if (sound?.lands && this.#comesDown(sound.cellsAhead ?? 0, event, state)) {
+      const { recording, level } = sound.lands;
+      return { sound: { ...sound, recording, level }, cells: 0, seconds: 0, gain: 1, rate: 1 };
+    }
     if (sound?.when === 'struck' && outcome === 'struck') {
       return { sound, cells: sound.cellsLater ?? 0, seconds: 0, gain: 1, rate: 1 };
     }
@@ -50,25 +77,9 @@ export class Fittings {
     }
     return undefined;
   }
+}
 
-  /**
-   * All flywheels together. `full` runs from 0 to 1 and says how fast they turn. Many of them are
-   * louder than one, but not by much.
-   */
-  turning(state: ReadonlyState): { sound: FittingSound; level: number; full: number } | undefined {
-    let sum = 0;
-    let squares = 0;
-    let found: FittingSound | undefined;
-    for (const { fitting, charge } of state.machines) {
-      const sound = fitting ? fittingSounds.get(fitting) : undefined;
-      if (sound?.when !== 'stored') continue;
-      found = sound;
-      const full = Math.min(1, charge / STORE.get(fitting!)!);
-      sum += full;
-      squares += full * full;
-    }
-    if (!found || sum === 0) return undefined;
-    const full = squares / sum;
-    return { sound: found, level: found.level * Math.min(1.6, squares ** 0.3), full };
-  }
+function carried(machineId: number, { machines }: ReadonlyState): FittingSound | undefined {
+  const id = machines.find((machine) => machine.id === machineId)?.fitting;
+  return id ? fittingSounds.get(id) : undefined;
 }

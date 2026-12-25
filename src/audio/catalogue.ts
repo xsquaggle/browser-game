@@ -29,7 +29,10 @@ export const machineSounds: ReadonlyMap<string, MachineSound> = new Map(
   }),
 );
 
-/** Sounds of what a machine can carry, by id. */
+/** Sounds of what a machine can carry, by id. The manifest says how far ahead each works. */
 export const fittingSounds: ReadonlyMap<string, FittingSound> = new Map(
-  soundsOf<FittingSound>('fitting').map(([id, sound]) => [id, sound]),
+  soundsOf<FittingSound>('fitting').map(([id, sound, design]) => {
+    const ahead = design && 'shovesAhead' in design ? design['shovesAhead'] : undefined;
+    return [id, typeof ahead === 'number' ? { ...sound, cellsAhead: ahead } : sound];
+  }),
 );

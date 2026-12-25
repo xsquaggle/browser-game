@@ -77,7 +77,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const { cues } = await page.evaluate(() => window.soundChecks!.names());
     const heard: string[] = [];
     for (const cue of cues) {
-      const { peak } = await measure(page, 1.5, [{ at: 0.1, cue, inside: 0.5, volumes: { ambience: 0 } }]);
+      const { peak } = await measure(page, 4, [{ at: 0.1, cue, inside: 0.5, volumes: { ambience: 0 } }]);
       heard.push(`${cue} ${db(peak)}`);
       if (peak < -40) fail(`the cue "${cue}" can hardly be heard: ${db(peak)} dB`);
       if (peak > HEADROOM) fail(`the cue "${cue}" is too loud: ${db(peak)} dB`);
@@ -106,13 +106,16 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const planter: PretendMachine = { kind: 'planter', pace: 1, pegs: ALL_PEGS.map((_, i) => i < 4) };
     const works = (machines: PretendMachine[]): Moment[] => [{ at: 0, speed: 60, volumes: quiet, machines }];
     const belt = await measure(page, 5, works([]));
-    for (const [fitting, charge] of [['feeler', 1], ['mallet', 1], ['flywheel', 48], ['flywheel', 24]] as const) {
-      const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting, charge }]), works([planter]));
-      const name = `${fitting}${fitting === 'flywheel' ? ` with ${charge} cells` : ''}`;
-      heard.push(`${name} ${db(loudness)} LUFS and ${db(peak)} dB`);
+    const shaker: PretendMachine = { kind: 'shaker', pace: 4, pegs: ALL_PEGS };
+    const [bare, padded] = [await measure(page, 5, works([shaker]), works([])), await measure(page, 5, works([{ ...shaker, fitting: 'felt' }]), works([]))];
+    heard.push(`felt ${db(padded.loudness)} LUFS and ${db(padded.peak)} dB in place of ${db(bare.loudness)} and ${db(bare.peak)}`);
+    if (padded.loudness > bare.loudness - 1 || padded.peak < belt.peak - 12) fail('felt does not make a Shaker softer, or makes it silent');
+    for (const fitting of ['feeler', 'mallet']) {
+      const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting }]), works([planter]));
+      heard.push(`${fitting} ${db(loudness)} LUFS and ${db(peak)} dB`);
       // Clacks are far apart, so their peaks say more than their loudness.
-      if (peak < belt.peak - 12) fail(`the ${name} is lost in the noise of the belt: ${db(peak)} dB against ${db(belt.peak)} dB`);
-      if (loudness > belt.loudness) fail(`the ${name} is too loud for a part of a machine: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
+      if (peak < belt.peak - 12) fail(`the ${fitting} is lost in the noise of the belt: ${db(peak)} dB against ${db(belt.peak)} dB`);
+      if (loudness > belt.loudness) fail(`the ${fitting} is too loud for a part of a machine: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
     }
     return `${heard.join(', ')}. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
   }],

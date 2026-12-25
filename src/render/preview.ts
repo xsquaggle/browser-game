@@ -6,6 +6,7 @@ import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
+import type { Bay } from './bays.ts';
 import type { Builder, Preview } from './builder.ts';
 import { demoInput } from './demo.ts';
 import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
@@ -39,14 +40,18 @@ export class PlacementPreview {
     this.#marks.name = 'preview';
   }
 
-  sync(state: ReadonlyState, builder: Builder, seconds: number): void {
+  /**
+   * `calling` is the only bay that gets a mark, if there is one. `held` means that the crane holds
+   * the machine itself over the bay, so its ghost would be in the way.
+   */
+  sync(state: ReadonlyState, builder: Builder, seconds: number, { calling, held }: { calling: Bay | null; held: boolean }): void {
     this.#seconds += seconds;
     for (const batch of this.#batches.values()) batch.begin();
     const { preview } = builder;
-    if (preview) this.#place(preview, seconds);
+    if (preview && !(held && preview.fits)) this.#place(preview, seconds);
     else this.#shown = null;
     for (const batch of this.#batches.values()) batch.end();
-    this.#mark(state, builder);
+    this.#mark(state, builder, calling);
   }
 
   #place({ kind, bay, fits }: Preview, seconds: number): void {
@@ -59,11 +64,11 @@ export class PlacementPreview {
     this.#batchFor(kind).add(this.#at, demoInput(this.#seconds / 3), fits ? FITS : REFUSED);
   }
 
-  #mark(state: ReadonlyState, builder: Builder): void {
+  #mark(state: ReadonlyState, builder: Builder, calling: Bay | null): void {
     this.#marks.begin();
     if (builder.status.tool !== 'hand') {
-      for (const strip of state.strips) {
-        for (const bay of baysOf(strip)) if (builder.wouldFit(bay)) this.#marks.add(bay.matrix);
+      for (const bay of calling ? [calling] : state.strips.flatMap((strip) => baysOf(strip))) {
+        if (builder.wouldFit(bay)) this.#marks.add(bay.matrix);
       }
     }
     this.#marks.end();

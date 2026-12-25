@@ -2,20 +2,18 @@
 import { manifest } from '../../src/content/manifest.ts';
 import { tuning } from '../../src/content/tuning.ts';
 import { design, list, machineNumbers, number } from './content.ts';
-import { RULES, type Rules } from './rules.ts';
 
 export const MACHINE_PRICE = machineNumbers('price');
 export const PRICE_GROWTH = tuning.machines.priceGrowth;
 export const ROLL = number('roll', 'sections');
 export const STATION_PRICES = list<number>('station', 'partPrices');
 
-export type Upgrade = 'carriage' | 'boiler' | 'gearing' | 'oil' | 'paste';
+export type Upgrade = 'carriage' | 'boiler' | 'gearing' | 'shafts';
 const LEVELS: Record<Upgrade, string> = {
   carriage: 'passengers',
   boiler: 'steam',
   gearing: 'fastestSectionsPerMinute',
-  oil: 'paceMultiplier',
-  paste: 'setSecondsMultiplier',
+  shafts: 'fastRuns',
 };
 interface Steps {
   prices: number[];
@@ -32,6 +30,9 @@ export const UPGRADES = Object.fromEntries(
   }]),
 ) as Record<Upgrade, Steps>;
 
+/** Fittings as the game knows them, in the order of the manifest. */
+export const FITTING_IDS = manifest.filter(({ kind }) => kind === 'fitting').map(({ id }) => id);
+
 /** Unlocks come one at a time, each waiting under a dust sheet that shows its price. */
 export const UNLOCKS = manifest
   .filter(({ id, design: d }) => d !== null && 'unlockPrice' in d && id !== 'shaker')
@@ -42,13 +43,3 @@ export const UNLOCKS = manifest
     needs: d !== null && 'needs' in d ? list<string>(id, 'needs') : [],
   }))
   .sort((a, b) => a.order - b.order);
-
-export function rulesFor(oil: number, paste: number): Rules {
-  const faster = UPGRADES.oil.levels[oil]!;
-  const pace = Object.fromEntries(
-    Object.entries(RULES.pace).map(([kind, by]) => [kind, by * faster]),
-  ) as Rules['pace'];
-  const by = UPGRADES.paste.levels[paste]!;
-  const { trees, houses, sheep } = RULES.setSeconds;
-  return { ...RULES, pace, setSeconds: { trees: trees * by, houses: houses * by, sheep: sheep * by } };
-}

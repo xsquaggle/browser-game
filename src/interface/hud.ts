@@ -1,4 +1,4 @@
-import { MAIN, hasArrived, machineSteam } from '../sim/index.ts';
+import { MAIN, hasArrived } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { Passengers, labels } from '../words/index.ts';
 import type { Remark } from '../words/index.ts';
@@ -11,6 +11,7 @@ import type { InterfaceLink } from './index.ts';
 import { Journal } from './journal.ts';
 import type { Kept } from './kept.ts';
 import { MachineLabel } from './label.ts';
+import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
 import { Offers } from './offers.ts';
 import { Opening } from './opening.ts';
@@ -190,7 +191,7 @@ export class Hud {
     setText(this.#seatName, seated ? labels.views.toShed : labels.views.toCarriage);
 
     this.#opening.update(state, events, seconds);
-    const wanted = status.tool === 'place' && status.kind !== null ? machineSteam(state, status.kind, status.spot ?? { strip: MAIN, run: 'stage' }) : 0;
+    const wanted = status.tool === 'place' && status.kind !== null ? steamOf(status.kind) : 0;
     this.#board.update(state, this.#journal, seconds, wanted);
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;

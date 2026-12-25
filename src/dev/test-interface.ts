@@ -10,6 +10,7 @@ import type { BuildStatus, Builder, CameraMode, PageSpot, TurntablePose, View, V
 import { TICKS_PER_SECOND, createState, hashState, pathPoints, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
 import type { SaveStatus } from '../storage/index.ts';
+import { regulatorAt } from '../render/fixtures.ts';
 import { clearDepth } from '../render/camera/keep-clear.ts';
 import { worksOf } from '../render/works.ts';
 import { createGuides } from './guides.ts';
@@ -73,6 +74,8 @@ export interface TestInterface {
   building(): BuildStatus & { peg: Builder['peg'] };
   /** Every machine, with the middle of its peg drum on the page. */
   drums(): (PageSpot & { machine: number })[];
+  /** The axle of the crank, or of the regulator that it has become, on the page. */
+  lever(): { x: number; y: number };
   /** Every bay, with the spot on the page that points at it. */
   bays(): { strip: string; run: string; bay: number; x: number; y: number }[];
 
@@ -200,6 +203,11 @@ export function installTestInterface(game: Game): void {
 
     building: () => ({ ...game.view.builder.status, peg: game.view.builder.peg }),
     drums: () => game.simulation.state.machines.map(({ id }) => ({ machine: id, ...game.view.machineOnScreen(id)! })),
+    lever: () => {
+      const { state } = game.simulation;
+      const { x, y, z } = regulatorAt(worksOf(state), state.locomotive ? 1 : 0);
+      return game.view.toScreen(new Vector3(x, y, z));
+    },
     bays: () =>
       game.simulation.state.strips.flatMap((strip) =>
         baysOf(strip).map(({ strip, run, bay, matrix }) => ({
