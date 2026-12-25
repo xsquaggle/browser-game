@@ -30,7 +30,7 @@ export interface Rules {
   store: number;
   /** Share of the setting time that is left under a mallet. */
   mallet: number;
-  /** What a fast shaft does to the pace and the steam of every machine on its run. */
+  /** How much faster every machine on a run works when its shaft is fast. */
   fast: number;
   /** Fare for each scene. The key lists what stands on the grass, in FEATURES order. */
   scenes: Record<string, number>;
