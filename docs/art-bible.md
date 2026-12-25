@@ -106,7 +106,7 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Crimper | a flower rolled along the ground | round gateway |
 | Flocker | three brass bells on one yoke that ring grass onto the hills; from the front they are one bell | tall A-frame |
 | Shepherd | a giant crook that curls around the drum and bows, with a sheep in its sling | low table on four legs |
-| Planter | one brass star with a fir on each point, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
+| Planter | one brass star with a tree on each point, of every kind that may come up, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
 | Shaker | two giant woven carpet beaters that strike the back of the strip in turn, so that one always stands up | hangs, a V with the drum at its foot, on one low sill; one arm in the middle carries both beaters, which lean out like the ears of a hare, all within 2.3 m behind the strip |
@@ -137,10 +137,13 @@ A machine carries one fitting at a time, and the player sees which before readin
 
 - **A fitting changes the outline.** If the machine looks the same in black at its size in the shed, about 90 pixels high, it
   is a decoration and not a fitting.
-- **Each kind is one thing with one place, on every machine:** the feeler reaches out low, ahead of the machine, the mallet
-  stands high over the tool, and the flywheel turns at the side. So a player who knows one knows them all.
-- **Its movement says what it does.** The feeler strokes the land and lifts when it lets something pass, the mallet taps down what
-  has just been set, the flywheel runs on when the machine rests.
+- **Each kind is one thing with one place, on every machine:** the feeler is a signal post ahead of the machine, the mallet
+  swings under the left half of the sill, and the flywheel hangs under its right end. So a player who knows one knows them all.
+- **Its movement says what it does, and the land answers.** The feeler's roller strokes the land and its arm drops for go. The
+  mallet knocks half a cell after the machine, and what has just been set gives a small start and sits. The flywheel's weights
+  creep out to the rim as it fills and back to the hub as it empties.
+- **It stands before the line shaft, never in it,** and it leaves its neighbour's lamp free.
+- **Its icon is a drawing of the part,** not of the idea: whoever has seen one finds the other.
 - **It is a little overdressed,** like the locomotive with its hats, but in no new colour, and nothing stands in front of the
   drum, the tool or the lamp. It has to work hanging, too.
 - **Fitting one is a moment:** down on a hook, two brass nuts spin, the machine shakes itself once and goes on. Under two
