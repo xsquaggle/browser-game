@@ -6,9 +6,9 @@ import { nuts } from '../fitting-moment.ts';
  * The model is built from the same numbers. In metres: where the roller is along the strip, its axle
  * over bare ground, its radius, and the highest that its lower edge goes. What is taller ducks under it.
  */
-export const FEELER = { x: -1.92, rest: 0.2, radius: 0.17, highest: 2 };
+export const FEELER = { x: -1.92, rest: 0.18, radius: 0.19, highest: 2 };
 /** Radians that the arm drops. */
-const DROP = -0.95;
+const DROP = -0.79;
 
 const animation: Animation = {
   ...nuts,

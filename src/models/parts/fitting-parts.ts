@@ -1,11 +1,13 @@
 /** What every fitting is fixed with, so that all of them read as the work of one maker. */
 import { Euler, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import { ink, turned } from '../kit.ts';
+import { ink, join, turned } from '../kit.ts';
 import type { ModelPart } from '../types.ts';
 
 /** The front of the sills, which fittings lie against, and how thick the plates are that do. */
 export const FACE = { z: 3.88, thick: 0.13 };
+/** Where a frame stands that carries something below the sill. The line shaft runs through behind it, at z = 4.6. */
+export const FRONT = { z: 4.84, thick: FACE.thick };
 
 let nut: BufferGeometry | null = null;
 
@@ -18,16 +20,25 @@ export function brassNut(): BufferGeometry {
   return nut;
 }
 
-/** The two nuts that hold a fitting on, at these spots on its plate. fittingNut() spins them down. */
-export function nutsAt(...spots: readonly [readonly [x: number, y: number], readonly [x: number, y: number]]): ModelPart[] {
+type Spots = readonly [Spot, Spot];
+type Spot = readonly [x: number, y: number];
+
+/** The two nuts that hold a fitting on, at these spots on its plate. The animation `nuts` spins them down. */
+export function nutsAt(plate: Readonly<typeof FACE>, ...spots: Spots): ModelPart[] {
   return spots.map(([x, y], i) => ({
     name: `nut-${i}`,
     material: 'solid',
     castsShadow: false,
-    position: new Vector3(x, y, FACE.z + FACE.thick),
+    position: new Vector3(x, y, plate.z + plate.thick),
     rotation: new Euler(Math.PI / 2, 0, 0),
     geometry: brassNut(),
   }));
+}
+
+/** Two stout sleeves from the sill to a frame at FRONT, one behind each nut. They pass over the line shaft. */
+export function sleeves(...spots: Spots): BufferGeometry {
+  return join(...spots.map(([x, y]) =>
+    ink(turned([[0.17, FACE.z - 0.04], [0.17, FRONT.z + 0.02]], 6).rotateX(Math.PI / 2).translate(x, y, 0), 'bottle')));
 }
 
 /** A box with sharp edges around the origin, for pieces too small to show a cut edge. Open ones have no top and bottom. */
