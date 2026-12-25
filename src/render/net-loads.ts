@@ -5,7 +5,7 @@ import { BAY } from '../models/measures.ts';
 import { NET } from '../models/parts/shed-measures.ts';
 import { hasModel } from '../models/registry.ts';
 import { MOUNTAINS, THINGS, TICKS_PER_SECOND, nextRandom, pieceStart } from '../sim/index.ts';
-import type { DeepReadonly, ReadonlyState, Strip, Thing, ThingFell } from '../sim/index.ts';
+import type { DeepReadonly, ReadonlyState, Strip, Thing, ThingFell, ThingHoisted } from '../sim/index.ts';
 import { fallLasts, fallPose } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
 import { materialFor } from '../techart/materials.ts';
@@ -21,9 +21,14 @@ export function netFloor({ path }: DeepReadonly<Strip>): number {
   return pointsOf(path)[pieceStart(path, 'stage')!]!.y + SHED.cellar + NET.floor;
 }
 /** Of each kind in each net, no more than these are drawn. */
-const MOST = 4;
+const MOST = 6;
 
-interface Lying {
+/** The things of one kind in one net. */
+export type Net = Pick<ThingHoisted, 'strip' | 'thing' | 'bay'>;
+
+const keyOf = ({ strip, thing, bay }: Net) => `${strip}/${thing}/${bay}`;
+
+export interface Lying {
   geometry: BufferGeometry;
   at: Matrix4;
   /** The tick from which it lies there. Before that it is still in the air. */
@@ -47,6 +52,8 @@ export class NetLoads {
   readonly #shapeOf: (thing: Thing, variety: number) => BufferGeometry;
   readonly #loads = new Map<string, Lying[]>();
   readonly #pools = new Map<BufferGeometry, InstancePool>();
+  /** How many of what lies in each net are no longer the game's, but wait for a cart. */
+  readonly #kept = new Map<string, number>();
   #strips: ReadonlyState['strips'] | null = null;
 
   constructor(parent: Object3D, shapeOf: (thing: Thing, variety: number) => BufferGeometry) {
@@ -56,38 +63,69 @@ export class NetLoads {
 
   /** Tell it of every fall into a net, so that a thing stays lying the way it came down. */
   catch({ strip, thing, at }: Readonly<ThingFell>, fall: Fall): void {
-    this.#loadOf(strip, thing, at).push(settled(fall));
+    this.#loadOf({ strip, thing, bay: at }).push(settled(fall));
   }
 
-  sync(strips: ReadonlyState['strips'], now: number): void {
-    if (strips !== this.#strips) this.#loads.clear();
+  /** Lets one more thing lie there than the game counts, until a cart comes for it. */
+  keep(net: Net): void {
+    const key = keyOf(net);
+    this.#kept.set(key, (this.#kept.get(key) ?? 0) + 1);
+  }
+
+  /** Nobody comes for it after all. */
+  letGo(net: Net): void {
+    const key = keyOf(net);
+    const kept = (this.#kept.get(key) ?? 0) - 1;
+    if (kept > 0) this.#kept.set(key, kept);
+    else this.#kept.delete(key);
+  }
+
+  /** Hands over what has lain there longest and was kept. Null while it is still in the air. */
+  take(net: Net, now: number): Lying | null {
+    const load = this.#loadOf(net);
+    if (!load[0] || load[0].since > now) return null;
+    this.letGo(net);
+    return load.shift()!;
+  }
+
+  /** `carried` is what else is drawn, on its way out of the nets. */
+  sync(strips: ReadonlyState['strips'], now: number, carried: Iterable<Pick<Lying, 'geometry' | 'at'>> = []): void {
+    if (strips !== this.#strips) {
+      this.#loads.clear();
+      this.#kept.clear();
+    }
     this.#strips = strips;
     // Without a net they would hang in the air.
     if (!hasModel('net')) return;
     for (const pool of this.#pools.values()) pool.begin();
     for (const strip of strips) {
       for (const thing of THINGS) {
-        for (const [bay, count] of strip.nets[thing].entries()) if (count > 0) this.#show(strip, thing, bay, count, now);
+        for (const [bay, lying] of strip.nets[thing].entries()) {
+          const count = lying + (this.#kept.get(keyOf({ strip: strip.id, thing, bay })) ?? 0);
+          if (count > 0) this.#show(strip, thing, bay, count, now);
+        }
       }
     }
+    for (const { geometry, at } of carried) this.#poolOf(geometry).add(at);
     for (const pool of this.#pools.values()) pool.end();
   }
 
   #show(strip: DeepReadonly<Strip>, thing: Thing, bay: number, count: number, now: number): void {
-    const load = this.#loadOf(strip.id, thing, bay);
+    const load = this.#loadOf({ strip: strip.id, thing, bay });
     // What has lain there longest is fetched first.
     load.splice(0, load.length - Math.min(count, MOST));
     while (load.length < Math.min(count, MOST)) load.push(this.#madeUp(strip, thing, bay, load.length));
-    for (const { geometry, at, since } of load) {
-      if (now < since) continue;
-      let pool = this.#pools.get(geometry);
-      if (!pool) {
-        this.#pools.set(geometry, (pool = new InstancePool(this.#parent, geometry, materialFor('solid').surface, false)));
-        pool.name = 'in the nets';
-        pool.begin();
-      }
-      pool.add(at);
+    for (const { geometry, at, since } of load) if (now >= since) this.#poolOf(geometry).add(at);
+  }
+
+  #poolOf(geometry: BufferGeometry): InstancePool {
+    let pool = this.#pools.get(geometry);
+    if (!pool) {
+      this.#pools.set(geometry, (pool = new InstancePool(this.#parent, geometry, materialFor('solid').surface, false)));
+      pool.name = 'in the nets';
+      pool.begin();
     }
+    return pool;
   }
 
   /** For what fell before anyone looked, as in a loaded game. */
@@ -101,8 +139,8 @@ export class NetLoads {
     return settled({ geometry, from: to, to, onto: 'net', at: -Infinity, seed: nextRandom(random) * 1000 });
   }
 
-  #loadOf(strip: string, thing: Thing, bay: number): Lying[] {
-    const key = `${strip}/${thing}/${bay}`;
+  #loadOf(net: Net): Lying[] {
+    const key = keyOf(net);
     let load = this.#loads.get(key);
     if (!load) this.#loads.set(key, (load = []));
     return load;

@@ -8,6 +8,7 @@ import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { block, ink, join, rod, turned } from '../kit.ts';
 import { BAY } from '../measures.ts';
+import { HOIST_RAIL } from './hoist-measures.ts';
 import { NET } from './shed-measures.ts';
 import type { BuildModel } from '../types.ts';
 
@@ -16,8 +17,8 @@ type Spot = [x: number, y: number, z: number];
 /** Above the lowest point: the front rope. Low, so that a machine's drum and its pegs stay in view over it. */
 const FRONT = 0.25;
 
-/** `back` and `front` are how far its two ropes hang from the middle of the strip. */
-export const netOver = (back: number, front: number): BuildModel => () => {
+/** `back` and `front` are how far its two ropes hang from the middle of the strip. With `rail`, the hoists' carts run on its rear posts. */
+export const netOver = (back: number, front: number, rail = false): BuildModel => () => {
   /** Along the bay and from the back rope to the front one, from there: down a steep wall, then nearly flat. */
   const at = (u: number, v: number): Spot => {
     const wall = Math.max(0, 1 - v / 0.07) ** 1.4;
@@ -39,10 +40,13 @@ export const netOver = (back: number, front: number): BuildModel => () => {
       const x = (end * BAY) / 2;
       return [
         ink(block(0.3, top + NET.floor, 0.3, { bevel: 0.06 }).translate(x, -NET.floor, z), 'bottle', { tone: -0.05 }),
-        ink(turned([[0.06, 0], [0.17, 0.08], [0.21, 0.2], [0.17, 0.32], [0.08, 0.38], [0, 0.39]], 18).translate(x, top, z), 'bottle', { tone: 0.2 }),
+        rail && z < 0
+          ? ink(block(0.46, HOIST_RAIL.top - HOIST_RAIL.thick - top, 0.34, { bevel: 0.05 }).translate(x, top, HOIST_RAIL.z), 'bottle', { tone: 0.2 })
+          : ink(turned([[0.06, 0], [0.17, 0.08], [0.21, 0.2], [0.17, 0.32], [0.08, 0.38], [0, 0.39]], 18).translate(x, top, z), 'bottle', { tone: 0.2 }),
       ];
     }),
   );
+  if (rail) posts.push(ink(block(BAY, HOIST_RAIL.thick, 0.12, { bevel: 0.025 }).translate(0, HOIST_RAIL.top - HOIST_RAIL.thick, HOIST_RAIL.z), 'brass', { tone: -0.1 }));
   return {
     class: 'fixture',
     parts: [
