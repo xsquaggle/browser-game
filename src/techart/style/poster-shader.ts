@@ -12,6 +12,9 @@ const TO_WORLD = /* glsl */ `
     #ifdef USE_INSTANCING
       model = modelMatrix * instanceMatrix;
     #endif
+    #ifdef SWINGS
+      if (sway.w > 0.0) swing(at, facing, model[3].xyz);
+    #endif
     vec3 scale = vec3(dot(model[0].xyz, model[0].xyz), dot(model[1].xyz, model[1].xyz), dot(model[2].xyz, model[2].xyz));
     size = sqrt(scale.x);
     at = (model * vec4(at, 1.0)).xyz;
@@ -20,6 +23,8 @@ const TO_WORLD = /* glsl */ `
 `;
 
 export const vertexShader = (placement: string) => /* glsl */ `
+  /** How far to each side a thing swings when the hall shakes its hardest, in radians. */
+  #define SWING 0.075
   attribute vec4 ink;
   attribute vec2 livery;
   attribute vec4 instanceLook;
@@ -41,6 +46,28 @@ export const vertexShader = (placement: string) => /* glsl */ `
   /** A placement may set this, to have what it places printed like a chosen thing. */
   float placedHighlight = 0.0;
   ${placement}
+
+  #ifndef PLACED
+    #define SWINGS
+    /** Where a vertex hangs from, as built, and on what length. Nothing swings without a length. */
+    attribute vec4 sway;
+    /** x: how hard the hall shakes, 0 to 1 and a little over. y: seconds, counted round and round. */
+    uniform vec2 uSway;
+
+    /** What hangs swings like a pendulum of its length, each thing at its own moment. */
+    void swing(inout vec3 at, inout vec3 facing, vec3 where) {
+      // The pace is rounded to tenths, so that the seconds can begin again after 20 pi without a jump.
+      float pace = max(0.1, floor(31.3 / sqrt(sway.w) + 0.5) * 0.1);
+      float turn = uSway.y * pace + fract(dot(where + sway.xyz, vec3(0.37, 0.23, 0.11))) * 6.2832;
+      // Mostly along the hall, and a little towards the audience, so that the weight goes round and not to and fro.
+      vec2 angle = uSway.x * SWING * vec2(sin(turn), 0.35 * cos(turn + 0.9));
+      vec2 c = cos(angle);
+      vec2 s = sin(angle);
+      mat3 turned = mat3(c.x, s.x, 0.0, -s.x, c.x, 0.0, 0.0, 0.0, 1.0) * mat3(1.0, 0.0, 0.0, 0.0, c.y, s.y, 0.0, -s.y, c.y);
+      at = sway.xyz + turned * (at - sway.xyz);
+      facing = turned * facing;
+    }
+  #endif
 
   int pickInk(float number) {
     if (number > 254.5) return int(livery.y + 0.5);

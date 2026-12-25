@@ -15,6 +15,7 @@ import { Drive } from './drive.ts';
 import type { Note } from './drive.ts';
 import { Fittings } from './fittings.ts';
 import { Fixtures } from './fixtures.ts';
+import { HallLife } from './hall-life.ts';
 import { Happenings } from './happenings.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { undersideOf } from './headroom.ts';
@@ -87,6 +88,7 @@ export class World {
   readonly #drive = new Drive(this.stage.content);
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
+  readonly #hallLife = new HallLife();
   readonly #preview = new PlacementPreview(this.stage.content);
   readonly #crane = Crane.isThere ? new Crane(this.stage.content, (kind, at) => this.#showHanging(kind, at)) : null;
   readonly #cues: string[] = [];
@@ -153,6 +155,7 @@ export class World {
     this.#syncMachines(state, alpha, builder, seconds, staging);
     this.#drive.end(state);
     this.#fixtures.coin = this.#happenings.coinAt(now);
+    this.#hallLife.sync(state.strips[0]!, this.#moment, seconds);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, events, staging);
     this.#syncLight(staging);

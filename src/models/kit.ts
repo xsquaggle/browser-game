@@ -15,7 +15,7 @@ import {
   Vector3,
 } from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-export { ink, join } from '../techart/style/ink.ts';
+export { hung, ink, join } from '../techart/style/ink.ts';
 export type { InkOptions } from '../techart/style/ink.ts';
 
 /** Below this angle two faces are one curved surface. Above it the edge between them is crisp. */
