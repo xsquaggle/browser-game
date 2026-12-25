@@ -128,6 +128,19 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Paste',
     description: 'Everything sets sooner, and stays when it is turned over.',
   },
+  // Fittings. A machine carries one at a time.
+  feeler: {
+    name: 'Feeler',
+    description: 'A finger that goes ahead. The machine strikes only where it finds what it was told to look for.',
+  },
+  mallet: {
+    name: 'Mallet',
+    description: 'Knocks in whatever was put down, so it sets in half the time. The sheep are used to it.',
+  },
+  flywheel: {
+    name: 'Flywheel',
+    description: 'Turns rest into work. It saves up for six sections, where a bare machine saves for two.',
+  },
   // Unlocks.
   undercroft: {
     name: 'Undercroft',
