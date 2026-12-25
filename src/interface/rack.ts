@@ -1,7 +1,7 @@
 import { machinePrice, nextUnlock, steam } from '../sim/index.ts';
 import type { Command, CommandResult, ReadonlyState } from '../sim/index.ts';
 import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
-import { pounds } from './figures.ts';
+import { price as priceOf } from './figures.ts';
 import { drawIcon } from './icon.ts';
 import { placeable } from './machines.ts';
 import { nameOf } from './names.ts';
@@ -65,7 +65,7 @@ export class Rack {
       const cost = machinePrice(state, id);
       this.#prices.set(id, cost);
       const steamless = used + needs > available + 1e-6;
-      setText(price, pounds(cost));
+      setText(price, priceOf(cost));
       setClass(root, 'far', cost > state.money || steamless);
       setClass(root, 'steamless', steamless);
       setClass(root, 'chosen', id === inHand);
@@ -84,7 +84,7 @@ export class Rack {
       this.#sheet.root.querySelector('.picture')!.replaceChildren(drawIcon(next.id), h('i', 'dust-sheet'));
       setText(this.#sheet.name, nameOf(next.id));
     }
-    setText(this.#sheet.price, pounds(next.price));
+    setText(this.#sheet.price, priceOf(next.price));
     setClass(this.#sheet.root, 'far', !unveil);
     setClass(this.#sheet.root, 'go', unveil && !calm);
   }
