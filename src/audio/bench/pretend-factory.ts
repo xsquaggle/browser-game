@@ -74,6 +74,7 @@ export class PretendFactory {
       feels: 'clear',
       pegs: [...pegs],
       charge: 1,
+      lift: 0,
       struckAt: 0,
     }));
   }

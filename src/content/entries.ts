@@ -255,6 +255,12 @@ export const entries = [
     introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row.',
   },
   {
+    id: 'shafts',
+    kind: 'upgrade',
+    design: { prices: [1500, 5000, 12000], fastRuns: [0, 1, 2, 3], paceMultiplier: 2, steamMultiplier: 2, needs: ['undercroft'] },
+    introducedBy: null,
+  },
+  {
     id: 'paste',
     kind: 'upgrade',
     design: { prices: [2000, 6000], setSecondsMultiplier: [1, 0.75, 0.55], needs: ['undercroft'] },

@@ -103,7 +103,7 @@ function largest(): SimState {
       for (let bay = 0; bay < bays; bay++) {
         start.machines.push({
           id: start.nextId++, kind: wanted[bay % wanted.length]!, strip: strip.id, run, bay, given: false, fitting: null, feels: 'clear',
-          pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, struckAt: 0,
+          pegs: Array.from({ length: 8 }, (_, peg) => (peg + bay) % 3 > 0), charge: 8, lift: 0, struckAt: 0,
         });
       }
     }

@@ -15,7 +15,7 @@ export interface OffersLink {
   tell(text: string): void;
 }
 
-type OfferId = Exclude<Upgrade, 'gearing'> | 'splice' | 'station';
+type OfferId = Exclude<Upgrade, 'gearing' | 'shafts'> | 'splice' | 'station';
 interface Offer {
   text: string;
   price: number;

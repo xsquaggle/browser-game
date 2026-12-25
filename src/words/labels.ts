@@ -147,6 +147,7 @@ export const refusals = {
   locked: 'That has not been delivered yet.',
   money: '£{n} short.',
   steam: 'All the steam is spoken for.',
+  shafts: 'No more runs can go fast.',
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',

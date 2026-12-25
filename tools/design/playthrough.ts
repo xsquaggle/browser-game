@@ -9,12 +9,12 @@
  */
 import {
   isStationOffered, MAIN, machinePrice, mainStrip, MOUNTAINS, nextUnlock, nextUpgrade, Simulation, createState,
-  speedLimits, stationPartPrice, steam, TICKS_PER_SECOND, UPGRADES, upgradeLevel, type Command, type Upgrade,
+  speedLimits, stationPartPrice, steam, TICKS_PER_SECOND, upgradeLevel, type Command,
 } from '../../src/sim/index.ts';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { number, type Kind } from './content.ts';
-import { MACHINE_PRICE, rulesFor, UPGRADES as LEVELS } from './economy.ts';
+import { MACHINE_PRICE, rulesFor, UPGRADES as LEVELS, type Upgrade } from './economy.ts';
 import { buildPath, canStand, RUNS, type Layout, type Machine, type Path, type Rules } from './rules.ts';
 import { describe, evaluate, fits, NO_PEGS, pathOf, PLAIN_PEGS, random, variations, type Situation } from './search.ts';
 
@@ -221,7 +221,7 @@ export function play(player: Player, seed: number): Run {
         buy: () => carryOut(found.layout),
       });
     }
-    for (const id of UPGRADES) {
+    for (const id of Object.keys(LEVELS) as Upgrade[]) {
       const step = nextUpgrade(state, id);
       if (!step || step.needs) continue;
       const next = situation({ [id]: 1 });

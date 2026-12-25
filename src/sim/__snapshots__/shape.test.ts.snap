@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`has the shape recorded for state version 7 1`] = `
+exports[`has the shape recorded for state version 8 1`] = `
 {
   "paths": [
     "{"x":-20,"y":26,"z":0,"pieces":[{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":4,"turn":-90},{"id":"drop","kind":"run","sections":4}]}",
@@ -20,6 +20,7 @@ exports[`has the shape recorded for state version 7 1`] = `
       "gearing": "number",
       "oil": "number",
       "paste": "number",
+      "shafts": "number",
     },
     "locomotive": "boolean",
     "machines": [],
@@ -32,6 +33,24 @@ exports[`has the shape recorded for state version 7 1`] = `
       ""number"",
     ],
     "regulator": "number",
+    "shafts": {
+      "ceiling": {
+        "fast": "boolean",
+        "setFast": "boolean",
+      },
+      "floor": {
+        "fast": "boolean",
+        "setFast": "boolean",
+      },
+      "return": {
+        "fast": "boolean",
+        "setFast": "boolean",
+      },
+      "stage": {
+        "fast": "boolean",
+        "setFast": "boolean",
+      },
+    },
     "splicedAt": "number",
     "stationParts": "number",
     "strips": [
@@ -40,6 +59,6 @@ exports[`has the shape recorded for state version 7 1`] = `
     "tick": "number",
     "unlocked": [],
   },
-  "version": 7,
+  "version": 8,
 }
 `;

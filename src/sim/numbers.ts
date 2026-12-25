@@ -8,8 +8,6 @@ import { tuning } from '../content/tuning.ts';
 import { CELLS_PER_SECTION, FEELS, THINGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
 import type { Feel, Thing, Upgrade } from './types.ts';
 
-const TICKS_PER_MINUTE = TICKS_PER_SECOND * 60;
-
 function design(id: string): DesignNumbers {
   const numbers = manifest.find((entry) => entry.id === id)?.design;
   if (!numbers || 'notNeeded' in numbers) throw new Error(`the manifest has no design numbers for "${id}"`);
@@ -30,9 +28,8 @@ function list<T extends string | number>(id: string, key: string): readonly T[] 
 
 export interface MachineNumbers {
   id: string;
-  /** What it covers, before oil: sections a minute, and cells a tick. */
+  /** What it covers, before oil and shafts: sections a minute. */
   sectionsPerMinute: number;
-  cellsPerTick: number;
   steam: number;
   price: number;
   upright: boolean;
@@ -48,7 +45,6 @@ export const MACHINES: ReadonlyMap<string, MachineNumbers> = new Map(
       return [id, {
         id,
         sectionsPerMinute: number(id, 'paceSectionsPerMinute'),
-        cellsPerTick: (number(id, 'paceSectionsPerMinute') * CELLS_PER_SECTION) / TICKS_PER_MINUTE,
         steam: number(id, 'steam'),
         price: number(id, 'price'),
         upright: runs.includes('upright'),
@@ -107,6 +103,7 @@ const LEVELS: Record<Upgrade, string> = {
   boiler: 'steam',
   gearing: 'fastestSectionsPerMinute',
   oil: 'paceMultiplier',
+  shafts: 'fastRuns',
   paste: 'setSecondsMultiplier',
 };
 
@@ -120,6 +117,9 @@ export const UPGRADE_NUMBERS = Object.fromEntries(
     return [id, { prices, levels, needs: prices.map((_, step) => needs[step] ?? needs[0] ?? null) }];
   }),
 ) as unknown as Record<Upgrade, UpgradeNumbers>;
+
+/** What a fast shaft does to every machine on its run. */
+export const FAST_SHAFT = { pace: number('shafts', 'paceMultiplier'), steam: number('shafts', 'steamMultiplier') };
 
 /**
  * What the player unlocks by paying, one after the other, each under a sheet with its price. What
