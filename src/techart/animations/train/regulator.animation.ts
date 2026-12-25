@@ -5,9 +5,8 @@
 import type { Animation, AnimationInput } from '../../animation.ts';
 
 const CELLS_PER_TURN = 4;
-/** The lever's range, from shut on the left to wide open on the right. */
-const SHUT = 0.98;
-const OPEN = -0.98;
+/** The lever's range, from shut on the left to wide open on the right. A hand that drags it uses the same. */
+export const LEVER = { shut: 0.98, open: -0.98 } as const;
 /** Where the crank waits: at two o'clock, so that it looks about to fall. */
 const WAITING = -1.05;
 
@@ -32,7 +31,7 @@ function rocking({ travel, speed, time }: AnimationInput): number {
 function turnOf(input: AnimationInput): number {
   const { travel, working, amount } = input;
   const crank = WAITING - (travel / CELLS_PER_TURN) * Math.PI * 2 + rocking(input);
-  const lever = SHUT + (OPEN - SHUT) * amount;
+  const lever = LEVER.shut + (LEVER.open - LEVER.shut) * amount;
   // Comes to rest at the lever's place by the way it was turning.
   const whole = Math.PI * 2;
   const ahead = (((crank - lever) % whole) + whole) % whole;

@@ -20,6 +20,9 @@ const SUNK = 0.16;
 /** The share of a section during which the drum clicks on to its next peg. */
 const CLICK = 0.12;
 
+/** How far the pegs of a new machine are out. */
+const ALL_IN: readonly number[] = Array<number>(PEGS).fill(1);
+
 const matrix = new Matrix4();
 const turned = new Matrix4();
 const look: InstanceLook = { glow: 0, snow: 0, highlight: 0, seed: 0 };
@@ -62,9 +65,18 @@ export class PegDrums {
 
   /** `at` is where the machine is drawn, `seconds` the time since the last frame, and `casts` whether the sun reaches it. */
   add(machine: DeepReadonly<Machine>, bay: Bay, at: Matrix4, travel: number, seconds: number, working: number, pointed: number | null, casts: boolean): void {
-    const turn = turnAt(travel, bay.place);
     let out = this.#out.get(machine.id);
     if (!out) this.#out.set(machine.id, (out = machine.pegs.map((on) => (on ? 1 : 0))));
+    for (const [peg, on] of machine.pegs.entries()) out[peg]! += ((on ? 1 : 0) - out[peg]!) * (1 - Math.exp(-seconds * 14));
+    this.#draw(at, turnAt(travel, bay.place), out, working, pointed, casts);
+  }
+
+  /** The drum of a machine that is not at work yet, such as one that hangs from the crane. */
+  addNew(at: Matrix4): void {
+    this.#draw(at, 0, ALL_IN, 0, null, false);
+  }
+
+  #draw(at: Matrix4, turn: number, out: readonly number[], working: number, pointed: number | null, casts: boolean): void {
     drumAt(at, this.#at);
     look.glow = working;
     for (const { name, pool, rest } of this.#parts) {
@@ -75,11 +87,9 @@ export class PegDrums {
         pool.add(matrix.multiply(rest), look, casts);
         continue;
       }
-      for (const [peg, on] of machine.pegs.entries()) {
-        const target = on ? 1 : 0;
-        out[peg]! += (target - out[peg]!) * (1 - Math.exp(-seconds * 14));
+      for (const [peg, how] of out.entries()) {
         look.highlight = peg === pointed ? 1 : 0;
-        matrix.makeTranslation(this.#at.x, this.#at.y, this.#at.z - SUNK * (1 - out[peg]!));
+        matrix.makeTranslation(this.#at.x, this.#at.y, this.#at.z - SUNK * (1 - how));
         matrix.multiply(turned.makeRotationZ((peg - turn) * STEP)).multiply(rest);
         pool.add(matrix, look, casts);
       }

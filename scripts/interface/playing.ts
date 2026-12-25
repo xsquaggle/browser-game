@@ -1,7 +1,15 @@
 /** What check-playing.ts does with the paper: a machine's label, turned over, and the parts on its back. */
 import type { Page } from 'playwright-core';
 import type {} from '../../src/dev/test-interface.ts';
-import { stateWith, writeSave } from '../../src/sim/index.ts';
+import { Simulation, stateWith, writeSave } from '../../src/sim/index.ts';
+import type { SimState } from '../../src/sim/index.ts';
+
+/** A game in which nothing has moved yet opens on the bench, so this one has moved a little. */
+export function underWay(state: SimState): SimState {
+  const simulation = new Simulation(state);
+  for (let i = 0; i < 20; i++) simulation.step();
+  return state;
+}
 
 type Expect = (what: string, held: boolean, detail?: unknown) => void;
 
@@ -96,7 +104,7 @@ export async function firstView(page: Page, expect: Expect): Promise<void> {
         const drums = game.drums();
         const height = drums[1]!.x - drums[0]!.x;
         return drums.filter(({ x, y }) => [0, 0.5, 1].some((down) => !(document.elementFromPoint(x, y + down * height) instanceof HTMLCanvasElement)));
-      }, writeSave(stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: {}, machines })));
+      }, writeSave(underWay(stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: {}, machines }))));
       expect(`with ${count} machines at ${size.width}x${size.height} no paper lies on a machine`, covered.length === 0, covered);
     }
   }

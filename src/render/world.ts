@@ -10,6 +10,7 @@ import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
+import { Crane } from './crane.ts';
 import { Fittings } from './fittings.ts';
 import { Fixtures } from './fixtures.ts';
 import { Happenings } from './happenings.ts';
@@ -19,7 +20,7 @@ import type { Underside } from './headroom.ts';
 import { lookOf } from './looks.ts';
 import type { Look } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
-import { MachineMotions, travelOf } from './motion.ts';
+import { JUMP, MachineMotions, idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { Passengers } from './passengers.ts';
 import { PegDrums } from './peg-drums.ts';
@@ -41,9 +42,15 @@ const DROP_HEIGHT = 1.6;
 const LAMP = 'work-lamp';
 const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y, FITTINGS[LAMP].z);
 
+/** From the middle of a machine this many metres before the train, its shadow just reaches the daylight. */
+const LONGEST_SHADOW = 5.7;
+
 /** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
 const DIMMER = 6;
 
+/** How brightly a machine in the crane's sling stands out from the wall behind it. */
+const IN_SLING = 0.6;
+const AT_REST = idleInput();
 const matrix = new Matrix4();
 const bulb = new Vector3();
 const settle = new Matrix4();
@@ -63,6 +70,8 @@ export class World {
   markedPeg: MarkedPeg | null = null;
   /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
+  /** Whether the player looks at the works, and not out of the carriage or along with a moving camera. */
+  watched = true;
   readonly #happenings = new Happenings(this.stage.content);
   readonly #strips = new Strips(this.stage.content, this.#happenings.falling);
   readonly #motions = new MachineMotions(this.#strips);
@@ -74,10 +83,14 @@ export class World {
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
+  readonly #crane = Crane.isThere ? new Crane(this.stage.content, (kind, at) => this.#showHanging(kind, at)) : null;
+  readonly #cues: string[] = [];
   readonly #moment: Moment = { now: 0, passed: 0 };
   /** Where each machine stands, and for how many seconds it has. */
   readonly #standing = new Map<number, { at: string; seconds: number }>();
   #strip: ReadonlyState['strips'] | null = null;
+  /** Cells that the belt had moved at the last frame. */
+  #steps = Infinity;
   /** True while a scene has changed the light. */
   #staged = false;
   readonly #background: Color;
@@ -91,6 +104,16 @@ export class World {
   /** The passenger with this hat does something, such as saying a line. */
   act(hat: string, mood: Mood): void {
     this.#passengers.act(hat, mood);
+  }
+
+  /** The sounds that have come due since the last call. */
+  takeCues(): string[] {
+    return [...this.#cues.splice(0), ...this.#fixtures.takeCues()];
+  }
+
+  /** A spot above the head of the passenger with this hat, or null if nobody wears it. */
+  overHead(state: ReadonlyState, hat: string, eye: { x: number; y: number; z: number }): Vector3 | null {
+    return this.#passengers.overHead(hat, worksOf(state), eye);
   }
 
   setQuality(quality: Quality): void {
@@ -111,15 +134,25 @@ export class World {
     this.#moment.passed = Math.max(0, now - this.#moment.now);
     this.#moment.now = now;
 
+    // The ratchet clicks once per cell.
+    const { steps } = state.strips[0]!;
+    if (!state.locomotive && steps > this.#steps && this.#moment.passed <= JUMP) this.#cues.push('crank');
+    this.#steps = steps;
+
     // Before anything else sets the light, so that no frame is drawn in the wrong one.
     if (this.#staged && !staging.light) this.#light.restore();
     this.#happenings.begin(state);
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
     this.#syncMachines(state, alpha, builder, seconds, staging);
+    this.#fixtures.coin = this.#happenings.coinAt(now);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#passengers.sync(state, events, worksOf(state), this.#moment, travelOf(state.strips[0]!, alpha), eye);
     this.#syncLight(staging);
-    this.#preview.sync(state, builder, seconds);
+    const { preview } = builder;
+    this.#preview.sync(state, builder, seconds, {
+      calling: this.markedBay && findBay(state, this.markedBay),
+      held: preview !== null && Crane.reaches(preview.bay) && this.#crane?.holdsOver(preview.bay, worksOf(state)) === true,
+    });
     this.#happenings.end(state, alpha, this.#moment, events);
   }
 
@@ -134,8 +167,9 @@ export class World {
     return machine ? { strip: machine.strip, peg: peg.peg } : null;
   }
 
-  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, { outside, routes }: Staging): void {
-    const { hovered, selected, tool } = builder.status;
+  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, staging: Staging): void {
+    const { outside, routes } = staging;
+    const { hovered, selected, tool, kind: inHand } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
     this.#fittings.begin(state, this.#moment, seconds);
@@ -143,25 +177,44 @@ export class World {
     this.#lamps?.begin();
     this.#strips.headroom.begin();
     const lamps: Lamp[] = [];
-    // Only the stage lies in the sun. What stands on the other runs would cast shadows that no one sees.
-    const dawn = worksOf(state).stage.y - 1;
+    const { stage } = worksOf(state);
     const marked = this.markedBay && findBay(state, this.markedBay);
     for (const { batch } of this.#machines.values()) batch.begin();
+    const { preview } = builder;
+    // Where the machine in hand would go, or else the bay that calls for it.
+    const over = preview?.fits ? preview.bay : (marked ?? preview?.bay ?? null);
+    if (this.#crane && !outside) {
+      this.#crane.sync(state, worksOf(state), {
+        kind: tool === 'place' ? inHand : null,
+        over: tool !== 'hand' && over && Crane.reaches(over) ? over : null,
+        free: over === marked || preview?.fits === true,
+        pointed: preview?.fits === true,
+        away: staging !== NO_STAGING,
+        watched: this.watched,
+      }, seconds);
+    }
     for (const machine of outside ? [] : state.machines) {
       const row = state.strips.findIndex((s) => s.id === machine.strip);
       const strip = state.strips[row];
       const bay = findBay(state, machine);
       if (!strip || !bay) continue;
       const { batch, underside, look: { strikeAt } } = this.#machinesOf(machine.kind);
-      const input = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
+      const hanging = this.#crane?.carries(machine.id);
+      const moving = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
+      // It holds still until it stands.
+      const input = hanging ? AT_REST : moving;
       const { peg } = builder;
       look.glow = input.working;
       look.seed = input.phase;
-      look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : 0;
-      matrix.copy(bay.matrix)
-        .multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity))
-        .multiply(this.#fittings.jolt(machine.id, settle));
-      const casts = bay.matrix.elements[13]! > dawn;
+      look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : hanging ? IN_SLING : 0;
+      if (hanging) matrix.copy(hanging);
+      else {
+        matrix.copy(bay.matrix)
+          .multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity))
+          .multiply(this.#fittings.jolt(machine.id, settle));
+      }
+      // Only the stage lies in the sun, and that comes from the left. Other machines would cast shadows that no one sees.
+      const casts = bay.matrix.elements[13]! > stage.y - 1 && bay.matrix.elements[12]! > stage.train - LONGEST_SHADOW;
       batch.add(matrix, input, look, casts);
       this.#happenings.noticeMachine(machine.id, machine.kind, bay.matrix, input, seconds);
       this.#strips.headroom.add(row, strip, bay, underside, batch.poses, routes?.[row]);
@@ -169,7 +222,7 @@ export class World {
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);
-      if (bay !== marked) lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
+      if (bay !== marked && !hanging) lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
     }
     if (marked && !outside) lamps.push(callingLight(marked));
     for (const { batch } of this.#machines.values()) batch.end();
@@ -186,14 +239,31 @@ export class World {
     const loaded = state.strips !== this.#strip;
     this.#strip = state.strips;
     const gone = new Set(this.#standing.keys());
-    for (const { id, strip, run, bay } of state.machines) {
+    for (const { id, kind, strip, run, bay } of state.machines) {
       gone.delete(id);
       const at = `${strip}/${run}/${bay}`;
       const before = this.#standing.get(id);
-      if (before?.at === at && !loaded) before.seconds += seconds;
-      else this.#standing.set(id, { at, seconds: loaded ? Infinity : seconds });
+      if (before?.at === at && !loaded) {
+        before.seconds += seconds;
+        continue;
+      }
+      this.#standing.set(id, { at, seconds: loaded ? Infinity : seconds });
+      if (loaded || !this.#crane || !Crane.reaches({ strip, run })) continue;
+      // The crane brings it, and it settles once it is down.
+      this.#standing.get(id)!.seconds = DROP - this.#crane.lower(id, kind, findBay(state, { strip, run, bay })!, worksOf(state));
+      this.#cues.push('crane');
     }
     for (const id of gone) this.#standing.delete(id);
+  }
+
+  /** A machine in the crane's sling: still, dark, and with every peg in. */
+  #showHanging(kind: string, at: Matrix4): void {
+    look.glow = 0;
+    look.highlight = IN_SLING;
+    look.seed = 0.5;
+    this.#machinesOf(kind).batch.add(at, AT_REST, look, false);
+    this.#drums.addNew(at);
+    this.#lamps?.add(matrix.copy(at).multiply(LAMP_AT), AT_REST, look, false);
   }
 
   #machinesOf(kind: string): Machines {
