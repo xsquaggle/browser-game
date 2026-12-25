@@ -27,7 +27,7 @@ function journey(started = true) {
 }
 
 const section = (because: SectionSeen['because'], change: Partial<SectionSeen> = {}): SectionSeen => ({
-  type: 'section-seen', strip: 'near', peg: 0, sight: 'scene-meadow', because, share: 1, paid: 5,
+  type: 'section-seen', strip: 'near', peg: 0, sight: 'scene-meadow', last: '', because, share: 1, paid: 5,
   cover: { grass: 1, hill: 0, trees: 0, houses: 0, sheep: 0, snow: 0 }, ...change,
 });
 
@@ -192,6 +192,39 @@ describe('passengers', () => {
     state.levels.carriage = 4;
     go(1);
     expect(feelings.people).toHaveLength(30);
+  });
+
+  it('lean out of the windows from one picture to the next, about half of them waving, and sit down again', () => {
+    const { state, feelings, go, moods } = journey();
+    state.levels.carriage = 2;
+    go(8);
+    const look = (atWindows: boolean) => feelings.sync(state, [], 5000, { atWindows });
+    look(true);
+    expect(moods()).toEqual(new Set(['farewell', 'ahead']));
+    for (const floor of [0, 1, 2]) {
+      const waving = feelings.people.filter((person) => person.floor === floor && person.mood === 'farewell');
+      expect(waving.length).toBeGreaterThanOrEqual(3);
+      expect(waving.length).toBeLessThanOrEqual(6);
+    }
+    look(false);
+    expect(moods()).toEqual(new Set(['looking']));
+  });
+
+  it('lift one hat at a time in each carriage while they lean out, and never the hand that waves', () => {
+    const { state, feelings, go } = journey();
+    state.levels.carriage = 2;
+    go(8);
+    const lifted = new Set<string>();
+    for (let now = 5000; now < 5400; now += FRAME) {
+      feelings.sync(state, [], now, { atWindows: true });
+      const up = feelings.people.filter(({ mood }) => mood === 'hat-up');
+      expect(new Set(up.map(({ floor }) => floor)).size).toBe(up.length);
+      for (const { floor, hat, waves } of up) {
+        expect(waves).toBe(false);
+        lifted.add(`${floor} ${hat}`);
+      }
+    }
+    for (const floor of ['0', '1', '2']) expect([...lifted].filter((who) => who.startsWith(floor)).length).toBeGreaterThan(0);
   });
 
   it('let the one who speaks act', () => {

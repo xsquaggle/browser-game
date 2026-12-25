@@ -143,6 +143,7 @@ A machine carries one fitting at a time, and the player sees which before readin
 - **Each kind is one thing with one place, on every machine:** the feeler is a signal post ahead of the machine, and the mallet
   swings under the left half of the sill. So a player who knows one knows them all. What fits only one machine belongs to its
   tool: the Crimper gets a snow plough of brass ahead of its rollers, and the Shaker's beaters get woollen mittens.
+  Two lobes of the same size make a heart, so a mitten has one high palm and a small thumb far below its top.
 - **Its movement says what it does, and the land answers.** The feeler's roller strokes the land and its arm drops for go. The
   mallet knocks half a cell after the machine, and what has just been set gives a small start and sits. What the plough shoves
   off falls towards the player, never out of sight.
@@ -202,6 +203,10 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
 ![The first view: a new game, and four machines later](art/first-view.jpg)
 
 - **The stage** is by day, with a sky cloth 15.5 m high behind the train. The works below are by night.
+- **The sky cloth changes with the run,** let down on its ropes like any backdrop: morning at the start, noon when the
+  Undercroft opens, evening after the splice. A new run starts in the morning. It is only changed while the player is in the
+  shed. The new colours stay on the cloth, the light on stage and land does not follow. Its lowest band is pale up to the
+  locomotive's bowler hat, because an orange boiler is lost before an orange sky. From the seat no painted cloud is cut off.
 - **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
 - **The first view goes close.** While only the stage exists, the whole roll, the machines, the face of the locomotive and the
@@ -215,10 +220,13 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
 - **The train that never moves drives the land that does.** Power starts at the rollers under the locomotive's big wheels, and
   a finger can follow it to every machine. Few parts, and big ones: three fat gears say more than thirty small ones. Teeth
   mesh, and speeds follow from the sizes. Far wheels are `plum` with one red mark that turns, and belts are dark with one
-  pale seam that travels. Pressure shows as a needle, a hopping lid or a climbing weight, never as steam.
+  pale seam that travels. A wheel that hangs before the train or a red crescent gets a `plum` rim, or it reads as one of theirs.
+  Pressure shows as a needle, a hopping lid or a climbing weight, never as steam.
 - **The hall may move and may be lit, but only quietly.** Moonlight from the windows is one step lighter than the wall it falls
   on, flat inside, with grain only along its edge. A wall that it only grazes stays dark, or it turns into a cloud of dots.
-  What hangs swings with the belt, starts late and settles late, and goes still when the belt stops.
+  What hangs swings with the belt, starts late and settles late, and goes still when the belt stops. That holds for the green
+  lamps as well: nobody drives them, they only tremble because the works run, so 5 degrees to each side is the limit. The
+  light that a lamp throws keeps still.
 - **The great door** stands in the left end wall, about 12 m high, with leaves that swing outwards and a thin line of daylight
   between them from the first minute. One day a train has to fit through it. Its shape returns in the last scene.
 - **Nothing in the window gives the trick away.** What holds up the sun has the sun's own ink, so it only shows from the shed.
@@ -275,6 +283,9 @@ outline: a bare platform, then a sign on it with nothing behind, a house, a roof
 - **Steam, for the first and only time.** Solid paper shapes in a row that shrink as they fall behind. Until now nothing in the
   works has smoked, because nothing was going anywhere.
 - **Three carriages in one line.** In the shed they are stacked, because there is no room. Out here there is.
+- **Whoever leans out waves the wind too.** Handkerchiefs fly back flat across the red posts between the windows, never down over
+  the cream line, where white vanishes. Every second passenger waves, each from a moment of their own.
+- **The way out is clear.** Nothing of the works may stand where the train drives through when it leaves, not even off camera.
 - **The next shed is the same shed,** small at the far end, its doors open and a lamp lit over them. It is the only warm
   point on the page, and it is where the train arrives.
 - Shadows are the usual lilac. They are what makes the page a surface, so keep the sun low enough to have some.

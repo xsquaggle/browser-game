@@ -74,6 +74,7 @@ one is missing, so tuning the game never means editing the simulation.
 | `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
 | `works.ts` | Prices, unlocks, upgrades, fittings, pace, steam, speed limits |
+| `night.ts` | Where the night carriage can hang |
 | `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
 | `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
@@ -123,6 +124,21 @@ has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
 is refused for `shafts` if no more runs may be fast.
+
+**The night carriage** hangs upside down under the return run, once the belt is a loop. Its passengers look at a section in the same
+moment as those at the window, and pay by the same rules, with three differences: they pay `berthMultiplier` fares a head, the
+mountains do not count, and neither does the double fare of the first lap. Day and night share one memory of each place,
+`strip.seenLast`, so a place that looks different at night is new again by day. A repeat is measured against the section that the same
+passengers saw before, which is `state.nightPassed` at night.
+
+| To | Use |
+|---|---|
+| know where it hangs | `state.night`: the bay at its middle, or null before there is one |
+| know which bays it takes | `nightBays(state.night)`. A machine is refused there, for `train` |
+| move it, for free | the command `hang-night`, then the event `night-hung` |
+| show what its passengers saw and paid | the event `night-seen`, with the same fields as `section-seen` |
+
+It is not on sale yet, because it has no model. Until then only `stateWith({ night: 4 })` hangs one.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -193,6 +209,7 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 
 - `falls.ts` turns `thing-fell` into a fall. The thing leaves its place at once, and if it lands on its feet the same one, with
   its size and variety, stands up there when the fall is over. `arrivals.ts` knows how each thing on a strip stands.
+  What a plough shoves off upright land is thrown over the front rail (`Fall.over`) and comes down in front of all works below.
 - `net-loads.ts` draws what lies in the nets, at most four of a kind under each bay, the way each came down.
 - `happenings.ts` lets fares hop out of the carriage, one coin for each that a single passenger pays, lets it snow under a
   Weather Loft that is at work, and keeps the stitches of the splice on the seam.
@@ -267,13 +284,18 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places.
 
+**The model room** starts a machine from the left, over its drum, and everything else with its front to the player. A model that
+looks better from another side says so itself, with `firstLook`: the Shaker, for one, starts hanging. "Hanging" turns the piece over
+and keeps the same side in view (`turnedOver()` in `src/render/turntable.ts`), by moonlight unless the player has switched the night
+off or the piece says that it is too dark for that (`byDay`). The pictures of `shots:model` and `shots:review` do not use `firstLook`, so that they stay comparable.
+
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.
 
 | | Machine | Fitting | Scenery | Fixture |
 |---|---|---|---|---|
 | What | Fills a bay, placed by the player | Bolted onto a machine | Stands on the land and rides with it | Everything else |
-| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 12 for all kinds together | one part, plus a far shape | 16 at most |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 14 for all kinds together | one part, plus a far shape | 16 at most |
 | Triangles | 9,000 | 600 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | That of its machine | Where it touches the land | See the table below |
 
@@ -288,15 +310,20 @@ has one place on every machine, so one model fits all: it is bolted to the front
 
 - **The way in.** Rendering a new kind takes a model and an animation with the id of its entry. `src/render/fittings.ts` puts it
   on every machine that carries it, with the machine's own `AnimationInput`.
-- **Room.** Stay inside `FITTING_SPACE`. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
+- **Room.** Stay inside `FITTING_SPACE`. Between the rails it is larger: the plough reaches over the land of the next bay, and a test
+  holds it clear of every machine there. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
   side, with bearings at the ends of the bay and gears at x = -1.62. Whatever reaches below the sill stands in front of
   it, on `sleeves()` that pass over it. Nothing may touch it, or cover the peg drum or the tool.
 - **What it costs.** All fittings are in one batch, `FittingBatch`, in which parts that share a geometry share a draw call. Hold
   each with the same two nuts, `nutsAt()`, which cost one draw call for the whole works. Leave the shadow to the one part that needs it.
+  All four kinds together take 14, and that is all there is.
+- **One that changes the tool.** Felt covers the Shaker's beaters. Its animation asks the Shaker's own where they are, so change that
+  one freely. The machine learns from `padded` that it wears felt. The numbers that both share are in `BEATER`, and tests hold them together.
 - **The moment it is put on** is the same for all and comes for free: include `nuts` from `src/techart/fitting-moment.ts` in the
   animation. It comes down on a hook, the nuts spin down, and the machine shakes itself. The sounds keep to the same times.
 - **What it knows of the land.** `Strips.topOf()` says how high a cell reaches, for the feeler's roller. `Headroom.under()` lets
   things duck under a fitting, and `Headroom.start()` lifts what stands on one slot for a moment, as the mallet does.
+  `Strips.groundOf()` is the land alone, for the plough's blade, which bites into hills.
 - **Checking one.** `node studies/shoot.ts --review fittings+planter` shows a machine bare and with everything that fits it: in
   black, by day, by night, hanging, and as large as in the shed. In a layout for the test interface, `fitting: 'mallet'`.
 
@@ -404,9 +431,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
-- **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
-  land, and `seeks` what it feels for. The
-  mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
+- **What a fitting shows:** `under` is how high the land under the feeler's roller or the plough's blade reaches. `found` is
+  whether the coming blow may land, or how far the blade is down, and `seeks` what a feeler feels for. The blade lands on the
+  beat that brings the first cell with a peg under it. The mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.
 
@@ -423,8 +450,10 @@ one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the oth
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
 them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
-`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
-`fastForward()` drops events, so passengers sit through it unmoved.
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. When a scene shows the train
+out in the open (`outside` in its `Staging`, unless `train.shades` is off because somebody looks out of the carriage), they
+lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
+hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
@@ -538,7 +567,9 @@ roughly at random and fails if the works are ever out of view.
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
 | `thing-hoisted` | one for each tree, house or sheep that leaves a net: which, strip, the net's bay, and the machine it went to |
-| `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
+| `section-seen` | strip, its peg, sight, `last`: what this place looked like when passengers last saw it, what covers it now, `because`, the `share` of the fare that is left, and what was paid |
+| `night-seen` | the same, for passengers of the night carriage |
+| `night-hung` | the bay at the middle of the night carriage, after a move |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
@@ -549,7 +580,7 @@ roughly at random and fails if the works are ever out of view.
 
 A **sight** is `bare`, `muddle`, `station` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
 fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat` (like the section before
-it) or `seen-last-lap`, which may be a repeat as well. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
+it) or `seen-last-lap`, which may be a repeat as well. At night `seen-last-lap` means that the place has not changed since `last`, and nothing is `first`. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
 `fresh`, and has no postcard.
 
 ## Commands
@@ -562,6 +593,7 @@ machine that fits in a bay would achieve nothing there.
 |---|---|
 | `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
 | `set-pegs` | All eight at once |
+| `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
 | `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first |

@@ -105,6 +105,7 @@ function shaft(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'machine',
+  firstLook: { turn: 16 },
   parts: [
     {
       name: 'frame',

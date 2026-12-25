@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 10;
+export const STATE_VERSION = 11;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -165,6 +165,10 @@ export interface SimState {
   shafts: Record<ShaftRun, Shaft>;
   /** The main strip's `steps` at the splice, from which laps are counted. 0 before it. */
   splicedAt: number;
+  /** The bay of the return run at the middle of the night carriage. Null before it hangs there. */
+  night: number | null;
+  /** The last section that its passengers have seen. Empty before the first. */
+  nightPassed: Sight;
   /** Parts of the station that stand. */
   stationParts: number;
   arrival: Arrival;
@@ -210,6 +214,8 @@ export type Command =
   | { type: 'set-feeler'; machineId: number; feels: Feel }
   /** Sets the shaft of a run to fast or slow. Free, for as many runs as the upgrade `shafts` allows. */
   | { type: 'set-shaft'; run: string; fast: boolean }
+  /** Moves the night carriage, for free. The bay is the one at its middle. */
+  | { type: 'hang-night'; bay: number }
   /** One turn of the hand crank. */
   | { type: 'crank' }
   | { type: 'set-speed'; sectionsPerMinute: number }
@@ -312,6 +318,8 @@ export interface SectionSeen {
   /** The peg that counts for this section, 0 to 7. */
   peg: number;
   sight: Sight;
+  /** What this place looked like when passengers last saw it, by day or by night. Empty if they never have since the splice. */
+  last: Sight;
   cover: Cover;
   /** `first`: never seen before in this game. `repeat`: like the section before it. */
   because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
@@ -319,6 +327,15 @@ export interface SectionSeen {
   share: number;
   /** Coins from all passengers. Always 0 for the mountains, which raise the fare of the land. */
   paid: number;
+}
+
+/**
+ * A section has passed the night carriage on its way home, and the passengers there have paid for it.
+ * The fields mean what they mean at the window, but `seen-last-lap` is for a place that still looks like `last`.
+ */
+export interface NightSeen extends Omit<SectionSeen, 'type'> {
+  type: 'night-seen';
+  because: Exclude<SectionSeen['because'], 'first'>;
 }
 
 /** Things that happened, for effects, sound and interface. Never saved. */
@@ -334,6 +351,9 @@ export type SimEvent =
   | ThingFell
   | ThingHoisted
   | SectionSeen
+  | NightSeen
+  /** The night carriage hangs somewhere else now. */
+  | { type: 'night-hung'; bay: number }
   /** The first movement, for which passengers clap once. */
   | { type: 'first-movement'; paid: number }
   | { type: 'locomotive-started' }

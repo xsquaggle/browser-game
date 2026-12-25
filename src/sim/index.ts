@@ -10,6 +10,7 @@ export { stateWith } from './layout.ts';
 export type { Layout, Placed } from './layout.ts';
 export { bayPlace, headsRight, pathGap, pathPoints, pathSections, pieceStart, wheelRadius } from './path.ts';
 export type { PathPiece, PathPoint, StripPath } from './path.ts';
+export { nightBays } from './night.ts';
 export { nextRandom } from './random.ts';
 export { createState } from './rules.ts';
 export { readSave, writeSave } from './save.ts';
@@ -42,6 +43,7 @@ export type {
   Land,
   LandField,
   Machine,
+  NightSeen,
   Shaft,
   ShaftRun,
   MachineBeat,

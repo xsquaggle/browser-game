@@ -5,8 +5,10 @@ import { CELL_LENGTH, TICKS_PER_SECOND, pieceStart, slotAt } from '../sim/index.
 import type { DeepReadonly, Strip, Thing, ThingFell } from '../sim/index.ts';
 import { fallLasts, fallTime } from '../techart/effects/index.ts';
 import type { Fall, Falling } from '../techart/effects/index.ts';
+import { STRIP_WIDTH } from '../models/measures.ts';
 import { FELL, KINDS, standAt } from './arrivals.ts';
 import type { Arrivals } from './arrivals.ts';
+import { stripWidth } from './land.ts';
 import { overNet } from './net-loads.ts';
 import { frameAt, pointsOf } from './route.ts';
 import { SHED } from './works.ts';
@@ -17,6 +19,11 @@ type ReadonlyStrip = DeepReadonly<Strip>;
 const PIT_DEPTH = 3;
 /** Things fall clear of the strip that goes down beside them. */
 const PIT_ASIDE = 0.9;
+/**
+ * What is shoved off land that lies upright goes over the front rail, and down in front of all works below. The
+ * strip at the back has only a gap to the works before it. In metres from the middle of the strip.
+ */
+const OVER = { front: 6.3, back: 3.5 };
 /** Steps that a strip may have made since the event, within one frame. */
 const MOST_STEPS = 4;
 
@@ -68,6 +75,13 @@ export function drop(event: Readonly<ThingFell>, scene: FallScene, falling: Pick
     if (stands) arrivals.arrive(landing, k, now + fallLasts(fall) * TICKS_PER_SECOND, FELL);
   } else {
     place.setFromMatrixPosition(from);
+    if (event.cause === 'shaken' && frameAt(strip.path, event.place, ahead).elements[0]! > 0) {
+      const { z } = strip.path;
+      const wide = stripWidth(strip.id);
+      fall.over = z + (wide === STRIP_WIDTH ? OVER.front : OVER.back);
+      // It comes in from the front, and stays in that half of the net.
+      place.z = z + wide * 0.2 + (place.z - z) * 0.25;
+    }
     if (event.onto === 'net') overNet(strip, event.at, place.x, place.z, source.turn, source.scale, to);
     else {
       const stage = pointsOf(strip.path)[pieceStart(strip.path, 'stage')!]!;

@@ -80,6 +80,7 @@ function pistons(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { turn: 100 },
   parts: [
     { name: 'body', material: 'solid', geometry: locomotiveBody() },
     ...driver.places.map((x, i) => ({ name: `driver-${i + 1}`, material: 'solid' as const, castsShadow: false, position: new Vector3(x, driver.radius, 0), geometry: drivers() })),

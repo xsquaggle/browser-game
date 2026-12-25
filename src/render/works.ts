@@ -7,6 +7,7 @@ import { tuning } from '../content/tuning.ts';
 import { BAY, LAND_TOP, MACHINE_SPACE } from '../models/measures.ts';
 import { AXLES, LAY } from '../models/parts/drive-measures.ts';
 import { OPENING } from '../models/parts/shed-measures.ts';
+import { SHEARS } from '../models/parts/shears-measures.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import { storeysOf } from './feelings.ts';
@@ -154,6 +155,9 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
   const view = structuredClone(bounds);
   // The corner where the shaft from the train turns to the wheels has to be in it, or nobody can follow the power.
   view.max.x = Math.max(view.max.x, stage.from + AXLES.cross.x);
+  // And so has the case with the shears, or its sign is cut off in the middle of a word. Nothing else may push
+  // the picture out: machines are 90 pixels tall in it at 1280 x 720, and art direction wants them no smaller.
+  view.min.x = Math.min(view.min.x, stage.from + SHEARS.case.x - SHEARS.case.half);
   if (shut) {
     view.min.y = stage.y - YARD_DEPTH;
     // The yard lies close under the stage, and in its shade.

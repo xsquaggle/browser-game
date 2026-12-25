@@ -1,4 +1,5 @@
 /** Builds works that are already standing: for tests, screenshots and trying out layouts. */
+import { canHangAt } from './night.ts';
 import { UPGRADE_NUMBERS } from './numbers.ts';
 import { applyCommand, createState } from './rules.ts';
 import { MAIN, MOUNTAINS } from './shed.ts';
@@ -28,6 +29,8 @@ export interface Layout {
   mountains?: readonly Placed[];
   /** Steps bought of each upgrade, none where it is not named. Everything is bought if this is left out. */
   levels?: Partial<Record<Upgrade, number>>;
+  /** The bay at the middle of the night carriage. Only on the loop. */
+  night?: number;
   /** Runs whose shaft turns fast. */
   fast?: readonly ShaftRun[];
 }
@@ -65,6 +68,10 @@ export function stateWith(layout: Layout, seed = 1): SimState {
   }
 
   issue({ type: 'set-speed', sectionsPerMinute: layout.sectionsPerMinute });
+  if (layout.night !== undefined) {
+    if (layout.phase !== 'loop' || !canHangAt(layout.night)) throw new Error(`No night carriage can hang in bay ${layout.night}`);
+    state.night = layout.night;
+  }
   for (const run of layout.fast ?? []) {
     issue({ type: 'set-shaft', run, fast: true });
     state.shafts[run].fast = true;

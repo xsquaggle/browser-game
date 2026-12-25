@@ -27,6 +27,8 @@ const CANE = { radius: 0.085, apart: 0.105 };
 const SINK = 0.07;
 /** The middle of a hub on the axle, one on each side of the bracket. */
 const HUB = 0.34;
+/** What the mittens of felt are cut to. */
+export const BEATER = { axle: AXLE, hub: HUB, tilt: TILT, sink: SINK, slats: SLATS };
 
 /**
  * A beater is drawn as the audience sees it, x to the side and `up`, and then laid on the plane
@@ -34,9 +36,9 @@ const HUB = 0.34;
  */
 const laid = (x: number, up: number): [x: number, z: number] => [x, -up / Math.sin(TILT)];
 /** The way the handle points, as seen from the front. */
-const LEAN = Math.atan2(HEAD.up, HEAD.x - HUB);
+export const LEAN = Math.atan2(HEAD.up, HEAD.x - HUB);
 /** Where the canes leave the handle: a little inside the clover, where it first crosses itself. */
-const NECK = laid(HEAD.x - Math.cos(LEAN) * 0.3, HEAD.up - Math.sin(LEAN) * 0.3);
+export const NECK = laid(HEAD.x - Math.cos(LEAN) * 0.3, HEAD.up - Math.sin(LEAN) * 0.3);
 
 /**
  * One cane of the clover. It crosses itself three times, over and under in turn. `side` moves it
@@ -127,6 +129,8 @@ function beater(name: string, mirror: number): ModelPart[] {
 
 const build: BuildModel = () => ({
   class: 'machine',
+  // Its beaters strike the back of hanging land, so both are seen from behind the frame and a little above.
+  firstLook: { turn: 15, tilt: 16, hanging: true },
   parts: [
     { name: 'frame', material: 'solid', geometry: join(...easel(), ...bracket(), ...pegDrumMount()) },
     ...beater('first', -1),

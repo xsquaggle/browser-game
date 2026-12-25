@@ -1,13 +1,20 @@
-import { Group, InstancedMesh, Matrix4 } from 'three';
+import { DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { Simulation, stateWith } from '../sim/index.ts';
+import { BAY, STRIP_THICKNESS } from '../models/measures.ts';
+import { getModel } from '../models/registry.ts';
+import { BEATER, NECK } from '../models/shaker.model.ts';
+import { Simulation, pegAt, stateWith } from '../sim/index.ts';
 import type { Feel, MachineBeat, Placed } from '../sim/index.ts';
+import { getAnimation } from '../techart/animation.ts';
+import type { AnimationInput } from '../techart/animation.ts';
+import { FELT, UPRIGHT } from '../techart/animations/felt.animation.ts';
 import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, takesIt } from '../techart/fitting-moment.ts';
 import { findBay } from './bays.ts';
 import { Fittings } from './fittings.ts';
 import type { Tops } from './fittings.ts';
 import { PLAIN_LOOK } from './instance-pool.ts';
-import { MachineMotions } from './motion.ts';
+import { MachineMotions, idleInput } from './motion.ts';
+import { Rig } from './rig.ts';
 
 const STRIKE_AT = 0.25;
 /** Frames to a tick. */
@@ -29,14 +36,15 @@ class Watched {
   readonly #motions = new MachineMotions({ spotOf: () => null });
   #last: number;
 
-  constructor(machine: Partial<Placed>) {
+  constructor(machine: Partial<Placed>, ...others: Placed[]) {
     this.sim = new Simulation(stateWith({
-      phase: 'undercroft', sectionsPerMinute: 24,
+      phase: machine.fitting === 'plough' ? 'loop' : 'undercroft', sectionsPerMinute: 24,
       machines: [
         { kind: 'planter', run: 'floor', bay: 5, pegs: '11101101', ...machine },
         { kind: 'crimper', run: 'floor', bay: 0, pegs: '11001100' },
         { kind: 'flocker', run: 'floor', bay: 1 },
         { kind: 'flocker', run: 'floor', bay: 2 },
+        ...others,
       ],
     }));
     this.sim.fastForward(1200);
@@ -45,6 +53,7 @@ class Watched {
     const land: Tops = {
       headroom: { under: () => { this.ducking += 1; }, start: (_row, _strip, _bay, slot, _cells, height) => { this.started = { slot, height }; } },
       topOf: (_strip, slot) => (slot % 3) / 2,
+      groundOf: () => 0,
     };
     this.#fittings = new Fittings(this.parent, land);
   }
@@ -161,6 +170,195 @@ describe('a mallet', () => {
   });
 });
 
+describe('the blade of a plough', () => {
+  const forest: Placed = { kind: 'planter', run: 'floor', bay: 3, pegs: '11111111' };
+  const plough = { kind: 'crimper', bay: 6, pegs: '11110000', fitting: 'plough' } as const;
+
+  it('is down before anything is shoved off, and lifted clear of what may stay', () => {
+    const watched = new Watched(plough, forest);
+    let shoved = 0;
+    let highest = 1;
+    let before = watched.look(1);
+    for (let tick = 0; tick < 600; tick++) {
+      watched.sim.step();
+      const fell = watched.sim.takeEvents().some((event) => event.type === 'thing-fell');
+      for (let i = 0; i < FRAMES; i++) {
+        const frame = watched.look(i / FRAMES);
+        // It bounces a little.
+        if (fell) expect(frame.found).toBeGreaterThan(0.9);
+        expect(Math.abs(frame.found - before.found), 'a jump').toBeLessThan(0.13);
+        highest = Math.min(highest, frame.found);
+        before = frame;
+      }
+      shoved += Number(fell);
+    }
+    expect(shoved).toBeGreaterThan(20);
+    expect(highest).toBeLessThan(0.05);
+  });
+
+  it.each([12, 24, 40])('touches the land on the beat that the sound knocks on, at %i sections a minute', (sectionsPerMinute) => {
+    const watched = new Watched({ ...plough, pegs: '11000000' }, forest);
+    watched.sim.dispatch({ type: 'set-speed', sectionsPerMinute });
+    const [strip] = watched.sim.state.strips;
+    const inUnder = () => watched.machine.pegs[pegAt(strip!, findBay(watched.sim.state, watched.machine)!.place - 5)];
+    const knocks: number[] = [], landed: number[] = [];
+    let before = watched.look(1).found;
+    for (let tick = 0; tick < 3000; tick++) {
+      const was = inUnder();
+      watched.sim.step();
+      if (inUnder() && !was) knocks.push(tick);
+      for (let i = 0; i < FRAMES; i++) {
+        const { found } = watched.look(i / FRAMES);
+        if (found > 0.93 && before <= 0.93 && !(tick - landed.at(-1)! < 8)) landed.push(tick + i / FRAMES);
+        before = found;
+      }
+    }
+    expect(knocks.length).toBeGreaterThan(2);
+    for (const knock of knocks.slice(1, -1)) expect(Math.min(...landed.map((land) => Math.abs(land - knock))), `ticks from ${knock}`).toBeLessThanOrEqual(1.5);
+  });
+
+  it('moves the same way however many frames there are', () => {
+    const [coarse, fine] = [1, 6].map((frames) => {
+      const watched = new Watched(plough, forest);
+      watched.look(1);
+      return Array.from({ length: 120 }, () => {
+        watched.sim.step();
+        for (let i = 1; i < frames; i++) watched.look(i / frames);
+        return watched.look(1).found;
+      });
+    });
+    for (const [i, found] of coarse!.entries()) expect(Math.abs(found - fine![i]!), `tick ${i}`).toBeLessThan(0.12);
+  });
+
+  it('is where it belongs from the first frame on', () => {
+    for (let ticks = 0; ticks < 40; ticks += 3) {
+      const watched = new Watched(plough, forest);
+      watched.sim.fastForward(ticks);
+      const { sim: { state: { strips: [strip] } }, machine } = watched;
+      const under = machine.pegs[pegAt(strip!, findBay(watched.sim.state, machine)!.place - 5)];
+      const { found } = watched.look(0.5);
+      expect(found === 0 || found === 1).toBe(true);
+      if (under) expect(found).toBe(1);
+    }
+  });
+});
+
+describe('the nose of a plough', () => {
+  const CELL = 0.08;
+  /** The furthest that these parts reach along the strip, seen from there, over a grid across it. */
+  const seen = (id: string, side: 1 | -1, wanted: RegExp, inputs: readonly Partial<AnimationInput>[]) => {
+    const { parts } = getModel(id);
+    const rig = new Rig(parts, getAnimation(id));
+    const furthest = new Map<string, number>();
+    const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
+    const at = new Vector3();
+    for (const input of inputs) {
+      rig.pose(new Matrix4(), { ...idleInput(), ...input });
+      for (const [i, { name, geometry }] of parts.entries()) {
+        if (!wanted.test(name)) continue;
+        const position = geometry.getAttribute('position');
+        const count = geometry.index?.count ?? position.count;
+        for (let k = 0; k < count; k += 3) {
+          corners.forEach((corner, n) => corner.fromBufferAttribute(position as never, geometry.index?.getX(k + n) ?? k + n).applyMatrix4(rig.poses[i]!));
+          const [a, b, c] = corners;
+          if (Math.max(side * a.x, side * b.x, side * c.x) < 1) continue;
+          const steps = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
+          for (let u = 0; u <= steps; u++) {
+            for (let v = 0; v <= steps - u; v++) {
+              at.copy(a).multiplyScalar(1 - (u + v) / steps).addScaledVector(b, u / steps).addScaledVector(c, v / steps);
+              const key = `${Math.round(at.y / CELL)} ${Math.round(at.z / CELL)}`;
+              furthest.set(key, Math.max(furthest.get(key) ?? -Infinity, side * at.x));
+            }
+          }
+        }
+      }
+    }
+    return furthest;
+  };
+  const nose = seen('plough', -1, /^(blade|shaft)$/, Array.from({ length: 9 }, (_, i) => ({ found: i / 8 })));
+  const stroke = Array.from({ length: 9 }, (_, i) => i / 8).map((t) => ({ beat: t, charge: t, sinceStrike: t, cellsSinceStrike: t, striking: 1, phase: t, travel: t * 8 }));
+
+  it.each(['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft', 'shaker'])('stays clear of a %s in the next bay, wherever the blade is', (id) => {
+    let gap = Infinity;
+    for (const [key, x] of seen(id, 1, /./, stroke)) gap = Math.min(gap, BAY - x - (nose.get(key) ?? -Infinity));
+    expect(gap).toBeGreaterThan(0.05);
+  });
+});
+
+describe('mittens of felt', () => {
+  const [shaker, felt] = ['shaker', 'felt'].map((id) => ({ parts: getModel(id).parts, rig: new Rig(getModel(id).parts, getAnimation(id)) })) as [Skin, Skin];
+  interface Skin { parts: ReturnType<typeof getModel>['parts']; rig: Rig }
+  /** One stroke of both beaters, from a blow to the next. */
+  const stroke = Array.from({ length: 61 }, (_, i) => ({ ...idleInput(), padded: 1, charge: i / 60, sinceStrike: (i / 60) * 1.2, beat: i / 60, striking: 1 }));
+  const at = new Vector3();
+  const reach = ({ parts, rig }: Skin, wanted: string) => {
+    const y = { min: Infinity, max: -Infinity };
+    for (const [i, { name, geometry }] of parts.entries()) {
+      if (!name.startsWith(wanted)) continue;
+      const position = geometry.getAttribute('position');
+      for (let k = 0; k < position.count; k++) {
+        at.fromBufferAttribute(position as never, k).applyMatrix4(rig.poses[i]!);
+        y.min = Math.min(y.min, at.y);
+        y.max = Math.max(y.max, at.y);
+      }
+    }
+    return y;
+  };
+  const highest = (skin: Skin, wanted: string) => reach(skin, wanted).max;
+  const lowest = (skin: Skin, wanted: string) => reach(skin, wanted).min;
+
+  it('are cut to the measures of the beaters', () => {
+    const [x, z] = [NECK[0] - BEATER.hub, NECK[1]];
+    expect(FELT.neck).toBeCloseTo(-z, 3);
+    expect(FELT.aside).toBeCloseTo(Math.atan2(x, -z), 3);
+    expect([FELT.sink, UPRIGHT]).toEqual([BEATER.sink, BEATER.tilt]);
+  });
+
+  it('cover the canes, also when they are squashed', () => {
+    const ray = new Raycaster();
+    const wool = new Mesh(felt.parts[0]!.geometry, new MeshBasicMaterial({ side: DoubleSide }));
+    for (const input of stroke.filter((_, i) => i % 6 === 0)) {
+      for (const { rig } of [shaker, felt]) rig.pose(new Matrix4(), input);
+      for (const name of ['first', 'second']) {
+        const head = shaker.parts.findIndex((part) => part.name === `head-${name}`);
+        wool.matrixWorld.copy(felt.rig.poses[felt.parts.findIndex((part) => part.name === `mitten-${name}`)]!);
+        const away = new Vector3().setFromMatrixColumn(wool.matrixWorld, 1).normalize();
+        const canes = shaker.parts[head]!.geometry.getAttribute('position');
+        // Nobody sees the side that lies on the slats.
+        const sides = wool.matrixWorld.getMaxScaleOnAxis() > 1.001 ? [name === 'first' ? 1 : -1] : [1, -1];
+        let bare = 0, looked = 0;
+        for (let k = 0; k < canes.count; k += 41, looked += 1) {
+          at.fromBufferAttribute(canes as never, k).applyMatrix4(shaker.rig.poses[head]!);
+          for (const side of sides) {
+            ray.set(at, away.clone().multiplyScalar(side));
+            if (ray.intersectObject(wool).length === 0) bare += 1;
+          }
+        }
+        expect(bare / looked, `${name}, ${input.charge}`).toBeLessThan(0.02);
+      }
+    }
+  });
+
+  it('lie flat on the slats at the blow, and never come through them', () => {
+    felt.rig.pose(new Matrix4(), stroke[0]!);
+    expect(highest(felt, 'mitten-first')).toBeCloseTo(BEATER.slats, 1);
+    for (const input of stroke) {
+      felt.rig.pose(new Matrix4(), input);
+      expect(highest(felt, 'mitten')).toBeLessThan(-STRIP_THICKNESS / 2);
+    }
+  });
+
+  it('take the rattle out of the beaters', () => {
+    const after = (padded: number, since: number) => {
+      shaker.rig.pose(new Matrix4(), { ...idleInput(), padded, charge: 0.02, sinceStrike: since });
+      return lowest(shaker, 'head-first');
+    };
+    // The canes stand up while they bounce, and in felt they do not move.
+    expect(after(0, 0.05)).toBeLessThan(after(0, 0) - 0.2);
+    expect(after(1, 0.05)).toBeCloseTo(after(1, 0), 5);
+  });
+});
+
 describe('a mallet that has just been bought', () => {
   it('waits until it is bolted on, and lands for the first time after the next blow', () => {
     const watched = new Watched({});
@@ -224,10 +422,15 @@ describe('putting one on', () => {
 });
 
 it('draws all that machines carry in few draw calls', () => {
-  const kinds = ['feeler', 'mallet'] as const;
   const parent = new Group();
-  const sim = new Simulation(stateWith({ phase: 'undercroft', sectionsPerMinute: 24, machines: kinds.map((fitting, bay) => ({ kind: 'planter', run: 'floor', bay, fitting })) }));
-  const fittings = new Fittings(parent, { headroom: { under: () => {}, start: () => {} }, topOf: () => 0 });
+  const sim = new Simulation(stateWith({
+    phase: 'loop', sectionsPerMinute: 24,
+    machines: [
+      { kind: 'planter', run: 'floor', bay: 1, fitting: 'feeler' }, { kind: 'planter', run: 'floor', bay: 2, fitting: 'mallet' },
+      { kind: 'crimper', run: 'floor', bay: 3, fitting: 'plough' }, { kind: 'shaker', run: 'ceiling', bay: 1, fitting: 'felt' },
+    ],
+  }));
+  const fittings = new Fittings(parent, { headroom: { under: () => {}, start: () => {} }, topOf: () => 0, groundOf: () => 0 });
   const motions = new MachineMotions({ spotOf: () => null });
   const { state } = sim;
   motions.sync(state);
@@ -240,5 +443,5 @@ it('draws all that machines carry in few draw calls', () => {
   fittings.end();
   const seen = parent.children.filter(({ visible }) => visible) as InstancedMesh[];
   // Rendering has given them this many, shadows included.
-  expect(seen.length + seen.filter(({ castShadow }) => castShadow).length).toBeLessThanOrEqual(12);
+  expect(seen.length + seen.filter(({ castShadow }) => castShadow).length).toBeLessThanOrEqual(14);
 });
