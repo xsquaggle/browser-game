@@ -33,15 +33,57 @@ jobs:
       - run: npm run check:playing
       - run: npm run check:budgets
       - run: npm run check:audio
+      # What check:saving looked like when it was done.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-saving
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Drawing takes longest without a graphics card, so it has jobs of its own.
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run shots
       - run: npm run shots -- --scenario large --view shed
       - run: npm run shots -- --scenario loop --view window
       - run: npm run shots -- --scenario whole
-      - run: npm run shots:model -- all
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run shots:model -- all
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-models
           path: screenshots
           if-no-files-found: ignore
           retention-days: 7
