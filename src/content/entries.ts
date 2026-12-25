@@ -255,10 +255,45 @@ export const entries = [
     introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row.',
   },
   {
+    id: 'shafts',
+    kind: 'upgrade',
+    design: { prices: [1500, 5000, 12000], fastRuns: [0, 1, 2, 3], paceMultiplier: 2, steamMultiplier: 2, needs: ['undercroft'] },
+    introducedBy: null,
+  },
+  {
     id: 'paste',
     kind: 'upgrade',
     design: { prices: [2000, 6000], setSecondsMultiplier: [1, 0.75, 0.55], needs: ['undercroft'] },
     introducedBy: 'Offered the first time something falls because it had not set.',
+  },
+  // Fittings. A machine carries one at a time.
+  {
+    id: 'feeler',
+    kind: 'fitting',
+    design: {
+      fits: ['flocker', 'shepherd', 'planter', 'village-press', 'weather-loft', 'shaker'],
+      price: 400,
+      needs: ['undercroft'],
+      feels: ['clear', 'taken', 'hill', 'flat'],
+    },
+    introducedBy: null,
+  },
+  {
+    id: 'mallet',
+    kind: 'fitting',
+    design: { fits: ['shepherd', 'planter', 'village-press'], price: 400, needs: ['undercroft'], setSecondsMultiplier: 0.5 },
+    introducedBy: null,
+  },
+  {
+    id: 'flywheel',
+    kind: 'fitting',
+    design: {
+      fits: ['crimper', 'flocker', 'shepherd', 'planter', 'village-press', 'weather-loft', 'shaker'],
+      price: 400,
+      needs: ['undercroft'],
+      savesUpSections: 6,
+    },
+    introducedBy: null,
   },
   // Unlocks.
   {

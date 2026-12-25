@@ -96,6 +96,8 @@ export const machineStatus = {
   struck: 'At work',
   busy: 'Too slow for this speed',
   off: 'Resting: no peg here',
+  /** Its feeler found something else than it is set to. */
+  held: 'Held back by its feeler',
   spared: 'Nothing to do here',
   /** The Crimper, over anything that stands. */
   lifted: 'Lifted over what stands',
@@ -148,6 +150,7 @@ export const refusals = {
   locked: 'That has not been delivered yet.',
   money: '£{n} short.',
   steam: 'All the steam is spoken for.',
+  shafts: 'No more runs can go fast.',
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',
