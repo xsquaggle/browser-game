@@ -49,6 +49,9 @@ export interface Rules {
 }
 
 const { fares, machines, shed } = tuning;
+/** Sections for which a machine saves up work, without and with a flywheel. */
+const STORE = machines.chargeMaxSections;
+const FLYWHEEL = 6;
 
 /** The rules as the game's own content files state them. */
 export const RULES: Rules = {
@@ -152,11 +155,30 @@ export function buildPath(phase: Phase): Path {
   return { phase, loop, places, window: at(0, shed.windowBay - 1), bays };
 }
 
+/** What a feeler looks for: nothing standing, something standing, a hill, or flat ground. */
+export const FEELERS = ['feel-clear', 'feel-taken', 'feel-hill', 'feel-flat'] as const;
+export const FITTINGS = [...FEELERS, 'mallet', 'flywheel', 'double', 'felt', 'plough'] as const;
+export type Fitting = (typeof FITTINGS)[number];
+
 export interface Machine {
   kind: Kind;
   at: number;
   /** Eight pegs, one bit each, read by a count of sections that runs on across the splice. */
   pegs: number;
+  /** The one mechanical part that a machine has room for. */
+  fit?: Fitting;
+}
+
+/** Which machines have a use for a part. */
+export function takes(kind: Kind, fit: Fitting): boolean {
+  switch (fit) {
+    case 'mallet': return standingItem[kind] !== undefined;
+    case 'double': return kind === 'planter' || kind === 'shepherd';
+    case 'felt': return kind === 'shaker';
+    case 'plough': return kind === 'crimper';
+    case 'flywheel': return true;
+    default: return kind !== 'crimper';
+  }
 }
 
 export interface Layout {
@@ -165,6 +187,8 @@ export interface Layout {
   far: Machine[];
   /** Sections per minute of the main strip. */
   speed: number;
+  /** Runs of the main strip whose shaft is on the fast pulley, one bit each. */
+  fast?: number;
 }
 
 export function canStand(kind: Kind, place: Place): boolean {
@@ -173,9 +197,11 @@ export function canStand(kind: Kind, place: Place): boolean {
   return kind === 'shaker' ? !place.upright : place.upright;
 }
 
-export function steamUsed(rules: Rules, layout: Layout): number {
+const isFast = (fast: number | undefined, place: Place) => fast !== undefined && place.run >= 0 && ((fast >> place.run) & 1) === 1;
+
+export function steamUsed(rules: Rules, layout: Layout, path: Path): number {
   let total = 0;
-  for (const m of layout.machines) total += rules.steam[m.kind];
+  for (const m of layout.machines) total += rules.steam[m.kind] * (isFast(layout.fast, path.places[m.at]!) ? 2 : 1);
   for (const m of layout.far) total += rules.steam[m.kind];
   return total;
 }
@@ -238,6 +264,8 @@ export class Strip {
   readonly #turnsOver: number[];
   readonly #netted = new Float64Array(COLUMNS * STANDING);
   #charge: number[];
+  readonly #pace: number[];
+  readonly #store: number[];
   #head = 0;
   #steps = 0;
   #now = 0;
@@ -245,7 +273,7 @@ export class Strip {
   /** Used again for every section, because millions of them are judged. */
   readonly #judged: Judged = { code: 0, fare: 0, full: 0, varied: 0 };
 
-  constructor(rules: Rules, path: Path, machines: Machine[]) {
+  constructor(rules: Rules, path: Path, machines: Machine[], fast = 0) {
     const n = path.places.length;
     this.path = path;
     this.machines = machines;
@@ -259,6 +287,9 @@ export class Strip {
     this.#turnsOver = path.places.flatMap((p, i) =>
       !p.upright && path.places[(i + n - 1) % n]!.upright ? [i] : []);
     this.#charge = machines.map(() => 1);
+    this.#pace = machines.map((m) =>
+      rules.pace[m.kind] * (m.fit === 'double' ? 2 : 1) * (isFast(fast, path.places[m.at]!) ? 2 : 1));
+    this.#store = machines.map((m) => (m.fit === 'flywheel' ? FLYWHEEL : STORE));
   }
 
   /** Moves the strip on by one section, which takes `seconds`. */
@@ -302,19 +333,22 @@ export class Strip {
 
   /** Snow slides off, and whatever has not set comes loose. */
   #turnOver(position: number): void {
-    const { trees, houses, sheep } = this.#rules.setSeconds;
     const s = this.#slot(position);
     this.#land[s * F + SNOW] = 0;
     for (let k = 0; k < STANDING; k++) {
       const amount = this.#fresh[s * STANDING + k]!;
       if (amount === 0) continue;
       this.#fresh[s * STANDING + k] = 0;
-      const needed = k === 0 ? trees : k === 1 ? houses : sheep;
-      if (this.#now - this.#since[s * STANDING + k]! >= needed) continue;
+      if (this.#now - this.#since[s * STANDING + k]! >= this.#needed(k)) continue;
       this.#land[s * F + TREES + k]! -= amount;
       this.fell += amount;
       this.#drop(position, k, amount);
     }
+  }
+
+  #needed(item: number): number {
+    const { trees, houses, sheep } = this.#rules.setSeconds;
+    return item === 0 ? trees : item === 1 ? houses : sheep;
   }
 
   /** What falls lands on whatever is beneath: the net, or grass on the run below. */
@@ -325,14 +359,15 @@ export class Strip {
   }
 
   /** Stands things on a section where there is grass and room. Returns how much took hold. */
-  #stand(s: number, item: number, amount: number): number {
+  #stand(s: number, item: number, amount: number, firm = false): number {
     const o = s * F;
     const had = this.#land[o + TREES + item]!;
     const added = Math.min(1 - had, amount * this.#land[o + GRASS]!);
     if (added <= 0) return 0;
     const i = s * STANDING + item;
     const fresh = this.#fresh[i]!;
-    this.#since[i] = (this.#since[i]! * fresh + this.#now * added) / (fresh + added);
+    const since = firm ? this.#now - this.#needed(item) / 2 : this.#now;
+    this.#since[i] = (this.#since[i]! * fresh + since * added) / (fresh + added);
     this.#fresh[i] = fresh + added;
     this.#land[o + TREES + item] = had + added;
     return added;
@@ -342,9 +377,9 @@ export class Strip {
     const m = this.machines[i]!;
     const rules = this.#rules;
     const item = standingItem[m.kind];
-    let charge = this.#charge[i]! + (rules.pace[m.kind] * seconds) / 60;
+    let charge = this.#charge[i]! + (this.#pace[i]! * seconds) / 60;
     if (item !== undefined) charge += rules.recovery * this.#collect(this.path.places[m.at]!.column, item);
-    charge = Math.min(machines.chargeMaxSections, charge);
+    charge = Math.min(this.#store[i]!, charge);
     const s = this.#slot(m.at);
     const pegged = ((m.pegs >> (((this.#count[s]! % 8) + 8) % 8)) & 1) === 1;
     // The Crimper presses every section: a peg makes a hill, a gap makes it flat.
@@ -352,7 +387,26 @@ export class Strip {
       this.#charge[i] = charge;
       return;
     }
-    this.#charge[i] = charge - this.#act(m, s, Math.min(1, charge), pegged);
+    const most = Math.min(1, charge);
+    this.#charge[i] = charge - this.#act(m, s, m.fit === undefined ? most : Math.min(most, this.#feel(m, s * F)), pegged);
+  }
+
+  /** The share of a section's cells on which a feeler lets its machine work. */
+  #feel(m: Machine, o: number): number {
+    const land = this.#land;
+    switch (m.fit) {
+      case 'feel-clear': return 1 - Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+      case 'feel-taken': {
+        // Where its own kind of thing stands already, a machine has nothing to do.
+        const own = standingItem[m.kind];
+        let most = 0;
+        for (let k = 0; k < STANDING; k++) if (k !== own) most = Math.max(most, land[o + TREES + k]!);
+        return most;
+      }
+      case 'feel-hill': return land[o + HILL]!;
+      case 'feel-flat': return 1 - land[o + HILL]!;
+      default: return 1;
+    }
   }
 
   /**
@@ -365,7 +419,15 @@ export class Strip {
     switch (m.kind) {
       case 'crimper': {
         // The rollers lift over cells where anything stands, so land must be cleared first.
-        const used = Math.min(c, 1 - Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!));
+        const standing = Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+        if (m.fit === 'plough' && standing > 0) for (let k = 0; k < STANDING; k++) {
+          const amount = land[o + TREES + k]! * c;
+          land[o + TREES + k]! -= amount;
+          this.#fresh[s * STANDING + k]! *= 1 - c;
+          this.shaken += amount;
+          if (this.path.loop) this.#netted[Math.max(0, this.path.places[m.at]!.column) * STANDING + k]! += amount;
+        }
+        const used = m.fit === 'plough' ? c : Math.min(c, 1 - standing);
         land[o + HILL] = land[o + HILL]! * (1 - used) + (pegged ? used : 0);
         land[o + GRASS]! *= 1 - used;
         land[o + SNOW]! *= 1 - used;
@@ -388,16 +450,17 @@ export class Strip {
           this.#fresh[s * STANDING]! *= 1 - machines.pressFlattensTrees * used;
         }
         // A stroke on land without grass is wasted.
-        this.#stand(s, item, used);
+        this.#stand(s, item, used, m.fit === 'mallet');
         return used;
       }
       case 'shaker': {
         // It leaves blank ground: hills, grass and whatever stands there all come off.
-        const covered = Math.max(land[o + HILL]!, land[o + GRASS]!, land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+        const standing = Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
+        const covered = m.fit === 'felt' ? standing : Math.max(land[o + HILL]!, land[o + GRASS]!, standing);
         if (covered === 0) return 0;
         const used = Math.min(c, covered);
         const share = used / covered;
-        for (const k of [HILL, GRASS, SNOW]) land[o + k]! *= 1 - share;
+        if (m.fit !== 'felt') for (const k of [HILL, GRASS, SNOW]) land[o + k]! *= 1 - share;
         for (let k = 0; k < STANDING; k++) {
           const amount = land[o + TREES + k]! * share;
           if (amount === 0) continue;
@@ -515,7 +578,7 @@ function mountains(rules: Rules, machines: Machine[], speed: number, steps: numb
 
 /** Runs a layout until it is steady, then measures what it earns. */
 export function run(rules: Rules, layout: Layout, path: Path, warm: number, measure: number): Outcome {
-  const main = new Strip(rules, path, layout.machines);
+  const main = new Strip(rules, path, layout.machines, layout.fast);
   const steps = Math.ceil((warm + measure) / rules.farRatio);
   const far = layout.far.length ? mountains(rules, layout.far, layout.speed, steps) : null;
   const seconds = 60 / layout.speed;
