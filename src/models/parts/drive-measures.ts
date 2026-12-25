@@ -113,3 +113,6 @@ export const LINE = {
   /** From the start of a bay to the upright at a machine's foot, and how high the box is that it goes into. */
   foot: { x: 0.38, top: -0.34, scale: 0.55 },
 } as const;
+
+/** At the free end of a line shaft, so far before the end of the run. `z` is from the shaft to the middle of the wheel. */
+export const FLYWHEEL = { end: 1, radius: 0.92, rim: 0.14, z: 0.55, spokes: 3, weight: 0.22 } as const;

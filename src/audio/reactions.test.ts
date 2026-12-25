@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { tuning } from '../content/tuning.ts';
-import { MAIN, MOUNTAINS, createState, mainStrip, rollShare } from '../sim/index.ts';
+import { MAIN, MOUNTAINS, createState, mainStrip } from '../sim/index.ts';
 import type { SectionSeen, SimEvent, SimState, ThingFell } from '../sim/index.ts';
 import { cues } from './catalogue.ts';
 import { Reactions } from './reactions.ts';
@@ -71,9 +70,10 @@ describe('reactions', () => {
     expect(played[1]!.change.rate).toBeLessThan(fast);
   });
 
-  it('makes one sound of two machines that change places', () => {
-    const moved = (machineId: number): SimEvent => ({ type: 'machine-moved', machineId, kind: 'crimper' });
-    expect(hear(0, moved(1), moved(2))).toEqual(['place']);
+  it('leaves to the picture what has to wait for it', () => {
+    const placed: SimEvent = { type: 'machine-moved', machineId: 1, kind: 'crimper' };
+    expect(hear(0, placed, { type: 'roll-low', warning: 1 })).toEqual([]);
+    expect([...cues.keys()]).toEqual(expect.arrayContaining(['place', 'warning', 'alarm']));
   });
 
   it('drops more coins for a better fare than usual', () => {
@@ -135,22 +135,5 @@ describe('reactions', () => {
     expect(count('drop')).toBeGreaterThan(20);
     expect(count('drop')).toBeLessThan(45);
     expect(count('bleat')).toBeLessThanOrEqual(3);
-  });
-
-  it('rings once when the roll runs low, and without end when it is nearly over', () => {
-    const main = mainStrip(state);
-    const full = main.roll / rollShare(state);
-    const [low, last] = tuning.belt.rollWarningShares;
-    main.moved = 0.1;
-    main.roll = Math.floor(full * low);
-    expect(hear(0, { type: 'roll-low', warning: 1 })).toEqual(['warning']);
-    expect(hear(10)).toEqual([]);
-    main.roll = Math.floor(full * last);
-    expect(hear(20, { type: 'roll-low', warning: 2 })).toEqual(['warning']);
-    const rung = Array.from({ length: 200 }, (_, i) => hear(20 + i / 10)).flat();
-    expect(rung.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(rung)).toEqual(new Set(['alarm']));
-    main.joined = true;
-    expect(hear(50)).toEqual([]);
   });
 });
