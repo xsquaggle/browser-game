@@ -177,14 +177,14 @@ Times are from the scripted players in `tools/design/`.
 | 4 | Planter | a third thing for the land, so now things must take turns |
 | 3 to 5 | Second carriage | lowered by crane onto the roof of the first, ten passengers waving |
 | 5 to 7 | Undercroft, faster gearing | the floor slides open and the roll sinks two storeys. The first things fall |
-| 6 to 9 | Mallet | offered when the first thing falls because it had not set |
+| from 6 | Mallet | offered when the first thing falls because it had not set |
 | 8 to 12 | Fast shaft | offered when a machine has missed cells for ten seconds in a row |
-| 10 to 14 | Village Press | the first houses, and the first trees flattened |
-| 12 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again. A crate of feelers comes with it |
-| 13 to 20 | **Splice**, Shaker, nets | see below. Felt is offered when a Shaker first beats off grass |
-| 17 to 25 | Weather Loft | the first dust sheet after the splice. The plough is offered with it |
-| 17 to 27 | Station, in six parts | a child asks when they will arrive |
-| 24 to 37 | **Arrival** | the regulator gets a Stop notch |
+| 9 to 13 | Village Press | the first houses, and the first trees flattened |
+| 11 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again. A crate of feelers comes with it |
+| 13 to 23 | **Splice**, Shaker, nets | see below. Felt is offered when a Shaker first beats off grass |
+| 17 to 31 | Weather Loft | the first dust sheet after the splice. The plough is offered with it |
+| 18 to 31 | Station, in six parts | a child asks when they will arrive |
+| 23 to 40 | **Arrival** | the regulator gets a Stop notch |
 
 One new thing at a time: until the Undercroft, the belt has one speed and four bays, and steam for exactly
 four machines. Upgrades and fittings are offered where the need appears. The boiler ends at 12 steam: with 16 there were so many
@@ -225,7 +225,7 @@ The whole carriage applauds, and fares double for the first lap, during which ev
 **Then it bites.** On the second lap land comes back with things standing on it. The Crimper lifts its
 rollers, new trees go in between old houses, and passengers call it a muddle. Hanging land was a hazard
 until now. Now it is where the player shakes the land blank, catches what falls and sends it round again. Fares fall to about
-half. A new arrangement takes about four laps to show what it can do, and five to ten minutes after the splice fares have
+half. A new arrangement takes about four laps to show what it can do, and five to nine minutes after the splice fares have
 passed their old height.
 
 ## The ending
@@ -245,7 +245,7 @@ for itself. Machines lift over it, and it grows by one part with each purchase: 
 6. Bare boards outside the window again. "Are we there?" "Nearly." That is the last line of the game.
 
 From Stop to the next shed takes about three minutes, and none of it can be lost. A first run is then
-27 to 40 minutes long for the scripted players, who know the rules. Somebody new will take longer.
+26 to 43 minutes long for the scripted players, who know the rules. Somebody new will take longer.
 
 ## The next run
 
@@ -289,5 +289,5 @@ Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits
 This was the largest risk, so it was tested before any content was made, with a model of these rules and
 scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice
 ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it is four, and
-between the splice and the Weather Loft it is still the narrowest, with two. The best layout changes at every step. No person has played it yet.
+between the splice and the Weather Loft, for a few minutes, it is narrowest, with two. The best layout changes at every step. No person has played it yet.
 Method, results and limits are in `tools/design/README.md`.

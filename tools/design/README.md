@@ -31,21 +31,21 @@ fast shafts that the scripted players own by then. The second column is the same
 | Point in the game | Viable in the model | Of those, viable in the game | Old best layout, unchanged, against the new best |
 |---|---|---|---|
 | A. Stage only, minute 5 | 1 | 1 | |
-| B. Undercroft, minute 11 | 9 | 7 | 51% |
-| C. Mountains, minute 17 | 12 | 12 | 69% |
-| D. Just after the splice, minute 21 | 4 | 3 | 48% |
-| E. Late loop, minute 30 | 5 | 3, and one at 84.8% | 79% |
+| B. Undercroft, minute 11 | 13 | 12 | 45% |
+| C. Mountains, minute 17 | 12 | 10 | 71% |
+| D. Just after the splice, minute 21 | 2 | 2 | 52% |
+| E. Late loop, minute 30 | 4 | 4 | 90% |
 
 - **The stage is a lesson and has one answer:** four machines, four bays, sheep and trees taking turns.
 - **From the Undercroft to the splice the choice is wide open.** Many pairs of scenes earn about the same, so what a player
   builds is taste, and how well it keeps up is skill.
 - **After the splice there are several ways to renew the land:** shake it into the nets, shake it from the
-  ceiling onto the floor run, let things fall before they set, or clear it and press it again. The late layouts each
-  lean on another mixture. The one at 84.8% gets by without snow, the three above it all use it.
-- **The late loop is still the narrowest part.** Searching on the game's own rules (`real.ts DE 150`) found one layout at D
-  with the next at 71%, and three at E. That search is short, and it did not reach the best reference layouts.
-- **Grass is always essential.** Before the splice, going without any other one machine costs at most 10%, once there is
-  more than the stage. In the late loop, going without the Village Press costs 29%, and without any other one at most 21%.
+  ceiling onto the floor run, let things fall before they set, press it again, or cover it with snow.
+- **Between the splice and the Weather Loft it is narrowest.** Searching on the game's own rules (`real.ts D 100`) found one
+  layout there, with two more at 84%. That time is short, and the player spends it on understanding the loop.
+- **In the late loop** the same search finds three or four.
+- **Grass is always essential.** Before the splice, going without any other one machine costs at most 14%, once there is
+  more than the stage. After it, going without the Village Press costs 34%, and in the late loop at most 10% for any one.
 
 ### What had to change to get there
 
@@ -117,24 +117,35 @@ Real first moves on the stage, at 16 sections a minute with ten passengers, in f
 Under the old rules the first thing any player would try with pegs lowered fares, and so did the first Planter. The old
 column was measured at 12 sections a minute, the speed the belt started at then.
 
+### What each fitting is worth
+
+Twelve scripted players, on the game's own rules. Take the factory each of them has at the end, without fittings, and
+try every fitting on every machine. The best one is then a feeler for five of them, the plough for four, the
+mallet for two, and one has nothing to gain. In seven factories the best one adds 13 to 87%, in the others 2% at most. The
+plough would cost six of the twelve up to 35%, and felt five of them up to 36%. So a fitting is a question about the layout.
+Felt was never the best first choice, but it is part of some of the best late layouts.
+
+All twelve buy a fast shaft, and nine buy the second step. At the end eight have a fast return, seven a fast floor, three a
+fast stage and two a fast ceiling.
+
 ### Pace of a first run
 
 Nine runs by three kinds of player. The arrival scene adds about three minutes.
 
 | | Earliest | Latest |
 |---|---|---|
-| Peg drums | 2:31 | 3:20 |
-| Planter | 3:54 | 4:27 |
-| Undercroft | 5:20 | 6:12 |
-| Village Press | 9:44 | 14:01 |
-| Mountains | 11:56 | 16:29 |
-| Roll empty, splice | 13:23 | 19:30 |
-| First part of the station | 17:28 | 27:04 |
-| Arrival begins | 24:11 | 37:10 |
+| Peg drums | 2:57 | 3:35 |
+| Planter | 3:50 | 4:35 |
+| Undercroft | 5:24 | 6:09 |
+| Village Press | 9:37 | 12:50 |
+| Mountains | 11:07 | 16:24 |
+| Roll empty, splice | 13:40 | 22:30 |
+| First part of the station | 17:59 | 31:21 |
+| Arrival begins | 23:25 | 39:32 |
 
-After the splice, fares drop to between 37% and 75% of what they were. Eight of the nine players pass their old fares
-again within five to ten minutes. The ninth got back to 90% and then bought badly. The longest wait for one purchase was
-214 seconds.
+After the splice, fares drop to between 53% and 62% of what they were, and all nine players pass their old fares again within five
+and a half to eight and a half minutes. For one hasty player they never dropped, because fares were low before. The longest
+wait is the two laps after the splice, up to 278 seconds on a slow belt.
 
 ## Limits
 
@@ -147,4 +158,6 @@ again within five to ten minutes. The ninth got back to 90% and then bought badl
 - The scripted players know the rules. Real ones have to learn them, and only playtests can show how long
   that takes or whether the splice feels fair.
 - `reference-layouts.json` holds the viable layouts with the fares this model expects. On the game's own rules
-  29 of the 31 land within 12% of that. Two late ones fall 20% and 23% short.
+  29 of the 32 land within 12% of that. The others fall 14%, 15% and 25% short.
+- The scripted players often buy a mallet that turns out to be worth nothing, because they move the machine afterwards.
+  A real player sees on the label what a fitting adds.
