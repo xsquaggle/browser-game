@@ -60,7 +60,11 @@ export interface Scene {
   rolling?(frame: SceneFrame, t: number): Rolling | null;
   /** 0 under a roof, 1 under the open sky. */
   outdoors?(t: number): number;
+  /** The works stand in the picture, though in the rules they run on. */
+  still?(t: number): boolean;
   ending?(frame: SceneFrame, t: number): EndingStatus;
+  /** Nothing of the interface lies on the picture, though the game goes on. */
+  bare?(t: number): boolean;
   /** Goes straight to the end, if that may be done by now. */
   skip?(t: number): boolean;
 }
@@ -99,16 +103,21 @@ export class Scenes {
   }
 
   /** What the music needs to know. Empty while no scene is on. */
-  get sound(): { rolling?: Rolling; outdoors?: number } {
+  get sound(): { rolling?: Rolling; outdoors?: number; still?: boolean } {
     if (!this.#on) return {};
     const { scene, frame, t } = this.#on;
     const rolling = scene.rolling?.(frame, t);
-    return { ...(rolling && { rolling }), ...(scene.outdoors && { outdoors: scene.outdoors(t) }) };
+    return { ...(rolling && { rolling }), ...(scene.outdoors && { outdoors: scene.outdoors(t) }), ...(scene.still && { still: scene.still(t) }) };
   }
 
   /** Null while no part of the last scene is on. */
   get ending(): EndingStatus | null {
     return this.#on?.scene.ending?.(this.#on.frame, this.#on.t) ?? null;
+  }
+
+  /** Whether the picture belongs to a scene, without anything on it. */
+  get bare(): boolean {
+    return this.#on !== null && (this.ending?.bare ?? this.#on.scene.bare?.(this.#on.t) ?? false);
   }
 
   /** The player has seen enough. False if it is too early for that. */

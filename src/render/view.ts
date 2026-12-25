@@ -17,9 +17,11 @@ import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
 import { shears } from './scenes/ending/by-hand.ts';
+import { splicerLever } from './scenes/splice/by-hand.ts';
 import { Crossing } from './scenes/ending/crossing.ts';
 import { Braking, Silence } from './scenes/ending/silence.ts';
 import { Scenes } from './scenes/scenes.ts';
+import { Splice } from './scenes/splice/splice.ts';
 import type { EndingStatus } from './scenes/scenes.ts';
 import type { Stage } from './stage.ts';
 import { NO_STAGING } from './staging.ts';
@@ -70,9 +72,9 @@ export class View {
     this.director.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.builder = new Builder(link);
     this.#link = link;
-    const handles = [crank(link), regulator(link, () => this.#cues.push('lever')), shears(link)];
+    const handles = [crank(link), regulator(link, () => this.#cues.push('lever')), splicerLever(link), shears(link)];
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder, handles);
-    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Braking(), new Silence(), new Crossing()]);
+    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Splice(), new Braking(), new Silence(), new Crossing()]);
   }
 
   /** The viewpoints from which there is something to see. The underside is not there before anything hangs. */
@@ -234,7 +236,8 @@ export class View {
 
   /**
    * Where sound is heard from. `inside` is 1 in the carriage and 0 out in the shed. In some scenes,
-   * `rolling` says how far something has rolled by itself, and `outdoors` is 1 under the open sky.
+   * `rolling` says how far something has rolled by itself, `outdoors` is 1 under the open sky, and
+   * `still` is true while the works stand in the picture alone.
    */
   listener(): { inside: number; position: Vector3; right: Vector3 } & Scenes['sound'] {
     const right = new Vector3().setFromMatrixColumn(this.#camera.matrixWorld, 0);
@@ -244,6 +247,11 @@ export class View {
   /** What the last scene asks of the interface. Null outside of it. */
   get ending(): EndingStatus | null {
     return this.scenes.ending;
+  }
+
+  /** True while a scene has the whole picture to itself, and all paper should be off it. */
+  get bare(): boolean {
+    return this.scenes.bare;
   }
 
   /** Goes straight to the arrival card. False if it is too early for that. */

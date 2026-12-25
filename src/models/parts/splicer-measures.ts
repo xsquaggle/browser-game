@@ -14,6 +14,8 @@ export const SPLICER = {
   /** Radius of the trolley's own wheels, and where their axles are. */
   wheel: 1.1,
   axles: [-10.6, -1.9],
+  /** Where its lever turns: on the front end of the trolley, where the player can see it while the splicer waits. `z` is its near side. */
+  lever: { x: -1.75, y: SHED.cellar - LEVEL.floor + 3.15, z: 5.67, length: 3.35 },
   /** Centre of the hand wheel, and how far off centre its pin is. */
   hand: { x: -10.5, y: 4.55, pin: 0.5 },
 } as const;

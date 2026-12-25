@@ -1,10 +1,12 @@
-import { Simulation, TICKS_PER_SECOND, hasArrived, stateWith } from '../../src/sim/index.ts';
-import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, rollCells, stateWith } from '../../src/sim/index.ts';
+import type { Command, Layout, Placed, SimState } from '../../src/sim/index.ts';
 import { scenarios } from './scenarios.ts';
 
 /** A big moment to photograph: the game as it is when it begins, with different lands. */
 export interface SceneStart {
   starts: Readonly<Record<string, () => SimState>>;
+  /** What sets it off, if the game is not in the middle of it already. */
+  begins?: Command;
   /** How long it lasts, and how far apart the pictures of a strip are. */
   seconds: number;
   every: number;
@@ -40,7 +42,43 @@ function poor(): SimState {
   return structuredClone(sim.state) as SimState;
 }
 
+/** Before the splice, also for a player who has not opened the Undercroft, with the roll run down to its core or, if the lever is pulled early, with a tenth of it left. */
+function beforeSplice(layout: Partial<Pick<Layout, 'phase'>> & Omit<Layout, 'phase'>, early = false): SimState {
+  const sim = new Simulation(stateWith({ phase: 'undercroft', ...layout }));
+  sim.fastForward(200 * TICKS_PER_SECOND);
+  const state = structuredClone(sim.state) as SimState;
+  state.strips[0]!.roll = early ? Math.round(rollCells(state) * 0.1) : 8 * CELLS_PER_SECTION + 2;
+  const run = new Simulation(state);
+  while (!early && run.state.strips[0]!.roll > 1) run.step();
+  return structuredClone(run.state) as SimState;
+}
+
+const twoMachines: Omit<Layout, 'phase'> = {
+  sectionsPerMinute: 16,
+  levels: { gearing: 1, boiler: 1 },
+  machines: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10000000' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11000000' }],
+};
+
+const manyMachines: Omit<Layout, 'phase'> = {
+  sectionsPerMinute: 30,
+  machines: [
+    { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001100' },
+    { kind: 'flocker', run: 'floor', bay: 2 },
+    { kind: 'flocker', run: 'floor', bay: 3 },
+    { kind: 'village-press', run: 'floor', bay: 5, pegs: '00100010' },
+    { kind: 'planter', run: 'floor', bay: 6, pegs: '11011101' },
+    { kind: 'shepherd', run: 'stage', bay: 1, pegs: '10010000' },
+  ],
+  mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
+};
+
 export const sceneStarts: Readonly<Record<string, SceneStart>> = {
+  splice: {
+    starts: { rich: () => beforeSplice(manyMachines), poor: () => beforeSplice(twoMachines), early: () => beforeSplice(manyMachines, true), shut: () => beforeSplice({ ...twoMachines, phase: 'stage' }) },
+    begins: { type: 'splice' },
+    seconds: 16,
+    every: 1,
+  },
   silence: {
     starts: { rich: () => arrived(scenarios['arrival']!.start), poor: () => arrived(poor()) },
     seconds: 22,
