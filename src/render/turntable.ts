@@ -34,6 +34,15 @@ export interface TurntablePose {
   light?: 'day' | 'night';
 }
 
+/** Degrees from the +X axis, towards the audience, at which the camera stands. */
+export const AROUND = 36;
+
+/**
+ * The turn that shows a hanging model from the side that `turn` shows of the standing one, and the other way round.
+ * Turning a model over swaps its left and its right, and would show its back otherwise.
+ */
+export const turnedOver = (turn: number) => 180 - 2 * AROUND - turn;
+
 const NOTHING: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
 /** The model that shows what snow does. */
@@ -103,7 +112,7 @@ export class Turntable {
     // The margin leaves room for parts that move beyond their rest pose.
     const distance = (radius * 1.2) / Math.sin(Math.min(halfHeight, halfWidth));
     const down = (tilt * Math.PI) / 180;
-    const around = Math.PI / 5;
+    const around = (AROUND * Math.PI) / 180;
     camera.position
       .set(Math.cos(down) * Math.cos(around), Math.sin(down), Math.cos(down) * Math.sin(around))
       .multiplyScalar(distance)

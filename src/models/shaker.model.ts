@@ -127,6 +127,8 @@ function beater(name: string, mirror: number): ModelPart[] {
 
 const build: BuildModel = () => ({
   class: 'machine',
+  // Its beaters strike the back of hanging land, so both are seen from behind the frame and a little above.
+  firstLook: { turn: 15, tilt: 16, hanging: true },
   parts: [
     { name: 'frame', material: 'solid', geometry: join(...easel(), ...bracket(), ...pegDrumMount()) },
     ...beater('first', -1),
