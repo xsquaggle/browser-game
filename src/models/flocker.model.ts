@@ -37,7 +37,7 @@ const CROWN = -0.06;
 const CLAPPER = -0.5;
 /** The two crosses of the tongs stand over the first and the last bell, so that nothing hangs on a free end. */
 const CROSSES = [BELLS[0]!.z, BELLS[2]!.z];
-const BLADES = 34;
+const TUFTS = 16;
 
 /** Moves something built around a bell's own axis into its place. */
 const hang = (geometry: BufferGeometry, { z, along }: Bell) => geometry.scale(along, 1, 1).translate(0, 0, z);
@@ -61,17 +61,22 @@ function bell(size: Bell): BufferGeometry[] {
   ];
 }
 
-/** An even fringe of blades in the mouth, of which only the tips show. They slide up into the bell. */
+/** An even fringe of tufts in the mouth, of which only the tips show. They slide up into the bell. */
 function grass({ z, mouth, tall, along }: Bell): BufferGeometry {
   const positions: number[] = [];
   const point = (turn: number, radius: number, down: number) => {
-    const angle = (turn / BLADES) * Math.PI * 2;
+    const angle = (turn / TUFTS) * Math.PI * 2;
     positions.push(Math.sin(angle) * radius * mouth * along, CROWN - tall - down, Math.cos(angle) * radius * mouth + z);
   };
-  for (let i = 0; i < BLADES; i++) {
-    point(i, 0.7, -0.06);
-    point(i + 0.8, 0.95, 0.17);
-    point(i + 0.95, 0.7, -0.06);
+  // Three blades to a tuft, spread like a hand.
+  const blades = [[-0.42, 0.11], [0.02, 0.17], [0.4, 0.12]] as const;
+  for (let tuft = 0; tuft < TUFTS; tuft++) {
+    for (const [i, [lean, down]] of blades.entries()) {
+      const root = tuft + (i - 1) * 0.2;
+      point(root - 0.26, 0.7, -0.06);
+      point(tuft + lean, 0.95, down);
+      point(root + 0.26, 0.7, -0.06);
+    }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
