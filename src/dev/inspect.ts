@@ -41,9 +41,10 @@ export function inspectFrame(view: View): FrameReport {
   let touchesEdge = false;
   for (let i = 0; i < data.length; i += 4) {
     colors.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
-    // Whatever the floor hides looks different once the floor is there.
-    if (difference(outline, empty, i) <= 6 || difference(outline, data, i) > 6) continue;
+    if (difference(outline, empty, i) <= 6) continue;
     changed += 1;
+    // Whatever the floor hides looks different once the floor is there, and is not cut off.
+    if (difference(outline, data, i) > 6) continue;
     const x = (i / 4) % width;
     const y = Math.floor(i / 4 / width);
     if (x === 0 || y === 0 || x === width - 1 || y === height - 1) touchesEdge = true;
