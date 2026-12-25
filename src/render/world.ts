@@ -30,7 +30,7 @@ import type { Staging } from './staging.ts';
 import { Stage } from './stage.ts';
 import { Strips } from './strips.ts';
 import type { MarkedPeg } from './strips.ts';
-import { worksOf } from './works.ts';
+import { CARRIAGE, worksOf } from './works.ts';
 
 /** Seconds that a new machine takes to drop into its bay, and to settle there. */
 const DROP = 0.16;
@@ -115,10 +115,43 @@ export class World {
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
     this.#syncMachines(state, alpha, builder, seconds, staging);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
-    this.#passengers.sync(state, events, worksOf(state), this.#moment, travelOf(state.strips[0]!, alpha), eye);
+    this.#syncPassengers(real, alpha, eye, events, staging);
     this.#syncLight(staging);
     this.#preview.sync(state, builder, seconds);
-    this.#happenings.end(state, alpha, this.#moment, events);
+    this.#happenings.end(state, alpha, this.#moment, events, staging);
+  }
+
+  /** Upper carriages that had come down at the last frame. */
+  #landed = 0;
+
+  /** Who pointed out of the window at the last frame. */
+  #pointing: string | null = null;
+
+  /** True if the train was on its way at the last frame. */
+  #travelled = false;
+
+  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train }: Staging): void {
+    // Until the train stands, they are who they were when it left. Their clock is always the game's own.
+    const riding = train && !train.there ? real : state;
+    const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
+    const ridingOn = this.#travelled;
+    this.#travelled = train !== undefined;
+    const works = worksOf(state);
+    const travel = travelOf(riding.strips[0]!, alpha);
+    if (train?.landed === this.#landed + 1) this.#passengers.jolt(train.landed);
+    this.#landed = train?.landed ?? 0;
+    if (train?.points && train.points !== this.#pointing) this.#passengers.act(train.points, 'delight');
+    this.#pointing = train?.points ?? null;
+    if (!train) {
+      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, ridingOn);
+      return;
+    }
+    const { min, max } = works.carriage;
+    const [first] = train.cars;
+    const { x, y } = first!;
+    const moved = { ...works, stage: { ...works.stage, y: works.stage.y + y }, carriage: { min: { ...min, x: min.x + x, y: min.y + y }, max: { ...max, x: max.x + x, y: max.y + y } } };
+    const carriages = train.cars.map((car, i) => ({ x: car.x - x, y: car.y - y + i * CARRIAGE.storey }));
+    this.#passengers.sync(riding, events, moved, moment, travel, eye, carriages, ridingOn);
   }
 
   #syncLight({ background, light }: Staging): void {
@@ -132,14 +165,14 @@ export class World {
     return machine ? { strip: machine.strip, peg: peg.peg } : null;
   }
 
-  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, { outside, routes }: Staging): void {
+  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, { outside, routes, lamps: staged = [] }: Staging): void {
     const { hovered, selected, tool } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
     this.#drums.begin();
     this.#lamps?.begin();
     this.#strips.headroom.begin();
-    const lamps: Lamp[] = [];
+    const lamps: Lamp[] = [...staged];
     // Only the stage lies in the sun. What stands on the other runs would cast shadows that no one sees.
     const dawn = worksOf(state).stage.y - 1;
     const marked = this.markedBay && findBay(state, this.markedBay);

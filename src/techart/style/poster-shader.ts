@@ -244,6 +244,10 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
       if (max(beyond.x, max(beyond.y, beyond.z)) > 0.5) open = 1.0;
     #endif
 
+    // The carriage takes its light along, wherever it goes: its roof keeps out the sun, and the lamps.
+    bool indoors = within(uCabinMin, uCabinMax) > 0.0;
+    if (indoors) open = 0.0;
+
     float sun = dot(n, uSun) + tone;
     float lit = sprayed(sun, 0.1, 34.0, 0.3, grain.x) * open;
     float bright = sprayed(sun, 0.66, 44.0, 0.34, grain.x);
@@ -253,7 +257,7 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     float depth = max(onStage(), max(uDoor.x - vWorld.x, throughDoors()));
     float day = clamp((depth + grain.y * uStageFade) / 0.06 + 0.5, 0.0, 1.0);
 
-    bool indoors = within(uCabinMin, uCabinMax) > 0.0;
+    if (indoors) day = 1.0;
 
     vec3 weightsDay;
     vec4 weightsNight;

@@ -407,12 +407,22 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
 | `amounts`, `hidden`, `turned` | The `amount` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
-| `train`, `works` | Where each carriage has gone, and the works with the train there, for the camera |
+| `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
 What a scene leaves out is drawn as always. It may not cost a draw call while it is not on. Its `cues` are sounds at a
 moment: `Scenes` hands out each one once, as it passes, and not at all after a jump in time. Camera moves of a scene
 play with `firm`, so they need a calm version of their own for players who asked for less motion.
+
+**The last scene** is in `scenes/ending`. `silence.ts` plays while the train brakes and while the works stand still, and
+`crossing.ts` from the cut to the next shed. `plan.ts` holds every time and distance (`BEATS`), and says where each
+carriage is at any second. `lay.ts` lays the player's own strip out through the doors, `set.ts` is what lies out there, and
+`shots.ts` is the camera's list, each shot with a `calm` picture. Two things are worked out from the land: when the
+best of it passes the window, and when the first sheep does. `view.ending` tells the interface which line is said, when the
+card lies on the picture, and that nothing else does. `view.skipEnding()` goes straight to the card.
+
+`npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
+`scripts/lib/scene-starts.ts`.
 
 ## Building
 

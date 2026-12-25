@@ -63,8 +63,13 @@ interface Shape {
 const moved = new Matrix4();
 
 const WALL = 'undercroft-wall';
+/** What looks the same as a fixture at one end of its movement, in one draw call. */
+const STILL: Readonly<Record<string, { at: number; model: string }>> = {
+  shears: { at: 0, model: 'shears-shut' },
+};
+
 /** The building. It fills every picture, whether there is anything else in it or not. */
-export const HOUSE: readonly string[] = ['shed', 'sky-cloth', 'stage-frame', WALL, 'shed-doors'];
+export const HOUSE: readonly string[] = ['shed', 'sky-cloth', 'stage-frame', WALL, 'shed-doors', 'shears', 'undercroft-frame', 'return-frame'];
 const wallInput = idleInput();
 const wallPose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
 let wallDrop = 0;
@@ -131,29 +136,33 @@ export class Fixtures {
 
     for (const shape of this.#shapes.values()) shape.begin();
     for (const { model, far, at, strip: index, car, input, look } of this.#spots) {
-      if (hidden?.has(model) || (outside && car === null)) continue;
+      if (hidden?.has(model) || (outside && car === null && model !== 'shed-doors')) continue;
       const strip = state.strips[index]!;
       input.time = now / TICKS_PER_SECOND;
       input.travel = travelOf(strip, alpha) + (car === null ? turned : 0);
       input.speed = strip.speed;
       input.amount = amounts[model] ?? 0;
-      input.working = model === 'regulator' ? lever : 1;
+      input.working = model === 'regulator' ? (train?.lever ?? lever) : 1;
       // The roll stands on the yard, and goes down with it.
       if (model === 'roll') at.elements[13] = main.path.y + (works.stage.y - main.path.y) * (1 - sunk(opened));
-      look.glow = model.startsWith('carriage') ? lamps : 1;
+      look.glow = model.startsWith('carriage') ? (train?.lit ?? lamps) : 1;
       look.highlight = model === 'regulator' ? 1 : 0;
       if (train && car !== null) {
         const { x, y } = train.cars[car]!;
-        input.travel += train.rolled / CELL_LENGTH;
-        if (model !== 'regulator') input.amount = train.loose;
+        // The crank and the lever do not turn with the wheels.
+        if (model !== 'regulator') {
+          input.travel += train.rolled / CELL_LENGTH;
+          input.amount = train.loose;
+        }
         moved.copy(at);
         moved.elements[12]! += x;
         moved.elements[13]! += y;
-        this.#shapeOf(model, far ?? false).add(moved, input, look);
+        this.#shapeOf(model, far ?? false).add(moved, input, look, train.shades);
       } else {
         // The storeys above would put the land at the player's window in the shade.
         const casts = car === null || car === 0;
-        this.#shapeOf(model, far ?? false).add(at, input, look, casts);
+        const still = STILL[model];
+        this.#shapeOf(still?.at === input.amount ? still.model : model, far ?? false).add(at, input, look, casts);
       }
     }
     for (const shape of this.#shapes.values()) shape.end();

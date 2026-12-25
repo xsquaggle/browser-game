@@ -13,7 +13,10 @@ import { Controls } from './controls.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
+import { Crossing } from './scenes/ending/crossing.ts';
+import { Braking, Silence } from './scenes/ending/silence.ts';
 import { Scenes } from './scenes/scenes.ts';
+import type { EndingStatus } from './scenes/scenes.ts';
 import type { Stage } from './stage.ts';
 import { NO_STAGING } from './staging.ts';
 import type { Staging } from './staging.ts';
@@ -59,7 +62,7 @@ export class View {
     this.director.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.builder = new Builder(link);
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder);
-    this.scenes = new Scenes(this.#world.stage.content, this.director);
+    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Braking(), new Silence(), new Crossing()]);
   }
 
   /** The viewpoints from which there is something to see. The underside is not there before anything hangs. */
@@ -201,6 +204,16 @@ export class View {
   listener(): { inside: number; position: Vector3; right: Vector3 } & Scenes['sound'] {
     const right = new Vector3().setFromMatrixColumn(this.#camera.matrixWorld, 0);
     return { inside: this.director.inside, position: this.#camera.position, right, ...this.scenes.sound };
+  }
+
+  /** What the last scene asks of the interface. Null outside of it. */
+  get ending(): EndingStatus | null {
+    return this.scenes.ending;
+  }
+
+  /** Goes straight to the arrival card. False if it is too early for that. */
+  skipEnding(): boolean {
+    return this.scenes.skip();
   }
 
   /** Where a point of the world is on the page, in pixels. */

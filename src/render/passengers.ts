@@ -69,9 +69,9 @@ export class Passengers {
    */
   sync(
     state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number,
-    eye: { x: number; y: number; z: number }, carriages: Carriages = STACKED,
+    eye: { x: number; y: number; z: number }, carriages: Carriages = STACKED, ridingOn = false,
   ): void {
-    this.#feelings.sync(state, events, moment.now);
+    this.#feelings.sync(state, events, moment.now, ridingOn);
     const input = this.#input;
     input.time = moment.now / TICKS_PER_SECOND;
     input.travel = travel;

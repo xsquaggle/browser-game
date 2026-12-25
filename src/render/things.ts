@@ -18,6 +18,7 @@ import { NearSections } from './near-sections.ts';
 import { NetLoads } from './net-loads.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
+import { Station } from './station.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -38,6 +39,8 @@ export class Things {
   readonly #falling: Falling;
   readonly #nets: NetLoads;
   readonly #near = new NearSections();
+  /** Only the main strip has one. */
+  readonly #station: Station;
   readonly #pools = new Map<string, ThingPool[]>();
   readonly #arrivals: Arrivals[] = [];
   readonly #clock: { value: number };
@@ -52,6 +55,7 @@ export class Things {
     this.#falling = falling;
     this.#nets = new NetLoads(parent, this.#shapeOf);
     this.#placement = placement;
+    this.#station = new Station(parent, placement);
     this.#clock = placement.things.uniforms['thingClock'] as { value: number };
   }
 
@@ -120,6 +124,7 @@ export class Things {
         }
       }
       arrivals.settle(strip);
+      if (index === 0) this.#station.notice(strip, now, quiet);
     }
   }
 
@@ -130,6 +135,7 @@ export class Things {
     for (const pools of this.#pools.values()) for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) this.#fillStrip(index, strip, now);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.end();
+    if (strips[0]) this.#station.fill(0, strips[0], now);
   }
 
   #fillStrip(index: number, strip: ReadonlyStrip, now: number): void {
@@ -212,7 +218,8 @@ class ThingPool {
   }
 }
 
-class ThingShape {
+/** Copies of one shape on the strips, each with its own place and life. */
+export class ThingShape {
   readonly geometry = new InstancedBufferGeometry();
   readonly mesh: Mesh;
   readonly onStrip = new GrowingAttribute('onStrip', 4);
@@ -238,6 +245,11 @@ class ThingShape {
     for (const attribute of this.#attributes()) attribute.end(this.geometry);
     if (!this.mesh.castShadow) this.geometry.instanceCount = this.onStrip.count;
     this.mesh.visible = this.onStrip.count > 0;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.geometry.dispose();
   }
 
   #attributes(): GrowingAttribute[] {
