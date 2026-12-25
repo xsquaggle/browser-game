@@ -2,6 +2,8 @@ import type { Remark } from '../words/index.ts';
 import { h, replay, show } from './dom.ts';
 import { drawShapes } from './icon.ts';
 import { passengerIcon } from './icons/hats.ts';
+import { placeSlip } from './slip-place.ts';
+import type { Rect, Size, Spot } from './slip-place.ts';
 
 /** Seconds that a line of help stays, and for every letter in it. */
 const STAY = { least: 1.6, letter: 0.055 };
@@ -12,6 +14,8 @@ export class Speech {
   readonly #who = h('span', 'who');
   readonly #text = h('span', 'words');
   #left = 0;
+  /** Its size, and the papers around it, measured when it was laid down. */
+  #around: { slip: Size; papers: readonly Rect[] } | null = null;
 
   constructor() {
     this.root.append(this.#who, this.#text);
@@ -25,6 +29,7 @@ export class Speech {
     this.root.dataset['mood'] = mood;
     this.#left = seconds;
     this.root.hidden = false;
+    this.#around = null;
     replay(this.root, 'spoken');
   }
 
@@ -32,22 +37,24 @@ export class Speech {
     this.#left = 0;
   }
 
-  /** `at` is the spot on the page that the slip points at. Without one it keeps to its usual place. */
-  update(seconds: number, at: { x: number; y: number; visible: boolean } | null): void {
+  /**
+   * `at` is where the speaker is on the page. Without one the slip keeps to its usual place. `papers` says
+   * what else lies on the picture, and is only asked when somebody begins to speak.
+   */
+  update(seconds: number, at: Spot | null, papers: () => readonly Rect[]): void {
     if (this.root.hidden) return;
     this.#left -= seconds;
     show(this.root, this.#left > 0);
-    if (!at?.visible) {
+    if (!at) {
       this.root.style.removeProperty('translate');
-      this.root.classList.remove('pointing');
+      delete this.root.dataset['tail'];
       return;
     }
-    const { width, height } = this.root.getBoundingClientRect();
-    const margin = 16;
-    const x = Math.max(margin, Math.min(innerWidth - width - margin, at.x - width * 0.3));
-    const y = Math.max(margin, at.y - height - margin);
-    this.root.classList.add('pointing');
-    this.root.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
+    this.#around ??= { slip: this.root.getBoundingClientRect(), papers: papers() };
+    const { left, top, tail, along } = placeSlip(this.#around.slip, at, { width: innerWidth, height: innerHeight }, this.#around.papers);
+    this.root.dataset['tail'] = tail;
+    this.root.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
+    this.root.style.setProperty('--along', `${Math.round(along)}px`);
   }
 }
 

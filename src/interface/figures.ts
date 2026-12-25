@@ -10,7 +10,7 @@ export function coins(amount: number): string {
 
 /** A rate or a fare, with pence while it is small. */
 export function fine(amount: number): string {
-  return amount < 9.995 ? amount.toFixed(2) : whole.format(amount);
+  return amount < 9.995 ? amount.toFixed(2).replace(/\.00$/, '') : whole.format(amount);
 }
 
 export function pounds(amount: number): string {
