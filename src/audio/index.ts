@@ -17,6 +17,8 @@ export interface Listener {
   right: { x: number; y: number; z: number };
   /** 0 under a roof, 1 under the sky. Only the last scene leaves the shed. */
   outdoors?: number;
+  /** The belt stands in the picture although the rules go on, as in the scene of the splice. Then only cues are heard. */
+  still?: boolean;
   /** What rolls by itself in the last scene. Leaving it out while it still moves means that the scene was skipped. */
   rolling?: Rolling | undefined;
 }

@@ -3,7 +3,6 @@
  * game is played here first, so that everything happens when it would, whatever the numbers are today.
  */
 import { ALL_PEGS, crew } from '../../src/audio/bench/pretend-factory.ts';
-import type { PretendMachine } from '../../src/audio/bench/pretend-factory.ts';
 import type { Moment, Ride } from '../../src/audio/bench/render.ts';
 import { manifest } from '../../src/content/manifest.ts';
 import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, fittingsFor, mainStrip, rollCells, writeSave } from '../../src/sim/index.ts';
@@ -84,11 +83,21 @@ function firstMinute(): Excerpt {
   return { seconds: Math.ceil(started + 25), moments };
 }
 
-/** The bell that does not stop, then the lever. */
+/** The bell that does not stop, then the lever at second 20. The times are those of the scene in `src/render/scenes`. */
 function splice(): Excerpt {
   const start = structuredClone(scenarios['undercroft']!.start) as SimState;
   mainStrip(start).roll = Math.round(rollCells(start) * 0.09);
-  return { seconds: 55, moments: [{ at: 0, rules: writeSave(start) }, { at: 20, commands: [{ type: 'splice' }] }] };
+  const lever = 20;
+  const cues = [['points', 0], ['roll-down', 0.55], ['rails-up', 1.5], ['loose-end', 2.4], ['trolley', 3.8], ['ends-meet', 6.5], ['splice', 7.8]] as const;
+  return {
+    seconds: 65,
+    moments: [
+      { at: 0, rules: writeSave(start) },
+      { at: lever, commands: [{ type: 'splice' }], still: true },
+      ...cues.map(([cue, after]) => ({ at: lever + after, cue })),
+      { at: lever + 10.1, still: false },
+    ],
+  };
 }
 
 /** The land running out over the floor, and the train that then really leaves. As staged in `src/render/scenes/ending`. */
@@ -101,17 +110,18 @@ function ending(): Excerpt {
   const letGo = near + 3;
   const cut = letGo + 18;
   return {
-    seconds: cut + 38,
+    seconds: cut + 40,
     moments: [
       from,
       { at: letGo, commands: [{ type: 'let-go' }] },
       { at: letGo + 12, cue: 'glass' },
       { at: letGo + 13.5, cue: 'shears' },
       { at: cut, commands: [{ type: 'cut' }] },
-      { at: cut + 2.5, cue: 'doors' },
-      { at: cut + 13, rolls: RUNNING_OUT },
-      { at: cut + 31, cue: 'settle' },
-      { at: cut + 34, rolls: null, cue: 'lowered' },
+      { at: cut + 3.8, cue: 'doors' },
+      { at: cut + 14.4, rolls: RUNNING_OUT },
+      { at: cut + 32.5, cue: 'settle' },
+      { at: cut + 35.2, rolls: null, cue: 'chains' },
+      { at: cut + 36.8, cue: 'lowered' },
     ],
   };
 }
@@ -150,21 +160,24 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     seconds: 78,
     moments: [{ at: 0.5, cue: 'lowered' }, { at: 3, cue: 'whistle' }, ...lastJourney(5), { at: 67, cue: 'arrival' }],
   }),
-  /** One Planter with one fitting after the other. Seconds 4 to 12 a feeler, 14 to 22 a mallet. */
+  /** One machine after the other gets a fitting: at second 4 a feeler, 14 a mallet, 28 felt. Then a late factory at 38 with ploughs in it. */
   fittings: () => {
-    const planter: PretendMachine = { kind: 'planter', pace: 2, pegs: ALL_PEGS.map((_, i) => i < 4) };
-    const carrying = (fitting: string) => ({ machines: [{ ...planter, fitting }] });
+    const machine = (kind: string, pace: number, fitting?: string) => ({
+      machines: [{ kind, pace, pegs: ALL_PEGS.map((_, i) => i < 4), ...(fitting !== undefined && { fitting }) }],
+    });
     return {
-      seconds: 25,
+      seconds: 56,
       moments: [
-        { at: 0, speed: SPEEDS[1]!, machines: [planter], volumes: { music: 0.4 } },
+        { at: 0, speed: SPEEDS[1]!, ...machine('planter', 2), volumes: { music: 0.4 } },
         { at: 2.6, cue: 'fit' },
-        { at: 4, ...carrying('feeler') },
+        { at: 4, ...machine('planter', 2, 'feeler') },
         { at: 8, cue: 'plate' },
         { at: 12.6, cue: 'fit' },
-        { at: 14, ...carrying('mallet') },
-        { at: 22, cue: 'unfit' },
-        { at: 22.5, machines: [planter] },
+        { at: 14, ...machine('planter', 2, 'mallet') },
+        { at: 21, ...machine('shaker', 4) },
+        { at: 26.6, cue: 'fit' },
+        { at: 28, ...machine('shaker', 4, 'felt') },
+        { ...fittedFactory(SPEEDS[2]!), at: 38 },
       ],
     };
   },

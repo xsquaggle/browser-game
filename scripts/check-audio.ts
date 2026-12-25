@@ -77,7 +77,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const { cues } = await page.evaluate(() => window.soundChecks!.names());
     const heard: string[] = [];
     for (const cue of cues) {
-      const { peak } = await measure(page, 1.5, [{ at: 0.1, cue, inside: 0.5, volumes: { ambience: 0 } }]);
+      const { peak } = await measure(page, 4, [{ at: 0.1, cue, inside: 0.5, volumes: { ambience: 0 } }]);
       heard.push(`${cue} ${db(peak)}`);
       if (peak < -40) fail(`the cue "${cue}" can hardly be heard: ${db(peak)} dB`);
       if (peak > HEADROOM) fail(`the cue "${cue}" is too loud: ${db(peak)} dB`);
@@ -106,6 +106,10 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const planter: PretendMachine = { kind: 'planter', pace: 1, pegs: ALL_PEGS.map((_, i) => i < 4) };
     const works = (machines: PretendMachine[]): Moment[] => [{ at: 0, speed: 60, volumes: quiet, machines }];
     const belt = await measure(page, 5, works([]));
+    const shaker: PretendMachine = { kind: 'shaker', pace: 4, pegs: ALL_PEGS };
+    const [bare, padded] = [await measure(page, 5, works([shaker]), works([])), await measure(page, 5, works([{ ...shaker, fitting: 'felt' }]), works([]))];
+    heard.push(`felt ${db(padded.loudness)} LUFS and ${db(padded.peak)} dB in place of ${db(bare.loudness)} and ${db(bare.peak)}`);
+    if (padded.loudness > bare.loudness - 1 || padded.peak < belt.peak - 12) fail('felt does not make a Shaker softer, or makes it silent');
     for (const fitting of ['feeler', 'mallet']) {
       const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting }]), works([planter]));
       heard.push(`${fitting} ${db(loudness)} LUFS and ${db(peak)} dB`);

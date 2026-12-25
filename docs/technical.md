@@ -364,10 +364,11 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   rolls on it. `speed` is in cells per second.
 - **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
-  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
-  strike again. `working` fades the lamp and anything that runs while the machine is on. It never blinks: it rises
-  in 0.2 s, falls in 0.4 s and changes direction once a second at most, at any belt speed. When a section passes in
-  less than a second it stays on, and machines side by side start a little after one another (`src/render/motion.ts`).
+  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `strikes` counts them, for tools that
+  turn on by one place each time. `charge` is how ready it is to strike again. `working` fades the lamp and
+  anything that runs while the machine is on. It never blinks: it rises in 0.2 s, falls in 0.4 s and changes
+  direction once a second at most, at any belt speed. When a section passes in less than a second it stays on,
+  and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
@@ -607,6 +608,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
   and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
+  Felt replaces both blows of a Shaker by padded ones. A plough shoves with every `thing-fell` that it causes, `shovesAhead`
+  cells ahead of its Crimper, and knocks once where pegs begin and its blade comes down.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher
@@ -622,6 +625,11 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
+- **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
+  `listener`. Then only cues are heard. When it is over, the tune comes in where the belt now is. Times inside the cues
+  before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,
+  `loose-end` lies still at 3.9 s, `trolley` stops at 1.2 s, `ends-meet` touches at 0.25 s. `splice` makes nine stitches, the
+  first at 0.3 s and one every 0.085 s, and calls `nets` at 2.4 s.
 - **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
   `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
   a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
@@ -637,8 +645,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
