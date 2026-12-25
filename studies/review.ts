@@ -98,7 +98,7 @@ function draw(picture: Picture, width: number, height: number): HTMLCanvasElemen
     put(id, animation, place);
     if (worn) {
       const batch = new FittingBatch(stage.content);
-      batch.begin(); batch.add(worn, id, place, { ...input }, full); batch.end();
+      batch.begin(); batch.add(worn, place, { ...input }, full); batch.end();
     }
     if (model.class !== 'machine') continue;
     const fitting = (name: keyof typeof FITTINGS) => {
@@ -249,9 +249,9 @@ const hangsToo = (id: string): boolean => runsOf(id) === 'upright,hanging';
 const WORN_ROW = 420;
 const CROWD_ROW = 226;
 function fittings(machines: string[]): void {
-  const full: Partial<AnimationInput> = { stored: 1, spun: 0.5, under: 1.1, found: 1, seeks: 2 };
-  // The other end of what each can show: an empty wheel, a signal at wait, the mallet on its anvil.
-  const empty: Partial<AnimationInput> = { stored: 0, spun: 0.2, under: 0, found: 0, seeks: 1 };
+  const full: Partial<AnimationInput> = { under: 1.1, found: 1, seeks: 2 };
+  // The other end of what each can show: a signal at wait, the mallet on its anvil.
+  const empty: Partial<AnimationInput> = { under: 0, found: 0, seeks: 1 };
   const knock: Partial<AnimationInput> = { cellsSinceStrike: 0.5, sinceStrike: 0.06 };
   for (const id of machines) {
     const hanging = runsOf(id) === 'hanging';
@@ -262,8 +262,8 @@ function fittings(machines: string[]): void {
       all.map((fitting) => ({ ...works, at: turned ? -1 : 1, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...(input === idle ? full : { ...empty, ...(fitting === 'mallet' && knock) }) } }] }));
     const up = hanging ? -6 : 8;
     row(`${id}: bare, ${worn.join(', ')}`, WORN_ROW, each(idle, { around: 0, up: up / 2, light: 'outline' }));
-    row('At rest, from the right: go, cocked, full', WORN_ROW, each(idle, { around: 21, up, light: 'day' }));
-    row('At contact, from the left: wait, landed, empty', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
+    row('At rest, from the right: go, cocked', WORN_ROW, each(idle, { around: 21, up, light: 'day' }));
+    row('At contact, from the left: wait, landed', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
     if (hangsToo(id)) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
     const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full } }));
     row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, at: hanging ? -1 : 1, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));

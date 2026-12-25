@@ -263,8 +263,7 @@ machine at the spots in `FITTINGS`. `pegDrumMount()` and `lampBeam()` in `src/mo
 has one place on every machine, so one model fits all: it is bolted to the front of the sill, which is the same everywhere.
 
 - **The way in.** Rendering a new kind takes a model and an animation with the id of its entry. `src/render/fittings.ts` puts it
-  on every machine that carries it, with the machine's own `AnimationInput`. If it would be in the way on one kind of machine,
-  `places` in the model moves it there.
+  on every machine that carries it, with the machine's own `AnimationInput`.
 - **Room.** Stay inside `FITTING_SPACE`. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
   side, with bearings at the ends of the bay and gears at x = -1.62. Whatever reaches below the sill stands in front of
   it, on `sleeves()` that pass over it. Nothing may touch it, or cover the peg drum or the tool.
@@ -341,7 +340,7 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
 - **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
-  land, and `seeks` what it feels for. `stored` and `spun` are how full the flywheel is and how far it has turned. The
+  land, and `seeks` what it feels for. The
   mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.

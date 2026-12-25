@@ -2,7 +2,7 @@
  * What a model file hands over. "Models" in docs/technical.md explains the rules, with an
  * example of each class. registry.test.ts checks what can be checked.
  */
-import type { BufferGeometry, Euler, Matrix4, Vector3 } from 'three';
+import type { BufferGeometry, Euler, Vector3 } from 'three';
 import type { MaterialKey } from '../techart/materials.ts';
 
 /**
@@ -62,8 +62,6 @@ export interface FixtureModel {
 export interface FittingModel {
   class: 'fitting';
   parts: readonly ModelPart[];
-  /** Kinds of machine on which it would be in the way, and how all of it is moved there. */
-  places?: Readonly<Record<string, Matrix4>>;
 }
 
 export type Model = MachineModel | SceneryModel | FixtureModel | FittingModel;

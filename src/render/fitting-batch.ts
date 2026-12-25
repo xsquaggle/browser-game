@@ -1,7 +1,6 @@
-import { Matrix4 } from 'three';
-import type { BufferGeometry, Object3D } from 'three';
+import type { BufferGeometry, Matrix4, Object3D } from 'three';
 import { getModel } from '../models/registry.ts';
-import type { FittingModel, ModelPart } from '../models/types.ts';
+import type { ModelPart } from '../models/types.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
@@ -13,10 +12,7 @@ interface Fitting {
   rig: Rig;
   /** Draws each part, in the order of the model's parts. */
   pools: readonly InstancePool[];
-  places: NonNullable<FittingModel['places']>;
 }
-
-const world = new Matrix4();
 
 /** Draws what machines are fitted with. All kinds are in one batch, because they share the nuts that hold them. */
 export class FittingBatch {
@@ -32,11 +28,10 @@ export class FittingBatch {
     for (const pool of this.#pools.values()) pool.begin();
   }
 
-  /** `at` is where the machine of this kind stands. */
-  add(id: string, kind: string, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
-    const { rig, pools, places } = this.#fittingOf(id);
-    const place = places[kind];
-    rig.pose(place ? world.multiplyMatrices(at, place) : at, input);
+  /** `at` is where the machine stands. */
+  add(id: string, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
+    const { rig, pools } = this.#fittingOf(id);
+    rig.pose(at, input);
     for (let i = 0; i < pools.length; i++) pools[i]!.add(rig.poses[i]!, look, casts);
   }
 
@@ -56,7 +51,6 @@ export class FittingBatch {
       fitting = {
         rig: new Rig(model.parts, hasAnimation(id) ? getAnimation(id) : null),
         pools: model.parts.map((part) => this.#poolFor(part)),
-        places: model.places ?? {},
       };
       this.#fittings.set(id, fitting);
     }

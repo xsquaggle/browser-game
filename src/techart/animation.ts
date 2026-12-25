@@ -41,9 +41,6 @@ export interface AnimationInput {
 
   /** Fittings: seconds since the machine got it. Large after loading. */
   sinceFitted: number;
-  /** Flywheel: 0 to 1, how much work it has saved up, and the angle it has turned by, in radians. */
-  stored: number;
-  spun: number;
   /** Feeler: how high the land under its roller reaches, with what stands there. In metres. */
   under: number;
   /** Feeler: 1 once it has found what it seeks, easing back to 0. */

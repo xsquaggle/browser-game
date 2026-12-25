@@ -1,6 +1,6 @@
 import { Group, InstancedMesh, Matrix4 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CELLS_PER_SECTION, Simulation, stateWith } from '../sim/index.ts';
+import { Simulation, stateWith } from '../sim/index.ts';
 import type { Feel, MachineBeat, Placed } from '../sim/index.ts';
 import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, takesIt } from '../techart/fitting-moment.ts';
 import { findBay } from './bays.ts';
@@ -51,10 +51,6 @@ class Watched {
 
   get machine() {
     return this.sim.state.machines[0]!;
-  }
-
-  set charge(charge: number) {
-    (this.sim.state.machines[0] as { charge: number }).charge = charge;
   }
 
   /** Draws one frame, so far into the last tick, and says what the fitting has been told. */
@@ -185,31 +181,6 @@ describe('a mallet that has just been bought', () => {
   });
 });
 
-describe('a flywheel', () => {
-  it('turns as fast as it is full, and stands while the game is paused', () => {
-    const watched = new Watched({ fitting: 'flywheel', pegs: '00000000' });
-    watched.charge = 6 * CELLS_PER_SECTION;
-    const from = watched.look(1);
-    expect(from.stored).toBe(1);
-    expect(watched.look(1, 5).spun).toBe(from.spun);
-    let turned = 0;
-    let before = from.spun;
-    watched.play(2, ({ spun }) => {
-      turned += (spun - before + Math.PI * 2) % (Math.PI * 2);
-      before = spun;
-    });
-    expect(turned / (Math.PI * 2)).toBeCloseTo(3, 1);
-  });
-
-  it('does not turn while it is empty', () => {
-    const watched = new Watched({ fitting: 'flywheel', pegs: '00000000' });
-    watched.charge = 0;
-    const { stored, spun } = watched.look(1);
-    expect(stored).toBe(0);
-    expect(watched.look(1).spun).toBe(spun);
-  });
-});
-
 describe('putting one on', () => {
   it('takes its time, also while the game is paused, and leaves nothing behind', () => {
     const watched = new Watched({});
@@ -225,7 +196,7 @@ describe('putting one on', () => {
     expect(watched.drawn()).toBe(withHook - 2);
 
     // The old one leaves while the new one comes.
-    watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: 'flywheel' });
+    watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: 'mallet' });
     watched.look(1, 0.1);
     const both = watched.drawn();
     watched.sim.dispatch({ type: 'fit', machineId: watched.machine.id, id: null });
@@ -253,7 +224,7 @@ describe('putting one on', () => {
 });
 
 it('draws all that machines carry in few draw calls', () => {
-  const kinds = ['feeler', 'mallet', 'flywheel'] as const;
+  const kinds = ['feeler', 'mallet'] as const;
   const parent = new Group();
   const sim = new Simulation(stateWith({ phase: 'undercroft', sectionsPerMinute: 24, machines: kinds.map((fitting, bay) => ({ kind: 'planter', run: 'floor', bay, fitting })) }));
   const fittings = new Fittings(parent, { headroom: { under: () => {}, start: () => {} }, topOf: () => 0 });

@@ -48,7 +48,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     phase: 'loop',
     sectionsPerMinute: 40,
     machines: [
-      ...row('stage', 0, 'crimper 11100000 flywheel', 'flocker', 'planter 01101011 mallet', 'shepherd 10010100 feeler'),
+      ...row('stage', 0, 'crimper 11100000', 'flocker', 'planter 01101011 mallet', 'shepherd 10010100 feeler'),
       ...row('floor', 1, 'flocker', 'village-press 00010001 mallet'),
       ...row('return', 1, 'shaker 10101010', 'shaker 01010101 feeler'),
     ],
