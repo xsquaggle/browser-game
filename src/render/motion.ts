@@ -158,7 +158,8 @@ class MachineMotion {
     if (this.#pending.includes(step)) input.striking = 1;
     else if (step <= strip.steps) input.striking = 0;
     else {
-      const wait = perTick > 0 ? (step - strip.steps - strip.phase) / perTick : Infinity;
+      // In whole ticks, because machines get ready once in each, just before the strip moves.
+      const wait = perTick > 0 ? Math.max(1, Math.ceil((step - strip.steps - strip.phase) / perTick - 1e-6)) : Infinity;
       const charge = machine.charge + this.#rate * wait + 1e-6;
       // The cell that will be under the tool then is still a little way off.
       input.striking = perTick > 0 && outcomeAt(strip, machine, place - (step - strip.steps), charge) === 'struck' ? 1 : 0;

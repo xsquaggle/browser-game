@@ -57,7 +57,7 @@ const pegs: Layout = {
 const late: Layout = {
   phase: 'undercroft',
   sectionsPerMinute: 28,
-  levels: { gearing: 2, boiler: 4, carriage: 2, oil: 1 },
+  levels: { gearing: 2, boiler: 4, carriage: 2 },
   machines: [
     { kind: 'crimper', run: 'floor', bay: 0, pegs: '10101100' },
     { kind: 'flocker', run: 'floor', bay: 1 },
@@ -74,10 +74,10 @@ const loop: Layout = {
   machines: [...late.machines, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' }],
 };
 /** Every part of the station is built, and there is somewhere to stop. */
-const finished: Layout = { ...loop, sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3, boiler: 4, carriage: 2, oil: 1, paste: 1 } };
+const finished: Layout = { ...loop, sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3, boiler: 4, carriage: 2 } };
 /** More machines than the timetable has room for. */
 const crowd: Layout = {
-  phase: 'loop', sectionsPerMinute: 30, levels: { gearing: 2, boiler: 4, carriage: 2, oil: 1 },
+  phase: 'loop', sectionsPerMinute: 30, levels: { gearing: 2, boiler: 4, carriage: 2 },
   machines: [
     { kind: 'flocker', run: 'stage', bay: 1 }, { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110' }, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
     { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' }, { kind: 'flocker', run: 'floor', bay: 2 }, { kind: 'flocker', run: 'floor', bay: 3 },

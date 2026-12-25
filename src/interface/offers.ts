@@ -1,5 +1,5 @@
 import { nextUpgrade, rollShare, mainStrip, stationPartPrice, steam } from '../sim/index.ts';
-import type { Command, CommandResult, ReadonlyState, SimEvent, Upgrade } from '../sim/index.ts';
+import type { Command, CommandResult, ReadonlyState, Upgrade } from '../sim/index.ts';
 import { tuning } from '../content/tuning.ts';
 import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setClass, setText, show } from './dom.ts';
@@ -40,8 +40,6 @@ const COMMANDS: Readonly<Record<OfferId, Command>> = {
   carriage: { type: 'upgrade', id: 'carriage' },
   boiler: { type: 'upgrade', id: 'boiler' },
   shafts: { type: 'upgrade', id: 'shafts' },
-  oil: { type: 'upgrade', id: 'oil' },
-  paste: { type: 'upgrade', id: 'paste' },
 };
 const IDS = Object.keys(COMMANDS) as OfferId[];
 
@@ -75,13 +73,13 @@ export class Offers {
   }
 
   /** Returns whether one of them is the one thing to do now. */
-  update(state: ReadonlyState, events: readonly SimEvent[], journal: Journal, seconds: number): boolean {
+  update(state: ReadonlyState, journal: Journal, seconds: number): boolean {
     if (state.tick < this.#tick) {
       this.#found.clear();
       this.#missing = 0;
     }
     this.#tick = state.tick;
-    this.#look(state, events, journal, seconds);
+    this.#look(state, journal, seconds);
     for (const id of IDS) {
       const ticket = this.#tickets.get(id)!;
       const offer = this.#offer(state, id);
@@ -98,7 +96,7 @@ export class Offers {
   }
 
   /** Watches for the first sign that something would help. */
-  #look(state: ReadonlyState, events: readonly SimEvent[], journal: Journal, seconds: number): void {
+  #look(state: ReadonlyState, journal: Journal, seconds: number): void {
     if (state.locomotive && isOutOfSteam(state)) this.#found.add('boiler');
 
     const carriage = nextUpgrade(state, 'carriage');
@@ -110,9 +108,7 @@ export class Offers {
       return missed > TOO_SLOW * marks.reduce((sum, { struck, busy, noGrass }) => sum + struck + busy + noGrass, 0);
     });
     this.#missing = slow ? this.#missing + seconds : 0;
-    for (const id of ['shafts', 'oil'] as const) if (this.#missing >= MISSING_FOR || state.levels[id] > 0) this.#found.add(id);
-
-    if (state.levels.paste > 0 || events.some((event) => event.type === 'thing-fell' && event.cause === 'unset')) this.#found.add('paste');
+    if (this.#missing >= MISSING_FOR || state.levels.shafts > 0) this.#found.add('shafts');
   }
 
   #offer(state: ReadonlyState, id: OfferId): Offer | null {
@@ -127,14 +123,7 @@ export class Offers {
     }
     const next = nextUpgrade(state, id);
     if (!next || next.needs || !this.#found.has(id)) return null;
-    const numbers = {
-      carriage: next.level,
-      boiler: next.level,
-      shafts: next.level,
-      oil: Math.round((next.level - 1) * 100),
-      paste: Math.round((1 - next.level) * 100),
-    };
-    return { text: fill(shop[id], { n: numbers[id] }), price: next.price };
+    return { text: fill(shop[id], { n: next.level }), price: next.price };
   }
 
   #buy(id: OfferId): void {

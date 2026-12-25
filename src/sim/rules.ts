@@ -45,7 +45,7 @@ function beginRun(kept: Kept): SimState {
     machines: [],
     money: MONEY_AT_START,
     unlocked: [],
-    levels: { carriage: 0, boiler: 0, gearing: 0, oil: 0, shafts: 0, paste: 0 },
+    levels: { carriage: 0, boiler: 0, gearing: 0, shafts: 0 },
     shafts: slowShafts(),
     splicedAt: 0,
     stationParts: 0,

@@ -40,7 +40,7 @@ const MAX_BYTES = 1_500_000;
  */
 const DELAY = 1 / TICKS_PER_SECOND + 0.035 + 0.006;
 
-/** Cells that a Shaker covers in a second, before oil. */
+/** Cells that a Shaker covers in a second, on a slow shaft. */
 const SHAKER_PACE = ((manifest.find(({ id }) => id === 'shaker')!.design as { paceSectionsPerMinute: number }).paceSectionsPerMinute * CELLS_PER_SECTION) / 60;
 
 const full: Partial<Moment> = { machines: crew(20), locomotive: true, undercroft: true, spliced: true, mountains: true };

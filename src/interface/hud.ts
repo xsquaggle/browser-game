@@ -198,7 +198,7 @@ export class Hud {
     const lit = strip ? { strip, peg: peg.peg } : null;
     this.#timetable.update(state, this.#journal, status.selected, lit);
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
-    const urgent = this.#offers.update(state, events, this.#journal, seconds);
+    const urgent = this.#offers.update(state, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
     this.#label.update(state, this.#journal, status.tool === 'hand' ? status.selected : null);
     const isStaged = this.#link.view.bare === true;
