@@ -60,6 +60,7 @@ export class CameraDirector {
   /** Sits down in the carriage without a move, as at the start of a new game. `glide` if the camera is there already. */
   startInCarriage(glide = false): void {
     this.carriage.sit();
+    if (this.#works) this.carriage.update(this.#works, 0);
     this.#enter('carriage', !glide || this.calm);
   }
 

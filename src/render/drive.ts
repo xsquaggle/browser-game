@@ -47,8 +47,11 @@ interface Line {
   ring: number;
 }
 
-/** So many metres past the end of the return run is its flywheel. In front of the last bays the night carriage needs the room. */
-const PAST_THE_END = 0.8;
+/**
+ * So many metres past the end of the return run is its flywheel, because in front of the last bays the night carriage needs the
+ * room. It just fits between that and the splicer, which stands behind its other side.
+ */
+const PAST_THE_END = 0.34;
 
 /** What the return run rests on. It lies on the floor of the cellar until the splice, and its shaft comes up with it. */
 const FRAME = 'return-frame';

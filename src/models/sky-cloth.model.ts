@@ -6,7 +6,7 @@
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import type { InkName } from '../techart/style/inks.ts';
-import { ink, join, rod, turned } from './kit.ts';
+import { hung, ink, join, rod, turned } from './kit.ts';
 import { arc, sheet, slab, surface } from './parts/ironwork.ts';
 import { CLOTH_Z } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
@@ -22,6 +22,8 @@ const TOP = 16.3;
 const SAG = 0.85;
 const ROPES = 7;
 const GALLERY = { y: 21.2, z: CLOTH_Z - 1.1 };
+/** A sandbag hangs this far beside the rope that it balances, from a sheave of this radius. */
+const BAG = { out: 0.85, sheave: 0.16 };
 /** Hangs in the middle window of the first carriage, seen from the crank. Agreed with whoever models the train. */
 const SUN = { x: 32.6, y: 2.6, z: CLOTH_Z + 0.4, radius: 1.5 };
 /** The wire it hangs on, from there up to the left, over the locomotive. */
@@ -138,9 +140,18 @@ function rigging(): BufferGeometry[] {
     );
     // Sandbags hang beside the rope at different heights, as if each bag had been weighed by hand.
     const low = TOP + 1.2 + ((i * 5) % 4) * 0.62;
+    // They swing when the hall shakes, each on its own length of rope. So the rope runs on over a small sheave, far
+    // enough for a swinging bag to miss the rope of the cloth. The last bag hangs inboard, clear of the end rope.
+    const side = i === ROPES - 1 ? -1 : 1;
+    const out = x + side * BAG.out;
+    const sheave = [out - side * BAG.sheave, y + 0.25, z + 0.95] as const;
+    const leaves = [out, sheave[1], z + 0.95] as const;
+    const rope = leaves[1] - (low + 0.4);
     pieces.push(
-      ink(rod([[x + 0.5, y + 0.2, z + 0.95], [x + 0.5, low + 0.9, z + 0.95]], 0.04, { sides: 4 }), 'paper', { tone: -0.4 }),
-      ink(turned([[0.05, -0.1], [0.3, 0], [0.4, 0.22], [0.36, 0.5], [0.16, 0.8], [0.09, 0.88], [0.17, 1.02]], 12).translate(x + 0.5, low, z + 0.95), 'timber'),
+      ink(rod([[x, y + 0.55, z + 0.95], [sheave[0], sheave[1] + BAG.sheave, z + 0.95]], 0.04, { sides: 4 }), 'paper', { tone: -0.4 }),
+      ink(turned([[BAG.sheave, -0.08], [BAG.sheave, 0.08], [0, 0.08]], 10).rotateX(Math.PI / 2).translate(...sheave), 'brass'),
+      hung(ink(rod([[...leaves], [out, low + 0.9, z + 0.95]], 0.04, { sides: 4 }), 'paper', { tone: -0.4 }), leaves, rope),
+      hung(ink(turned([[0.05, -0.1], [0.3, 0], [0.4, 0.22], [0.36, 0.5], [0.16, 0.8], [0.09, 0.88], [0.17, 1.02]], 12).translate(out, low, z + 0.95), 'timber'), leaves, rope),
     );
   }
   return pieces;
