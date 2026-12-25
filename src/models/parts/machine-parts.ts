@@ -1,6 +1,6 @@
 /** Pieces that every machine shares, so that the shed reads as the work of one maker. */
-import type { BufferGeometry } from 'three';
-import { around, block, ink, join, plate, rod, turned } from '../kit.ts';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Vector3 } from 'three';
+import { around, block, crease, ink, join, plate, rod, turned } from '../kit.ts';
 import { FITTINGS, RAIL } from '../measures.ts';
 
 /** Radius of the peg drum. The pointer of every machine hangs over its rim. */
@@ -62,4 +62,47 @@ export function bolts(count: number, ring: number, size: number, z: number): Buf
   return join(
     ...around(count, () => turned([[size, 0], [size * 0.86, size * 0.55], [0, size * 0.55]], 6).rotateX(Math.PI / 2).translate(0, ring, z), 'z').map((g) => ink(g, 'brass')),
   );
+}
+
+/**
+ * A bent arm that changes thickness along its way, with round ends: crooks, jibs, lamp posts.
+ * The points lie in the plane of `flat`, the direction it is measured across. `radius` gives
+ * half its thickness in that plane and half its width along `flat`, from 0 at the start to 1.
+ */
+export function horn(points: readonly (readonly [number, number, number])[], radius: (along: number) => readonly [number, number], options: { sides?: number; steps?: number; flat?: readonly [number, number, number] } = {}): BufferGeometry {
+  const { sides = 12, steps = points.length * 5, flat = [0, 0, 1] } = options;
+  const path = new CatmullRomCurve3(points.map((p) => new Vector3(...p)), false, 'centripetal');
+  const across = new Vector3(...flat).normalize();
+  const rings: { at: Vector3; up: Vector3; size: readonly [number, number] }[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const along = i / steps;
+    const ahead = path.getTangentAt(along);
+    rings.push({ at: path.getPointAt(along), up: new Vector3().crossVectors(across, ahead).normalize(), size: radius(along) });
+    // Two more rings and a point round off each end.
+    if (i !== 0 && i !== steps) continue;
+    const ring = rings.pop()!;
+    const caps = [[0, 0.62], [0.72, 0.34], [1, 0]].map(([size, back]) => ({
+      ...ring,
+      at: ring.at.clone().addScaledVector(ahead, back! * Math.min(...ring.size) * (i === 0 ? -1 : 1)),
+      size: [ring.size[0] * size!, ring.size[1] * size!] as const,
+    }));
+    rings.push(...(i === 0 ? caps : caps.reverse()));
+  }
+  const spot = ({ at, up, size }: (typeof rings)[number], side: number): Vector3 => {
+    const angle = (side / sides) * Math.PI * 2;
+    return at.clone().addScaledVector(up, Math.cos(angle) * size[0]).addScaledVector(across, Math.sin(angle) * size[1]);
+  };
+  const positions: number[] = [];
+  const add = (...corners: Vector3[]) => corners.forEach(({ x, y, z }) => positions.push(x, y, z));
+  for (let i = 1; i < rings.length; i++) {
+    const [from, to] = [rings[i - 1]!, rings[i]!];
+    for (let side = 0; side < sides; side++) {
+      const [a, b, c, d] = [spot(from, side), spot(from, side + 1), spot(to, side), spot(to, side + 1)];
+      if (from.size[0] > 0) add(a, b, c);
+      if (to.size[0] > 0) add(b, d, c);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  return crease(geometry, (55 * Math.PI) / 180);
 }
