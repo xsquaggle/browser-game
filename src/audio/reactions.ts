@@ -163,6 +163,10 @@ function plainCue(event: SimEvent): string | undefined {
       return 'place';
     case 'machine-removed':
       return 'remove';
+    case 'fitted':
+      return event.id === null ? 'unfit' : 'fit';
+    case 'feeler-set':
+      return 'plate';
     case 'first-movement':
       return 'jolt';
     case 'locomotive-started':

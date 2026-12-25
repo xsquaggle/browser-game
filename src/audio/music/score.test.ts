@@ -61,6 +61,12 @@ describe('the band', () => {
     jubilee: false,
     mountains: true,
   };
+  it('says how high each note of the melody lies', () => {
+    const heights = everyBar.flatMap((bar) => playBar(bar, all).flatMap(({ height }) => height ?? []));
+    expect(heights.length).toBe(everyBar.flatMap((bar) => inBar(blockAt(bar).block.melody, blockAt(bar).bar)).length);
+    expect([Math.min(...heights), Math.max(...heights)]).toEqual([0, 1]);
+  });
+
   const players = (factory: Factory) => new Set(everyBar.flatMap((bar) => playBar(bar, factory).map((note) => note.instrument)));
 
   it('starts with a music box alone', () => {
