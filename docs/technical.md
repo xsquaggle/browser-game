@@ -212,9 +212,14 @@ follow from the path. A new one needs a line here first.
 |---|---|---|
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
-| Locomotive | On the rails, under the middle | not used |
+| Locomotive | Under its wheels, in its middle, nose towards -x. It needs a `carriage-truck` at `LOCOMOTIVE.truck` | 0 while it is bolted down, 1 when it travels. The big wheels follow `travel` either way |
+| `roller-bed`, under its big wheels | As the locomotive | lets the train go: at 1 the rollers have sunk and the missing rails have slid out over them |
+| `jack`, eight under a carriage | On the sleepers, under a sill | lets the train go: at 1 it is wound down |
+| `clack-wheel` | On the sleepers in front of the carriage. Turns once per section | not used |
 | Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
-| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
+| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | 0 while the train is bolted down, 1 when it travels |
+| `carriage-saddle`, four under each upper carriage | That of the upper carriage, at each of `CARRIAGE_SIZE.saddles` along it | not used |
+| `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
@@ -225,8 +230,12 @@ follow from the path. A new one needs a line here first.
 | Wheel stand | On the Great Wheel's axle | not used |
 | Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
+| Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
+| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
+| Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
+A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
 entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
@@ -250,6 +259,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
   `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
   strike again. `working` fades the lamp and anything that runs while the machine is on.
+- **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
+  land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
+  thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.
 
@@ -444,6 +456,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
+  A second blow, or the end of a breath, comes when the machine has charged so far again: `second` and `breathesUntil`
+  in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.

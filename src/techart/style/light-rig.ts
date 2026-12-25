@@ -80,10 +80,10 @@ const EVERYWHERE = new Vector3(-1e6, -1e6, -1e6);
 export const CALL_HEIGHT = 6;
 export const CALL_POWER = 1.25;
 
-/** The far wall of a cone, printed solid. */
+/** The far wall of a cone, printed solid. White, because a yellow one is lost on the painted sky. */
 function createCall(): Mesh<ConeGeometry, ShaderMaterial> {
   const radius = look.uLampRows.value.z * CALL_HEIGHT;
-  const [r, g, b] = parse(inks.glow.day[1]);
+  const [r, g, b] = parse(inks.signal.day[0]);
   const material = new ShaderMaterial({
     name: 'calling light',
     vertexShader: beamVertexShader,

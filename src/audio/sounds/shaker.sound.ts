@@ -1,13 +1,10 @@
 import type { MachineSound } from '../sound.ts';
 
-/** Padded beaters under canvas, rippling along the camshaft. */
+/** Two carpet beaters that take turns. The second lands at TURN in techart's `shaker.animation.ts`. */
 export const sound: MachineSound = {
   recording: 'shaker',
   level: 0.46,
   strikeAt: 0.5,
-  ripple: [
-    [0.125, 0.7],
-    [0.25, 0.5],
-  ],
+  second: { charge: 0.5, strength: 0.8, rate: 0.9 },
   note: { instrument: 'plucked', from: -7, spread: 3, level: 0.14 },
 };

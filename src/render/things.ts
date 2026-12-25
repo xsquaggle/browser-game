@@ -3,14 +3,15 @@ import type { BufferGeometry, Mesh, Object3D } from 'three';
 import { manifest } from '../content/manifest.ts';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel, varietiesOf } from '../models/registry.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, nextRandom } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, nextRandom } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
+import { letsGoAt } from '../techart/animations/shepherd.animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { MaterialKey } from '../techart/materials.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
 import { HILL_REACH, addToStrip, isHidden, landHeight, reliefOf, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
-import type { Moment } from './motion.ts';
+import type { Moment, Spot } from './motion.ts';
 import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
 import type { StripPlacement } from './strip-placement.ts';
@@ -27,9 +28,15 @@ const KINDS = [
 
 export const TREE = 0;
 export const HOUSE = 1;
+export const SHEEP = 2;
+
+/** Where the die of the Village Press meets the land, in metres from the middle of its bay. The highest spot stops it. */
+const DIE = [-0.9, 0, 0.9].flatMap((x) => [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4].map((z) => ({ x, z })));
 
 /** Things stand in lanes along the strip, laid out so that neighbouring cells never touch. */
 const LANES = 5;
+/** Seconds in which every sheep has reached its spot, wherever that is. */
+const WALK = 2;
 /** Seconds that a thing takes to go. Matches the shader. */
 const GOING = 0.22;
 const LONG_AGO = -1e3;
@@ -119,6 +126,44 @@ export class Arrivals {
     return Math.min((lane * (stripWidth(strip.id) - 1) * squeeze) / LANES + across, this.limits[i]!);
   }
 
+  /** Works out where a thing stands and how high the land lies there, unless that is known. */
+  settle(strip: ReadonlyStrip, slot: number, k: number): void {
+    const i = slot * KINDS.length + k;
+    if (this.seeds[i] === strip.land.seed[slot] && !Number.isNaN(this.rises[i])) return;
+    this.places[i] = this.acrossOf(strip, slot, k);
+    this.rises[i] = landHeight(strip, slot - this.traits[i * TRAITS]!, this.places[i]!);
+  }
+
+  /** Where the machine that makes a kind of thing has to reach on a cell. */
+  spotOf(strip: ReadonlyStrip, slot: number, k: number): Spot {
+    this.settle(strip, slot, k);
+    const across = this.places[slot * KINDS.length + k]!;
+    switch (k) {
+      case HOUSE:
+        return { across, rise: Math.max(...DIE.map(({ x, z }) => landHeight(strip, inBay(slot, k, x), z))) };
+      case SHEEP: {
+        const { x, z } = letsGoAt(0);
+        return { across, rise: landHeight(strip, inBay(slot, k, x), z) };
+      }
+      default:
+        return { across, rise: this.rises[slot * KINDS.length + k]! };
+    }
+  }
+
+  /**
+   * The way that a sheep has to go from where the crook lets go of it: how much further along the strip, up
+   * and to the front it starts, and how far the land in between bulges over the straight line. In metres.
+   */
+  wayOf(strip: ReadonlyStrip, slot: number): readonly [number, number, number, number] {
+    const { across, rise } = this.spotOf(strip, slot, SHEEP);
+    const { x, z } = letsGoAt(rise);
+    const i = slot * KINDS.length + SHEEP;
+    const from = inBay(slot, SHEEP, x);
+    const to = slot - this.traits[i * TRAITS]!;
+    const middle = landHeight(strip, (from + to) / 2, (z + across) / 2);
+    return [(to - from) * CELL_LENGTH, rise - this.rises[i]!, z - across, Math.max(0, middle - (rise + this.rises[i]!) / 2)];
+  }
+
   /** Sends the trees around every house behind it. */
   makeRoom(strip: ReadonlyStrip): void {
     const { house } = strip.land;
@@ -152,6 +197,11 @@ export class Arrivals {
   }
 }
 
+/** Which spot of land lies `x` metres past the middle of a bay when the maker's tool there touches a cell. Counts like landHeight(). */
+function inBay(slot: number, k: number, x: number): number {
+  return slot + touchOf(KINDS[k]!.maker) - 0.5 - x / CELL_LENGTH;
+}
+
 /** Draws whatever stands on the land: every tree, house and sheep. */
 export class Things {
   readonly #parent: Object3D;
@@ -182,6 +232,13 @@ export class Things {
     const cleared = moment.now > this.#goingUntil && this.#goingUntil > -Infinity;
     if (cleared) this.#goingUntil = -Infinity;
     if (this.#near.update(strips, eye) || stirred || cleared) this.#fill(strips, moment.now);
+  }
+
+  /** Where a machine of this kind has to reach on a cell, or null if it sets nothing down. */
+  spotOf(strip: ReadonlyStrip, slot: number, machine: string): Spot | null {
+    const k = KINDS.findIndex(({ maker }) => maker === machine);
+    const arrivals = this.#arrivals.find(({ path }) => path === strip.path);
+    return k < 0 || !arrivals ? null : arrivals.spotOf(strip, slot, k);
   }
 
   /** Compares the land with how it was, and notes what has come up and what has gone. */
@@ -228,7 +285,7 @@ export class Things {
     const { land, path } = strip;
     const cells = cellCount(strip);
     const arrivals = this.#arrivals[index]!;
-    const { born, gone, traits, seeds, places, rises } = arrivals;
+    const { born, gone, traits, places, rises } = arrivals;
     const { stands: standsOn } = reliefOf(strip.id);
     for (let slot = 0; slot < cells; slot++) {
       if (isHidden(strip, slot)) continue;
@@ -239,10 +296,7 @@ export class Things {
         if (!stands && wentAt <= -GOING) continue;
 
         const at = i * TRAITS;
-        if (seeds[i] !== land.seed[slot] || Number.isNaN(rises[i])) {
-          places[i] = arrivals.acrossOf(strip, slot, k);
-          rises[i] = landHeight(strip, slot - traits[at]!, places[i]!);
-        }
+        arrivals.settle(strip, slot, k);
         const into = traits[at]!;
 
         const pools = this.#poolsOf(kind.field);
@@ -257,6 +311,8 @@ export class Things {
           kind.comes,
           stands ? NEVER : wentAt,
         );
+        if (k === SHEEP && now - born[i]! < WALK * TICKS_PER_SECOND) shape.thingWay.push(...arrivals.wayOf(strip, slot));
+        else shape.thingWay.push(0, 0, 0, 0);
         shape.instanceLook.push(0, land.snow[slot] === 0 ? 0 : 1, 0, traits[at + 5]!);
         this.#near.count(index, slot);
       }
@@ -321,6 +377,7 @@ class ThingShape {
   readonly onStrip = new GrowingAttribute('onStrip', 4);
   readonly stripBase = new GrowingAttribute('stripBase', 3);
   readonly thingLife = new GrowingAttribute('thingLife', 4);
+  readonly thingWay = new GrowingAttribute('thingWay', 4);
   readonly instanceLook = new GrowingAttribute('instanceLook', 4);
   /** How many copies are drawn on screen, not counting those that only cast a shadow. */
   shown = 0;
@@ -349,6 +406,6 @@ class ThingShape {
   }
 
   #attributes(): GrowingAttribute[] {
-    return [this.onStrip, this.stripBase, this.thingLife, this.instanceLook];
+    return [this.onStrip, this.stripBase, this.thingLife, this.thingWay, this.instanceLook];
   }
 }

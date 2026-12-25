@@ -3,7 +3,7 @@ import { LAND_FIELDS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { Ground } from './ground.ts';
 import { Headroom } from './headroom.ts';
-import type { Moment } from './motion.ts';
+import type { Moment, Spot, Spots } from './motion.ts';
 import type { Quality } from './quality.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
@@ -17,7 +17,7 @@ export interface MarkedPeg {
 }
 
 /** Draws every strip and all that stands on it. Reads the land once per tick. */
-export class Strips {
+export class Strips implements Spots {
   /** Tell it about every machine after sync(), so that things duck under the tools. */
   readonly headroom = new Headroom();
   readonly #placement = new StripPlacement(this.headroom.texture);
@@ -49,6 +49,10 @@ export class Strips {
     const stirred = this.#syncGround(state);
     this.#ground.raise(strips, eye);
     this.#things.sync(strips, eye, moment, stirred);
+  }
+
+  spotOf(strip: ReadonlyStrip, slot: number, machine: string): Spot | null {
+    return this.#things.spotOf(strip, slot, machine);
   }
 
   /** Returns true if any land has changed since the last frame. */
