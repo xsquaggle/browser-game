@@ -44,7 +44,7 @@ export function idleInput(): AnimationInput {
     time: 0, travel: 0, speed: 0, phase: 0,
     beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, strikes: 0, charge: 1, working: 0,
     across: 0, rise: 0, amount: 0,
-    sinceFitted: 1e6, under: 0, found: 0, seeks: 0,
+    padded: 0, sinceFitted: 1e6, under: 0, found: 0, seeks: 0,
     mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1, toLever: 0.7,
   };
 }
@@ -148,6 +148,7 @@ class MachineMotion {
     }
 
     input.time = now / TICKS_PER_SECOND;
+    input.padded = machine.fitting === 'felt' ? 1 : 0;
     input.travel = travel;
     input.speed = perTick * TICKS_PER_SECOND;
     input.beat = travel - strikeAt - Math.floor(travel - strikeAt);

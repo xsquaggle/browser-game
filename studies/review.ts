@@ -260,7 +260,7 @@ function fittings(machines: string[]): void {
     const worn = manifest.filter((entry) => entry.kind === 'fitting' && (entry.design as { fits: readonly string[] }).fits.includes(id)).map((entry) => entry.id);
     const all = [undefined, ...worn];
     const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>, turned = hanging): Picture[] =>
-      all.map((fitting) => ({ ...works, at: turned ? -1 : 1, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...(input === idle ? { ...full, ...(fitting === 'plough' && { found: 0, under: 0 }) } : { ...empty, ...(fitting === 'mallet' && knock), ...(fitting === 'plough' && down) }) } }] }));
+      all.map((fitting) => ({ ...works, at: turned ? -1 : 1, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...(input === idle ? { ...full, ...(fitting === 'plough' && { found: 0, under: 0 }) } : { ...empty, ...(fitting === 'mallet' && knock), ...(fitting === 'plough' && down) }), padded: fitting === 'felt' ? 1 : 0 } }] }));
     const up = hanging ? -6 : 8;
     row(`${id}: bare, ${worn.join(', ')}`, WORN_ROW, each(idle, { around: 0, up: up / 2, light: 'outline' }));
     row('At rest, from the right: go, cocked', WORN_ROW, each(idle, { around: 21, up, light: 'day' }));

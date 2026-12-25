@@ -191,7 +191,8 @@ class Worn {
     const time = passed / TICKS_PER_SECOND;
     const struck = Math.round(input.travel - input.cellsSinceStrike - strikeAt);
     if (this.since < FITTED.shakes) this.#before = struck;
-    if (struck === this.#before) input.sinceStrike = input.cellsSinceStrike = LONG_AGO;
+    // The mittens are on the beaters from the first moment, so they take part in everything.
+    if (struck === this.#before && machine.fitting !== 'felt') input.sinceStrike = input.cellsSinceStrike = LONG_AGO;
     if (machine.fitting === 'feeler') {
       // The coming blow, and how many steps the strip has to make until then.
       const steps = Math.floor(input.travel - strikeAt) + 1 - strip.steps;
