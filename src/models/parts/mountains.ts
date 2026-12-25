@@ -68,8 +68,8 @@ const RANGES: readonly Range[] = [
 
 /** Rounded hills in front of the peaks, or it would all be spikes. */
 const FOOTHILLS: readonly HillShape[] = [
-  { length: 1.95, width: 0.95, height: 0.8, skew: 0.3, turn: -0.1, curl: 0.5, hedge: 0.15, furrows: false },
-  { length: 1.75, width: 0.9, height: 0.58, skew: -0.2, turn: 0.15, curl: -0.5, hedge: -0.2, furrows: false },
+  { length: 1.95, width: 0.95, height: 0.8, skew: 0.3, turn: -0.1, curl: 0.5, hedge: 0.15, furrows: false, creases: [[-0.6, 0.2], [0.7, 0.3]] },
+  { length: 1.75, width: 0.9, height: 0.58, skew: -0.2, turn: 0.15, curl: -0.5, hedge: -0.2, furrows: false, creases: [[-0.15, 0.26], [0.95, 0.18]] },
 ];
 
 /** Tones of the two sides of a fold in blank paper. One step darker than the hills, which stand in front. */
