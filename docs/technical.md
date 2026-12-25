@@ -712,10 +712,13 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
 - **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
-  `listener`. Then only cues are heard. When it is over, the tune comes in where the belt now is. Times inside the cues
+  `listener`. Then only cues are heard, and no chime for what is new, since all paper is put away. When it is over, the tune comes in where the belt now is. Times inside the cues
   before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,
   `loose-end` lies still at 3.9 s, `trolley` stops at 1.2 s, `ends-meet` touches at 0.25 s. `splice` makes nine stitches, the
   first at 0.3 s and one every 0.085 s, and calls `nets` at 2.4 s.
+- **What arrives on the crane** has one cue for the way down and another for the landing, so that a scene can be left in
+  between: `carriage-down` lasts 2.6 s and `mountains-down` 4.1 s. In `unhooked` the two chains meet at 0.32 and 0.8 s.
+  `bay-light` goes one note up the scale each time it is called again within 0.4 s, so call it once for every bay.
 - **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
   `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
   a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
@@ -733,7 +736,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 |---|---|
 | audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage, and a new one that lands on the roof), `carriage-down`, `unhooked`, `bay-light`, `mountains-down`, `mountains-stand`, `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
