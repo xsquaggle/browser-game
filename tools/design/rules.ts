@@ -5,7 +5,7 @@
  * docs/game-bible.md states the same rules in words.
  */
 
-import { design, machineNumbers, number, sceneFares, type Kind } from './content.ts';
+import { design, list, machineNumbers, number, sceneFares, type Kind } from './content.ts';
 import { tuning } from '../../src/content/tuning.ts';
 
 /** What a section can carry. The first two are the ground, the next three stand on it. */
@@ -42,7 +42,7 @@ export interface Rules {
   snow: number;
   /** Share of a section something must cover to count as part of the scene. */
   present: number;
-  /** Fare share when a scene is the same as the one before it, and again if it was here last lap. */
+  /** Fare share when a scene is the same as the one before it, and again if the place looked like that when it was last seen. */
   seen: number;
   /** How much each point of mountain scenery multiplies the scene in front of it. */
   backdrop: number;
@@ -50,6 +50,10 @@ export interface Rules {
   reach: number;
   /** The mountain strip moves once for this many moves of the main strip. */
   farRatio: number;
+  /** What all passengers of the night carriage pay, against a full train by day. */
+  nightPay: number;
+  /** Bays that the night carriage takes on the return run. */
+  nightBays: number;
 }
 
 const { fares, machines, shed } = tuning;
@@ -76,6 +80,8 @@ export const RULES: Rules = {
   backdrop: fares.backdropPerPoint,
   reach: number('nets', 'hoistReachBays'),
   farRatio: 1 / number('mountain-strip', 'speedShare'),
+  nightPay: (number('night-carriage', 'passengers') * number('night-carriage', 'berthMultiplier')) / Math.max(...list<number>('carriage', 'passengers')),
+  nightBays: number('night-carriage', 'bays'),
 };
 
 /** The hills that the mountain strip arrives with, one digit for each section. */
@@ -195,7 +201,13 @@ export interface Layout {
   speed: number;
   /** Runs of the main strip whose shaft is on the fast pulley, one bit each. */
   fast?: number;
+  /** Column on the return run at which the night carriage looks at the land. */
+  night?: number;
 }
+
+/** Columns that the night carriage takes from the return run. */
+export const nightTakes = (rules: Rules, night: number | undefined, column: number) =>
+  night !== undefined && Math.abs(column - night) <= (rules.nightBays - 1) / 2;
 
 export function canStand(kind: Kind, place: Place): boolean {
   if (place.run < 0) return false;
@@ -218,7 +230,7 @@ export interface Scene {
   fare: number;
 }
 
-/** A scene as it was paid: in full, after repeats along the strip, and after earlier laps. */
+/** A scene as it was paid: in full, after repeats along the strip, and after what was seen at the same place before. */
 export interface Judged extends Scene {
   full: number;
   varied: number;
@@ -266,7 +278,7 @@ export class Strip {
   readonly #fresh: Float64Array;
   readonly #since: Float64Array;
   readonly #count: Int32Array;
-  readonly #lastLap: Int16Array;
+  readonly #lastSeen: Int16Array;
   readonly #turnsOver: number[];
   readonly #netted = new Float64Array(COLUMNS * STANDING);
   #charge: number[];
@@ -278,6 +290,7 @@ export class Strip {
   #now = 0;
   #half = 0;
   #previous = -1;
+  #previousNight = -1;
   /** Used again for every section, because millions of them are judged. */
   readonly #judged: Judged = { code: 0, fare: 0, full: 0, varied: 0 };
 
@@ -291,7 +304,7 @@ export class Strip {
     this.#since = new Float64Array(n * STANDING);
     this.#count = new Int32Array(n);
     for (let p = 0; p < n; p++) this.#count[p] = -p;
-    this.#lastLap = new Int16Array(n).fill(-1);
+    this.#lastSeen = new Int16Array(n).fill(-1);
     this.#turnsOver = path.places.flatMap((p, i) =>
       !p.upright && path.places[(i + n - 1) % n]!.upright ? [i] : []);
     this.#charge = machines.map(() => 1);
@@ -315,7 +328,7 @@ export class Strip {
       this.#count[first] = this.#steps;
       this.#land.fill(0, first * F, first * F + F);
       this.#fresh.fill(0, first * STANDING, (first + 1) * STANDING);
-      this.#lastLap[first] = -1;
+      this.#lastSeen[first] = -1;
     }
     for (const position of this.#turnsOver) this.#turnOver(position);
     for (let i = 0; i < this.machines.length; i++) this.#work(i, seconds);
@@ -323,16 +336,28 @@ export class Strip {
 
   /** The fare for the section at the window, with repeats marked down, and what it shows. */
   judge(): Judged {
-    const w = this.#slot(this.path.window);
-    this.#look(w * F);
-    const { code, full: fare } = this.#judged;
-    const rules = this.#rules;
-    const varied = fare * (code !== BARE && code === this.#previous ? rules.seen : 1);
-    const known = code === this.#lastLap[w] ? rules.seen : 1;
-    this.#previous = code;
-    this.#lastLap[w] = code;
-    this.#judged.varied = varied;
-    this.#judged.fare = varied * known;
+    const judged = this.#remember(this.#slot(this.path.window), this.#previous);
+    this.#previous = judged.code;
+    return judged;
+  }
+
+  /** The fare for the section at the night carriage, for one of its passengers. */
+  judgeNight(column: number): Judged {
+    // The return run comes first on the path, and runs from right to left.
+    const w = this.#slot(COLUMNS - 1 - column);
+    const judged = this.#remember(w, this.#previousNight);
+    this.#previousNight = judged.code;
+    return judged;
+  }
+
+  /** Marks down what is like the section before it, and what this place looked like when it was last seen, by day or by night. */
+  #remember(slot: number, before: number): Judged {
+    this.#look(slot * F);
+    const { code, full } = this.#judged;
+    const { seen } = this.#rules;
+    this.#judged.varied = full * (code !== BARE && code === before ? seen : 1);
+    this.#judged.fare = this.#judged.varied * (code === this.#lastSeen[slot] ? seen : 1);
+    this.#lastSeen[slot] = code;
     return this.#judged;
   }
 
@@ -549,7 +574,7 @@ export interface Outcome {
   scenes: Record<string, number>;
   /** Average fare of a section before repeats are marked down. */
   worth: number;
-  /** Share of fares kept after repeats along the strip, and after repeats from earlier laps. */
+  /** Share of fares kept after repeats along the strip, and after what was seen at the same place before. */
   variety: number;
   novelty: number;
   /** Average multiplier from the mountains. */
@@ -558,6 +583,9 @@ export interface Outcome {
   fell: number;
   shaken: number;
   landed: number;
+  /** Share of the fares that night passengers pay, and what they see. */
+  night: number;
+  nightScenes: Record<string, number>;
 }
 
 const FAR = buildPath('far');
@@ -610,15 +638,23 @@ export function run(rules: Rules, layout: Layout, path: Path, warm: number, meas
   const far = layout.far.length ? mountains(rules, layout.far, layout.speed, steps) : null;
   const seconds = 60 / layout.speed;
   const out: Outcome = {
-    fares: 0, scenes: {}, worth: 0, variety: 0, novelty: 0, backdrop: 0, fell: 0, shaken: 0, landed: 0,
+    fares: 0, scenes: {}, worth: 0, variety: 0, novelty: 0, backdrop: 0, fell: 0, shaken: 0, landed: 0, night: 0, nightScenes: {},
   };
   let behind: Scene = { code: -1, fare: 0 };
   const byScene = new Map<number, number>();
+  const atNight = new Map<number, number>();
+  let nightly = 0;
   for (let i = 0; i < warm + measure; i++) {
     main.step(seconds);
     if (far && i % rules.farRatio === 0) behind = far[i / rules.farRatio]!;
+    const late = layout.night === undefined ? null : main.judgeNight(layout.night);
+    const [lateCode, lateFare] = [late?.code ?? 0, (late?.fare ?? 0) * rules.nightPay];
     const front = main.judge();
     if (i < warm) continue;
+    if (late) {
+      nightly += lateFare;
+      atNight.set(lateCode, (atNight.get(lateCode) ?? 0) + lateFare);
+    }
     const lift = 1 + rules.backdrop * behind.fare;
     const paid = front.fare * lift;
     out.fares += paid;
@@ -627,9 +663,11 @@ export function run(rules: Rules, layout: Layout, path: Path, warm: number, meas
     out.novelty += front.fare;
     byScene.set(front.code, (byScene.get(front.code) ?? 0) + paid);
   }
+  for (const [code, paid] of atNight) out.nightScenes[sceneName(rules, code)] = paid / (nightly || 1);
   for (const [code, paid] of byScene) out.scenes[sceneName(rules, code)] = paid / (out.fares || 1);
   out.backdrop = out.fares / (out.novelty || 1);
-  out.fares *= layout.speed / measure;
+  out.night = nightly / (out.fares + nightly || 1);
+  out.fares = (out.fares + nightly) * layout.speed / measure;
   out.novelty /= out.variety || 1;
   out.variety /= out.worth || 1;
   out.worth /= measure;

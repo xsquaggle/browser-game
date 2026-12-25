@@ -22,7 +22,8 @@ import { describe, fits, nicheOf, pathOf, random, variations, type Found, type S
 import { situations } from './situations.ts';
 
 const FAR = buildPath('far');
-const PASSENGERS = UPGRADES.carriage.levels[0]!;
+/** By the time there is a night carriage the train is full. */
+const PASSENGERS = UPGRADES.carriage.levels.at(-1)!;
 /** The scene names of the model, by manifest id. */
 const names = new Map([
   ['scene-meadow', 'grass'], ['scene-downs', 'hill'], ['scene-wood', 'trees'], ['scene-pasture', 'sheep'],
@@ -57,9 +58,10 @@ export function evaluateReal(s: Situation, layout: Layout): Outcome {
     sectionsPerMinute: layout.speed,
     machines: placed(layout.machines, path),
     mountains: placed(layout.far, FAR),
+    ...(layout.night !== undefined && { night: layout.night }),
     fast: RUNS.filter((_, run) => ((layout.fast ?? 0) >> run) & 1),
     levels: {
-      carriage: 0,
+      carriage: UPGRADES.carriage.prices.length,
       boiler: UPGRADES.boiler.prices.length,
       gearing: UPGRADES.gearing.prices.length,
       shafts: UPGRADES.shafts.prices.length,
@@ -72,11 +74,13 @@ export function evaluateReal(s: Situation, layout: Layout): Outcome {
   sim.takeEvents();
   const measure = path.loop ? n * 4 : 48;
   const seen: SectionSeen[] = [];
+  const late: { sight: string; paid: number }[] = [];
   let [fell, shaken, landed] = [0, 0, 0];
   for (let i = 0; i < Math.ceil(ticksPerSection * measure); i++) {
     sim.step();
     for (const event of sim.takeEvents()) {
       if (event.type === 'section-seen' && event.strip === MAIN) seen.push(event);
+      if (event.type === 'night-seen') late.push(event);
       if (event.type !== 'thing-fell' || event.strip !== MAIN) continue;
       if (event.cause === 'unset') fell++;
       else shaken++;
@@ -90,9 +94,18 @@ export function evaluateReal(s: Situation, layout: Layout): Outcome {
     const name = `${e.sight.endsWith(SNOW) ? 'snowy ' : ''}${names.get(id) ?? id}`;
     scenes[name] = (scenes[name] ?? 0) + e.paid / (paid || 1);
   }
+  const nightly = late.reduce((sum, e) => sum + e.paid, 0);
+  const nightScenes: Record<string, number> = {};
+  for (const e of late) {
+    const id = e.sight.replace(SNOW, '');
+    const name = `${e.sight.endsWith(SNOW) ? 'snowy ' : ''}${names.get(id) ?? id}`;
+    nightScenes[name] = (nightScenes[name] ?? 0) + e.paid / (nightly || 1);
+  }
   const perSection = (cells: number) => cells / CELLS_PER_SECTION / (seen.length || 1);
   return {
-    fares: (paid / PASSENGERS / (seen.length || 1)) * layout.speed,
+    night: nightly / (paid + nightly || 1),
+    nightScenes,
+    fares: ((paid + nightly) / PASSENGERS / (seen.length || 1)) * layout.speed,
     scenes,
     worth: 0,
     variety: 0,
@@ -130,7 +143,7 @@ interface Reference {
   layouts: {
     faresPerMinutePerPassenger: number;
     sectionsPerMinute: number;
-    fast: string[];
+    fast: string[]; night?: number;
     machines: ReferenceMachine[];
     mountains: ReferenceMachine[];
   }[];
@@ -153,6 +166,7 @@ function references(s: Situation): { layout: Layout; expected: number }[] {
       far: back(l.mountains, FAR),
       speed: l.sectionsPerMinute,
       fast: l.fast.reduce((sum, run) => sum | (1 << RUNS.findIndex((r) => r === run)), 0),
+      ...(l.night !== undefined && { night: l.night - 1 }),
     },
     expected: l.faresPerMinutePerPassenger,
   }));
