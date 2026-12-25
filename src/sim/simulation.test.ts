@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FixedClock, Simulation, createState, hashState, outcomeAt, readSave, stateWith, writeSave } from './index.ts';
-import type { Command, SimState } from './index.ts';
+import type { Command, SimState, Upgrade } from './index.ts';
 import { CELLS_PER_SECTION, PEGS, STATE_VERSION, TICKS_PER_SECOND } from './types.ts';
 
 const place = (bay: number, kind = 'crimper', strip = 'near', run = 'stage'): Command => ({ type: 'place', kind, strip, run, bay });
@@ -33,6 +33,7 @@ function scriptedRun(seed: number): Simulation {
   sim.dispatch(place(4, 'shaker', 'near', 'return'));
   sim.dispatch(place(5, 'weather-loft', 'near', 'floor'));
   sim.dispatch({ type: 'time-away', seconds: 100 });
+  sim.dispatch({ type: 'set-shaft', run: 'floor', fast: true });
   sim.fastForward(1700);
   return sim;
 }
@@ -72,6 +73,8 @@ describe('commands', () => {
     ['an unlock that does not exist', { type: 'unlock', id: 'nope' }],
     ['an upgrade that is no upgrade', { type: 'upgrade', id: 'constructor' }],
     ['an absence that is not whole seconds', { type: 'time-away', seconds: 1.5 }],
+    ['a shaft that does not exist', { type: 'set-shaft', run: 'drop', fast: true }],
+    ['a shaft that is neither fast nor slow', { type: 'set-shaft', run: 'stage', fast: 'very' } as unknown as Command],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
     const sim = started();
@@ -222,12 +225,16 @@ describe('saving', () => {
     ['a strip without its stage', replaced('"id":"stage"', '"id":"stairs"')],
     ['a broken machine', changed({ machines: [{ id: 1 }] })],
     ['a machine of an unknown kind', replaced('"kind":"crimper"', '"kind":"windmill"')],
+    ['a machine with an unknown fitting', replaced('"fitting":null', '"fitting":"wings"')],
+    ['a machine with a fitting that does not fit it', replaced('"fitting":null', '"fitting":"mallet"')],
+    ['a feeler with an unknown setting', replaced('"feels":"clear"', '"feels":"warm"')],
     ['a machine with a missing peg', replaced('"pegs":[true,', '"pegs":[')],
     ['a machine where there is no bay', replaced('"run":"stage","bay":0', '"run":"stage","bay":77')],
     ['a number that became null', changed({ tick: Number.NaN })],
     ['money that is no number', changed({ money: '12' })],
     ['an upgrade beyond the last', changed({ levels: { ...good.state.levels, oil: 9 } })],
     ['a missing upgrade', changed({ levels: {} })],
+    ['a shaft that is missing', changed({ shafts: { ...good.state.shafts, floor: undefined } })],
     ['no main strip', changed({ strips: good.state.strips.slice(1), machines: [] })],
   ])('reports %s as damaged', (_, damaged) => {
     expect(readSave(damaged)).toMatchObject({ ok: false, reason: 'damaged' });
@@ -245,6 +252,28 @@ describe('saving', () => {
     expect(readSave(old, migrations)).toEqual({ ok: true, state: good.state });
     const broken = { [STATE_VERSION - 1]: () => { throw new Error('bad'); } };
     expect(readSave(old, broken)).toMatchObject({ ok: false, reason: 'damaged' });
+  });
+});
+
+describe('old saves', () => {
+  const { shafts: _, ...now } = scriptedRun(5).state;
+  const { shafts } = createState();
+  const levels: Partial<Record<Upgrade, number>> = { ...now.levels };
+  delete levels.shafts;
+  const before = now.machines.map(({ lift: __, ...machine }) => machine);
+  const load = (version: number, machines: object[]) => {
+    const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version, state: { ...now, levels, machines } }));
+    if (!loaded.ok) throw new Error(loaded.detail);
+    return loaded.state;
+  };
+
+  it('from before there were shafts load with slow ones, and with hoists that have yet to begin', () => {
+    const machines = before.map((machine) => ({ ...machine, lift: 0 }));
+    expect(load(7, before)).toEqual({ ...now, machines, levels: { ...levels, shafts: 0 }, shafts });
+  });
+
+  it('from before there were fittings load with none', () => {
+    expect(load(6, before.map(({ fitting: _, feels: __, ...machine }) => machine))).toEqual(load(7, before));
   });
 });
 

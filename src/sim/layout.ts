@@ -4,7 +4,7 @@ import { applyCommand, createState } from './rules.ts';
 import { MAIN, MOUNTAINS } from './shed.ts';
 import { cellCount } from './strip.ts';
 import { PEGS, UPGRADES } from './types.ts';
-import type { Command, SimState, Upgrade } from './types.ts';
+import type { Command, Feel, ShaftRun, SimState, Upgrade } from './types.ts';
 import { mainStrip, nextUnlock } from './works.ts';
 
 export interface Placed {
@@ -14,6 +14,9 @@ export interface Placed {
   bay: number;
   /** Eight characters, 1 for on and 0 for off. All on if left out. */
   pegs?: string;
+  fitting?: string | null;
+  /** For a feeler. */
+  feels?: Feel;
 }
 
 export interface Layout {
@@ -25,6 +28,8 @@ export interface Layout {
   mountains?: readonly Placed[];
   /** Steps bought of each upgrade, none where it is not named. Everything is bought if this is left out. */
   levels?: Partial<Record<Upgrade, number>>;
+  /** Runs whose shaft turns fast. */
+  fast?: readonly ShaftRun[];
 }
 
 /** A state with these machines in place on bare land. Throws if the rules do not allow it. */
@@ -60,10 +65,16 @@ export function stateWith(layout: Layout, seed = 1): SimState {
   }
 
   issue({ type: 'set-speed', sectionsPerMinute: layout.sectionsPerMinute });
+  for (const run of layout.fast ?? []) {
+    issue({ type: 'set-shaft', run, fast: true });
+    state.shafts[run].fast = true;
+  }
   for (const [strip, machines] of [[MAIN, layout.machines], [MOUNTAINS, layout.mountains ?? []]] as const) {
-    for (const { kind, run, bay, pegs = '1'.repeat(PEGS) } of machines) {
+    for (const { kind, run, bay, pegs = '1'.repeat(PEGS), fitting, feels } of machines) {
       issue({ type: 'place', kind, strip, run, bay });
       issue({ type: 'set-pegs', machineId: state.nextId - 1, pegs: [...pegs].map((peg) => peg === '1') });
+      if (fitting) issue({ type: 'fit', machineId: state.nextId - 1, id: fitting });
+      if (feels) issue({ type: 'set-feeler', machineId: state.nextId - 1, feels });
     }
   }
   state.money = 0;
