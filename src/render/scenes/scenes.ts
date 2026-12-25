@@ -38,6 +38,16 @@ export interface Rolling {
   metres: number;
 }
 
+/** What the last scene asks of the interface. */
+export interface EndingStatus {
+  /** Which of `endingLines` in src/words is being said now. */
+  line: number | null;
+  /** The arrival card lies on the picture. */
+  card: boolean;
+  /** Nothing else of the interface does. */
+  bare: boolean;
+}
+
 export interface Scene {
   /** Seconds into the scene, or null while it is not on. */
   time(frame: SceneFrame): number | null;
@@ -50,6 +60,9 @@ export interface Scene {
   rolling?(frame: SceneFrame, t: number): Rolling | null;
   /** 0 under a roof, 1 under the open sky. */
   outdoors?(t: number): number;
+  ending?(frame: SceneFrame, t: number): EndingStatus;
+  /** Goes straight to the end, if that may be done by now. */
+  skip?(t: number): boolean;
 }
 
 /** A longer step than this many seconds is a loaded game or a hidden tab. Sounds in between are not made up for. */
@@ -91,6 +104,16 @@ export class Scenes {
     const { scene, frame, t } = this.#on;
     const rolling = scene.rolling?.(frame, t);
     return { ...(rolling && { rolling }), ...(scene.outdoors && { outdoors: scene.outdoors(t) }) };
+  }
+
+  /** Null while no part of the last scene is on. */
+  get ending(): EndingStatus | null {
+    return this.#on?.scene.ending?.(this.#on.frame, this.#on.t) ?? null;
+  }
+
+  /** The player has seen enough. False if it is too early for that. */
+  skip(): boolean {
+    return this.#on?.scene.skip?.(this.#on.t) ?? false;
   }
 
   #play(scene: Scene, t: number, frame: SceneFrame): Staging {
