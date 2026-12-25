@@ -91,7 +91,7 @@ export interface Block {
   strings: readonly Note[];
 }
 
-function block(name: string, chords: readonly ChordName[], melody: string, bass: string, strings: readonly string[]): Block {
+export function block(name: string, chords: readonly ChordName[], melody: string, bass: string, strings: readonly string[]): Block {
   return {
     name,
     chords,
@@ -127,8 +127,14 @@ export const ARRIVAL = {
   bass: readLine('-14!:2 -10:2 | -11!:2 -9:2 | -10!:2 -17:2 | -14!:4'),
 } as const;
 
+/** A block, and a bar within it. */
+export interface Position {
+  block: Block;
+  bar: number;
+}
+
 /** The block that a bar lies in, counting from the start of the tune, and the bar within it. */
-export function blockAt(bar: number): { block: Block; bar: number } {
+export function blockAt(bar: number): Position {
   const index = Math.floor(bar / BARS_PER_BLOCK);
   const block = FORM[((index % FORM.length) + FORM.length) % FORM.length]!;
   return { block, bar: bar - index * BARS_PER_BLOCK };
@@ -152,20 +158,20 @@ export function inBar(notes: readonly Note[], bar: number): Note[] {
  * tune moves from one part to another, the harmony underneath is no longer the one it was
  * written against. There a note that does not belong moves to the nearest one that does.
  */
-export function underInBar(bar: number): Note[] {
-  return fitted(bar, UNDER_DELAY_BARS, upsideDown);
+export function underInBar(bar: number, form: (bar: number) => Position = blockAt): Note[] {
+  return fitted(bar, UNDER_DELAY_BARS, upsideDown, form);
 }
 
 /** The round: what the melody had four bars earlier. */
 export function roundInBar(bar: number): Note[] {
-  return fitted(bar, ROUND_DELAY_BARS, (step) => step);
+  return fitted(bar, ROUND_DELAY_BARS, (step) => step, blockAt);
 }
 
-function fitted(bar: number, delay: number, turn: (step: number) => number): Note[] {
+function fitted(bar: number, delay: number, turn: (step: number) => number, form: (bar: number) => Position): Note[] {
   if (bar < delay) return [];
-  const source = blockAt(bar - delay);
-  const here = blockAt(bar);
-  const chord = chordAt(bar);
+  const source = form(bar - delay);
+  const here = form(bar);
+  const chord = CHORDS[here.block.chords[here.bar]!];
   const samePart = source.block.chords === here.block.chords;
   return inBar(source.block.melody, source.bar).map((note) => {
     const step = turn(note.step);
