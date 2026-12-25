@@ -4,6 +4,7 @@ import {
   CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, createState, lookAt, machinePrice, mainStrip,
   nextUnlock, rollCells, sectionOf, slotAt, speedLimits, stateWith, steam,
 } from './index.ts';
+import { SNOW_MULTIPLIER } from './numbers.ts';
 import type { Command, Layout, LandField, Placed, SimEvent, SimState } from './index.ts';
 
 /** Works on the stage alone, at a speed every machine can keep up with. */
@@ -168,6 +169,26 @@ describe('setting and falling', () => {
     }
   });
 
+  it('shakes land blank, all but the station', () => {
+    const sim = running({
+      phase: 'loop', sectionsPerMinute: 10, levels: { boiler: 5 }, stationParts: 1, machines: [on('shaker', 5, undefined, 'return')],
+    });
+    const strip = mainStrip(sim.state) as SimState['strips'][number];
+    const { land } = strip;
+    const lap = land.grass.length / CELLS_PER_SECTION;
+    // A hill from before the splice, with something on it, which no Crimper could press flat.
+    for (let slot = 0; slot < land.grass.length; slot++) {
+      if (!land.station[slot]) land.ground[slot] = land.grass[slot] = land.tree[slot] = 1;
+    }
+    const station = land.station.filter(Boolean).length;
+    roll(sim, lap + 1);
+    for (const field of ['ground', 'grass', 'tree'] as const) expect(land[field].some(Boolean), field).toBe(false);
+    expect(land.station.filter(Boolean)).toHaveLength(station);
+    // Blank land takes nothing more out of it.
+    const beats = of(roll(sim, lap), 'machine-beat').filter((beat) => beat.kind === 'shaker');
+    expect(new Set(beats.map((beat) => beat.outcome))).toEqual(new Set(['spared']));
+  });
+
   it('nets what falls from the return run, and hoists it to the nearest machine that can use it, for free', () => {
     const sim = running({
       phase: 'loop', sectionsPerMinute: 40, levels: { gearing: 3, boiler: 5 },
@@ -228,7 +249,7 @@ describe('scenes and fares', () => {
       sight: 'scene-wood', fare: 3 * 0.75, cover: { grass: 1, hill: 0, trees: 0.5, houses: 0, sheep: 0, snow: 0 },
     });
     for (let i = 0; i < 8; i++) strip.land.snow[i] = 1;
-    expect(lookAt(strip, 0)).toMatchObject({ sight: 'scene-wood+snow', fare: 3 * 0.75 * 1.3 });
+    expect(lookAt(strip, 0)).toMatchObject({ sight: 'scene-wood+snow', fare: 3 * 0.75 * SNOW_MULTIPLIER });
     for (let i = 0; i < 8; i++) strip.land.house[i] = strip.land.ground[i] = 1;
     expect(lookAt(strip, 0).sight).toBe('muddle+snow');
   });

@@ -139,7 +139,7 @@ function hasWork({ land }: DeepReadonly<Strip>, kind: string, slot: number): boo
     case 'weather-loft':
       return land.snow[slot] === 0;
     case 'shaker':
-      return stands;
+      return stands || land.grass[slot] !== 0 || land.ground[slot] !== 0;
     default:
       return land[STANDS[kind]!][slot] === 0;
   }
@@ -168,6 +168,7 @@ function strike(state: SimState, strip: Strip, { kind, run, bay, pegs }: Machine
     case 'shaker': {
       const landing = shakenLanding(strip.path, run, bay);
       for (const thing of THINGS) if (land[thing][slot] !== 0) fall(state, strip, place, thing, 'shaken', landing, emit);
+      land.ground[slot] = land.grass[slot] = land.snow[slot] = 0;
       return true;
     }
     case 'village-press':

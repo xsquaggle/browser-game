@@ -42,13 +42,25 @@ it('counts what comes round again on the loop', () => {
   const state = works('loop', ['flocker floor 5']);
   // Only the bay of the Flocker itself.
   expect(idle(state, 'planter', 'floor')).toEqual([5]);
-  expect(idle(state, 'shaker', 'return')).toHaveLength(10);
-  state.strips[0]!.land.house[200] = 1;
-  expect(idle(state, 'shaker', 'return')).toEqual([]);
   const mown = works('loop', []);
   expect(idle(mown, 'planter')).toHaveLength(4);
   mown.strips[0]!.land.grass.fill(1);
   expect(idle(mown, 'planter')).toEqual([]);
+});
+
+it('sends the Shaker where there is something to take off, and the Flocker behind it', () => {
+  const bare = works('loop', []);
+  expect(idle(bare, 'shaker', 'return')).toHaveLength(10);
+  bare.strips[0]!.land.ground[200] = 1;
+  expect(idle(bare, 'shaker', 'return')).toEqual([]);
+  expect(idle(works('loop', ['flocker floor 5']), 'shaker', 'return')).toEqual([]);
+
+  const state = works('loop', ['flocker floor 0', 'shaker ceiling 5']);
+  expect(idle(state, 'planter')).toEqual([0, 1, 2, 3]);
+  expect(idle(state, 'flocker')).toEqual([]);
+  // With a peg out, it leaves some grass to plant on.
+  state.machines[1]!.pegs[0] = false;
+  expect(idle(state, 'planter')).toEqual([]);
 });
 
 it('wants the Weather Loft on the stage, from where the snow reaches the window', () => {
