@@ -210,9 +210,16 @@ follow from the path. A new one needs a line here first.
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
 | Roll | On its axle | what is left on it, 1 to 0 |
-| Locomotive, carriage | On the rails, under the middle | not used |
-| Regulator | Where its lever turns | how far it is open |
+| Locomotive | On the rails, under the middle | not used |
+| Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
+| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+
+A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
+entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
 (lamps and windows lit), y snow, z highlight (pointed at or chosen), w a constant for small differences in
@@ -242,6 +249,13 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
   pose.position.y = -1.6 * Math.max(fall, 1 - back);
 }
 ```
+
+**Passengers** have moods. `src/techart/moods.ts` lists them, and `src/techart/postures.ts` holds the posture that each
+one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
+feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
+has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
+them. Call `sync` once per frame with the events of that frame, and `act(hat, mood)` when somebody speaks. Note that
+`fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 

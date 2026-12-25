@@ -1,4 +1,5 @@
 import type { Euler, Vector3 } from 'three';
+import type { Mood } from './moods.ts';
 
 /**
  * What an animation may depend on. Nothing else, so that a pose can be reproduced.
@@ -40,6 +41,13 @@ export interface AnimationInput {
 
   /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */
   amount: number;
+
+  /** Passengers: what they feel, for how many seconds they have, and what they felt before. */
+  mood: Mood;
+  moodBefore: Mood;
+  sinceMood: number;
+  /** Passengers: at which side something concerns them, a neighbour or the crank. -1 is their left, 1 their right. */
+  side: number;
 }
 
 /** How long a cell is, in metres. */
