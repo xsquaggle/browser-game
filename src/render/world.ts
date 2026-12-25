@@ -48,7 +48,7 @@ const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y
 const LONGEST_SHADOW = 5.7;
 
 /** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
-const DIMMER = 6;
+const DIMMER = 12;
 
 /** How brightly a machine in the crane's sling stands out from the wall behind it. */
 const IN_SLING = 0.6;
