@@ -48,10 +48,13 @@ function grainTexture(): DataTexture {
   return texture;
 }
 
-/** Every point along a row of lamps stores the lamp nearest to it. All off to begin with. */
+/**
+ * Every point along a row of lamps stores the lamp nearest to it. All off to begin with.
+ * The rows come twice: first the lamps, then the ball of light that each of them fills.
+ */
 export function createLampTexture(): DataTexture {
-  const data = new Float32Array(LAMP_CELLS * LAMP_ROWS * 4);
-  const texture = new DataTexture(data, LAMP_CELLS, LAMP_ROWS, RGBAFormat, FloatType);
+  const data = new Float32Array(LAMP_CELLS * LAMP_ROWS * 2 * 4);
+  const texture = new DataTexture(data, LAMP_CELLS, LAMP_ROWS * 2, RGBAFormat, FloatType);
   texture.wrapS = ClampToEdgeWrapping;
   texture.magFilter = texture.minFilter = NearestFilter;
   texture.needsUpdate = true;
@@ -78,6 +81,10 @@ export const look = {
   uStageFade: { value: 1.2 },
   uLampRows: { value: new Vector4(-50, 100, 0.42, 7) },
   uLampLevels: { value: new Vector3(-1e6, -1e6, -1e6) },
+  uLampPool: { value: new Vector4(0.7, 1, 1, 1) },
+  uLampStop: { value: 1e6 },
+  uCall: { value: new Vector4(0, 0, 0, 1) },
+  uCallRow: { value: -1 },
   uMoon: { value: new Vector3(0, 1, 0) },
   uMoonAcross: { value: new Vector4(0, 0, 0, 0) },
   uMoonAcrossLow: { value: new Vector4(0, 0, 0, 0) },

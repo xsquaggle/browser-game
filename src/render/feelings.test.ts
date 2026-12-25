@@ -60,6 +60,31 @@ describe('passengers', () => {
     expect(moods).not.toContain('looking');
   });
 
+  it('beside the lever watch it while it is held, and a moment longer', () => {
+    const { feelings, go } = journey();
+    const watching = () => feelings.people.filter(({ mood }) => mood === 'watching').map(({ seat }) => seat);
+    feelings.watch([5, 6]);
+    go(3);
+    expect(watching()).toEqual([5, 6]);
+    feelings.watch([4, 5]);
+    go(3);
+    expect(watching()).toEqual([4, 5]);
+    feelings.watch(null);
+    go(0.3);
+    expect(watching()).toEqual([4, 5]);
+    go(2);
+    expect(watching()).toEqual([]);
+  });
+
+  it('beside the lever finish clapping before they watch it', () => {
+    const { feelings, go } = journey();
+    go(1.5, [{ type: 'first-movement', paid: 1 }]);
+    feelings.watch([4, 5]);
+    expect(feelings.people[4]!.mood).toBe('applause');
+    go(MOODS.applause);
+    expect(feelings.people[4]!.mood).toBe('watching');
+  });
+
   it('wake up for the arrival, keep still in the silence, and then wave from neighbour to neighbour', () => {
     const { state, feelings, go, moods } = journey();
     for (let i = 0; i < 24; i++) go(5, [section('repeat', { paid: 0 })]);

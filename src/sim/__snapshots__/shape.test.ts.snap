@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`has the shape recorded for state version 8 1`] = `
+exports[`has the shape recorded for state version 9 1`] = `
 {
   "paths": [
     "{"x":-20,"y":26,"z":0,"pieces":[{"id":"stage","kind":"run","sections":10},{"id":"great-wheel","kind":"wheel","sections":4,"turn":-90},{"id":"drop","kind":"run","sections":4}]}",
@@ -59,6 +59,6 @@ exports[`has the shape recorded for state version 8 1`] = `
     "tick": "number",
     "unlocked": [],
   },
-  "version": 8,
+  "version": 9,
 }
 `;

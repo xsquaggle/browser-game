@@ -109,6 +109,7 @@ export class Hearing {
       secondsAtThisSpeed: this.#seconds - (this.#speed?.since ?? this.#seconds),
       secondsHere: this.#seconds,
       canVary: state.unlocked.includes('peg-drums') || nextUnlock(state)?.id === 'peg-drums',
+      ploughed: state.machines.some(({ strip, fitting }) => strip === MAIN && fitting === 'plough'),
       looped: land.joined,
       wantsToArrive: isStationOffered(state),
       stationParts: state.stationParts,

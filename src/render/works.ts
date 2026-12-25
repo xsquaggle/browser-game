@@ -141,7 +141,8 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
     min: { x: stage.to + 1, y: stage.y + AXLES.pinion.y - 1.5, z: 0 },
     max: { x: stage.from + OPENING.right, y: stage.y + 3, z: LAY.z + 0.4 },
   };
-  const heights = [...new Set(baysOf(main).map((bay) => bay.matrix.elements[13]!))].sort((a, b) => b - a);
+  // To the millimetre: the bays of one run differ in the last digits, and each of those would count as a run.
+  const heights = [...new Set(baysOf(main).map((bay) => Math.round(bay.matrix.elements[13]! * 1000) / 1000))].sort((a, b) => b - a);
   const levels = heights.slice(1).map((height, i) => (height + heights[i]!) / 2);
   const { left, right, top, face } = SHED.wall;
   const wall: Box = {

@@ -328,11 +328,6 @@ export const recipes: readonly Recipe[] = [
     'One small enamelled metal sign plate flipped over on its hinge, one single light tinny clack',
     1, 1306, '803fd26e-d7de-46b3-8138-c845d907f462', [[3, 0.14, 0.2]],
   )),
-  loop('flywheel', { tune: 0.7, highpass: 50 }, request(
-    'A heavy cast iron flywheel with spokes spinning steadily in oiled bearings, smooth low whirring hum with air brushing past the spokes, constant speed, constant level',
-    10, 2, 1305, 'b46c82ba-3ac9-475f-a65c-922851661324', [[0, 0.3, 4.3]],
-    'music, melody, words, engine, steam, clanking, squeak',
-  )),
 
   // The locomotive's power
   // As generated it lies below what a laptop can play.

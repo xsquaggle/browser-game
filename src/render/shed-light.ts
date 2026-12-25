@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { FITTINGS, RAIL } from '../models/measures.ts';
 import type { Lamp, LightRig } from '../techart/style/light-rig.ts';
 import { QUALITY } from './quality.ts';
 import type { Quality } from './quality.ts';
@@ -44,6 +45,16 @@ const MOON = {
   dark: { left: -17, right: 57.6, bottom: -27, top: -4.2, back: -25, front: 7.3 },
 };
 
+/**
+ * A work lamp lights its machine as well as the land under it: a ball of light around the work, counted from
+ * the middle of the bay on the land. It holds the tool, the frame and the drum, and it is deeper than it is wide,
+ * because the drum stands out in front. The edge of the light is sprayed this wide.
+ */
+const POOL = { x: 0.3, y: 1.9, z: 1.2, radius: 2.9, stretch: new Vector3(1, 1.15, 1.5), spray: 0.25 };
+const LAMP = FITTINGS['work-lamp'];
+/** The light stops just under the machine's feet. The rail that they stand on stays in the night. */
+const STOP = POOL.y - RAIL.foot + 0.04;
+
 /** Lights the shed: day on the stage, and a pool of light under every machine at work. */
 export class ShedLight {
   readonly #rig: LightRig;
@@ -76,7 +87,8 @@ export class ShedLight {
     if (!moved && same(lamps, this.#lamps)) return;
     this.#lamps = lamps;
     const { from, to } = works.stage;
-    this.#rig.setLamps(lamps, works.levels, from - 10, to - from + 20);
+    this.#rig.setPools(POOL.spray, POOL.stretch, STOP);
+    this.#rig.setLamps(lamps.map(withPool), works.levels, from - 10, to - from + 20);
   }
 
   /** The stage is open to the day from where the train begins. */
@@ -113,6 +125,13 @@ export class ShedLight {
       },
     });
   }
+}
+
+/** A lamp hangs over the far edge of its bay. Its pool lies around the work, also where everything hangs upside down. */
+function withPool(lamp: Lamp): Lamp {
+  if (lamp.calls) return lamp;
+  const way = lamp.up ? -1 : 1;
+  return { ...lamp, pool: { x: lamp.x + way * (POOL.x - LAMP.x), y: lamp.y + way * (POOL.y - LAMP.y), z: lamp.z + POOL.z - LAMP.z, radius: POOL.radius } };
 }
 
 function same(a: readonly Lamp[], b: readonly Lamp[]): boolean {

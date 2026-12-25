@@ -11,11 +11,13 @@ import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import {
-  CELLS_PER_SECTION, MAIN, SNOW, Simulation, stateWith, TICKS_PER_SECOND, type SectionSeen,
+  CELLS_PER_SECTION, MAIN, SNOW, Simulation, stateWith, TICKS_PER_SECOND, type Feel, type SectionSeen,
 } from '../../src/sim/index.ts';
-import { rulesFor, UPGRADES } from './economy.ts';
+import { UPGRADES } from './economy.ts';
 import { distinct, explore } from './explore.ts';
-import { buildPath, RUNS, type Layout, type Machine, type Outcome, type Path } from './rules.ts';
+import {
+  buildPath, isFeeler, RULES, RUNS, type Fitting, type Layout, type Machine, type Outcome, type Path,
+} from './rules.ts';
 import { describe, fits, nicheOf, pathOf, random, variations, type Found, type Situation } from './search.ts';
 import { situations } from './situations.ts';
 
@@ -34,7 +36,7 @@ const names = new Map([
  * it. So the same pegs on a return run have to be turned by the length of the loop.
  */
 function placed(machines: Machine[], path: Path) {
-  return machines.map(({ kind, at, pegs }) => {
+  return machines.map(({ kind, at, pegs, fit }) => {
     const { run, column } = path.places[at]!;
     const turn = RUNS[run] === 'return' ? path.places.length : 0;
     return {
@@ -42,6 +44,7 @@ function placed(machines: Machine[], path: Path) {
       run: RUNS[run]!,
       bay: column,
       pegs: Array.from({ length: 8 }, (_, i) => (pegs >> ((i + turn) % 8)) & 1).join(''),
+      ...(fit && (isFeeler(fit) ? { fitting: 'feeler', feels: fit.replace('feel-', '') as Feel } : { fitting: fit })),
     };
   });
 }
@@ -54,7 +57,13 @@ export function evaluateReal(s: Situation, layout: Layout): Outcome {
     sectionsPerMinute: layout.speed,
     machines: placed(layout.machines, path),
     mountains: placed(layout.far, FAR),
-    levels: { carriage: 0, boiler: UPGRADES.boiler.prices.length, gearing: UPGRADES.gearing.prices.length, oil: s.oil, paste: s.paste },
+    fast: RUNS.filter((_, run) => ((layout.fast ?? 0) >> run) & 1),
+    levels: {
+      carriage: 0,
+      boiler: UPGRADES.boiler.prices.length,
+      gearing: UPGRADES.gearing.prices.length,
+      shafts: UPGRADES.shafts.prices.length,
+    },
   }));
   const ticksPerSection = (60 * TICKS_PER_SECOND) / layout.speed;
   const n = path.places.length;
@@ -99,7 +108,6 @@ export function evaluateReal(s: Situation, layout: Layout): Outcome {
 function improve(s: Situation, start: Layout, tries: number, seed: number): Found {
   const rnd = random(seed);
   const { vary } = variations(s, rnd, []);
-  const rules = rulesFor(s.oil, s.paste);
   const found = (layout: Layout): Found => {
     const outcome = evaluateReal(s, layout);
     return { layout, outcome, niche: nicheOf(s, layout, outcome) };
@@ -108,7 +116,7 @@ function improve(s: Situation, start: Layout, tries: number, seed: number): Foun
   let current = best;
   for (let i = 0; i < tries; i++) {
     const layout = vary(current.layout);
-    if (!fits(rules, s, layout)) continue;
+    if (!fits(RULES, s, layout)) continue;
     const next = found(layout);
     if (next.outcome.fares < current.outcome.fares * (1 - 0.04 * (1 - i / tries) * rnd())) continue;
     current = next;
@@ -122,23 +130,30 @@ interface Reference {
   layouts: {
     faresPerMinutePerPassenger: number;
     sectionsPerMinute: number;
+    fast: string[];
     machines: ReferenceMachine[];
     mountains: ReferenceMachine[];
   }[];
 }
-interface ReferenceMachine { kind: Machine['kind']; run: string; bay: number; pegs: string }
+interface ReferenceMachine { kind: Machine['kind']; run: string; bay: number; pegs: string; fitting?: Fitting }
 
 /** The reference layouts of a point, in the terms of the model. */
 function references(s: Situation): { layout: Layout; expected: number }[] {
   const file = readFileSync(new URL('reference-layouts.json', import.meta.url), 'utf8');
   const all = JSON.parse(file) as Reference[];
-  const back = (machines: ReferenceMachine[], path: Path): Machine[] => machines.map(({ kind, run, bay, pegs }) => ({
+  const back = (machines: ReferenceMachine[], path: Path): Machine[] => machines.map(({ kind, run, bay, pegs, fitting }) => ({
     kind,
     at: path.places.findIndex((p) => RUNS[p.run] === run && p.column === bay - 1),
     pegs: [...pegs].reduce((sum, peg, i) => sum + (Number(peg) << i), 0),
+    ...(fitting && { fit: fitting }),
   }));
   return (all.find((r) => r.situation === s.name)?.layouts ?? []).map((l) => ({
-    layout: { machines: back(l.machines, pathOf(s.phase)), far: back(l.mountains, FAR), speed: l.sectionsPerMinute },
+    layout: {
+      machines: back(l.machines, pathOf(s.phase)),
+      far: back(l.mountains, FAR),
+      speed: l.sectionsPerMinute,
+      fast: l.fast.reduce((sum, run) => sum | (1 << RUNS.findIndex((r) => r === run)), 0),
+    },
     expected: l.faresPerMinutePerPassenger,
   }));
 }
@@ -156,7 +171,7 @@ if (!isMainThread) {
     if (!points.includes(s.name[0]!)) continue;
     let starts = references(s);
     if (Number(tries) > 0) {
-      const found = await explore(rulesFor(s.oil, s.paste), s, 150_000, { starts: starts.map((r) => r.layout), seed: Number(seed) });
+      const found = await explore(RULES, s, 150_000, { starts: starts.map((r) => r.layout), seed: Number(seed) });
       starts = distinct(s, found, found[0]!.outcome.fares * 0.7).slice(0, 16)
         .map(({ layout, outcome }) => ({ layout, expected: Math.round(outcome.fares) }));
     }

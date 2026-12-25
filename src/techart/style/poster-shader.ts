@@ -87,6 +87,14 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   uniform vec3 uCabinMax;
   /** x: left end of the lamp rows, y: their length, z: how fast a cone widens, w: how far it reaches. */
   uniform vec4 uLampRows;
+  /** x: how wide the edge of a pool of lamplight is sprayed, yzw: by how much a ball of it is squeezed along x, y and z. */
+  uniform vec4 uLampPool;
+  /** How far below the middle of its ball the light of a lamp stops. Above it, where the lamp shines up. */
+  uniform float uLampStop;
+  /** The light that calls the player to a bay: where it hangs, and its power, which is below nothing if it shines up. */
+  uniform vec4 uCall;
+  /** The lamp row of the run that it lights. None, if no light calls. */
+  uniform float uCallRow;
   /** Heights that separate the lamp rows, from the top. Each run of the strip has its own. */
   uniform vec3 uLampLevels;
   #ifdef MOONLIT
@@ -268,13 +276,26 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     }
     {
       float row = dot(step(vWorld.yyy, uLampLevels), vec3(1.0));
-      vec4 lamp = texture2D(uLamps, vec2((vWorld.x - uLampRows.x) / uLampRows.y, (row + 0.5) / 4.0));
+      float along = (vWorld.x - uLampRows.x) / uLampRows.y;
+      vec4 lamp = texture2D(uLamps, vec2(along, (row + 0.5) / 8.0));
       // A lamp over land shines down. One under a hanging run shines up at it.
       float away = (lamp.y - vWorld.y) * sign(lamp.w);
       float cone = away * uLampRows.z * abs(lamp.w) - length(lamp.xz - vWorld.xz);
       float reach = min(cone, uLampRows.w - away);
-      float inCone = clamp((reach + grain.y * 0.7) / 0.05 + 0.5, 0.0, 1.0);
-      vec3 lampSun = vec3(uSun.x, uSun.y * sign(lamp.w), uSun.z);
+      // Around what the lamp is for, its light fills a ball: the tool, and the land under it.
+      vec4 pool = texture2D(uLamps, vec2(along, (row + 4.5) / 8.0));
+      reach = max(reach, pool.w - length((vWorld - pool.xyz) * uLampPool.yzw));
+      // Such a lamp stops at a height, and in a line: the edge of the ball lies along a rail there, and sprayed all of it.
+      float stops = (uLampStop - (pool.y - vWorld.y) * sign(lamp.w)) * 8.0;
+      reach = min(reach, pool.w < -1.0 ? 1e6 : stops);
+      // The light that calls is one of its own, on top of the lamps of its run. Sharing their places, it ended in a
+      // straight line halfway to the next lamp.
+      float callAway = (uCall.y - vWorld.y) * sign(uCall.w);
+      float call = min(callAway * uLampRows.z * abs(uCall.w) - length(uCall.xz - vWorld.xz), uLampRows.w - callAway);
+      bool called = row == uCallRow && call > reach;
+      if (called) reach = call;
+      float inCone = clamp((reach + grain.y * uLampPool.x) / 0.05 + 0.5, 0.0, 1.0);
+      vec3 lampSun = vec3(uSun.x, uSun.y * sign(called ? uCall.w : lamp.w), uSun.z);
       float lamplit = inCone * sprayed(dot(n, lampSun) + tone, 0.3, 34.0, 0.3, grain.x);
 
       // Backstage has two weak lights: one from above, and the moon from below, which
@@ -348,27 +369,6 @@ export const shadowVertexShader = (placement: string) => /* glsl */ `
 export const shadowFragmentShader = /* glsl */ `
   void main() {
     gl_FragColor = vec4(1.0);
-  }
-`;
-
-/**
- * A visible shaft of light, one instance per lamp: strong dots, sprayed thinner as they fall.
- * A thin even tint would mix with the blue of the shed to grey.
- */
-export const beamFragmentShader = /* glsl */ `
-  uniform sampler2D uGrain;
-  uniform float uDot;
-  uniform vec3 uColor;
-  uniform float uDensity;
-  varying float vDown;
-  varying float vAcross;
-
-  void main() {
-    float grain = texture2D(uGrain, gl_FragCoord.xy / (uDot * 128.0)).r;
-    float density = (1.0 - vDown) * smoothstep(0.05, 0.6, abs(vAcross)) * 0.5;
-    float ink = clamp((density - grain) / 0.2, 0.0, 1.0);
-    if (ink <= 0.0) discard;
-    gl_FragColor = vec4(uColor, ink * uDensity);
   }
 `;
 

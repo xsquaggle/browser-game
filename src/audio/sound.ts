@@ -40,9 +40,8 @@ export interface FittingSound {
   /**
    * signal: when it lets its machine work again, and softer when it holds it back.
    * struck: with every strike, `cellsLater`.
-   * stored: all the time, the louder and higher the more work the machine has saved up.
    */
-  when: 'signal' | 'struck' | 'stored';
+  when: 'signal' | 'struck';
   /** For `struck`: cells after the machine's own contact. */
   cellsLater?: number;
 }
