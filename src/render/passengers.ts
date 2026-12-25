@@ -1,7 +1,7 @@
-import { Matrix4, Vector3 } from 'three';
+import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { FACES } from '../models/parts/cast.ts';
-import { CARRIAGE_SIZE, STOREY } from '../models/parts/train-parts.ts';
+import { CARRIAGE_SIZE, STOREY, windowPlaces } from '../models/parts/train-parts.ts';
 import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
@@ -10,7 +10,7 @@ import type { AnimationInput } from '../techart/animation.ts';
 import type { Mood } from '../techart/moods.ts';
 import { Crowd } from './crowd.ts';
 import { Feelings } from './feelings.ts';
-import type { Passenger } from './feelings.ts';
+import type { Occasion, Passenger } from './feelings.ts';
 import { lookForModel } from './looks.ts';
 import { idleInput } from './motion.ts';
 import type { Moment } from './motion.ts';
@@ -46,6 +46,7 @@ function raised(floor: number, { y, z }: Eye): number {
 
 /** Scratch value: the seat of whoever is being placed. */
 const place = new Matrix4();
+const angle = new Euler();
 
 /**
  * Everyone in one carriage. They are drawn with arms and hats from any distance: across the shed, what one sees of a
@@ -103,9 +104,9 @@ export class Passengers {
    */
   sync(
     state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number,
-    eye: Eye, carriages: Carriages = STACKED, ridingOn = false,
+    eye: Eye, carriages: Carriages = STACKED, occasion: Occasion = {},
   ): void {
-    this.#feelings.sync(state, events, moment.now, ridingOn);
+    this.#feelings.sync(state, events, moment.now, occasion);
     const lever = this.#knob ?? { x: (works.carriage.min.x + works.carriage.max.x) / 2, z: CARRIAGE.crank.z };
     this.#feelings.watch(this.#held ? beside(works, lever.x) : null);
     const input = this.#input;
@@ -123,8 +124,14 @@ export class Passengers {
       for (let i = 0; i < seat.count; i++) {
         const person = people[floor * seat.count + i]!;
         feel(input, person);
-        sit(person, works, carriages[floor]!, eye);
-        input.toLever = Math.atan2(lever.x - place.elements[12]!, place.elements[14]! - lever.z);
+        if (occasion.atWindows) {
+          leanOut(person, works, carriages[floor]!);
+          // They face the other way, so their neighbour is at their other side. Hats go up on the side where nobody is.
+          input.side = input.toLever = -person.neighbour;
+        } else {
+          sit(person, works, carriages[floor]!, eye);
+          input.toLever = Math.atan2(lever.x - place.elements[12]!, place.elements[14]! - lever.z);
+        }
         const rig = company.rigs[i]!;
         rig.pose(place, input);
         for (const pose of rig.poses) company.crowd.add(pose);
@@ -173,6 +180,22 @@ function sit({ seat: number }: Passenger, works: Works, { x, y }: Carriages[numb
     x + (min.x + max.x) / 2 + (number - (seat.count - 1) / 2) * seat.apart,
     floor + raised(floor, eye) + seat.height,
     CARRIAGE.z + seat.z,
+  );
+}
+
+/** Puts `place` at an open window on the audience's side, bent over the sill, two to a window as on the bench, and returns it. */
+export function leanOut({ seat: number, phase, waves }: Passenger, works: Works, { x, y }: Carriages[number]): Matrix4 {
+  const { min, max } = works.carriage;
+  const { height, tall } = CARRIAGE_SIZE.window;
+  const side = number % 2 ? 1 : -1;
+  // Whoever stands at a window frame that no handkerchief flies over leans past it, with head and hat in front.
+  const past = !waves && (side > 0 || number === 0);
+  const [aside, out, bend] = waves ? [0.52, 0.34, 0.62] : past ? [0.6, 0.2, 0.8] : [0.42, 0.38, 0.5 + 0.3 * phase];
+  angle.set(past ? side * -0.14 : 0, -Math.PI / 2 + side * 0.15, -bend, 'YXZ');
+  return place.makeRotationFromEuler(angle).setPosition(
+    x + (min.x + max.x) / 2 + windowPlaces[Math.floor(number / 2)]! + side * aside,
+    works.stage.y + CARRIAGE.floor + y + height - tall / 2 - 0.18 + 0.3 * (bend - 0.35),
+    CARRIAGE.z + CARRIAGE_SIZE.width / 2 - out,
   );
 }
 

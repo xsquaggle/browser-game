@@ -195,6 +195,14 @@ describe('the last scene', () => {
     for (const t of times(BEATS.run + 4.6, BEATS.run + 11, 0.2)) expect(at(t).outside).toBe(true);
   });
 
+  it('has every carriage on the rails before the train is seen from outside, because then people lean out of it', () => {
+    const { at } = play(cut());
+    for (const t of times(BEATS.go, STANDS, 0.25)) {
+      const { outside, train } = at(t);
+      if (outside) expect(train!.landed).toBe(2);
+    }
+  });
+
   it('puts everything away when another game is opened', () => {
     const stage = new Group();
     const director = new CameraDirector(new PerspectiveCamera());

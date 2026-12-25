@@ -421,8 +421,10 @@ one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the oth
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
 them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
-`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
-`fastForward()` drops events, so passengers sit through it unmoved.
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. When a scene shows the train
+out in the open (`outside` in its `Staging`, unless `train.shades` is off because somebody looks out of the carriage), they
+lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
+hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
