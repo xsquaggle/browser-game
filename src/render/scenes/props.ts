@@ -22,7 +22,7 @@ export class Props {
     this.#shades = shades;
   }
 
-  add(model: string, at: Matrix4, input: Partial<Pick<AnimationInput, 'amount' | 'travel' | 'time' | 'phase'>> = {}): void {
+  add(model: string, at: Matrix4, input: Partial<Pick<AnimationInput, 'amount' | 'working' | 'travel' | 'time' | 'phase'>> = {}): void {
     if (!hasModel(model)) return;
     let batch = this.#batches.get(model);
     if (!batch) {
@@ -30,7 +30,7 @@ export class Props {
       batch.begin();
       this.#batches.set(model, batch);
     }
-    batch.add(at, Object.assign(this.#input, { amount: 0, travel: 0, time: 0, phase: 0 }, input), { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, this.#shades);
+    batch.add(at, Object.assign(this.#input, { amount: 0, working: 0, travel: 0, time: 0, phase: 0 }, input), { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, this.#shades);
   }
 
   end(): void {

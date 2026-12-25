@@ -7,6 +7,7 @@
  * src/models/parts/shed-measures.ts. The train leaves towards -x.
  */
 import { DOOR, SHED, TRACK } from '../../../models/parts/shed-measures.ts';
+import { clearedAt } from '../../../techart/animations/crane-carriages.animation.ts';
 
 /** Seconds after the cut. */
 export const BEATS = {
@@ -171,13 +172,13 @@ export function carAt(car: number, t: number): { x: number; y: number } {
   return { x, y: y + bounce(t, setDownAt(car)) };
 }
 
-/** Where the crane is that holds the topmost of the upper carriages, and how many metres its chains are let down. */
-export function craneAt(cars: number, t: number): { x: number; down: number } {
+/** Where the crane is that holds the topmost of the upper carriages, how many metres its chains are let down, and how many seconds ago it let go. */
+export function craneAt(cars: number, t: number): { x: number; down: number; free: number } {
   const last = cars - 1;
   const { x, y } = carAt(last, Math.min(t, setDownAt(last)));
   // It lets go, and stays behind.
-  const free = ease(share(t, setDownAt(last) + 0.1, setDownAt(last) + 1.6));
-  return { x, down: (3 - cars) * STOREY - y - 1.4 * free };
+  const free = Math.max(0, t - setDownAt(last) - 0.1);
+  return { x, down: (3 - cars) * STOREY - y - clearedAt(free) - 0.6 * ease(share(free, 0.3, 1.8)), free };
 }
 
 /** 0 while the train is held up, 1 once it stands on the rails. It drops the last bit. */

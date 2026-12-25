@@ -163,7 +163,7 @@ export class Fixtures {
    * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
    * `staging` is what a scene wants to look different.
    */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train, splice }: Staging): void {
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train, newest, splice }: Staging): void {
     // A scene that moves the girder itself brings its own sounds.
     this.#advance(state, seconds, staged?.['return-frame'] === undefined);
     this.#layOut(state, works);
@@ -218,8 +218,11 @@ export class Fixtures {
         const casts = (car === null || car === 0) && !NO_SHADOW.has(model);
         const still = STILL[model];
         const shown = still?.at === input.amount && known(still.model) ? still.model : model;
-        const place = wheeled ? moved.copy(at).setPosition(at.elements[12]! - behind(amounts['splicer']!), at.elements[13]!, at.elements[14]!) : at;
-        this.#shapeOf(shown, far ?? false).add(place, input, look, casts);
+        moved.copy(at);
+        if (wheeled) moved.elements[12]! -= behind(amounts['splicer']!);
+        // Saddles belong to the roof below, and wait there.
+        if (newest && car === this.#laidOut.carriages - 1 && model !== 'carriage-saddle') moved.elements[13]! += newest.up;
+        this.#shapeOf(shown, far ?? false).add(moved, input, look, casts);
       }
     }
     for (const shape of this.#shapes.values()) shape.end();
