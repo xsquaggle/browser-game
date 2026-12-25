@@ -28,7 +28,7 @@ function list<T extends string | number>(id: string, key: string): readonly T[] 
 
 export interface MachineNumbers {
   id: string;
-  /** What it covers, before oil and shafts: sections a minute. */
+  /** What it covers, on a slow shaft: sections a minute. */
   sectionsPerMinute: number;
   steam: number;
   price: number;
@@ -109,9 +109,7 @@ const LEVELS: Record<Upgrade, string> = {
   carriage: 'passengers',
   boiler: 'steam',
   gearing: 'fastestSectionsPerMinute',
-  oil: 'paceMultiplier',
   shafts: 'fastRuns',
-  paste: 'setSecondsMultiplier',
 };
 
 export const UPGRADE_NUMBERS = Object.fromEntries(

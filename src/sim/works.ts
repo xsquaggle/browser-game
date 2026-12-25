@@ -62,7 +62,7 @@ export function nextUpgrade(state: ReadonlyState, id: Upgrade): { price: number;
   return { price: prices[step]!, level: levels[step + 1]!, needs: need && !state.unlocked.includes(need) ? need : null };
 }
 
-/** What an upgrade gives now: passengers, steam, sections per minute, fast runs, or a multiplier. */
+/** What an upgrade gives now: passengers, steam, sections per minute, or fast runs. */
 export function upgradeLevel(state: ReadonlyState, id: Upgrade): number {
   return UPGRADE_NUMBERS[id].levels[state.levels[id]]!;
 }
@@ -88,7 +88,7 @@ export function isStationOffered(state: ReadonlyState): boolean {
 /** Sections a minute that a kind of machine covers on a run, as its shaft turns now. The mountains have no shafts. */
 export function machinePace(state: ReadonlyState, kind: string, { strip, run }: Pick<Machine, 'strip' | 'run'>): number {
   const fast = strip === MAIN && state.shafts[run as ShaftRun].fast;
-  return MACHINES.get(kind)!.sectionsPerMinute * upgradeLevel(state, 'oil') * (fast ? FAST_SHAFT_PACE : 1);
+  return MACHINES.get(kind)!.sectionsPerMinute * (fast ? FAST_SHAFT_PACE : 1);
 }
 
 /** Steam that the machines draw, and what the boiler gives. */
