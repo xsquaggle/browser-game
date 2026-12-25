@@ -33,7 +33,7 @@ export function brief(amount: number, narrow = false): string {
 
 /** A difference, with its sign. */
 export function signed(amount: number, narrow = false): string {
-  return `${amount < 0 ? '−' : '+'}${brief(amount, narrow)}`;
+  return `${amount < 0 ? (narrow ? '-' : '−') : '+'}${brief(amount, narrow)}`;
 }
 
 export function percent(share: number): string {
