@@ -181,6 +181,12 @@ export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
 /** Whether each section of the mountains arrives with a hill on it. */
 export const WORN_HILLS: readonly boolean[] = Array.from(String(design('mountain-strip')['wornHills']), (hill) => hill === '1');
 export const HOIST_REACH = number('nets', 'hoistReachBays');
+export const NIGHT = {
+  passengers: number('night-carriage', 'passengers'),
+  /** How many fares each of them pays for one view. */
+  berthMultiplier: number('night-carriage', 'berthMultiplier'),
+  bays: number('night-carriage', 'bays'),
+};
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 
 export interface Keepsake {
