@@ -89,6 +89,20 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   uniform vec4 uLampRows;
   /** Heights that separate the lamp rows, from the top. Each run of the strip has its own. */
   uniform vec3 uLampLevels;
+  #ifdef MOONLIT
+    /** Towards the moon, whose light falls through tall windows that nobody sees. */
+    uniform vec3 uMoon;
+    /** Where a spot lies in the window that lights it: xyz · position + w is across it, counted in windows, and up it, in metres. */
+    uniform vec4 uMoonAcross;
+    uniform vec4 uMoonUp;
+    /** In metres. x: half a window, y: where its arch begins, z: from one window to the next, w: half the bar up its middle. */
+    uniform vec4 uMoonWindow;
+    /** x: how wide the edge of a patch is sprayed, y: from one row of windows to the row above. */
+    uniform vec2 uMoonRows;
+    /** A room that the moon does not reach. */
+    uniform vec3 uDarkMin;
+    uniform vec3 uDarkMax;
+  #endif
 
   flat varying ivec2 vInks;
   varying vec2 vToneBlend;
@@ -123,12 +137,35 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     return min(depth.x, min(depth.y, depth.z));
   }
 
+  /**
+   * How far inside the daylight of the stage. Its floor counts eightfold, which makes the sprayed edge there
+   * an eighth as wide, so that it stays below the deck under the rails and does not speckle it.
+   */
+  float onStage() {
+    vec3 low = vWorld - uStageMin;
+    vec3 depth = min(vec3(low.x, low.y * 8.0, low.z), uStageMax - vWorld);
+    return min(depth.x, min(depth.y, depth.z));
+  }
+
   /** How far inside the beam of day that comes in through the great doors. */
   float throughDoors() {
     float up = clamp((vWorld.y - uArch.z) / (uArch.w - uArch.z), 0.0, 1.0);
     float across = uArch.y * sqrt(1.0 - up * up) - abs(vWorld.z - uArch.x);
     return min(min(across, uArch.w - vWorld.y), min(vWorld.y - uDoor.z, uDoor.y - vWorld.x));
   }
+
+  #ifdef MOONLIT
+    /** How far inside a patch of moonlight, in metres. Below 0 it is outside, or behind a glazing bar. */
+    float throughWindows() {
+      float across = (fract(dot(vWorld, uMoonAcross.xyz) + uMoonAcross.w) - 0.5) * uMoonWindow.z;
+      float up = dot(vWorld, uMoonUp.xyz) + uMoonUp.w;
+      // Rows of windows, one above the other. The sprayed edge reaches a little below a window's foot.
+      up -= uMoonRows.y * floor((up + 2.0) / uMoonRows.y);
+      // A straight part with half a circle on top. Above where the arch begins, the middle of the circle counts.
+      float pane = min(uMoonWindow.x - length(vec2(across, max(up - uMoonWindow.y, 0.0))), up);
+      return min(min(pane, abs(across) - uMoonWindow.w), -within(uDarkMin, uDarkMax));
+    }
+  #endif
 
   vec3 plate(int ink, int row) {
     return texelFetch(uPalette, ivec2(ink, row), 0).rgb;
@@ -192,7 +229,7 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
 
     // How far inside the daylight: the stage, the beam through the doors, and all that lies
     // outside them. Each has sprayed walls.
-    float depth = max(within(uStageMin, uStageMax), max(uDoor.x - vWorld.x, throughDoors()));
+    float depth = max(onStage(), max(uDoor.x - vWorld.x, throughDoors()));
     float day = clamp((depth + grain.y * uStageFade) / 0.06 + 0.5, 0.0, 1.0);
 
     bool indoors = within(uCabinMin, uCabinMax) > 0.0;
@@ -223,12 +260,25 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
       // finds the hanging land and the undersides of machines.
       float above = dot(n, vec3(-0.36, 0.48, 0.8)) + tone;
       float beneath = dot(n, vec3(-0.34, -0.7, 0.62)) + tone;
-      float body = sprayed(max(above, beneath), 0.34, 34.0, 0.3, grain.x);
+      // Both come from the left. Past the right end of the stage a third one comes from the right, or land
+      // that goes down over the Great Wheel would lose its folds. It never lifts anything above the body.
+      float past = clamp((vWorld.x - uStageMax.x + grain.y * uStageFade) / 0.06 + 0.5, 0.0, 1.0);
+      float aside = dot(n, vec3(0.75, 0.15, 0.64)) + tone - 2.0 * (1.0 - past);
+      float body = sprayed(max(max(above, beneath), aside), 0.34, 34.0, 0.3, grain.x);
       float moon = sprayed(beneath, 0.67, 40.0, 0.3, grain.x);
       weightsNight = vec4(lamplit, 0.0, 0.0, 0.0);
       weightsNight.w = (1.0 - lamplit) * moon;
       weightsNight.y = (1.0 - lamplit) * (1.0 - moon) * body;
       weightsNight.z = 1.0 - weightsNight.x - weightsNight.y - weightsNight.w;
+
+      #ifdef MOONLIT
+        // Moonlight through the windows is one flat step, on whatever part of the hall it finds.
+        float pane = clamp((throughWindows() + grain.y * uMoonRows.x) / 0.06 + 0.5, 0.0, 1.0);
+        if (pane > 0.0) {
+          float found = pane * (1.0 - weightsNight.x) * sprayed(dot(n, uMoon), 0.12, 34.0, 0.3, grain.x);
+          weightsNight.yzw = mix(weightsNight.yzw, vec3(0.0, 0.0, 1.0 - weightsNight.x), found);
+        }
+      #endif
     }
 
     if (vLook.z > 0.0) {

@@ -7,11 +7,32 @@ import type { Works } from './works.ts';
 
 /**
  * The sunlit box, from the stage's left end: from behind the locomotive's front to the turn of
- * the Great Wheel, and from the painted sky to the train.
+ * the Great Wheel, and from the painted sky to the train. It ends just below the deck under the rails,
+ * which would otherwise be half day and half night.
  */
-const DAY = { left: 14.6, right: 46.5, bottom: -2.7, top: 17.2, back: -14, front: 9 };
+const DAY = { left: 14.6, right: 46.5, bottom: -3.05, top: 17.2, back: -14, front: 9 };
 /** The cabin's light stops just inside the carriage's own walls. */
 const WALL = 0.05;
+
+/**
+ * Moonlight in the hall, counted like the building from the stage's left end. It comes from high on the
+ * audience's left, through windows like those of the far wall, and lies on that wall in leaning shapes.
+ */
+const MOON = {
+  towards: new Vector3(-0.5, 0.65, 0.57),
+  /** Where one shape stands on the far wall, and how far it leans, in degrees. Its top leans towards the moon. */
+  foot: { x: 7, y: 1.5, z: -28 },
+  lean: -14,
+  pitch: 10,
+  width: 5.6,
+  height: 15,
+  bar: 0.36,
+  spray: 0.28,
+  /** Rows fall one above the other. On the far wall there is room for one, and the next ones lie on the floors and the side walls. */
+  tier: 32,
+  /** The cellar stays dark: from its back wall to just behind the faces that the audience sees. */
+  dark: { left: -17, right: 57, bottom: -27, top: -4.2, back: -25, front: 7.3 },
+};
 
 /** Lights the shed: day on the stage, and a pool of light under every machine at work. */
 export class ShedLight {
@@ -42,7 +63,8 @@ export class ShedLight {
   }
 
   /** The stage is open to the day from where the train begins. */
-  #open({ stage, carriage }: Works): void {
+  #open(works: Works): void {
+    const { stage, carriage } = works;
     const left = stage.from + DAY.left;
     const right = stage.from + DAY.right;
     this.#rig.setDay(new Vector3(left, stage.y + DAY.bottom, DAY.back), new Vector3(right, stage.y + DAY.top, DAY.front));
@@ -51,6 +73,23 @@ export class ShedLight {
       new Vector3(carriage.min.x - WALL, carriage.min.y - WALL, carriage.min.z + WALL),
       new Vector3(carriage.max.x + WALL, carriage.min.y - CARRIAGE.floor + CARRIAGE.roof, carriage.max.z - WALL),
     );
+    this.#moonlight(works);
+  }
+
+  #moonlight({ stage }: Works): void {
+    const { towards, foot, lean, dark, ...window } = MOON;
+    const angle = (lean * Math.PI) / 180;
+    this.#rig.setMoonlight({
+      ...window,
+      towards,
+      foot: new Vector3(stage.from + foot.x, stage.y + foot.y, foot.z),
+      up: new Vector3(Math.sin(angle), Math.cos(angle), 0),
+      along: new Vector3(1, 0, 0),
+      dark: {
+        min: new Vector3(stage.from + dark.left, stage.y + dark.bottom, dark.back),
+        max: new Vector3(stage.from + dark.right, stage.y + dark.top, dark.front),
+      },
+    });
   }
 }
 

@@ -1,4 +1,4 @@
-import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4 } from 'three';
+import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3, Vector4 } from 'three';
 import type { DataTexture } from 'three';
 import { inks, parse } from './inks.ts';
 import { LAMP_CELLS, LAMP_ROWS, createLampTexture, look } from './poster-material.ts';
@@ -31,6 +31,36 @@ export interface Doorway {
   /** Where the arch begins, and its highest point. */
   spring: number;
   crown: number;
+}
+
+/**
+ * Moonlight that falls into the hall through a row of tall windows on the audience's side, which
+ * nobody ever sees. It is described by where it lands: the shapes on the far wall.
+ */
+export interface Moonlight {
+  /** From the hall towards the moon. */
+  towards: Vector3;
+  /** The foot of one shape on the far wall, in the middle of it. */
+  foot: Vector3;
+  /** Which way a shape stands on that wall. Lean it, and the shapes slant. */
+  up: Vector3;
+  /** Which way the row runs on that wall. */
+  along: Vector3;
+  /** From one shape to the next, and the size of each. They end in a round arch. */
+  pitch: number;
+  width: number;
+  height: number;
+  /** Width of the one glazing bar, which runs up the middle. */
+  bar: number;
+  /** How wide the edge of a shape is sprayed. */
+  spray: number;
+  /**
+   * From one row of windows to the row above it, counted up a shape on the far wall. That wall is too low for a
+   * second row. The rows above and below fall on the side walls and the floors. Without it there is one row.
+   */
+  tier?: number;
+  /** A room that it does not reach: the cellar. */
+  dark: { min: Vector3; max: Vector3 };
 }
 
 /** How far a lamp is aimed. Decides which run of the strip it belongs to. */
@@ -85,6 +115,15 @@ export class LightRig {
   readonly #cabinMax = NOWHERE.clone();
   readonly #levels = EVERYWHERE.clone();
   readonly #rows = { left: 0, length: 1 };
+  readonly #moon = {
+    towards: new Vector3(0, 1, 0),
+    across: new Vector4(),
+    up: new Vector4(0, 0, 0, -1e6),
+    window: new Vector4(1, 1, 1, 0),
+    rows: new Vector2(0, 1e6),
+    darkMin: NOWHERE.clone(),
+    darkMax: NOWHERE.clone(),
+  };
   #shafts: InstancedMesh;
   readonly #call = createCall();
 
@@ -140,6 +179,31 @@ export class LightRig {
 
   closeDoors(): void {
     this.#door.copy(EVERYWHERE);
+  }
+
+  /**
+   * Lets the moon in. Whatever is drawn with the material `hall`, faces the moon and lies in the light of a
+   * window is printed with its moon plate. Nothing casts a shadow in it.
+   */
+  setMoonlight({ towards, foot, up, along, pitch, width, height, bar, spray, tier, dark }: Moonlight): void {
+    const moon = this.#moon;
+    moon.towards.copy(towards).normalize();
+    // A spot is `a` shapes along the row and `b` metres up a shape if it lies on the ray from there to the moon.
+    const acrossAxis = new Vector3().crossVectors(up, moon.towards);
+    acrossAxis.divideScalar(acrossAxis.dot(along) * pitch);
+    const upAxis = new Vector3().crossVectors(moon.towards, along);
+    upAxis.divideScalar(upAxis.dot(up));
+    moon.across.set(acrossAxis.x, acrossAxis.y, acrossAxis.z, 0.5 - acrossAxis.dot(foot));
+    moon.up.set(upAxis.x, upAxis.y, upAxis.z, -upAxis.dot(foot));
+    moon.window.set(width / 2, height - width / 2, pitch, bar / 2);
+    moon.rows.set(spray, tier ?? 1e6);
+    moon.darkMin.copy(dark.min);
+    moon.darkMax.copy(dark.max);
+  }
+
+  /** No moon. */
+  clearMoonlight(): void {
+    this.#moon.up.set(0, 0, 0, -1e6);
   }
 
   /** The inside of the carriage, where faces toward the window catch the light of the view. */
@@ -198,6 +262,13 @@ export class LightRig {
     look.uArch.value.copy(this.#arch);
     look.uCabinMin.value.copy(this.#cabinMin);
     look.uCabinMax.value.copy(this.#cabinMax);
+    look.uMoon.value.copy(this.#moon.towards);
+    look.uMoonAcross.value.copy(this.#moon.across);
+    look.uMoonUp.value.copy(this.#moon.up);
+    look.uMoonWindow.value.copy(this.#moon.window);
+    look.uMoonRows.value.copy(this.#moon.rows);
+    look.uDarkMin.value.copy(this.#moon.darkMin);
+    look.uDarkMax.value.copy(this.#moon.darkMax);
   }
 
   /** Frees what this scene's light holds on the graphics card. The palette and grain are shared, and stay. */
