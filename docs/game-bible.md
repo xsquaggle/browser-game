@@ -1,6 +1,6 @@
 # Game bible
 
-The Stationary Express. Owned by game design. Numbers live in `src/content/manifest.ts` and
+The Stationary Express. Owned by game design. Numbers live in `src/content/entries.ts` and
 `src/content/tuning.ts`, and this document only repeats the ones needed to understand a rule.
 
 ## Concept
