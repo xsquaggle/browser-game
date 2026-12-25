@@ -19,7 +19,7 @@ const CURL = { from: 0.48, radius: 0.54 };
 const POINTS = 24;
 /** The curls from their edge to the middle: the share of the way out, and how thick there and in the notch between two. */
 const FACE = [[1, 0, 0], [0.86, 0.62, 0.5], [0.52, 1, 0.74], [0, 0.8, 0.8]] as const;
-const BACK = [[0, 0.95, 0.95], [0.62, 0.95, 0.8], [1, 0, 0]] as const;
+const BACK = [[0, 0.95, 0.95], [0.8, 0.82, 0.72], [1, 0, 0]] as const;
 /** The cuff from its open end: how far from the axle, and its radius. */
 const CUFF = [[0.34, 0.36], [0.52, 0.28]] as const;
 const CORD = [[0.49, 0.29], [0.53, 0.36], [0.62, 0.36], [0.66, 0.29]] as const;
