@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -85,6 +85,10 @@ export interface Strip {
   nets: Record<Thing, number[]>;
 }
 
+/** What a feeler lets its machine work on: cells with nothing on them, cells with something, hills, or flat ground. */
+export const FEELS = ['clear', 'taken', 'hill', 'flat'] as const;
+export type Feel = (typeof FEELS)[number];
+
 export interface Machine {
   id: number;
   /** Its id in the manifest. */
@@ -95,6 +99,10 @@ export interface Machine {
   bay: number;
   /** It came with the game and was not bought, so it counts for no price and pays nothing back. */
   given: boolean;
+  /** Manifest id of the one fitting it carries. */
+  fitting: string | null;
+  /** How its feeler is set. Kept while it carries another fitting, and then without effect. */
+  feels: Feel;
   /** PEGS of them. Whether it works on the sections that carry each number, see pegAt(). */
   pegs: boolean[];
   /** Cells it could work on right now. It strikes from 1 on and saves up a few when idle. */
@@ -182,6 +190,10 @@ export type Command =
   | { type: 'remove'; machineId: number }
   /** All of the machine's pegs at once. */
   | { type: 'set-pegs'; machineId: number; pegs: readonly boolean[] }
+  /** Buys a fitting for one machine. What it carried before pays back its price, and null only takes that off. */
+  | { type: 'fit'; machineId: number; id: string | null }
+  /** Sets the feeler of a machine that carries one. Free. */
+  | { type: 'set-feeler'; machineId: number; feels: Feel }
   /** One turn of the hand crank. */
   | { type: 'crank' }
   | { type: 'set-speed'; sectionsPerMinute: number }
@@ -226,9 +238,10 @@ export type CommandResult = { ok: true } | { ok: false; reason: Refusal };
 /**
  * What a machine did with a cell.
  * `struck`: it worked on it. `busy`: it was not ready, and the cell goes by untouched.
- * `off`: its peg is off. `spared`: there was nothing for it to do, and it saved the stroke.
+ * `off`: its peg is off. `held`: its feeler held it back. `spared`: there was nothing for it to do. In
+ * all three it saved the stroke.
  */
-export type Outcome = 'struck' | 'busy' | 'off' | 'spared';
+export type Outcome = 'struck' | 'busy' | 'off' | 'held' | 'spared';
 
 /** A cell has just arrived under a machine. One per machine per step of its strip. */
 export interface MachineBeat {
@@ -283,6 +296,9 @@ export interface SectionSeen {
 /** Things that happened, for effects, sound and interface. Never saved. */
 export type SimEvent =
   | { type: 'machine-placed' | 'machine-moved' | 'machine-removed' | 'pegs-set'; machineId: number; kind: string }
+  /** `id` is what the machine carries now. */
+  | { type: 'fitted'; machineId: number; kind: string; id: string | null }
+  | { type: 'feeler-set'; machineId: number; kind: string; feels: Feel }
   | MachineBeat
   | ThingFell
   | SectionSeen

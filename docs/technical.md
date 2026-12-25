@@ -73,7 +73,7 @@ one is missing, so tuning the game never means editing the simulation.
 | `rules.ts` | What each command does, and the order of a tick |
 | `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
-| `works.ts` | Prices, unlocks, upgrades, steam, speed limits |
+| `works.ts` | Prices, unlocks, upgrades, fittings, steam, speed limits |
 | `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
 | `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
@@ -84,9 +84,25 @@ over (snow slides off, whatever has not set falls), hoists empty the nets into t
 what lies there, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
-**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
+**Machines** save up strokes in `charge`, for at most two sections unless a fitting allows more, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
+
+**Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
+comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `savesUpSections`,
+`setSecondsMultiplier` and `feels`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+`Fitting` in `numbers.ts` and one place in `land.ts`.
+
+| To | Use |
+|---|---|
+| list what a kind of machine can carry, with prices | `fittingsFor()` |
+| fit, swap or take off (`id: null`) | the command `fit`, then the event `fitted` |
+| know what comes back for it | `fittingRefund()`. `machineRefund()` includes it |
+| set a feeler, for free | the command `set-feeler`, then the event `feeler-set` |
+
+Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
+machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
+stays with the machine while it carries something else.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
 the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for

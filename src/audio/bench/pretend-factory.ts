@@ -70,6 +70,8 @@ export class PretendFactory {
       run: i < BAYS_PER_RUN || !undercroft ? 'stage' : 'floor',
       bay: i % BAYS_PER_RUN,
       given: false,
+      fitting: null,
+      feels: 'clear',
       pegs: [...pegs],
       charge: 1,
       struckAt: 0,

@@ -20,6 +20,7 @@ export { cellCount, cellNumber, createStrip, pegAt, placeOf, sectionOf, slotAt }
 export {
   CELLS_PER_SECTION,
   CELL_LENGTH,
+  FEELS,
   LAND_FIELDS,
   MAX_SECTIONS,
   MAX_STRIPS,
@@ -36,6 +37,7 @@ export type {
   Country,
   Cover,
   DeepReadonly,
+  Feel,
   Land,
   LandField,
   Machine,
@@ -54,6 +56,9 @@ export type {
   Upgrade,
 } from './types.ts';
 export {
+  fittingPrice,
+  fittingRefund,
+  fittingsFor,
   isStationOffered,
   machinePrice,
   machineRefund,

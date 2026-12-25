@@ -5,8 +5,8 @@
 import { manifest } from '../content/manifest.ts';
 import type { DesignNumbers } from '../content/schema.ts';
 import { tuning } from '../content/tuning.ts';
-import { CELLS_PER_SECTION, THINGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
-import type { Thing, Upgrade } from './types.ts';
+import { CELLS_PER_SECTION, FEELS, THINGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
+import type { Feel, Thing, Upgrade } from './types.ts';
 
 const TICKS_PER_MINUTE = TICKS_PER_SECOND * 60;
 
@@ -55,6 +55,43 @@ export const MACHINES: ReadonlyMap<string, MachineNumbers> = new Map(
         hanging: runs.includes('hanging'),
       }];
     }),
+);
+
+/** What one machine can carry, and what it then does differently. */
+export interface Fitting {
+  id: string;
+  /** Kinds of machine that can carry it. */
+  fits: readonly string[];
+  price: number;
+  /** What must be unlocked first. */
+  needs: string | null;
+  /** Sections of work that the machine can save up. */
+  savesUpSections: number;
+  /** How long what it stands on the land takes to set, compared with what other machines stand there. */
+  setSecondsMultiplier: number;
+  /** What a player can set its feeler to. Empty if it is none. */
+  feels: readonly Feel[];
+}
+
+/** Everything that fits onto a machine, by id. */
+export const FITTINGS: ReadonlyMap<string, Fitting> = new Map(
+  manifest.filter(({ kind }) => kind === 'fitting').map(({ id }): [string, Fitting] => {
+    const { fits, price, needs, savesUpSections, setSecondsMultiplier, feels, ...unknown } = design(id);
+    // An effect with a wrong name would do nothing, and nobody would notice.
+    if (Object.keys(unknown).length > 0) throw new Error(`"${id}" in the manifest: no fitting has ${Object.keys(unknown)}`);
+    const fitting: Fitting = {
+      id,
+      fits: list<string>(id, 'fits'),
+      price: number(id, 'price'),
+      needs: needs === undefined ? null : list<string>(id, 'needs')[0]!,
+      savesUpSections: savesUpSections === undefined ? tuning.machines.chargeMaxSections : number(id, 'savesUpSections'),
+      setSecondsMultiplier: setSecondsMultiplier === undefined ? 1 : number(id, 'setSecondsMultiplier'),
+      feels: feels === undefined ? [] : list<Feel>(id, 'feels'),
+    };
+    if (fitting.feels.some((feel) => !FEELS.includes(feel))) throw new Error(`"${id}" in the manifest feels something unknown`);
+    if (fitting.fits.some((kind) => !MACHINES.has(kind))) throw new Error(`"${id}" in the manifest fits an unknown machine`);
+    return [id, fitting];
+  }),
 );
 
 export interface UpgradeNumbers {

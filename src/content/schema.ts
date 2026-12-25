@@ -3,7 +3,8 @@
  * discipline (see FIELD_OWNERS). A text or number that is null is not done yet.
  */
 
-export const KINDS = ['resource', 'machine', 'upgrade', 'unlock'] as const;
+/** An upgrade changes the whole works, and a fitting the one machine that carries it. */
+export const KINDS = ['resource', 'machine', 'upgrade', 'fitting', 'unlock'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export type Discipline =

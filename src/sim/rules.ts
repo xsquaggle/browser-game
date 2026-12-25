@@ -9,7 +9,7 @@ import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
 import { STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
+  CELLS_PER_CRANK, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
 } from './numbers.ts';
 import {
   MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, loopPath, mountainPath, openPath,
@@ -20,7 +20,7 @@ import type {
   Command, CommandResult, ReadonlyState, Refusal, SimState, Spot, Strip, Upgrade,
 } from './types.ts';
 import {
-  hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, owned, rollCells,
+  fittingPrice, fittingRefund, hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, owned, rollCells,
   speedLimits, stationPartPrice,
 } from './works.ts';
 
@@ -69,7 +69,9 @@ function beginAnew(state: SimState, emit: Emit): void {
 function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, given = false): number {
   const id = state.nextId++;
   const pegs = firstPegs(state, kind, strip);
-  state.machines.push({ id, kind, strip, run, bay, given, pegs, charge: CELLS_PER_SECTION, struckAt: 0 });
+  state.machines.push({
+    id, kind, strip, run, bay, given, fitting: null, feels: 'clear', pegs, charge: CELLS_PER_SECTION, struckAt: 0,
+  });
   return id;
 }
 
@@ -118,6 +120,20 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
     case 'set-pegs':
       if (!findMachine(state, command.machineId) || !isPegs(command.pegs)) return 'invalid';
       return state.unlocked.includes('peg-drums') ? null : 'locked';
+    case 'fit': {
+      const { id } = command;
+      const machine = findMachine(state, command.machineId);
+      const fitting = id === null ? null : FITTINGS.get(id);
+      if (!machine || fitting === undefined || (fitting && !fitting.fits.includes(machine.kind))) return 'invalid';
+      if (machine.fitting === id) return 'done';
+      if (!fitting) return null;
+      if (fitting.needs && !state.unlocked.includes(fitting.needs)) return 'locked';
+      return fittingPrice(state, fitting.id) > state.money + fittingRefund(state, machine.fitting) ? 'money' : null;
+    }
+    case 'set-feeler': {
+      const { fitting } = findMachine(state, command.machineId) ?? {};
+      return fitting && FITTINGS.get(fitting)!.feels.includes(command.feels) ? null : 'invalid';
+    }
     case 'crank':
       return state.locomotive ? 'done' : null;
     case 'set-speed': {
@@ -210,6 +226,20 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       const machine = findMachine(state, command.machineId)!;
       machine.pegs = [...command.pegs];
       emit({ type: 'pegs-set', machineId: machine.id, kind: machine.kind });
+      break;
+    }
+    case 'fit': {
+      const { id } = command;
+      const machine = findMachine(state, command.machineId)!;
+      state.money += fittingRefund(state, machine.fitting) - (id === null ? 0 : fittingPrice(state, id));
+      machine.fitting = id;
+      emit({ type: 'fitted', machineId: machine.id, kind: machine.kind, id });
+      break;
+    }
+    case 'set-feeler': {
+      const machine = findMachine(state, command.machineId)!;
+      machine.feels = command.feels;
+      emit({ type: 'feeler-set', machineId: machine.id, kind: machine.kind, feels: machine.feels });
       break;
     }
     case 'crank':
