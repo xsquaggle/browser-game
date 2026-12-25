@@ -34,7 +34,7 @@ export function fittedFactory(sectionsPerMinute: number): Moment {
     return fitting ? [{ type: 'fit', machineId: id, id: fitting.id }] : [];
   });
   const game = play(start, [...asked, ...['stage', 'floor', 'return'].map((run): Command => ({ type: 'set-shaft', run, fast: true }))]);
-  // Long enough for the flywheels to fill up.
+  // Long enough for the machines to save up what they can.
   for (let tick = 0; tick < 60 * TICKS_PER_SECOND; tick++) game.step();
   return { at: 0, rules: writeSave(game.state as SimState), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
@@ -150,12 +150,12 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     seconds: 78,
     moments: [{ at: 0.5, cue: 'lowered' }, { at: 3, cue: 'whistle' }, ...lastJourney(5), { at: 67, cue: 'arrival' }],
   }),
-  /** One Planter with one fitting after the other. Seconds 4 to 12 feeler, 14 to 22 mallet, 24 to 34 a flywheel that fills up. */
+  /** One Planter with one fitting after the other. Seconds 4 to 12 a feeler, 14 to 22 a mallet. */
   fittings: () => {
     const planter: PretendMachine = { kind: 'planter', pace: 2, pegs: ALL_PEGS.map((_, i) => i < 4) };
-    const carrying = (fitting: string, charge = 1) => ({ machines: [{ ...planter, fitting, charge }] });
+    const carrying = (fitting: string) => ({ machines: [{ ...planter, fitting }] });
     return {
-      seconds: 36,
+      seconds: 25,
       moments: [
         { at: 0, speed: SPEEDS[1]!, machines: [planter], volumes: { music: 0.4 } },
         { at: 2.6, cue: 'fit' },
@@ -163,10 +163,8 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
         { at: 8, cue: 'plate' },
         { at: 12.6, cue: 'fit' },
         { at: 14, ...carrying('mallet') },
-        { at: 22.6, cue: 'fit' },
-        ...Array.from({ length: 48 }, (_, i): Moment => ({ at: 24 + i * 0.17, ...carrying('flywheel', i + 1) })),
-        { at: 34, cue: 'unfit' },
-        { at: 34.5, machines: [planter] },
+        { at: 22, cue: 'unfit' },
+        { at: 22.5, machines: [planter] },
       ],
     };
   },
