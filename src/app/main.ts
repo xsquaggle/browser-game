@@ -1,4 +1,5 @@
 import './page.css';
+import { showLetter } from '../interface/index.ts';
 import { browserStore } from '../storage/index.ts';
 import { noWebGL } from '../words/index.ts';
 import { Game } from './game.ts';
@@ -9,7 +10,7 @@ function start(): Game | null {
   if (!canvas || !interfaceRoot) throw new Error('index.html lacks #scene or #interface');
 
   if (!document.createElement('canvas').getContext('webgl2')) {
-    interfaceRoot.textContent = noWebGL;
+    showLetter(interfaceRoot, noWebGL);
     return null;
   }
 

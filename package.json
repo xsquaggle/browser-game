@@ -22,6 +22,7 @@
     "check:budgets": "node scripts/check-budgets.ts",
     "shots": "node scripts/screenshot.ts",
     "shots:model": "node scripts/screenshot.ts --model",
+    "shots:interface": "node scripts/interface/shots.ts",
     "shots:review": "node studies/shoot.ts --review",
     "check:audio": "node scripts/check-audio.ts",
     "audio:master": "node scripts/audio/master.ts"

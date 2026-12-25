@@ -1,7 +1,7 @@
 import { Box3, Ray, Vector3 } from 'three';
 import { manifest } from '../content/manifest.ts';
 import { MACHINE_SPACE } from '../models/measures.ts';
-import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
+import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState, Refusal } from '../sim/index.ts';
 import { baysOf, bayUnder, findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { pegUnder } from './peg-drums.ts';
@@ -22,7 +22,7 @@ export interface BuildStatus {
   hovered: number | null;
   selected: number | null;
   /** The bay a machine would go to, with the rules' answer. */
-  spot: { strip: string; run: string; bay: number; fits: boolean; reason: string | null } | null;
+  spot: { strip: string; run: string; bay: number; fits: boolean; reason: Refusal | null } | null;
 }
 
 /** What the renderer draws for the tool in hand. */
