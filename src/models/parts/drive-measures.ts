@@ -27,14 +27,20 @@ const secondPitch = pinionPitch * ratio;
 /** The rollers' axles, seen from the stage. The locomotive's wheels stand on them 2.03 below the strip. */
 export const ROLLERS = { y: -2.03 - ROLLER.radius, x: [20.53, 23.33] } as const;
 
-/** The shaft under the train, along x. */
-export const LAY = { y: ROLLERS.y, z: 7.5, from: 20.2, radius: 0.12 } as const;
+/** The shaft under the train, along x. Up to `quiet` its stripe keeps to the shade of the train. */
+export const LAY = { y: ROLLERS.y, z: 7.5, from: 20.2, quiet: 40.6, radius: 0.12 } as const;
+
+/**
+ * The pipe that brings the steam from the organ to the locomotive: along the edge of the yard, over the shaft, which hangs
+ * from it, and then along the trestle.
+ */
+export const STEAM = { yard: { x: 57.5, y: -3.16 }, over: LAY.y + 0.5, under: -3.02, down: 40.75, low: 25.05, z: 7.36, end: { x: 18.3, y: -1.75 }, radius: 0.12 } as const;
 
 const FINE = { module: 0.09 } as const;
 const finePitch = (TEETH.fine * FINE.module) / 2, crossPitch = (TEETH.cross * FINE.module) / 2;
 
-/** The second wheel hangs under the end of the shaft, as far right as the wall allows. */
-const second = { x: 53.55, y: LAY.y - finePitch - crossPitch };
+/** The second wheel hangs under the end of the shaft, as far right as the first view shows. */
+const second = { x: 53.1, y: LAY.y - finePitch - crossPitch };
 
 /** The pinion touches both wheels, so it stands at the corner of a triangle. */
 const pinion = (() => {
@@ -70,34 +76,39 @@ export const AXLES = { pinion, second, cross: { x: second.x, y: LAY.y } } as con
 /** How far in front the wheels turn: the dogged ones in line with the Great Wheel, the fine ones before them. */
 export const DEPTHS = { dogs: DOGS.z, fine: 3.78 } as const;
 
-/** Where the governor's gears turn, in front of the shaft. Their teeth are bigger than those of the second wheel. */
+/** Size of the governor's teeth, against those of the second wheel's 0.09. */
 const CHANGE = 0.1;
+const changing = (teeth: number, angle: number): Gear => {
+  const pitch = (teeth * CHANGE) / 2;
+  return { teeth, root: pitch - 0.1, tip: pitch + 0.09, foot: 0.162, crown: 0.066, at: angle };
+};
+/** From the wheel on the cross shaft to the governor's gear. */
+const spread = (gearing: number) => ((TEETH.gearing[gearing]! + TEETH.governor) * CHANGE) / 2;
+
+/** The governor stands behind the second wheel, where nothing but wall is behind it. */
 export const GOVERNOR = {
-  /** It stands over the shaft where the first view still shows it, right of the train. */
-  x: 48.7,
-  z: 8.12,
-  /** Of the gear that the shaft turns, which is also its first wheel. */
-  change: { ...fine(TEETH.change, (TEETH.change * CHANGE) / 2, 0), root: 0.3, tip: 0.49, foot: 0.162, crown: 0.066 } satisfies Gear,
-  /** The governor's own wheel, for each step of gearing. */
-  wheel(gearing: number): Gear {
-    const teeth = TEETH.governor[gearing]!;
-    const pitch = (teeth * CHANGE) / 2;
-    return { teeth, root: pitch - 0.1, tip: pitch + 0.09, foot: 0.164, crown: 0.068, at: meshing(0, TEETH.change, Math.PI / 2, teeth) };
-  },
-  /** How high over the shaft that wheel turns. The governor stands on it, so every step lifts it. */
-  rise: (gearing: number) => ((TEETH.change + TEETH.governor[gearing]!) * CHANGE) / 2,
+  /** Its two gears, and its spindle. */
+  z: 2.72,
+  spindle: 2.1,
+  x: second.x + 0.55,
+  /** How high over the cross shaft its gear turns. Every bigger wheel pushes it, and the whole governor, further up. */
+  rise: (gearing: number) => Math.sqrt(spread(gearing) ** 2 - 0.55 ** 2),
+  /** The wheel on the cross shaft after so many steps of gearing, and the gear that it turns. */
+  wheel: (gearing: number) => changing(TEETH.gearing[gearing]!, 0),
+  gear: (gearing: number) => changing(TEETH.governor, meshing(0, TEETH.gearing[gearing]!, Math.atan2(GOVERNOR.rise(gearing), 0.55), TEETH.governor)),
 } as const;
 
 /** The line shafts, measured from the start of their run, with x the way the strip goes. On a hanging run all of it hangs. */
 export const LINE = {
   /** The shaft. It turns in one plane with the drum's axle, because the pegs have to push it across. */
   y: -0.34 - TEETH.pads / (4 * Math.PI),
-  z: 4.75,
+  /** Whatever is fitted to a machine turns in front of it, from 4.8 on. */
+  z: 4.6,
   radius: 0.1,
   /** One piece of shaft, two turns of the stripe. */
   length: 8,
   /** The drum under the strip, and the disc with two rings of pegs in front of the rail. */
-  drum: { x: 1.28, radius: TEETH.pads / (4 * Math.PI), z: 2.99, disc: 4.3, rings: [0.3, 0.6] },
+  drum: { x: 0.85, radius: TEETH.pads / (4 * Math.PI), z: 2.99, disc: 4.15, rings: [0.3, 0.6] },
   slider: { radius: 0.2 },
   /** From the start of a bay to the upright at a machine's foot, and how high the box is that it goes into. */
   foot: { x: 0.38, top: -0.34, scale: 0.55 },

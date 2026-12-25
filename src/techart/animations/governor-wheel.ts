@@ -1,4 +1,4 @@
-/** All four of the governor's wheels. `travel` counts what the wheel's own teeth let through. */
+/** All four of the wheels that turn the governor. */
 import type { AnimationInput, PartPose } from '../animation.ts';
 import { TURNS, turned } from '../gearing.ts';
 

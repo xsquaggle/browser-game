@@ -14,7 +14,7 @@ const build: BuildModel = () => {
     class: 'fixture',
     parts: [{
       name: 'gear', material: 'solid', castsShadow: false,
-      geometry: join(...bevelGear().map((piece) => piece.scale(scale, scale, scale)), shaft(top - y, 0.075, TURNS.line).rotateY(Math.PI / 2)),
+      geometry: join(...bevelGear({ small: true }).map((piece) => piece.scale(scale, scale, scale)), shaft(top - y, 0.075, TURNS.line).rotateY(Math.PI / 2)),
     }],
   };
 };

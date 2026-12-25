@@ -3,7 +3,7 @@ import { TURNS, turned } from '../gearing.ts';
 
 const animation: Animation = {
   spindle(pose, { travel }) {
-    pose.rotation.y = turned(travel, -TURNS.cross);
+    pose.rotation.y = turned(travel, TURNS.cross);
   },
 };
 

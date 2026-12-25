@@ -5,6 +5,7 @@
 import { Vector3 } from 'three';
 import { tuning } from '../content/tuning.ts';
 import { BAY, LAND_TOP, MACHINE_SPACE } from '../models/measures.ts';
+import { AXLES, LAY, STEAM } from '../models/parts/drive-measures.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import { storeysOf } from './feelings.ts';
@@ -132,10 +133,15 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
     bounds.min.x = Math.min(bounds.min.x, main.path.x - ROLL.reach);
     bounds.max.y = Math.max(bounds.max.y, main.path.y + ROLL.height);
   }
-  // The train stands on a trestle, from its front to the end of the stage.
+  // The train stands on a trestle, from its front to the end of the stage, with the shaft that it drives in front.
   const train: Box = {
     min: { x: front, y: stage.y - 3, z: far },
-    max: { x: stage.to + 1, y: roof + 1, z: near },
+    max: { x: stage.to + 1, y: roof + 1, z: LAY.z + 0.4 },
+  };
+  // Right of the Great Wheel the shaft goes on, over the gears that turn that wheel.
+  const gears: Box = {
+    min: { x: stage.to + 1, y: stage.y + AXLES.pinion.y - 1.5, z: 0 },
+    max: { x: stage.from + STEAM.yard.x + 0.5, y: stage.y + 3, z: LAY.z + 0.4 },
   };
   const heights = [...new Set(baysOf(main).map((bay) => bay.matrix.elements[13]!))].sort((a, b) => b - a);
   const levels = heights.slice(1).map((height, i) => (height + heights[i]!) / 2);
@@ -153,7 +159,7 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
     // The yard lies close under the stage, and in its shade.
     levels[0] = stage.y - 1;
   }
-  return { bounds, view, shut, strips, stage, levels, carriage, roof, hall, solids: shut ? [train, wall] : [train] };
+  return { bounds, view, shut, strips, stage, levels, carriage, roof, hall, solids: shut ? [train, gears, wall] : [train, gears] };
 }
 
 /** The run that goes past the windows. Where the path starts differs from one chapter to the next. */

@@ -1,4 +1,4 @@
-/** The governor's wheel with 18 teeth. See parts/governor.ts. */
+/** The wheel with 18 teeth that turns the governor. See parts/governor.ts. */
 import { governorWheel } from './parts/governor.ts';
 import type { BuildModel } from './types.ts';
 

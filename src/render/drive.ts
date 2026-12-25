@@ -4,14 +4,14 @@
  */
 import { Matrix4 } from 'three';
 import type { Object3D } from 'three';
-import { LAY, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
+import { AXLES, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
 import { ORGAN } from '../models/parts/organ-measures.ts';
 import { BAY } from '../models/measures.ts';
-import { TICKS_PER_SECOND, mainStrip, steam } from '../sim/index.ts';
-import type { DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
+import { CELLS_PER_SECTION, SHAFT_RUNS, TICKS_PER_SECOND, mainStrip, steam } from '../sim/index.ts';
+import type { DeepReadonly, Machine, ReadonlyState, ShaftRun } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput } from '../techart/animation.ts';
-import { TEETH, TURNS, governorLift, governorRatio } from '../techart/gearing.ts';
+import { TEETH, TURNS, governorLift, governorRatio, lineAt, sectionAt } from '../techart/gearing.ts';
 import { baysOf } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { ModelBatch } from './model-batch.ts';
@@ -20,9 +20,6 @@ import type { Moment } from './motion.ts';
 import type { Staging } from './staging.ts';
 import type { Works } from './works.ts';
 
-/** Cells from the moment that a shaft lets go of one ring of pegs until the other has it. */
-const CHANGE = 2;
-const SECTION = 8;
 /** Seconds in which the needle of the steam gauge follows, in which a new boiler lands, and in which the governor is lifted. */
 const FOLLOW = 0.3;
 const LANDING = 0.9;
@@ -30,8 +27,8 @@ const LIFTING = 0.7;
 /** From how much of its steam on the organ gets restless. */
 const RESTLESS = 0.8;
 
-/** The runs that have a line shaft. */
-const RUNS: ReadonlySet<string> = new Set(['stage', 'ceiling', 'floor', 'return']);
+/** Whether a run has a line shaft. */
+const isShaftRun = (run: string): run is ShaftRun => (SHAFT_RUNS as readonly string[]).includes(run);
 
 /** A run with its line shaft. */
 interface Line {
@@ -44,14 +41,13 @@ interface Line {
   changedAt: number | null;
   /** What it has turned, in cells of a slow shaft, and where the sliding gear is: 0 slow, 1 fast. */
   turned: number;
-  slid: number;
+  ring: number;
 }
 
 const matrix = new Matrix4();
 const turn = new Matrix4();
 const input: AnimationInput = idleInput();
 const look = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const at = (x: number, y: number, z: number) => matrix.makeTranslation(x, y, z);
 
 /** The bevel gear on the line shaft looks along it, and the one on the upright looks down. */
@@ -62,7 +58,7 @@ const ON_UPRIGHT = foot.clone().multiply(turn.makeRotationX(Math.PI / 2)).multip
 export class Drive {
   readonly #parent: Object3D;
   readonly #batches = new Map<string, ModelBatch>();
-  readonly #lines = new Map<string, Line>();
+  readonly #lines = new Map<ShaftRun, Line>();
   /** What the upright at each machine's foot is behind the shaft, in cells, and where it was held. */
   readonly #feet = new Map<number, { behind: number; held: number; on: boolean }>();
   #strips: ReadonlyState['strips'] | null = null;
@@ -95,15 +91,15 @@ export class Drive {
     input.speed = speed;
     input.phase = 0;
 
-    this.#add('main-drive', at(stage.from, stage.y, 0), travel);
     this.#governor(state, stage, travel, speed, loaded, seconds);
     this.#organ(state, stage, travel, speed, loaded, seconds);
+    this.#add('main-drive', at(stage.from, stage.y, 0), travel, this.#used);
     for (const [run, line] of this.#lines) this.#line(state, run, line, travel, loaded);
   }
 
   /** Two bevel gears and an upright at the foot of a machine. While the machine rests, the upright does too. */
   machine({ id, run }: DeepReadonly<Machine>, bay: Bay, working: number): void {
-    const line = this.#lines.get(run);
+    const line = isShaftRun(run) ? this.#lines.get(run) : undefined;
     if (!line || !line.bays.includes(bay)) return;
     let foot = this.#feet.get(id);
     if (!foot) this.#feet.set(id, (foot = { behind: 0, held: line.turned, on: true }));
@@ -113,7 +109,7 @@ export class Drive {
       foot.behind = line.turned - foot.held;
     } else if (!foot.on) {
       // The nearest place at which its teeth fit again.
-      const tooth = SECTION / TEETH.bevel;
+      const tooth = CELLS_PER_SECTION / TEETH.bevel;
       foot.behind = Math.round(foot.behind / tooth) * tooth;
     }
     foot.on = on;
@@ -143,10 +139,10 @@ export class Drive {
   }
 
   #layOut(state: ReadonlyState, train: number): void {
-    const runs = new Map<string, Bay[]>();
+    const runs = new Map<ShaftRun, Bay[]>();
     for (const bay of baysOf(mainStrip(state))) {
       // Beside the train there is no room, and no machine.
-      if (!RUNS.has(bay.run) || (bay.run === 'stage' && bay.matrix.elements[12]! > train)) continue;
+      if (!isShaftRun(bay.run) || (bay.run === 'stage' && bay.matrix.elements[12]! > train)) continue;
       const list = runs.get(bay.run);
       if (list) list.push(bay);
       else runs.set(bay.run, [bay]);
@@ -156,34 +152,23 @@ export class Drive {
       const first = bays.reduce((a, b) => (b.place < a.place ? b : a));
       this.#lines.set(run, {
         at: first.matrix.clone().multiply(turn.makeTranslation(-BAY / 2, 0, 0)),
-        bays, length: bays.length * BAY, fast: false, changedAt: null, turned: 0, slid: 0,
+        bays, length: bays.length * BAY, fast: false, changedAt: null, turned: 0, ring: 0,
       });
     }
   }
 
-  #line(state: ReadonlyState, run: string, line: Line, travel: number, loaded: boolean): void {
-    const fast = isFast(state, run);
-    // A section begins at every bay at the same moment, and then every shaft stands as it stood at first.
+  #line(state: ReadonlyState, run: ShaftRun, line: Line, travel: number, loaded: boolean): void {
+    const { fast } = state.shafts[run];
+    // A section begins at every bay at the same moment.
     const place = line.bays[0]!.place;
     const since = travel - place;
     if (loaded) line.changedAt = null;
-    else if (fast !== line.fast) line.changedAt = Math.round(since / SECTION) * SECTION;
+    else if (fast !== line.fast) line.changedAt = sectionAt(since);
     line.fast = fast;
-    const gone = line.changedAt === null ? Infinity : since - line.changedAt;
-    if (gone >= 0 && gone < CHANGE) {
-      // It lets go at one speed and is caught at the other, on the way to where the pegs will have come.
-      const t = gone / CHANGE;
-      const [from, to] = fast ? [1, 2] : [2, 1];
-      const coasted = CHANGE * ((t ** 3 - 2 * t ** 2 + t) * from + (3 - 2 * t) * t ** 2 * to + (t ** 3 - t ** 2) * to);
-      line.turned = line.changedAt! * from + coasted;
-      line.slid = fast ? smooth(t) : 1 - smooth(t);
-    } else {
-      line.turned = since * (fast ? 2 : 1);
-      line.slid = fast ? 1 : 0;
-    }
+    lineAt(since, fast, line.changedAt, line);
     input.charge = line.turned;
     const { x } = LINE.drum;
-    this.#add('run-drum', matrix.copy(line.at).multiply(turn.makeTranslation(x, LINE.y, 0)), since, line.slid);
+    this.#add('run-drum', matrix.copy(line.at).multiply(turn.makeTranslation(x, LINE.y, 0)), since, line.ring);
     for (let along = 0; along < line.length; along += LINE.length) {
       this.#add('line-shaft', matrix.copy(line.at).multiply(turn.makeTranslation(along, LINE.y, LINE.z)), line.turned);
     }
@@ -193,19 +178,20 @@ export class Drive {
   }
 
   #governor(state: ReadonlyState, stage: Works['stage'], travel: number, speed: number, loaded: boolean, seconds: number): void {
-    const gearing = Math.min(TEETH.governor.length - 1, state.levels.gearing);
+    const gearing = Math.min(TEETH.gearing.length - 1, state.levels.gearing);
     const goal = GOVERNOR.rise(gearing);
     this.#rise = loaded ? goal : ease(this.#rise, goal, seconds, LIFTING);
     const ratio = governorRatio(gearing);
     const lift = governorLift(speed * TURNS.cross * ratio);
-    const where = () => at(stage.from + GOVERNOR.x, stage.y + LAY.y + this.#rise, LAY.z);
-    // The gear on the shaft is the first of its wheels, looking the other way.
-    this.#add(`governor-wheel-${TEETH.change}`, at(stage.from + GOVERNOR.x, stage.y + LAY.y, LAY.z), -travel);
-    this.#add(`governor-wheel-${TEETH.governor[gearing]}`, where(), travel * ratio);
-    this.#add('governor', where(), travel * ratio);
+    this.#add(`governor-wheel-${TEETH.gearing[gearing]}`, at(stage.from + AXLES.cross.x, stage.y + AXLES.cross.y, GOVERNOR.z), travel);
+    const where = () => at(stage.from + GOVERNOR.x, stage.y + AXLES.cross.y + this.#rise, GOVERNOR.spindle);
+    // Every wheel meets the gear at another place, and turns it a little so that their teeth fit.
+    const turned = travel * ratio - GOVERNOR.gear(gearing).at / (Math.PI * 2) / TURNS.cross;
+    this.#add('governor-gear', where(), turned);
+    this.#add('governor', where(), turned);
     for (const phase of [0, 0.5]) {
       input.phase = phase;
-      this.#add('governor-arm', where(), travel * ratio, lift);
+      this.#add('governor-arm', where(), turned, lift);
     }
     input.phase = 0;
   }
@@ -215,8 +201,6 @@ export class Drive {
     const share = Math.min(1, used / Math.max(1, available));
     this.#used = loaded ? share : ease(this.#used, share, seconds, FOLLOW);
     const { x, y, z } = ORGAN.at;
-    this.#add('organ', at(stage.from + x, stage.y + y, z), travel, this.#used);
-
     const count = Math.min(ORGAN.pipes.length, state.levels.boiler + 1);
     if (loaded) this.#pipes = Array.from({ length: count }, () => Infinity);
     while (this.#pipes.length < count) this.#pipes.push(0);
@@ -230,12 +214,6 @@ export class Drive {
       this.#add('organ-pipe', at(stage.from + x + aside, stage.y + y + top + drop, z + ORGAN.pipe.z), travel, open);
     }
   }
-}
-
-/** The rules for fast shafts are on their way to main. Until then every shaft turns slowly. */
-function isFast(state: ReadonlyState, run: string): boolean {
-  const { shafts } = state as { shafts?: Record<string, { fast: boolean }> };
-  return shafts?.[run]?.fast ?? false;
 }
 
 const ease = (from: number, to: number, seconds: number, over: number) => from + (to - from) * (1 - Math.exp((-3 * seconds) / over));
