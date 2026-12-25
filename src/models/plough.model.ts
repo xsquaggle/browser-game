@@ -1,8 +1,9 @@
 /**
  * Plough, a fitting for the Crimper: a brass snow plough that shoves whatever stands off the land, ahead of the roller.
  *
- * What the silhouette says: the blade of a locomotive, a beak at the entrance of the bay. Two wings sweep back from
- * a sharp prow. Two red arms hold it, and the ball on the lever of their shaft goes up when it is lifted.
+ * What the silhouette says: the blade of a locomotive. Two wings sweep back from a sharp prow at the entrance of the
+ * bay. The machine's own leg hides most of that from the front, so an outer wing stands before the leg and shows the
+ * section of the blade, a curled bow. All three hang on red arms on one shaft and are lifted together.
  */
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
