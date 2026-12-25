@@ -41,8 +41,6 @@ export interface AnimationInput {
 
   /** Fittings: seconds since the machine got it. Large after loading. */
   sinceFitted: number;
-  /** Fittings: radians that it leans at rest, where the kind of machine makes a difference. */
-  lean: number;
   /** Flywheel: 0 to 1, how much work it has saved up, and the angle it has turned by, in radians. */
   stored: number;
   spun: number;

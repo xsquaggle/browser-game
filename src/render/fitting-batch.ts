@@ -13,7 +13,7 @@ interface Fitting {
   rig: Rig;
   /** Draws each part, in the order of the model's parts. */
   pools: readonly InstancePool[];
-  mounts: NonNullable<FittingModel['mounts']>;
+  places: NonNullable<FittingModel['places']>;
 }
 
 const world = new Matrix4();
@@ -32,12 +32,11 @@ export class FittingBatch {
     for (const pool of this.#pools.values()) pool.begin();
   }
 
-  /** `at` is where the machine of this kind stands. Writes how the fitting leans there into `input`. */
+  /** `at` is where the machine of this kind stands. */
   add(id: string, kind: string, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK): void {
-    const { rig, pools, mounts } = this.#fittingOf(id);
-    const { moved, lean = 0 } = mounts[kind] ?? {};
-    input.lean = lean;
-    rig.pose(moved ? world.multiplyMatrices(at, moved) : at, input);
+    const { rig, pools, places } = this.#fittingOf(id);
+    const place = places[kind];
+    rig.pose(place ? world.multiplyMatrices(at, place) : at, input);
     for (let i = 0; i < pools.length; i++) pools[i]!.add(rig.poses[i]!, look);
   }
 
@@ -57,7 +56,7 @@ export class FittingBatch {
       fitting = {
         rig: new Rig(model.parts, hasAnimation(id) ? getAnimation(id) : null),
         pools: model.parts.map((part) => this.#poolFor(part)),
-        mounts: model.mounts ?? {},
+        places: model.places ?? {},
       };
       this.#fittings.set(id, fitting);
     }

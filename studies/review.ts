@@ -242,27 +242,31 @@ function fixture(id: string): void {
   ]);
 }
 
+const runsOf = (id: string): string => String((manifest.find((entry) => entry.model === id)!.design as { worksOnRuns: readonly string[] }).worksOnRuns);
+const hangsToo = (id: string): boolean => runsOf(id) === 'upright,hanging';
+
 /** Every machine bare and with each of its fittings: in black, by day, by night, and as large as in the shed. */
 const WORN_ROW = 420;
-const CROWD_ROW = 190;
+const CROWD_ROW = 204;
 function fittings(machines: string[]): void {
   const full: Partial<AnimationInput> = { stored: 1, spun: 0.5, under: 1.1, found: 1, seeks: 2 };
+  // The other end of what each can show: an empty wheel, a signal at wait, the mallet on its anvil.
+  const empty: Partial<AnimationInput> = { stored: 0, spun: 0.2, under: 0, found: 0, seeks: 1 };
+  const knock: Partial<AnimationInput> = { cellsSinceStrike: 0.5, sinceStrike: 0.06 };
   for (const id of machines) {
-    const runs = String((manifest.find((entry) => entry.model === id)!.design as { worksOnRuns: readonly string[] }).worksOnRuns);
-    const hanging = runs === 'hanging';
-    const hangsToo = runs === 'upright,hanging';
-    const works = { at: hanging ? -1.2 : 1.2, tall: 8, deep: 2.2 };
+    const hanging = runsOf(id) === 'hanging';
+    const works = { tall: 8.4, deep: 2.4 };
     const worn = manifest.filter((entry) => entry.kind === 'fitting' && (entry.design as { fits: readonly string[] }).fits.includes(id)).map((entry) => entry.id);
     const all = [undefined, ...worn];
     const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>, turned = hanging): Picture[] =>
-      all.map((fitting) => ({ ...works, at: turned ? -1.2 : 1.2, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...full } }] }));
+      all.map((fitting) => ({ ...works, at: turned ? -1 : 1, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...(input === idle ? full : { ...empty, ...(fitting === 'mallet' && knock) }) } }] }));
     const up = hanging ? -6 : 8;
     row(`${id}: bare, ${worn.join(', ')}`, WORN_ROW, each(idle, { around: 0, up: up / 2, light: 'outline' }));
-    row('At rest, from the right', WORN_ROW, each({ ...idle, working: 1 }, { around: 28, up, light: 'day' }));
-    row('At contact, from the left', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
-    if (hangsToo) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
+    row('At rest, from the right: go, cocked, full', WORN_ROW, each(idle, { around: 28, up, light: 'day' }));
+    row('At contact, from the left: wait, landed, empty', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
+    if (hangsToo(id)) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
     const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full } }));
-    row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));
+    row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, at: hanging ? -1 : 1, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));
   }
 }
 
@@ -271,7 +275,7 @@ const shoot = (id: string) => {
   if (id.startsWith('fittings')) {
     const machines = id.split('+').slice(1);
     sheet.width = WIDTH;
-    sheet.height = machines.length * (4 * (WORN_ROW + 30) + CROWD_ROW + 30);
+    sheet.height = machines.reduce((sum, machine_) => sum + (hangsToo(machine_) ? 4 : 3) * (WORN_ROW + 30) + CROWD_ROW + 30, 0);
     fittings(machines);
     return { machines };
   }

@@ -13,7 +13,7 @@ import type { BuildModel } from './types.ts';
 
 const { radius: R, spokes: SPOKES } = WHEEL;
 /** The axle, under the right end of the sill. The rail is behind it and the line shaft passes in front, at z = 4.6. */
-const HUB = new Vector3(1, -0.94, 4.2);
+const HUB = new Vector3(0.94, -0.94, 4.2);
 /** The nuts sit in the ears of the hanger, outside the rim. */
 const EAR = { x: 0.86, y: -0.36 };
 
@@ -33,16 +33,16 @@ function hanger(): BufferGeometry {
 function wheel(): BufferGeometry {
   const rim = [[R - 0.2, -0.12], [R - 0.05, -0.14], [R, 0], [R - 0.05, 0.14], [R - 0.2, 0.12], [R - 0.2, -0.12]] as const;
   return join(
-    ink(facing(turned(rim, 24)), 'vermilion'),
+    ink(facing(turned(rim, 28)), 'vermilion'),
     ...around(SPOKES, () => ink(rod([[0, 0.1, 0], [0, R - 0.18, 0]], 0.055, { sides: 6 }), 'vermilion', { tone: -0.2 }), 'z'),
-    ink(facing(turned([[0.16, -0.14], [0.16, 0.09], [0.09, 0.17], [0, 0.17]], 10)), 'brass'),
+    ink(facing(turned([[0.16, -0.14], [0.16, 0.09], [0.09, 0.17], [0, 0.17]], 10)), 'vermilion', { tone: -0.1 }),
   );
 }
 
 const build: BuildModel = () => ({
   class: 'fitting',
   // The Shaker's beaters are where the wheel is on all others.
-  mounts: { shaker: { moved: OVER_THE_SILL } },
+  places: { shaker: OVER_THE_SILL },
   parts: [
     { name: 'hanger', material: 'solid', castsShadow: false, geometry: hanger() },
     { name: 'wheel', material: 'solid', position: HUB, geometry: wheel() },
