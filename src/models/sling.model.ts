@@ -16,9 +16,9 @@ const BEAM = STRAPS.top + 0.2;
 const CORNERS = [-RAIL.z, RAIL.z].flatMap((z) => [-STRAPS.apart, STRAPS.apart].map((x) => ({ x, z })));
 
 function beam(): BufferGeometry[] {
-  const pieces = [ink(span([-0.13, BEAM - 0.16, -RAIL.z], [0.13, BEAM + 0.16, RAIL.z]), 'vermilion', { tone: -0.1 })];
+  const pieces = [ink(block(0.26, 0.32, RAIL.z * 2, { bevel: 0.05 }).translate(0, BEAM - 0.16, 0), 'vermilion', { tone: -0.1 })];
   for (const z of [-RAIL.z, RAIL.z]) {
-    pieces.push(ink(span([-STRAPS.apart - 0.22, BEAM - 0.17, z - 0.16], [STRAPS.apart + 0.22, BEAM + 0.17, z + 0.16]), 'vermilion', { tone: 0.12 }));
+    pieces.push(ink(block(STRAPS.apart * 2 + 0.44, 0.34, 0.32, { bevel: 0.05 }).translate(0, BEAM - 0.17, z), 'vermilion', { tone: 0.12 }));
     for (const x of [-STRAPS.apart, STRAPS.apart]) {
       pieces.push(
         ink(turned([[0, -0.3], [0.17, -0.3], [0.17, -0.16], [0.11, -0.12], [0.11, 0.3], [0, 0.34]], 10).translate(x, BEAM, z), 'brass', { tone: 0.12 }),
@@ -32,8 +32,8 @@ function beam(): BufferGeometry[] {
 /** An iron shoe that grips the machine's frame from above, with its bolt. The origin is where it sits. */
 function shackle(x: number, z: number): BufferGeometry[] {
   return [
-    ink(block(0.36, 0.34, 0.34, { bevel: 0.05 }).translate(x, -0.14, z), 'brass', { tone: 0.05 }),
-    ink(block(0.26, 0.16, 0.16, { bevel: 0.03 }).translate(x, 0.18, z), 'brass', { tone: 0.2 }),
+    ink(block(0.5, 0.34, 0.46, { bevel: 0.06 }).translate(x, -0.16, z), 'brass', { tone: 0.05 }),
+    ink(block(0.3, 0.16, 0.2, { bevel: 0.03 }).translate(x, 0.16, z), 'brass', { tone: 0.2 }),
   ];
 }
 
@@ -55,7 +55,7 @@ const build: BuildModel = () => ({
       material: 'solid',
       castsShadow: false,
       position: new Vector3(0, STRAPS.top, 0),
-      geometry: join(...CORNERS.map(({ x, z }) => ink(span([x - 0.1, STRAPS.loose - STRAPS.top, z - 0.04], [x + 0.1, 0, z + 0.04]), 'timber', { tone: 0.1 }))),
+      geometry: join(...CORNERS.map(({ x, z }) => ink(span([x - 0.1, STRAPS.loose - STRAPS.top, z - 0.05], [x + 0.1, 0, z + 0.05]), 'timber', { tone: 0.1 }))),
     },
     {
       name: 'shackles',

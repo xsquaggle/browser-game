@@ -5,7 +5,7 @@
 import type { Animation } from '../animation.ts';
 
 /** As STRAPS in src/models/parts/crane-measures.ts. */
-export const TOP = 4.85;
+export const TOP = 5.1;
 export const LOOSE = 2.2;
 /** How low they reach at 0. */
 const LOWEST = 1;

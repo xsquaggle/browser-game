@@ -16,7 +16,7 @@ export const CRANE = {
 /** The straps of the sling. Its animation says how low they reach. */
 export const STRAPS = {
   /** Under the beam, which clears the tallest machine. */
-  top: MACHINE_SPACE.top + 0.25,
+  top: MACHINE_SPACE.top + 0.5,
   /** Where they end with nothing in them. */
   loose: 2.2,
   /** From the middle of the machine, along the strip. */
