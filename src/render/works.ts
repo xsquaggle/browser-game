@@ -38,9 +38,6 @@ export const CARRIAGE = {
   window: { height: 1.66, width: 2.02, tall: 1.2, apart: 2.42 },
 } as const;
 
-/** Where fares drop in: beside the first carriage, from its left end, its floor and its middle. */
-export const TILL = { x: -0.9, y: 0.75, z: 0.95 } as const;
-
 /** The building. Heights are above the stage, and everything else from its left end. */
 export const SHED = {
   /** The floor that the Pit is let into. */
