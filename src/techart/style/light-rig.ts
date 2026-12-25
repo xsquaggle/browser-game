@@ -1,4 +1,4 @@
-import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { BackSide, ConeGeometry, DirectionalLight, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4 } from 'three';
 import type { DataTexture } from 'three';
 import { inks, parse } from './inks.ts';
 import { LAMP_CELLS, LAMP_ROWS, createLampTexture, look } from './poster-material.ts';
@@ -19,6 +19,20 @@ export interface Lamp {
   calls?: boolean;
 }
 
+/** The opening of the great doors, in the left end wall of the shed. */
+export interface Doorway {
+  /** The plane of the doors. Outside is to the left of it. */
+  x: number;
+  /** The middle of the opening. */
+  z: number;
+  width: number;
+  /** Daylight does not go below the floor. */
+  floor: number;
+  /** Where the arch begins, and its highest point. */
+  spring: number;
+  crown: number;
+}
+
 /** How far a lamp is aimed. Decides which run of the strip it belongs to. */
 const AIM = 3;
 /** Length of the visible shaft. It ends just above flat land. */
@@ -26,6 +40,8 @@ const SHAFT = 4.3;
 /** The grain is drawn for a picture this many pixels high, and grows with it. */
 const DRAWN_FOR = 1080;
 const DOT = 0.8;
+/** The beam goes a little below the floor, or the sprayed edge would lie on it. */
+const BEAM_DEPTH = 1;
 
 const NOWHERE = new Vector3(1e6, 1e6, 1e6);
 const EVERYWHERE = new Vector3(-1e6, -1e6, -1e6);
@@ -63,6 +79,8 @@ export class LightRig {
   readonly #lamps: DataTexture = createLampTexture();
   readonly #dayMin = EVERYWHERE.clone();
   readonly #dayMax = NOWHERE.clone();
+  readonly #door = EVERYWHERE.clone();
+  readonly #arch = new Vector4(0, 1, 0, 1);
   readonly #cabinMin = NOWHERE.clone();
   readonly #cabinMax = NOWHERE.clone();
   readonly #levels = EVERYWHERE.clone();
@@ -108,6 +126,20 @@ export class LightRig {
   /** Nothing is sunlit. */
   setNight(): void {
     this.setDay(NOWHERE, NOWHERE);
+    this.closeDoors();
+  }
+
+  /**
+   * Lets the day in. Everything beyond the doors is sunlit, and a beam in the shape of the opening
+   * reaches this many metres into the hall. The walls beside it stay night.
+   */
+  openDoors({ x, z, width, floor, spring, crown }: Doorway, reach = 0): void {
+    this.#door.set(x, x + reach, floor - BEAM_DEPTH);
+    this.#arch.set(z, width / 2, spring, crown);
+  }
+
+  closeDoors(): void {
+    this.#door.copy(EVERYWHERE);
   }
 
   /** The inside of the carriage, where faces toward the window catch the light of the view. */
@@ -162,6 +194,8 @@ export class LightRig {
     look.uLampLevels.value.copy(this.#levels);
     look.uStageMin.value.copy(this.#dayMin);
     look.uStageMax.value.copy(this.#dayMax);
+    look.uDoor.value.copy(this.#door);
+    look.uArch.value.copy(this.#arch);
     look.uCabinMin.value.copy(this.#cabinMin);
     look.uCabinMax.value.copy(this.#cabinMax);
   }

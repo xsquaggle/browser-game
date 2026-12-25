@@ -177,7 +177,7 @@ for (let i = 0; i < 6; i++) {
 }
 const rig2 = new LightRig(); stages.add(rig2.group);
 
-interface ViewDef { inside?: boolean; scene: Scene; at: [number, number, number]; to: [number, number, number]; fov: number; sun: [number, number, number, number] }
+interface ViewDef { inside?: boolean; reach?: number; scene: Scene; at: [number, number, number]; to: [number, number, number]; fov: number; sun: [number, number, number, number] }
 const views: Record<string, ViewDef> = {
   ending: { scene: ending, at: [30, 25, 70], to: [-86, -4.5, 0], fov: 32, sun: [-55, 0, 0, 80] },
   departure: { scene: ending, at: [-104, 7, 28], to: [-46, 3.4, 1.5], fov: 33, sun: [-52, 0, 0, 62] },
@@ -195,7 +195,10 @@ const shoot = (name: string, change: Partial<ViewDef> = {}): object => {
   const v = { ...views[name]!, ...change };
   const rig = v.scene === ending ? light : rig2;
   rig.aimSun(new Vector3(v.sun[0], v.sun[1], v.sun[2]), v.sun[3], v.sun[3] * 0.5, 4096);
-  if (v.inside) rig.setDay(new Vector3(-1e6, -1e6, -1e6), new Vector3(DOOR - 0.9, 1e6, 1e6)); else rig.setDay();
+  if (v.inside) {
+    rig.setNight();
+    rig.openDoors({ x: DOOR - 0.9, z: HALL.middle, width: HALL.doorHalf * 2, floor: LOWER, spring: HALL.doorTop - 4.4, crown: HALL.doorTop }, v.reach);
+  } else rig.setDay();
   if (v.scene === ending) rig.setCabin(new Vector3(CAR_X - CAR.length / 2 - 0.05, CAR_Y - 0.05, TRACK - CAR.width / 2 + 0.02), new Vector3(CAR_X + CAR.length / 2 + 0.05, CAR_Y + CAR.wall + 0.6, TRACK + CAR.width / 2 - 0.05));
   rig.use(size[1]);
   camera.position.set(...v.at); camera.fov = v.fov; camera.lookAt(new Vector3(...v.to)); camera.updateProjectionMatrix();
