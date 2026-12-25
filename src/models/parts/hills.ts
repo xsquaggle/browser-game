@@ -7,7 +7,8 @@
  */
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { ink, join } from '../kit.ts';
-import { CELL, HILL } from '../measures.ts';
+import { HILL } from '../measures.ts';
+import { cut, fan } from './cutting.ts';
 import { hedgeAlong } from './fields.ts';
 import type { Detail, Landform, Relief } from './relief.ts';
 
@@ -24,18 +25,25 @@ export interface HillShape {
   /** Where the hedge runs, from -1 to 1 across the lines, and whether the field behind it is ploughed. */
   hedge: number;
   furrows: boolean;
+  /** The creases of the bare hill: where each lies along the strip and how wide it is, in metres. */
+  creases: readonly (readonly [x: number, width: number])[];
+  /**
+   * The bare hill is dark below this part of its height, where the next hill stands before it. With
+   * `between`, only from one crease to another: further out so little would show that it looked like scraps.
+   */
+  valley?: { height: number; between?: readonly [crease: number, crease: number]; tone?: 'shade' };
 }
 
 const SHAPES: readonly HillShape[] = [
   // The big ones at the back make the horizon.
-  { length: 2.7, width: 1.9, height: HILL, skew: 0.35, turn: -0.1, curl: 0.4, hedge: 0.18, furrows: true },
-  { length: 2.4, width: 1.8, height: HILL * 0.86, skew: -0.3, turn: 0.1, curl: -0.4, hedge: -0.2, furrows: false },
-  { length: 2.0, width: 1.5, height: HILL * 0.55, skew: 0.2, turn: 0, curl: 0.5, hedge: 0.0, furrows: false },
+  { length: 2.7, width: 1.9, height: HILL, skew: 0.35, turn: -0.1, curl: 0.4, hedge: 0.18, furrows: true, creases: [[-1.0, 0.24], [0.8, 0.34]], valley: { height: 0.6, between: [0, 1] } },
+  { length: 2.4, width: 1.8, height: HILL * 0.86, skew: -0.3, turn: 0.1, curl: -0.4, hedge: -0.2, furrows: false, creases: [[-0.7, 0.32], [0.65, 0.22]], valley: { height: 0.59, between: [0, 1] } },
+  { length: 2.0, width: 1.5, height: HILL * 0.55, skew: 0.2, turn: 0, curl: 0.5, hedge: 0.0, furrows: false, creases: [[-0.45, 0.3]], valley: { height: 0.27 } },
   // Middle row.
-  { length: 2.4, width: 1.7, height: HILL * 0.6, skew: -0.25, turn: -0.15, curl: 0.45, hedge: 0.22, furrows: true },
-  { length: 2.0, width: 1.6, height: HILL * 0.44, skew: 0.25, turn: 0.15, curl: -0.5, hedge: -0.15, furrows: false },
+  { length: 2.4, width: 1.7, height: HILL * 0.6, skew: -0.25, turn: -0.15, curl: 0.45, hedge: 0.22, furrows: true, creases: [[-0.35, 0.3], [1.5, 0.24]], valley: { height: 0.33 } },
+  { length: 2.0, width: 1.6, height: HILL * 0.44, skew: 0.25, turn: 0.15, curl: -0.5, hedge: -0.15, furrows: false, creases: [[0.25, 0.32]], valley: { height: 0.32 } },
   // Front row: low, so that a passenger sees over it.
-  { length: 2.3, width: 1.05, height: HILL * 0.32, skew: 0.2, turn: -0.1, curl: 0.4, hedge: -0.2, furrows: false },
+  { length: 2.3, width: 1.05, height: HILL * 0.32, skew: 0.2, turn: -0.1, curl: 0.4, hedge: -0.2, furrows: false, creases: [[0.45, 0.34]], valley: { height: 0.28, tone: 'shade' } },
 ];
 
 /** Rounded on top and hollow at the foot, so that hills run into each other. */
@@ -58,8 +66,11 @@ function risen({ height }: HillShape, inside: number): number {
   return (height + SUNK) * inside ** ROUNDNESS - SUNK;
 }
 
-/** Lines over the hill, from one side to the other, and steps along each line. */
-const GRID = { near: { lines: 18, steps: 6 }, far: { lines: 7, steps: 4 } };
+/**
+ * Lines over the hill, from one side to the other, and steps along each line, on grass and in folded
+ * paper. A face of folded paper that is wider than `piece` is built in pieces, for the sake of the outline.
+ */
+const GRID = { near: { lines: 18, steps: 6, folded: 12, piece: 0.45 }, far: { lines: 7, steps: 4, folded: 4, piece: 1.1 } };
 
 /**
  * A spot on the hill. `line` from -1 to 1 picks one of the lines that run over it, and
@@ -121,8 +132,11 @@ function linesBetween(from: number, to: number, count: number): number[] {
   return [from, ...between, to];
 }
 
-/** The folds of bare paper, in metres. Two of them are as long as two cells. */
-const FOLD = { width: CELL, height: 0.05 };
+/**
+ * The folds of bare paper, in metres. At a crease the paper steps down by `step`. The last
+ * three are tones.
+ */
+const FOLD = { step: 0.06, swing: 0.13, light: 0.12, shade: -0.25, dark: -0.95 };
 
 /** Darker towards the foot, where the next hill begins. */
 const foot = (shape: HillShape) => (at: Vector3) => -0.5 * (1 - Math.max(0, at.y) / shape.height) ** 2;
@@ -153,39 +167,60 @@ function furrow(shape: HillShape, lines: readonly number[], steps: number, at: V
 }
 
 /**
- * The same hill in bare paper: broad folds, straight across the strip like the lobes of the
- * roller. Every face has one flat tone, because soft spray would look like snow. Hills stand
- * a whole number of folds apart, so the folds run on from one to the next.
+ * The same hill in bare paper: broad faces with a narrow crease between them. Were both as wide,
+ * they would be the stripes of an awning. The valley between two hills is dark, or white hills
+ * before white hills would melt into one. Every face has one flat tone, because soft spray would
+ * look like snow, and the creases swing a little, because a straight one is an upright line for
+ * whoever looks along it.
  */
 function bareHill(shape: HillShape, detail: Detail): BufferGeometry {
-  const { length, width } = shape;
-  const { steps } = GRID[detail];
-  const spot = (x: number, along: number, lift: number): Vector3 => {
-    const v = Math.sqrt(Math.max(0, 1 - (x / length) ** 2)) * along;
+  const { length, width, creases } = shape;
+  const { folded: steps, piece } = GRID[detail];
+  const spot = (start: number, along: number, lift: number): Vector3 => {
+    const v = Math.sqrt(Math.max(0, 1 - (start / length) ** 2)) * along;
+    const x = start + FOLD.swing * Math.sin(Math.PI * along) * (1 - (start / length) ** 2);
     const inside = insideAt(shape, x, v);
     return new Vector3(x, risen(shape, inside) + lift * inside ** 0.4, v * width);
   };
-  // The middle fold is the same both ways round, because half of all hills are turned.
-  const count = Math.ceil(length / FOLD.width - 0.5);
-  const pieces: BufferGeometry[] = [];
-  for (let i = -count; i <= count; i++) {
-    const [from, to] = [i - 0.5, i + 0.5].map((k) => Math.max(-length, Math.min(length, k * FOLD.width))) as [number, number];
-    const ridge = (k: number) => (Math.floor(Math.abs(k)) % 2 ? 0 : FOLD.height);
-    const positions: number[] = [];
-    for (let j = 0; j < steps; j++) {
-      const [near, next] = [(j / steps) * 2 - 1, ((j + 1) / steps) * 2 - 1];
-      const [a, b, c, d] = [spot(from, near, ridge(i - 0.5)), spot(from, next, ridge(i - 0.5)), spot(to, next, ridge(i + 0.5)), spot(to, near, ridge(i + 0.5))];
-      // At both ends of the hill the face comes to a point.
-      if (from > -length) positions.push(...[a, b, c].flatMap((p) => p.toArray()));
-      if (to < length) positions.push(...[a, c, d].flatMap((p) => p.toArray()));
+  const { height: deep, between = [-1, creases.length], tone = 'dark' } = shape.valley ?? { height: 0 };
+  const lit: number[] = [];
+  const shaded: number[] = [];
+  const valley: number[] = [];
+  const face = (from: number, to: number, high: number, low: number, inLight: boolean, inValley: boolean) => {
+    const top = inValley ? deep * shape.height : -SUNK;
+    const add = (...corners: Vector3[]) => {
+      (inLight ? lit : shaded).push(...fan(cut(corners, 'y', top, 1)));
+      valley.push(...fan(cut(corners, 'y', top, -1)));
+    };
+    const count = Math.ceil((to - from) / piece);
+    const edge = (i: number) => ({ x: from + ((to - from) * i) / count, lift: high + ((low - high) * i) / count });
+    for (let i = 0; i < count; i++) {
+      const [left, right] = [edge(i), edge(i + 1)];
+      for (let j = 0; j < steps; j++) {
+        const [near, next] = [(j / steps) * 2 - 1, ((j + 1) / steps) * 2 - 1];
+        const [a, b, c, d] = [spot(left.x, near, left.lift), spot(left.x, next, left.lift), spot(right.x, next, right.lift), spot(right.x, near, right.lift)];
+        // At both ends of the hill the face comes to a point.
+        if (left.x > -length) add(a, b, c);
+        if (right.x < length) add(a, c, d);
+      }
     }
-    const face = new BufferGeometry();
-    face.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-    // Facing straight up, whichever way it leans, and so it has one tone from end to end.
-    face.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
-    pieces.push(ink(face, 'paper', { tone: i % 2 ? -0.25 : 0.12 }));
+  };
+  let from = -length;
+  for (const [i, [x, wide]] of [...creases, [length, 0] as const].entries()) {
+    const within = i > between[0] && i <= between[1];
+    face(from, x - wide / 2, 0, i < creases.length ? FOLD.step : 0, true, within);
+    if (wide > 0) face(x - wide / 2, x + wide / 2, FOLD.step, 0, false, between[0] < 0);
+    from = x + wide / 2;
   }
-  return join(...pieces);
+  return join(flat(lit, FOLD.light), flat(shaded, FOLD.shade), flat(valley, FOLD[tone]));
+}
+
+/** Paper in one tone from end to end, because it faces straight up, whichever way it leans. */
+function flat(positions: number[], tone: number): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
+  return ink(geometry, 'paper', { tone });
 }
 
 export const hillOf = (shape: HillShape): Landform => ({

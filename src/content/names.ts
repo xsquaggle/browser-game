@@ -124,6 +124,10 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     name: 'Oil',
     description: 'Every machine works faster and misses less.',
   },
+  shafts: {
+    name: 'Line shafts',
+    description: 'One shaft drives each row of machines. This lets one more of them turn at twice the pace.',
+  },
   paste: {
     name: 'Paste',
     description: 'Everything sets sooner, and stays when it is turned over.',
@@ -139,7 +143,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   flywheel: {
     name: 'Flywheel',
-    description: 'Turns rest into work. It saves up for six sections, where a bare machine saves for two.',
+    description: 'Turns rest into work. It saves up for six sections, and spends it when things get busy.',
   },
   // Unlocks.
   undercroft: {
