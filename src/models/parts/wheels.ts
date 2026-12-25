@@ -18,6 +18,8 @@ export interface WheelShape {
   spokes: number;
   /** Cells between two dogs, the brass blocks that grip the strip's edge. */
   dogs: number;
+  /** How far they stand out, and how deep they are. The Great Wheel's are the teeth that its pinion bites on. */
+  dog?: { high: number; deep: number };
   /** The passengers must not see that the land goes round a wheel: this keeps the far half, or both, below the strip. */
   hidden?: 'far' | 'both';
   /** Thickness of the rim, seen from the front. */
@@ -29,7 +31,7 @@ export interface WheelShape {
 const SHADE = 0.4;
 
 /** One half, facing +z, with its back at z = 0. */
-function half({ radius, spokes, dogs, rim, hub }: WheelShape): BufferGeometry[] {
+function half({ radius, spokes, dogs, dog, rim, hub }: WheelShape): BufferGeometry[] {
   const outer = radius + 0.06;
   const inner = outer - rim;
   const sides = Math.round(48 + radius * 6);
@@ -50,7 +52,7 @@ function half({ radius, spokes, dogs, rim, hub }: WheelShape): BufferGeometry[] 
     ...around(spokes, () => spoke(hub, inner, radius), 'z').map((g) =>
       ink(g, 'plum', { tone: ({ x, y }) => (Math.hypot(x, y) < radius * SHADE ? -0.42 : 0.2) })),
     ink(plate(new Shape(crescent.map(([x, y]) => new Vector2(x, y))), 0.26, { bevel: 0.06 }).translate(0, 0, 0.17), 'vermilion', { tone: 0.06 }),
-    ...grips(radius, outer, dogs),
+    ...grips(radius, outer, dogs, dog),
     // The hub is stepped and capped, and carries the crank pin.
     ink(turned([[hub * 1.3, 0], [hub * 1.3, 0.3], [hub * 1.14, 0.4], [hub * 0.86, 0.4], [hub * 0.8, 0.52], [hub * 0.56, 0.52], [hub * 0.5, 0.44], [hub * 0.42, 0.44], [hub * 0.36, 0.68], [0, 0.74]], 32).rotateX(Math.PI / 2), 'brass', { tone: 0.14 }),
     bolts(8, hub * 0.99, hub * 0.07, 0.4),
@@ -60,10 +62,10 @@ function half({ radius, spokes, dogs, rim, hub }: WheelShape): BufferGeometry[] 
 }
 
 /** Blocks around the rim, one for every few slats of the strip and in step with them. */
-function grips(radius: number, outer: number, dogs: number): BufferGeometry[] {
+function grips(radius: number, outer: number, dogs: number, { high, deep } = { high: 0.2, deep: 0.2 }): BufferGeometry[] {
   const count = Math.round((radius * 2 * Math.PI) / CELL / dogs);
   return Array.from({ length: count }, (_, i) =>
-    ink(block(0.3, 0.2, 0.2, { bevel: 0.03, taper: [0.62, 0.9] }).translate(0, outer - 0.03, 0.12).rotateZ(((i + 0.5) / count) * Math.PI * 2), 'brass', { tone: 0.1 }));
+    ink(block(0.3, high, deep, { bevel: 0.03, taper: [0.62, 0.9] }).translate(0, outer - 0.03, 0.12).rotateZ(((i + 0.5) / count) * Math.PI * 2), 'brass', { tone: 0.1 }));
 }
 
 /** Wide at the hub, narrow at the rim, and leaning out towards the hub so that its face catches light. */

@@ -66,6 +66,22 @@ export function surface(columns: number, rows: number, at: (u: number, v: number
   return geometry;
 }
 
+/** The same thing seen in a mirror that stands on x = 0. Changes the geometry it is given. */
+export function mirrored(geometry: BufferGeometry): BufferGeometry {
+  for (const name of ['position', 'normal']) {
+    const values = geometry.getAttribute(name);
+    for (let i = 0; i < values.count; i++) values.setX(i, -values.getX(i));
+  }
+  // Turned inside out, every triangle has to run the other way round.
+  const index = geometry.index!;
+  for (let i = 0; i < index.count; i += 3) {
+    const a = index.getX(i);
+    index.setX(i, index.getX(i + 1));
+    index.setX(i + 1, a);
+  }
+  return geometry;
+}
+
 /** The same numbers in every build, so that a scattered detail stays where it was approved. */
 export function shuffled(seed: number): () => number {
   let state = seed;
