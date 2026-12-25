@@ -116,7 +116,7 @@ export class Silence implements Scene {
 
   leave(_stage: Object3D, director: CameraDirector): void {
     this.#shots = null;
-    director.startInShed();
+    if (director.mode === 'shot') director.startInShed();
   }
 }
 
@@ -127,8 +127,16 @@ export function overShears({ stage: { from, y } }: Works, power: number): Lamp {
   return { x, y: y + 5, z: 0.6, power: Math.round(power * 12) / 12, pool: { x: x - 0.9, y: y + POOL_OVER_LAND, z: 0.6, radius: 3.9 } };
 }
 
+/** While they wait, they snap at the air twice, every so many seconds: they want to be used. */
+const SNAPS = { every: 5, first: 3, long: 0.36, apart: 0.42, by: 0.27 / 9 } as const;
+
 /** The case opens, and the shears travel until they hang open over the strip. */
-function shearsAt(t: number): number {
+export function shearsAt(t: number): number {
   const opened = SHEARS.glass * ease(share(t, SILENCE.glass, SILENCE.shears));
-  return opened + (SHEARS.open - SHEARS.glass) * share(t, SILENCE.shears, SILENCE.ready);
+  const at = opened + (SHEARS.open - SHEARS.glass) * share(t, SILENCE.shears, SILENCE.ready);
+  const waited = t - SILENCE.ready - SNAPS.first;
+  if (waited < 0) return at;
+  const now = waited % SNAPS.every;
+  const snap = (from: number) => Math.sin(Math.PI * share(now, from, from + SNAPS.long));
+  return at + SNAPS.by * Math.max(snap(0), snap(SNAPS.apart));
 }

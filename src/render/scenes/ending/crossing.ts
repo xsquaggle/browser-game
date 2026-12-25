@@ -193,8 +193,9 @@ export class Crossing implements Scene {
   leave(_stage: Object3D, director: CameraDirector): void {
     this.#putAway();
     this.#playing = this.#skipped = false;
-    // The last picture of one run is the first of the next, but for the room that the card took.
-    director.startInCarriage(this.#over);
+    // The last picture of one run is the first of the next, but for the room that the card took. A game that was
+    // opened instead has its own place for the player.
+    if (director.mode !== 'shed') director.startInCarriage(this.#over);
   }
 
   #putAway(): void {
@@ -261,6 +262,7 @@ function cuesFor(cars: number): Cue[] {
   return [
     { at: BEATS.doors - 0.2, name: 'doors' },
     { at: BEATS.laid - 1.3, name: 'settle' },
+    { at: BEATS.chains, name: 'chains' },
     { at: BEATS.lower, name: 'lowered' },
     { at: BEATS.whistle, name: 'whistle' },
     { at: BEATS.go, name: 'train' },

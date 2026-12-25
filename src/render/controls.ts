@@ -52,6 +52,8 @@ export class Controls {
   readonly #caster = new Raycaster();
   readonly #spot = new Vector2();
   #gesture: Gesture = { type: 'none' };
+  /** What the space bar has been pressed for. Whoever held it down before there was a handle has to press it again. */
+  #onSpace: Handle | null = null;
   /** Until the pointer moves again, the arrow keys carry the machine in hand, or it waits. */
   #still = false;
   #tool: BuildStatus['tool'] = 'hand';
@@ -232,6 +234,7 @@ export class Controls {
     // Or the page scrolls.
     if (event.code === 'Space') event.preventDefault();
     if (event.repeat || !this.#state) return;
+    if (event.code === 'Space') this.#onSpace = this.#handles.find((handle) => handle.onSpace && this.#isInReach(handle)) ?? null;
 
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
     if (event.code === 'KeyC') {
@@ -286,8 +289,7 @@ export class Controls {
       if (this.#isInReach(handle)) handle.hold(state, works, this.#ray());
       else this.#gesture = { type: 'none' };
     }
-    if (!this.#held.has('Space')) return;
-    for (const handle of this.#handles) if (handle.onSpace && this.#isInReach(handle)) handle.hold(state, works, null);
+    if (this.#onSpace && this.#held.has('Space') && this.#isInReach(this.#onSpace)) this.#onSpace.hold(state, works, null);
   }
 
   #isInReach(handle: Handle): boolean {

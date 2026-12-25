@@ -15,6 +15,7 @@ import { crank, regulator, turnOn } from './handles.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
+import { shears } from './scenes/ending/by-hand.ts';
 import { Crossing } from './scenes/ending/crossing.ts';
 import { Braking, Silence } from './scenes/ending/silence.ts';
 import { Scenes } from './scenes/scenes.ts';
@@ -68,7 +69,7 @@ export class View {
     this.director.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.builder = new Builder(link);
     this.#link = link;
-    const handles = [crank(link), regulator(link, () => this.#cues.push('lever'))];
+    const handles = [crank(link), regulator(link, () => this.#cues.push('lever')), shears(link)];
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder, handles);
     this.scenes = new Scenes(this.#world.stage.content, this.director, [new Braking(), new Silence(), new Crossing()]);
   }

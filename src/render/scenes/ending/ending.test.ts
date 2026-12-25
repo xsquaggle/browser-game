@@ -1,4 +1,4 @@
-import { Group, PerspectiveCamera } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CELL_LENGTH, Simulation, TICKS_PER_SECOND, cellCount, hasArrived, stateWith } from '../../../sim/index.ts';
 import type { Placed, SimState } from '../../../sim/index.ts';
@@ -10,6 +10,7 @@ import { Scenes } from '../scenes.ts';
 import { Crossing } from './crossing.ts';
 import { Lay } from './lay.ts';
 import { BEATS, CARD, CAR_PITCH, JOURNEY, NEXT_DOOR, STANDS, STOREY, carAt, craneAt, railheadAt, rolledAt, runOutAt, setDownAt, whenRolled } from './plan.ts';
+import { shears } from './by-hand.ts';
 import { Braking, SILENCE, Silence } from './silence.ts';
 
 const STEP = 1 / 60;
@@ -218,5 +219,24 @@ describe('the silence', () => {
     expect(heard).toEqual(['glass', 'shears']);
     const waiting = at(SILENCE.ready + 1).amounts!['shears'];
     expect(at(SILENCE.ready + 1000).amounts!['shears']).toBe(waiting);
+  });
+
+  it('hands the shears to the player only once they hang open', () => {
+    const sim = new Simulation(arrived(1));
+    const works = worksOf(sim.state);
+    const handle = shears(sim);
+    const wait = (seconds: number) => {
+      for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) sim.step();
+    };
+    wait(SILENCE.ready - 1);
+    expect(handle.reach(sim.state, works)).toBeNull();
+    wait(1.5);
+    const box = handle.reach(sim.state, works)!;
+    // Both blades and the strip between them, but not the machine in the next bay.
+    expect(box.containsPoint(new Vector3(works.stage.from - 0.9, works.stage.y + 3, 0))).toBe(true);
+    expect(box.max.x).toBeLessThan(works.stage.from + 4);
+    handle.hold(sim.state, works, null);
+    expect(sim.state.arrival).toBe('cut');
+    expect(handle.reach(sim.state, works)).toBeNull();
   });
 });
