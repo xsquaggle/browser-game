@@ -1,12 +1,12 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry } from 'three';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferGeometry, PlaneGeometry } from 'three';
 import type { Mesh, Object3D } from 'three';
-import { block, ink } from '../models/kit.ts';
+import { block, crease, ink, join } from '../models/kit.ts';
 import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { FIELDS, fieldLine, hedgerow } from '../models/parts/fields.ts';
 import { hills } from '../models/parts/hills.ts';
 import { mountains } from '../models/parts/mountains.ts';
 import type { Detail, Landform } from '../models/parts/relief.ts';
-import { CELLS_PER_SECTION, CELL_LENGTH, cellCount } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
@@ -35,11 +35,8 @@ export class Ground {
 
   constructor(parent: Object3D, placement: StripPlacement) {
     this.#sheet = new Sheet(parent, materialFor('solid', placement.bent));
-    const slats = (width: number) => {
-      const slat = block(CELL_LENGTH - 0.07, 0.14, width + 0.3, { bevel: 0.03 }).translate(0, -0.34, 0);
-      // The sheet on top of them casts the shadow for both.
-      return new LandPool(parent, 'slats', ink(slat, 'timber'), materialFor('solid', placement), 'none');
-    };
+    // The sheet on top of them casts the shadow for both.
+    const slats = (width: number) => new LandPool(parent, 'slats', slat(width), materialFor('solid', placement), 'none');
     this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
     const land = (name: string, shape: (detail: Detail) => BufferGeometry, shadow: Shadow = 'none'): ByDetail => {
       const pool = (geometry: BufferGeometry) => new LandPool(parent, name, geometry, materialFor('solid', placement.bent), shadow);
@@ -63,23 +60,35 @@ export class Ground {
   /** After a strip was added, spliced into another path or loaded. */
   rebuild(strips: readonly ReadonlyStrip[]): void {
     this.#sheet.rebuild(strips);
-    for (const pool of this.#slats.values()) pool.begin();
-    for (const [index, strip] of strips.entries()) {
-      const pool = this.#slats.get(stripWidth(strip.id))!;
-      for (let slot = 0; slot < cellCount(strip); slot++) pool.add(index, slot - 0.5, strip.path.z);
-    }
-    for (const pool of this.#slats.values()) pool.end();
+    this.#layBoards(strips);
     this.#stirred = true;
   }
 
   update(strips: readonly ReadonlyStrip[], changes: readonly (readonly number[])[]): void {
     this.#sheet.update(strips, changes);
+    if (strips.some(({ id }, i) => id === MOUNTAINS && changes[i]!.length > 0)) this.#layBoards(strips);
     // On an open strip a hill disappears into the roll at every step, changed or not.
     if (changes.some((slots) => slots.length > 0) || strips.some((strip) => !strip.joined)) this.#stirred = true;
   }
 
   setQuality({ nearDistance }: Quality): void {
     this.#near.setReach(nearDistance);
+  }
+
+  /**
+   * The boards that carry the strips. Where the mountains are still blank, paper covers them:
+   * seen over blank hills, their ends would be a bright line between white and white.
+   */
+  #layBoards(strips: readonly ReadonlyStrip[]): void {
+    for (const pool of this.#slats.values()) pool.begin();
+    for (const [index, { id, path, land }] of strips.entries()) {
+      const pool = this.#slats.get(stripWidth(id))!;
+      for (const [slot, grass] of land.grass.entries()) {
+        const covered = id === MOUNTAINS && grass === 0;
+        pool.add(index, slot - 0.5, path.z, { inkA: inkNumber(covered ? 'paper' : 'timber') });
+      }
+    }
+    for (const pool of this.#slats.values()) pool.end();
   }
 
   /** Puts the hills in place again if land has changed, or if some came near to `eye` or went. */
@@ -114,6 +123,31 @@ export class Ground {
     }
     for (const pool of pools) pool.end();
   }
+}
+
+/**
+ * One of the boards that carry a strip. Only its two ends are solid. Between them there is just
+ * the side that is seen from inside the loop: whoever looks along a board that is solid from end
+ * to end sees specks of it through the land, because the depth of such a face is a guess.
+ */
+function slat(width: number): BufferGeometry {
+  const [long, wide, high, below, bevel, solid] = [CELL_LENGTH - 0.07, width + 0.3, 0.14, 0.34, 0.03, 0.4];
+  const end = openAt(block(long, high, solid, { bevel }).translate(0, -below, (wide - solid) / 2), wide / 2 - solid + bevel);
+  // Lower than the ends, so that the cellars of the houses stay above it, also where a house tilts on its way round a wheel.
+  const inside = (along: number, y: number) => crease(new PlaneGeometry(along, wide).rotateX(Math.PI / 2)).translate(0, y, 0);
+  return join(
+    ...[end, end.clone().rotateY(Math.PI), inside(long, -0.43)].map((piece) => ink(piece, 'liveryA')),
+    // The dark between two boards. Longer than a cell, because the boards spread where the strip bends to the other side.
+    ink(inside(CELL_LENGTH * 1.25, -0.41), 'plum', { tone: -1 }),
+  );
+}
+
+/** Takes away the faces that lie within `z`, where nobody can look. */
+function openAt(geometry: BufferGeometry, z: number): BufferGeometry {
+  const corners = geometry.getAttribute('position');
+  const kept = Array.from({ length: corners.count / 3 }, (_, i) => [3 * i, 3 * i + 1, 3 * i + 2])
+    .filter((face) => face.some((corner) => corners.getZ(corner) > z + 1e-4));
+  return geometry.setIndex(kept.flat()).toNonIndexed();
 }
 
 type ByDetail = Record<Detail, LandPool>;
