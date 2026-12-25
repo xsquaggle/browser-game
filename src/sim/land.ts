@@ -2,18 +2,18 @@
  * What happens to the land each time a strip has moved on by one cell: the strip turns over,
  * things fall, hoists lift them out of the nets and machines work. "The belt rules" in docs/game-bible.md.
  */
-import { HOIST_REACH, MACHINES, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { FITTINGS, HOIST_REACH, SET_TICKS, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import type { Fitting } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { nextRandom } from './random.ts';
-import { shakenLanding, shedOf } from './shed.ts';
+import { MAIN, shakenLanding, shedOf } from './shed.ts';
 import type { Landing } from './shed.ts';
 import { cellNumber, pegAt, slotAt } from './strip.ts';
-import { CELLS_PER_SECTION, THINGS } from './types.ts';
-import type { DeepReadonly, Machine, Outcome, SimEvent, SimState, Strip, Thing } from './types.ts';
+import { CELLS_PER_SECTION, SHAFT_RUNS, THINGS, TICKS_PER_SECOND } from './types.ts';
+import type { DeepReadonly, Feel, Machine, Outcome, SimEvent, SimState, Strip, Thing } from './types.ts';
+import { machinePace } from './works.ts';
 
 export type Emit = (event: SimEvent) => void;
-
-const MAX_CHARGE = tuning.machines.chargeMaxSections * CELLS_PER_SECTION;
 
 /** Heights of the cells of a hill, so that pegged sections roll. Any of them counts as a hill. */
 const HILL = [38, 62, 84, 97, 100, 90, 70, 46];
@@ -27,11 +27,31 @@ export function randomSeed(state: SimState): number {
   return Math.floor(nextRandom(state) * 65536);
 }
 
-/** Lets every machine get ready for more work. */
+const fittingOf = (machine: DeepReadonly<Machine>): Fitting | undefined =>
+  (machine.fitting === null ? undefined : FITTINGS.get(machine.fitting));
+
+/** Cells of work that a machine can save up. */
+const mostCharge = (machine: Machine) =>
+  (fittingOf(machine)?.savesUpSections ?? tuning.machines.chargeMaxSections) * CELLS_PER_SECTION;
+
+/** Lets every machine get ready for more work. Hoists can bring it as much again, and no more. */
 export function chargeMachines(state: SimState): void {
-  const oil = UPGRADE_NUMBERS.oil.levels[state.levels.oil]!;
   for (const machine of state.machines) {
-    machine.charge = Math.min(MAX_CHARGE, machine.charge + MACHINES.get(machine.kind)!.cellsPerTick * oil);
+    const cells = (machinePace(state, machine.kind, machine) * CELLS_PER_SECTION) / 60 / TICKS_PER_SECOND;
+    machine.charge = Math.min(mostCharge(machine), machine.charge + cells);
+    machine.lift = Math.min(CELLS_PER_SECTION, machine.lift + cells);
+  }
+}
+
+/** Lets each shaft turn the way it is set, as soon as a new section begins to pass the machines. */
+function changeGear(state: SimState, main: Strip, emit: Emit): void {
+  // Bays are a section apart all along the strip, so sections begin at all of them together.
+  if (cellNumber(main, shedOf(main).window) % CELLS_PER_SECTION !== 0) return;
+  for (const run of SHAFT_RUNS) {
+    const shaft = state.shafts[run];
+    if (shaft.fast === shaft.setFast) continue;
+    shaft.fast = shaft.setFast;
+    emit({ type: 'shaft-changed', run, fast: shaft.fast });
   }
 }
 
@@ -40,6 +60,7 @@ export function landStep(state: SimState, strip: Strip, emit: Emit): void {
   if (!strip.joined) strip.land.seed[slotAt(strip, 0)] = randomSeed(state);
   for (const { place, landing } of shedOf(strip).turns) turnOver(state, strip, place, landing, emit);
   hoist(state, strip);
+  if (strip.id === MAIN) changeGear(state, strip, emit);
   for (const machine of state.machines) if (machine.strip === strip.id) work(state, strip, machine, emit);
 }
 
@@ -70,12 +91,12 @@ function fall(state: SimState, strip: Strip, place: number, thing: Thing, cause:
 }
 
 /** Stands a thing on a cell, if there is grass and room. It begins to set. */
-function stand(state: SimState, strip: Strip, slot: number, thing: Thing): boolean {
+function stand(state: SimState, strip: Strip, slot: number, thing: Thing, setMultiplier = 1): boolean {
   const { land } = strip;
   if (land.grass[slot] === 0 || land[thing][slot] !== 0) return false;
   land[thing][slot] = 1;
   land.torn[slot] = 0;
-  land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * UPGRADE_NUMBERS.paste.levels[state.levels.paste]!);
+  land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * setMultiplier * UPGRADE_NUMBERS.paste.levels[state.levels.paste]!);
   return true;
 }
 
@@ -102,6 +123,7 @@ function hoist(state: SimState, strip: Strip): void {
         if (!machine) break;
         strip.nets[thing][bay]! -= 1;
         machine.charge += 1;
+        machine.lift -= 1;
       }
     }
   }
@@ -111,7 +133,8 @@ function nearest(state: SimState, strip: Strip, thing: Thing, bay: number): Mach
   let best: Machine | null = null;
   let nearer = HOIST_REACH + 1;
   for (const machine of state.machines) {
-    if (machine.strip !== strip.id || STANDS[machine.kind] !== thing || machine.charge > MAX_CHARGE - 1) continue;
+    if (machine.strip !== strip.id || STANDS[machine.kind] !== thing) continue;
+    if (machine.lift < 1 || machine.charge > mostCharge(machine) - 1) continue;
     const away = Math.abs(machine.bay - bay);
     if (away < nearer) [best, nearer] = [machine, away];
   }
@@ -126,8 +149,23 @@ export function outcomeAt(strip: DeepReadonly<Strip>, machine: DeepReadonly<Mach
   const slot = slotAt(strip, place);
   // The Crimper presses either way: a peg makes a hill, and none makes the ground flat.
   if (machine.kind !== 'crimper' && !machine.pegs[pegAt(strip, place)]) return 'off';
+  if (fittingOf(machine)?.feels.length && !finds(strip, machine.feels, slot)) return 'held';
   if (!hasWork(strip, machine.kind, slot)) return 'spared';
   return charge >= 1 ? 'struck' : 'busy';
+}
+
+/** What a feeler finds on a cell, just before the stroke. */
+function finds({ land }: DeepReadonly<Strip>, feels: Feel, slot: number): boolean {
+  switch (feels) {
+    case 'clear':
+      return THINGS.every((thing) => land[thing][slot] === 0);
+    case 'taken':
+      return THINGS.some((thing) => land[thing][slot] !== 0);
+    case 'hill':
+      return land.ground[slot] !== 0;
+    case 'flat':
+      return land.ground[slot] === 0;
+  }
 }
 
 /** Whether a machine would change anything on a cell. If not, it saves the stroke. */
@@ -154,8 +192,10 @@ function flattens(seed: number): boolean {
 }
 
 /** Does the work. Returns whether it took. */
-function strike(state: SimState, strip: Strip, { kind, run, bay, pegs }: Machine, place: number, emit: Emit): boolean {
+function strike(state: SimState, strip: Strip, machine: Machine, place: number, emit: Emit): boolean {
   const { land } = strip;
+  const { kind, run, bay, pegs } = machine;
+  const setMultiplier = fittingOf(machine)?.setSecondsMultiplier;
   const slot = slotAt(strip, place);
   switch (kind) {
     case 'crimper':
@@ -176,8 +216,8 @@ function strike(state: SimState, strip: Strip, { kind, run, bay, pegs }: Machine
     }
     case 'village-press':
       if (land.tree[slot] !== 0 && flattens(land.seed[slot]!)) land.tree[slot] = land.treeSetAt[slot] = 0;
-      return stand(state, strip, slot, 'house');
+      return stand(state, strip, slot, 'house', setMultiplier);
     default:
-      return stand(state, strip, slot, STANDS[kind]!);
+      return stand(state, strip, slot, STANDS[kind]!, setMultiplier);
   }
 }
