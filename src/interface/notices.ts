@@ -2,12 +2,13 @@
  * What the Company has to say, as slips of paper at the top of the page. One at a time, each once
  * in a game, and never in the first minute. src/words says when each belongs.
  */
-import { cellCount, fittingsFor, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
+import { cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
 import type { ReadonlyState, Refusal, SimEvent } from '../sim/index.ts';
 import { fill, notices, saveNotices } from '../words/index.ts';
 import type { NoticeId } from '../words/index.ts';
 import { h, press, replay } from './dom.ts';
 import { coins } from './figures.ts';
+import { foundParts } from './found-parts.ts';
 import type { Kept } from './kept.ts';
 
 /** Seconds that a notice lies there: at least, and for every letter. Reading it is up to the player. */
@@ -89,7 +90,7 @@ export class Notices {
     if (saving === 'unavailable' || saving === 'failing') this.#post(saving);
     const seat = nextUpgrade(state, 'carriage');
     if (state.levels.carriage === 0 && seat && !seat.needs && seat.price <= state.money) this.#post('platform-full');
-    if (!this.#kept.read.includes('fittings') && state.machines.some(({ kind }) => canBuyFitting(state, kind))) this.#post('fittings');
+    for (const part of foundParts(state, events, this.#kept.read)) this.#post(part);
     const main = mainStrip(state);
     if (!main.joined) return;
     if (main.steps - state.splicedAt >= cellCount(main)) this.#post('second-lap');
@@ -142,8 +143,4 @@ export class Notices {
     this.#kept.read = [];
     this.#save();
   }
-}
-
-function canBuyFitting(state: ReadonlyState, kind: string): boolean {
-  return fittingsFor(state, kind).some(({ needs, price }) => needs === null && price <= state.money);
 }

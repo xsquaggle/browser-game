@@ -12,6 +12,9 @@ const MAX_POINTS = MAX_SECTIONS * CELLS_PER_SECTION + 1;
 /** Cells after which the pegs of a drum come round again. */
 const PEG_CYCLE = PEGS * CELLS_PER_SECTION;
 
+/** Metres by which land may rise over something flat that lies on it. */
+const DRAPE = 0.06;
+
 const LOOKUP = /* glsl */ `
     uniform highp sampler2D stripPath;
     uniform float stripTravel[${MAX_STRIPS}];
@@ -23,6 +26,9 @@ const LOOKUP = /* glsl */ `
     uniform float stripShift[${MAX_STRIPS}];
     attribute vec4 onStrip;
     attribute vec3 stripBase;
+    #ifdef DRAPED
+    attribute vec4 landLie;
+    #endif
 
     void placeOnStrip(inout vec3 position, inout vec3 normal) {
       int row = int(stripBase.x + 0.5);
@@ -40,6 +46,9 @@ const LOOKUP = /* glsl */ `
         if (abs(peg - stripPeg[row]) < 0.5) placedHighlight = 1.0;
       }
       #ifdef BENT
+        #ifdef DRAPED
+        p.y += dot(landLie.xy, p.xz) + dot(landLie.zw, p.xz * p.xz);
+        #endif
         // Around a loop it runs on over the seam. On an open strip it stops at either end.
         along += p.x / float(${CELL_LENGTH});
         along = stripOpen[row] > 0.5 ? clamp(along, 0.0, cells) : mod(along, cells);
@@ -317,4 +326,21 @@ export class StripPlacement implements Placement {
    * finds its own spot on the path, so the whole thing curls with the strip.
    */
   readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
+
+  /**
+   * For what lies flat on the ground, on hills as well. It follows the slope and the curve of the land.
+   * landLie  how the land goes on from there, as Arrivals.lieAt() has it
+   */
+  readonly draped: Placement = {
+    name: 'strip-draped',
+    uniforms: this.uniforms,
+    glsl: /* glsl */ `#define BENT\n#define DRAPED\n${LOOKUP}
+      void place(inout vec3 position, inout vec3 normal) {
+        placeOnStrip(position, normal);
+        // Between its corners the land is rounder than it is. A step towards the eye changes nothing
+        // in the picture, but the land no longer pokes through.
+        position += normalize(cameraPosition - position) * ${DRAPE};
+      }
+    `,
+  };
 }

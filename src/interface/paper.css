@@ -154,6 +154,10 @@
 .peg.hollow i { background: #0a1536; box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
 /* The feeler decides, so the peg only asks: it has a hole, which grows with what was held back. */
 .peg.asks[aria-checked='true'] i::after { content: ''; position: absolute; inset: 0; margin: auto; width: calc(0.46rem + 0.48rem * var(--held, 0)); height: calc(0.46rem + 0.48rem * var(--held, 0)); border-radius: 50%; background: #0a1536; }
+/* Riveted in, until the player has the drums that let them be moved. */
+.fixed .peg { pointer-events: none; }
+.fixed .peg i { width: 0.6rem; height: 0.6rem; box-shadow: none; }
+.fixed .peg.now::after { width: 1rem; height: 1rem; border-width: 0.12rem; }
 .peg:focus-visible { outline-offset: -0.18rem; }
 .peg.turned i { animation: peg 0.16s steps(4, end); }
 @keyframes peg { from { transform: translateY(-0.5rem) scale(1.25); } }
@@ -351,7 +355,8 @@
 .feel:is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--ink); }
 .feel[aria-checked='true'] { box-shadow: 0 0 0 0.2rem var(--brass); }
 .fitted .feel:not([aria-checked='true']):is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--sheet-lilac); }
-.proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 1.1rem; height: 2.4rem; }
+/* As wide as the label allows, so that eight figures of three digits lie side by side. */
+.proofs { display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 -1rem; padding-top: 1.1rem; height: 2.4rem; }
 .proofs.unknown { opacity: 0.4; }
 .proof :is(.ticket-paper, .no-ticket) { width: 1.86rem; height: 2.05rem; }
 .proof .ticket-paper { filter: none; }
@@ -359,7 +364,7 @@
 .proof .face svg { inset: 0; width: 100%; height: 100%; }
 .proof .face:empty { background: #fffaf0; box-shadow: inset 0 0 0 1px var(--rule); }
 .proof .punched { width: 0.5rem; height: 0.5rem; }
-.proof .change { padding: 0 0.15rem; top: -1.12rem; line-height: 1.05rem; }
+.proof .change { padding: 0 0.08rem; letter-spacing: -0.03em; top: -1.12rem; line-height: 1.05rem; }
 .proof :is(.paid, .postmark) { display: none; }
 .string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
@@ -401,14 +406,17 @@
 .says { position: absolute; left: 0; top: 0; translate: calc(50vw - 50%) 87vh; background: var(--sheet); box-shadow: var(--shadow); padding: 0 1.1rem 0 0.5rem; height: 2.7rem; display: flex; align-items: center; gap: 0.55rem; white-space: nowrap; }
 .says .words { font-size: 1.3rem; font-style: italic; }
 .says .who { width: 2.9rem; height: 2.9rem; margin-top: -0.9rem; }
-.says.pointing::after { content: ''; position: absolute; left: 26%; top: 100%; border: 0.75rem solid transparent; border-top-color: var(--sheet); border-left-color: var(--sheet); }
+.says[data-tail]::after { content: ''; position: absolute; border: 0.75rem solid transparent; }
+.says[data-tail='bottom']::after { left: clamp(0.6rem, var(--along), 100% - 1.6rem); top: 100%; border-top-color: var(--sheet); border-left-color: var(--sheet); }
+.says[data-tail='left']::after { right: 100%; top: calc(var(--along) - 0.75rem); border-right-color: var(--sheet); border-top-color: var(--sheet); }
+.says[data-tail='right']::after { left: 100%; top: calc(var(--along) - 0.75rem); border-left-color: var(--sheet); border-top-color: var(--sheet); }
 .spoken { animation: spoken 0.16s steps(4, end); }
 @keyframes spoken { from { transform: translateY(0.7rem); opacity: 0; } }
 .hint { padding: 0.4rem 1rem 0.45rem; font-weight: 600; }
 .middle { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 0.9rem; }
 
-/* From the carriage it is a perfect journey, and the works do not exist. */
-.ui[data-place='carriage'] :is(.rack, .rows, .label, .string, .offers, .regulator .offer) { display: none !important; }
+/* From the carriage it is a perfect journey, and the works do not exist. The regulator is there, but it is a real one. */
+.ui[data-place='carriage'] :is(.rack, .rows, .label, .string, .offers, .regulator) { display: none !important; }
 
 /* ---------- The end of a run ---------- */
 
