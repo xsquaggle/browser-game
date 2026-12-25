@@ -21,7 +21,7 @@ const NUTS = [[-1.06, -0.36], [-0.68, -0.36]] as const;
 const HALF = 2.84;
 /** How far the wings sweep back, and how high the blade is at the prow and at their ends. */
 const SWEEP = 0.86;
-const HIGH = { prow: 1.7, end: 0.85 };
+const HIGH = { prow: 1.7, end: 0.78 };
 /** Where the outlines are taken, from the prow to the end of a wing. */
 const STATIONS = [0, 0.1, 0.32, 0.64, 1];
 /** The face from the cutting edge to the lip: how far back it lies, and how high. The lip curls over. */

@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { MathUtils, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel, hasModel } from '../models/registry.ts';
@@ -51,6 +51,7 @@ const OVER_CELL = { flat: 0.5, down: 1.4 };
 /** Cells that count for its height, the one under it in the middle. */
 const AROUND = 5;
 
+const { lerp } = MathUtils;
 const lifted = new Matrix4();
 const swung = new Matrix4();
 const hung = new Vector3();
@@ -105,7 +106,7 @@ export class Fittings {
     if (worn.id !== null) {
       worn.move(machine, strip, bay.place, input, strikeAt, this.#moment, this.#land, this.#seconds);
       if (worn.id === 'feeler') this.#land.headroom.under(row, strip, bay, FEELER.x, FEELER.highest, route);
-      if (worn.id === 'plough') this.#land.headroom.under(row, strip, bay, PLOUGH.middle, heightOf(input), route);
+      if (worn.id === 'plough') this.#land.headroom.under(row, strip, bay, lerp(PLOUGH.below.up, PLOUGH.below.down, input.found), heightOf(input), route);
       if (worn.id === 'mallet') this.#startle(row, strip, bay, strikeAt, input, route);
       this.#draw(worn.id, bay, at, worn.since, input, look, casts);
     }
@@ -211,7 +212,7 @@ class Worn {
       this.#wanted = ahead(0) || ahead(Math.ceil(EARLY * input.speed)) ? 1 : 0;
       if (Number.isNaN(this.#found) || time > AT_ONCE) [this.#found, this.#falls] = [this.#wanted, 0];
       this.#swing(time);
-      input.under = this.#under(strip, place, input.travel, PLOUGH.middle, (slot) => tops.groundOf(strip, slot));
+      input.under = this.#under(strip, place, input.travel, PLOUGH.below.up, (slot) => tops.groundOf(strip, slot));
     }
     input.found = this.#found || 0;
     input.seeks = this.#seeks;

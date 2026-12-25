@@ -19,6 +19,8 @@ export interface Fall {
   drift?: number;
   /** Any number. Things with the same one fall the same way. */
   seed?: number;
+  /** For what is thrown off land that lies upright, towards the audience: the z at which it is clear of everything below. */
+  over?: number;
 }
 
 /** It loses its footing first. Long enough to see which one it is. */
@@ -30,15 +32,21 @@ const LANDING: Record<Landing, number> = { land: 0.55, boards: 1.9, net: 1.25, p
 /** Things lie on the boards until here, and then go. */
 const LIES = 1.6;
 
+/** A throw: how fast it goes up, in how many seconds it is clear, and in which last share of its way it comes in under the works. */
+const THROW = { up: 5.6, clear: 0.85, in: 0.2 };
+/** Seconds in which it is flattened by what hits it, and gets its shape back. */
+const HIT = 0.3;
+
 /** Seconds from letting go to touching down. */
-export function fallTime(from: Matrix4, to: Matrix4): number {
+export function fallTime(from: Matrix4, to: Matrix4, over?: number): number {
   const height = Math.max(0, from.elements[13]! - to.elements[13]!);
+  if (over !== undefined) return (THROW.up + Math.sqrt(THROW.up ** 2 + 2 * GRAVITY * height)) / GRAVITY;
   return SLIP + Math.sqrt((2 * height) / GRAVITY);
 }
 
 /** Seconds from letting go to the end of the effect. */
-export function fallLasts(fall: Pick<Fall, 'from' | 'to' | 'onto'>): number {
-  return fallTime(fall.from, fall.to) + LANDING[fall.onto];
+export function fallLasts(fall: Pick<Fall, 'from' | 'to' | 'onto' | 'over'>): number {
+  return fallTime(fall.from, fall.to, fall.over) + LANDING[fall.onto];
 }
 
 const p0 = new Vector3(), p1 = new Vector3(), s0 = new Vector3(), s1 = new Vector3();
@@ -51,7 +59,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
  * so a game that jumps in time needs no special case. Returns false when there is nothing to draw.
  */
 export function fallPose(fall: Fall, t: number, out: Matrix4): boolean {
-  const lands = fallTime(fall.from, fall.to);
+  const lands = fallTime(fall.from, fall.to, fall.over);
   if (t < 0 || t >= lands + LANDING[fall.onto]) return false;
   const seed = fall.seed ?? 0;
   fall.from.decompose(p0, q0, s0);
@@ -65,7 +73,28 @@ export function fallPose(fall: Fall, t: number, out: Matrix4): boolean {
   // It goes on turning the way it tipped, so from hanging it comes down on its other side.
   if (lies) q1.premultiply(tip.setFromAxisAngle(axis, side * -1.45));
 
-  if (t < SLIP) {
+  /** Lying down, its side is lower than its middle was. */
+  const box = fall.geometry.boundingBox ?? (fall.geometry.computeBoundingBox(), fall.geometry.boundingBox!);
+  const lift = lies ? Math.min(-box.min.x, box.max.x, -box.min.z, box.max.z) * s1.x * 0.8 : 0;
+
+  if (fall.over !== undefined) {
+    // It tumbles head first towards the audience, as many times as there is room for, and ends on its face.
+    axis.set(Math.cos(heading * 0.4), 0, Math.sin(heading * 0.4));
+    const turns = Math.PI * (2 * Math.max(0, Math.round(lands / 0.95 - 0.25)) + (lies ? 0.46 : 0));
+    q1.copy(q0).premultiply(tip.setFromAxisAngle(axis, turns));
+    if (t < lands) {
+      const u = t / lands;
+      const clear = p0.z + (fall.over - p0.z) * (1 - (1 - Math.min(1, t / THROW.clear)) ** 2);
+      const hit = 0.45 * Math.max(0, 1 - t / HIT) ** 2 * Math.cos((t / HIT) * 9);
+      s0.lerp(s1, u);
+      out.compose(
+        p0.set(p0.x + (p1.x - p0.x) * u, p0.y + THROW.up * t - (GRAVITY / 2) * t * t + lift * u, clear + (p1.z - clear) * smooth(Math.max(0, 1 - (1 - u) / THROW.in))),
+        q0.premultiply(tip.setFromAxisAngle(axis, turns * u)),
+        s0.set(s0.x * (1 - hit), s0.y * (1 + hit), s0.z),
+      );
+      return true;
+    }
+  } else if (t < SLIP) {
     const slip = t / SLIP;
     q0.premultiply(tip.setFromAxisAngle(axis, side * (0.12 * Math.sin(slip * 12) * (1 - slip) + 0.4 * slip * slip)));
     p0.y -= 0.12 * slip * slip;
@@ -73,10 +102,6 @@ export function fallPose(fall: Fall, t: number, out: Matrix4): boolean {
     return true;
   }
   q0.premultiply(tip.setFromAxisAngle(axis, side * 0.4));
-
-  /** Lying down, its side is lower than its middle was. */
-  const box = fall.geometry.boundingBox ?? (fall.geometry.computeBoundingBox(), fall.geometry.boundingBox!);
-  const lift = lies ? Math.min(-box.min.x, box.max.x, -box.min.z, box.max.z) * s1.x * 0.8 : 0;
 
   if (t < lands) {
     const air = lands - SLIP, u = (t - SLIP) / air;
