@@ -258,7 +258,7 @@ the return run shows there within seconds, a whole lap before it reaches the win
 rollers, new trees go in between old houses, and passengers call it a muddle. Hanging land was a hazard
 until now. Now it is where the player shakes the land blank, catches what falls and sends it round again. Fares fall to about
 half of the first lap's. Of twelve scripted players, who rearrange at once, eleven still earn more then than before the splice.
-Without the night carriage five of them earn less, down to 63%, for up to five minutes.
+Without the night carriage six of them earn less, down to 63%, for up to five minutes.
 
 ## The ending
 

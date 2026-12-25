@@ -173,13 +173,13 @@ Twelve runs, three kinds of player with seeds 1 to 4. The arrival scene adds abo
 | Mountains | 11:07 | 16:24 |
 | Roll empty, splice | 13:40 | 22:30 |
 | Night carriage | 14:09 | 23:45 |
-| Weather Loft | 15:31 | 25:28 |
-| First part of the station | 16:23 | 26:07 |
-| Arrival begins | 21:25 | 31:39 |
+| Weather Loft | 15:31 | 25:02 |
+| First part of the station | 16:23 | 25:50 |
+| Arrival begins | 21:25 | 31:49 |
 
-From the splice it takes 29 to 75 seconds to the night carriage, and 91 to 151 to the first layout that was made for the loop. When old
+From the splice it takes 29 to 75 seconds to the night carriage, and 91 to 152 to the first layout that was made for the loop. When old
 land comes back, fares fall to between 42 and 70% of the first lap's. In eleven of the twelve runs that is still more than before the splice.
-Without the night carriage it is less in five of them.
+Without the night carriage it is less in six of them, down to 63%.
 
 ## Limits
 

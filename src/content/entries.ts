@@ -153,7 +153,7 @@ export const entries = [
       unlockPrice: 10000,
       needs: ['splice'],
     },
-    introducedBy: 'Its dust sheet comes one lap after the splice, once old land is back at the window.',
+    introducedBy: 'The first dust sheet after the splice, a few minutes later.',
   },
   {
     id: 'shaker',
@@ -321,7 +321,7 @@ export const entries = [
     id: 'station',
     kind: 'unlock',
     design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], fare: 2, farePerPart: 1 },
-    introducedBy: 'Two laps after the splice, once the Weather Loft is open, a child asks when they will arrive. The first part is offered then.',
+    introducedBy: 'Two laps after the splice, a child asks when they will arrive. The first part is offered then.',
   },
   {
     id: 'arrival',
@@ -333,7 +333,7 @@ export const entries = [
       pulledInFaster: 2,
       fareBonusPerCountry: 0.1,
     },
-    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 21 to 32 minutes.',
+    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 23 to 40 minutes.',
   },
   {
     id: 'next-run',
