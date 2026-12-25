@@ -207,6 +207,18 @@ const postures: Readonly<Record<Mood, (p: Posture, t: number, input: AnimationIn
     p.nod = 0.16 * after;
   },
 
+  hop(p, t, { side, phase }, child) {
+    // They go down with the seat, and the hat stays where it was. It lands a little crooked.
+    const air = Math.max(0, Math.min(1, (t - 0.04) / (0.42 + phase * 0.08)));
+    const thrown = 4 * air * (1 - air);
+    p.rise = (child ? STANDING : 0) + 0.05 * thrown - 0.04 * during(t, 0.4, 0.7, 0.12);
+    p.breath = -0.06 * during(t, 0.4, 0.7, 0.12);
+    p.hatUp = 0.34 * thrown;
+    p.hatTip = side * 0.16 * ramp(t, 0.1, 0.4);
+    p.nod = 0.14 * during(t, 0.38, 0.7, 0.12);
+    p.leftOut = p.rightOut = 0.5 * during(t, 0, 0.6, 0.14);
+  },
+
   cough(p, t, { side }) {
     // Handkerchief to the cheek, both shoulders jump.
     const jump = during(t, 0.4, 0.72, 0.13);
@@ -249,7 +261,7 @@ function sit(input: AnimationInput, child: boolean): void {
   const { mood, moodBefore, sinceMood, time, travel, speed, phase } = input;
   clear(now);
   postures[mood](now, sinceMood, input, child);
-  const fade = mood === 'startled' ? FRIGHT : FADE;
+  const fade = mood === 'startled' || mood === 'hop' ? FRIGHT : FADE;
   if (sinceMood < fade) {
     clear(before);
     // A mood that passes has come to its end by the time that another begins.

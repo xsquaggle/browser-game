@@ -19,6 +19,8 @@ export const MOODS = {
   puzzled: 3,
   chat: 5,
   startled: 1.7,
+  /** The carriage has come down on its springs, and every hat goes up. */
+  hop: 0.8,
   /** Ahem. Then they turn round to whoever sits behind them. */
   cough: 3.4,
   /** From the windows of a carriage that has just arrived. */
