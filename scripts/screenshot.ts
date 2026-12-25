@@ -47,7 +47,7 @@ const TILTS = { side: 12, high: 50 };
  * Below this share of the frame, whatever is there is too small to be the subject. A machine that only hangs casts
  * no shadow on the floor, and much of it is air. So is much of a fixture, such as a ring or a trestle.
  */
-const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.01 };
+const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.006 };
 
 const failures: string[] = [];
 

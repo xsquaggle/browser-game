@@ -222,19 +222,30 @@ follow from the path. A new one needs a line here first.
 | `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
-| Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+| Station, `station-1` to `station-6` | On the land, in the middle of its section. All six share it. `station-1` is one cell of the platform: lay eight, 0.5 m apart, each square to the strip | not used |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
 | Shed doors | The house | how far they are open |
 | Undercroft wall, with the yard on top of it | The house | how far it has sunk |
+| Undercroft frame | The house. Stands from the Undercroft's opening on, and hangs from the stage frame's posts | not used |
+| Return frame | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
+| Mountain frame, `wheel-mountain` | The house; on the axle. The strip arrives with its frame, wheels, nets and land in one: move all of it to the right by `beside(amount)` from `src/techart/animations/mountains.ts` | not used |
+| `net`, `net-mountain`, one for each bay of a return run | Lowest point of the net, in the middle of the bay: 0.35 m over the cellar floor, `NET` in `shed-measures.ts` | from rolled up at the back, 0, to hanging open, 1 |
 | Wheel stand | On the Great Wheel's axle | not used |
 | Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it |
+| Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
 | Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
+| Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
+| `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
+| `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
+The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the
+two ends of the strip meet after `ENDS_MEET` seconds, which is when the effect starts and the strip takes its new path. Meanwhile
+the roll goes down by `rollSunk(amount)`, and the loop's last wheel stands `behind(amount)` to the left of its place, on the trolley.
 A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever

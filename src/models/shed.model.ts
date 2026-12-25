@@ -8,7 +8,8 @@
 import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate, rod, turned } from './kit.ts';
 import { arc, archway, pathOf, ring, shuffled, sheet, slab, span } from './parts/ironwork.ts';
-import { DOOR, OPENING, SHED } from './parts/shed-measures.ts';
+import { ARCH_STEPS, DOOR, OPENING, SHED } from './parts/shed-measures.ts';
+import { SPLICER } from './parts/splicer-measures.ts';
 import type { BuildModel } from './types.ts';
 
 const { left, right, back, columns, front, pitch, ground, cellar, spring, ridge } = SHED;
@@ -92,7 +93,7 @@ function ends(): BufferGeometry[] {
   const toLeft = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).translate(left, 0, 0);
   const toRight = (geometry: BufferGeometry) => geometry.rotateY(-Math.PI / 2).translate(right, 0, 0);
   /** Around the doors, a little larger or not. Drawn from outside to inside, so z counts backwards. */
-  const opening = (grow: number, foot: number) => archway(width + grow * 2, foot, crown + grow, 20).map(([x, y]) => [x - z, y] as [number, number]);
+  const opening = (grow: number, foot: number) => archway(width + grow * 2, foot, crown + grow, ARCH_STEPS).map(([x, y]) => [x - z, y] as [number, number]);
   const hole = pathOf(opening(0, sill).reverse());
   return [
     ink(toLeft(sheet(outline.map(([x, y]) => [-x, y] as [number, number]).reverse(), [hole])), 'dusk', { tone: -0.35 }),
@@ -104,6 +105,9 @@ function ends(): BufferGeometry[] {
     ...[-18, -8, 14, 24].flatMap((z) => [left + 0.5, right - 0.5].map((x) => ink(slab(1.1, 60, 1.6).translate(x, cellar, z + (z < 0 ? -1.5 : 0)), 'navy', { tone: 0.1 }))),
   ];
 }
+
+/** The splicer waits in here. */
+const TUNNEL = { half: 5.6, crown: -6.2, end: -31 } as const;
 
 /** The ground, and the cut through it that the audience looks at. */
 function stonework(): BufferGeometry[] {
@@ -117,13 +121,17 @@ function stonework(): BufferGeometry[] {
     // The cut faces towards the audience, and the sides of the opening.
     ink(sheet([[left, cellar], [OPENING.left, cellar], [OPENING.left, ground - top], [left, ground - top]]).translate(0, 0, OPENING.front), 'dusk', { tone: -0.55 }),
     ink(sheet([[OPENING.right, cellar], [right, cellar], [right, ground - top], [OPENING.right, ground - top]]).translate(0, 0, OPENING.front), 'dusk', { tone: -0.55 }),
-    ink(sheet([[-OPENING.front, cellar], [-OPENING.back, cellar], [-OPENING.back, ground - top], [-OPENING.front, ground - top]]).rotateY(Math.PI / 2).translate(OPENING.left, 0, 0), 'navy', { tone: 0.3 }),
+    ink(sheet([[-OPENING.front, cellar], [-OPENING.back, cellar], [-OPENING.back, ground - top], [-OPENING.front, ground - top]], [pathOf(tunnel(0).reverse())]).rotateY(Math.PI / 2).translate(OPENING.left, 0, 0), 'navy', { tone: 0.3 }),
     ink(sheet([[OPENING.back, cellar], [OPENING.front, cellar], [OPENING.front, ground - top], [OPENING.back, ground - top]]).rotateY(-Math.PI / 2).translate(OPENING.right, 0, 0), 'navy', { tone: 0.3 }),
   ];
   // Piers and a course of stone along both sides of the opening.
   for (const [x, side] of [[OPENING.left, 1], [OPENING.right, -1]] as const) {
-    for (const z of [-12.6, -5.8, 0.9, 7.2]) pieces.push(ink(span([x, cellar, z - 0.8], [x + side * 0.7, ground - top, z + 0.8]), 'dusk', { tone: -0.52 }));
-    pieces.push(ink(span([x, -8.4, OPENING.back], [x + side * 0.45, -7.8, OPENING.front - 0.1]), 'dusk', { tone: 0 }));
+    // The splicer's tunnel is where two of them would be on the left.
+    const mouth = x === OPENING.left ? TUNNEL.half + 0.7 : 0;
+    for (const z of mouth ? [-12.6, -7.4, 7.2] : [-12.6, -5.8, 0.9, 7.2]) pieces.push(ink(span([x, cellar, z - 0.8], [x + side * 0.7, ground - top, z + 0.8]), 'dusk', { tone: -0.52 }));
+    for (const [z0, z1] of mouth ? [[OPENING.back, -mouth], [mouth, OPENING.front - 0.1]] : [[OPENING.back, OPENING.front - 0.1]]) {
+      pieces.push(ink(span([x, -8.4, z0!], [x + side * 0.45, -7.8, z1!]), 'dusk', { tone: 0 }));
+    }
   }
   // Blind arches in the cut faces.
   for (const x of [-33.5, -23.5, 63, 73]) {
@@ -148,15 +156,35 @@ function stonework(): BufferGeometry[] {
   return pieces;
 }
 
+/** The mouth of the splicer's tunnel, as wide and high as the splicer needs. */
+const tunnel = (grow: number): [number, number][] => archway((TUNNEL.half + grow) * 2, cellar + (grow ? 0.01 : 0), TUNNEL.crown + grow, 16);
+
+/** The tunnel in the left side, with the rails that come out of it, and the hatch through which the roll's lift goes. */
+function works(): BufferGeometry[] {
+  const length = OPENING.left - TUNNEL.end;
+  const turnedLeft = (g: BufferGeometry) => g.rotateY(Math.PI / 2);
+  const pieces = [
+    ink(turnedLeft(plate(tunnel(0.7), 0.5, { bevel: 0, holes: [pathOf(tunnel(0).map(([z, y]) => [z, Math.max(y, cellar + 0.01)] as [number, number]).reverse())] })).translate(OPENING.left + 0.2, 0, 0), 'dusk', { tone: -0.2 }),
+    turnedLeft(soffit(tunnel(0), length, -0.55)).translate(OPENING.left, 0, 0),
+    ink(turnedLeft(sheet(tunnel(0))).translate(TUNNEL.end, 0, 0), 'navy', { tone: -0.9 }),
+  ];
+  for (const z of [-SPLICER.gauge, SPLICER.gauge]) pieces.push(ink(span([TUNNEL.end, cellar, z - 0.09], [SPLICER.axles[1] + 1.8, cellar + 0.12, z + 0.09]), 'bottle', { tone: 0.3 }));
+  const [x0, x1, half] = [-7.75, 0.45, 4.4];
+  pieces.push(ink(sheet([[x0, -half], [x1, -half], [x1, half], [x0, half]]).rotateX(-Math.PI / 2).translate(0, cellar + 0.04, 0), 'navy', { tone: -0.95 }));
+  for (const z of [-half, half]) pieces.push(ink(span([x0, cellar, z - 0.16], [x1, cellar + 0.12, z + 0.16]), 'dusk', { tone: 0.1 }));
+  for (const x of [x0, x1]) pieces.push(ink(span([x - 0.16, cellar, -half - 0.16], [x + 0.16, cellar + 0.12, half + 0.16]), 'dusk', { tone: 0.1 }));
+  return pieces;
+}
+
 /** The inside of an arch, from its face at z = 0 back into the dark. */
-function soffit(outline: readonly [number, number][], depth: number): BufferGeometry {
+function soffit(outline: readonly [number, number][], depth: number, tone = 0.06): BufferGeometry {
   return join(
     ...outline.slice(1).map(([x1, y1], i) => {
       const [x0, y0] = outline[i]!;
       const length = Math.hypot(x1 - x0, y1 - y0);
       // A strip of wall, turned to face the middle of the opening.
       const strip = sheet([[0, 0], [length, 0], [length, depth], [0, depth]]).rotateX(-Math.PI / 2);
-      return ink(strip.rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate(x0, y0, 0), 'navy', { tone: 0.06 });
+      return ink(strip.rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate(x0, y0, 0), 'navy', { tone });
     }),
   );
 }
@@ -198,9 +226,11 @@ function floor(): BufferGeometry[] {
   return pieces;
 }
 
-/** Someone works here: a cabin on legs in the corner, with the light on. */
+/** Someone works here: a cabin on legs in the corner, with the light on. It stays below the case of the shears. */
 function cabin(): BufferGeometry[] {
-  const at = (g: BufferGeometry) => g.translate(-16.5, 3.6, columns + 3.2);
+  const floor = -0.9;
+  const high = floor - ground;
+  const at = (g: BufferGeometry) => g.translate(-20.5, floor, columns + 3.2);
   const pieces = [
     at(ink(block(5.2, 3, 3.4, { bevel: 0.08 }), 'dusk', { tone: 0.02 })),
     at(ink(plate([[-3.1, 0], [3.1, 0], [2.7, 0.5], [0, 1.5], [-2.7, 0.5]], 4.2, { bevel: 0.08 }).translate(0, 2.95, 0), 'navy', { tone: 0.2 })),
@@ -212,17 +242,18 @@ function cabin(): BufferGeometry[] {
     at(ink(slab(2.95, 0.1, 0.1).translate(-0.68, 1.75, 1.75), 'navy')),
     at(ink(turned([[0.26, 0], [0.26, 1.9], [0.4, 1.95], [0.4, 2.2], [0, 2.3]], 10).translate(-1.7, 3.5, -0.6), 'navy', { tone: 0.3 })),
   ];
-  for (const x of [-2.4, 2.4]) for (const z of [-1.4, 1.4]) pieces.push(at(ink(slab(0.24, 3.6 - ground - 0.2, 0.24).translate(x, ground - 3.6, z), 'navy', { tone: 0.2 })));
-  for (const z of [-1.4, 1.4]) pieces.push(at(ink(rod([[-2.4, -6.4, z], [2.4, -0.4, z]], 0.07, { sides: 4 }), 'navy', { tone: 0.2 })), at(ink(rod([[2.4, -6.4, z], [-2.4, -0.4, z]], 0.07, { sides: 4 }), 'navy', { tone: 0.2 })));
+  for (const x of [-2.4, 2.4]) for (const z of [-1.4, 1.4]) pieces.push(at(ink(slab(0.24, high - 0.2, 0.24).translate(x, -high, z), 'navy', { tone: 0.2 })));
+  for (const z of [-1.4, 1.4]) pieces.push(at(ink(rod([[-2.4, 0.3 - high, z], [2.4, -0.4, z]], 0.07, { sides: 4 }), 'navy', { tone: 0.2 })), at(ink(rod([[2.4, 0.3 - high, z], [-2.4, -0.4, z]], 0.07, { sides: 4 }), 'navy', { tone: 0.2 })));
   // Stairs down to the yard.
-  const steps = 16;
+  const steps = 6;
+  const run = high * 0.94;
   for (let i = 0; i < steps; i++) {
     const t = i / steps;
-    pieces.push(at(ink(slab(0.44, 0.1, 1).translate(2.9 + t * 6.2, -0.35 - t * 6.6, 1.3), 'navy', { tone: 0.35 })));
+    pieces.push(at(ink(slab(0.44, 0.1, 1).translate(2.95 + t * run, -0.35 - t * (high - 0.3), 1.3), 'navy', { tone: 0.35 })));
   }
   for (const z of [0.8, 1.8]) {
-    pieces.push(at(ink(rod([[2.6, -0.3, z], [9.2, -7.1, z]], 0.09, { sides: 4 }), 'navy', { tone: 0.3 })));
-    pieces.push(at(ink(rod([[-2.8, 0.95, z], [2.6, 0.95, z], [9.2, -5.85, z]], 0.05, { sides: 4 }), 'navy', { tone: 0.5 })));
+    pieces.push(at(ink(rod([[2.6, -0.3, z], [2.6 + run, -high, z]], 0.09, { sides: 4 }), 'navy', { tone: 0.3 })));
+    pieces.push(at(ink(rod([[-2.8, 0.95, z], [2.6, 0.95, z], [2.6 + run, 1.25 - high, z]], 0.05, { sides: 4 }), 'navy', { tone: 0.5 })));
   }
   return pieces;
 }
@@ -231,7 +262,7 @@ const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
     { name: 'hall', material: 'solid', castsShadow: false, geometry: join(...windows(), ...arcade(), ...roof(), ...ends()) },
-    { name: 'cellar', material: 'solid', castsShadow: false, geometry: join(...stonework(), ...vaults(), ...floor()) },
+    { name: 'cellar', material: 'solid', castsShadow: false, geometry: join(...stonework(), ...works(), ...vaults(), ...floor()) },
     { name: 'cabin', material: 'solid', castsShadow: false, geometry: join(...cabin()) },
   ],
 });
