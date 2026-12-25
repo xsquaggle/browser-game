@@ -72,7 +72,7 @@ export function createChecks(): Checks {
           ...[...machineSounds.values()].flatMap((sound) => [sound.recording, ...(sound.occasionally ? [sound.occasionally.recording] : [])]),
           ...[...fittingSounds.values()].map((sound) => sound.recording),
           ...[...cues.values()].flatMap((cue) => [...(cue.recording ? [cue.recording] : []), ...(cue.parts ?? []).map((part) => part.recording)]),
-          ...['clack', 'missed', 'belt', 'shed', 'carriage', 'rail', 'chuff', 'rolling', 'paper', 'country'],
+          ...['clack', 'stroke', 'missed', 'belt', 'shed', 'carriage', 'rail', 'chuff', 'rolling', 'paper', 'country'],
         ]),
       ].sort(),
       present: [...recordingUrls().keys()].sort(),
