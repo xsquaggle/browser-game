@@ -1,10 +1,11 @@
-import { Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
-import { boundsOf, reachFrom } from '../models/bounds.ts';
+import { Box3, Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
+import { boundsOf } from '../models/bounds.ts';
 import { block, ink } from '../models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
 import type { Model } from '../models/types.ts';
 import { getAnimation } from '../techart/animation.ts';
+import type { Animation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import { inks } from '../techart/style/inks.ts';
 import { roomIn } from './camera/margins.ts';
@@ -15,6 +16,7 @@ import { InstancePool } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { lookForModel } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
+import { Rig } from './rig.ts';
 import { Stage } from './stage.ts';
 
 export interface TurntablePose {
@@ -55,10 +57,12 @@ export class Turntable {
     const model = getModel(modelId);
     this.#snowed = modelId === SNOWED;
     const { animation } = lookForModel(modelId);
-    this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
+    const moves = animation === null ? null : getAnimation(animation);
+    this.#batch = new ModelBatch(this.stage.content, modelId, moves);
     this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
-    this.#axis = axisOf(model);
-    this.#bounds = sphereAround(model, this.#axis);
+    const { axis, sphere } = surround(model, moves);
+    this.#axis = axis;
+    this.#bounds = sphere;
     this.#bounds.center.y += this.#lift;
     this.stage.light.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
 
@@ -135,20 +139,38 @@ export class Turntable {
   }
 }
 
+/** Moments of the demonstration, in seconds, between which a fixture goes from one end of its movement to the other. */
+const MOMENTS = [0, 1, 2, 3, 4];
+
 /**
- * Machines and scenery turn around the spot they stand on. The pieces of the house share one origin, at the left end
- * of the stage, and most of them are far from it, so a fixture turns around its own middle.
+ * The axis that a model turns around, and a sphere around it, centred on that axis. Machines and scenery turn around
+ * the spot they stand on. The pieces of the house share one origin, at the left end of the stage, and most of them are
+ * far from it, so a fixture turns around its own middle. Some fixtures travel, such as the splicer. All of the way counts.
  */
-function axisOf(model: Model): Vector3 {
-  if (model.class !== 'fixture') return new Vector3();
-  return boundsOf(model).getCenter(new Vector3()).setY(0);
+function surround(model: Model, animation: Animation | null): { axis: Vector3; sphere: Sphere } {
+  if (model.class !== 'fixture') {
+    const { min, max } = boundsOf(model);
+    return { axis: new Vector3(), sphere: sphereOf(Math.max(-min.x, max.x, -min.z, max.z), min.y, max.y) };
+  }
+  const rig = new Rig(model.parts, animation);
+  const spot = new Vector3();
+  const visit = (see: (spot: Vector3) => void) => {
+    for (const seconds of animation ? MOMENTS : [0]) {
+      rig.pose(new Matrix4(), demoInput(seconds));
+      for (const [i, { geometry }] of model.parts.entries()) {
+        const corners = geometry.getAttribute('position');
+        for (let v = 0; v < corners.count; v++) see(spot.fromBufferAttribute(corners, v).applyMatrix4(rig.poses[i]!));
+      }
+    }
+  };
+  const room = new Box3();
+  visit((spot) => room.expandByPoint(spot));
+  const axis = room.getCenter(new Vector3()).setY(0);
+  let reach = 0;
+  visit(({ x, z }) => (reach = Math.max(reach, Math.hypot(x - axis.x, z - axis.z))));
+  return { axis, sphere: sphereOf(reach, room.min.y, room.max.y) };
 }
 
-/** A sphere around the model at rest, centred on the axis it turns around. */
-function sphereAround(model: Model, axis: Vector3): Sphere {
-  const { min, max } = boundsOf(model).translate(axis.clone().negate());
-  // The corners of a square piece reach further than its sides. The margin in pose() covers most of that, but not all.
-  const reach = Math.max(-min.x, max.x, -min.z, max.z, reachFrom(axis, model) / 1.15);
-  const center = new Vector3(0, (min.y + max.y) / 2, 0);
-  return new Sphere(center, Math.hypot(reach, (max.y - min.y) / 2));
+function sphereOf(reach: number, low: number, high: number): Sphere {
+  return new Sphere(new Vector3(0, (low + high) / 2, 0), Math.hypot(reach, (high - low) / 2));
 }

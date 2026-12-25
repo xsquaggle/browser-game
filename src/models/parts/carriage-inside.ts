@@ -2,13 +2,13 @@
  * What the player sees in the first second: the carriage from within. The floor is y = 0 and the
  * land lies towards -z. Everything here stays dark, so that the window is the brightest thing.
  */
-import { SphereGeometry } from 'three';
+import { SphereGeometry, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import type { InkName } from '../../techart/style/inks.ts';
 import { block, crease, curve, ink, join, plate, rod, turned } from '../kit.ts';
 import { loft } from './loft.ts';
 import { birdcage, blanketRoll, carpetBag, celloCase, hatbox, label, suitcase } from './luggage.ts';
-import { CARRIAGE_SIZE, windowPath, windowPlaces, windowShape } from './train-parts.ts';
+import { CARRIAGE_SIZE, SLIDE, slideZ, windowPath, windowPlaces, windowShape } from './train-parts.ts';
 
 const { body, width, eaves, roof, window: pane, seat, sill } = CARRIAGE_SIZE;
 const HALF = width / 2;
@@ -75,10 +75,39 @@ function lamp(x: number): BufferGeometry[] {
   const y = pane.height + 0.2;
   const z = FAR + 0.24;
   return [
-    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'bulb'),
+    ink(crease(new SphereGeometry(0.1, 20, 10), Math.PI).translate(x, y + 0.1, z), 'globe'),
     ink(turned([[0, -0.07], [0.045, -0.06], [0.085, 0.01], [0.07, 0.035]], 18).translate(x, y, z), 'brass'),
     ink(block(0.05, 0.05, 0.24, { bevel: 0.015 }).translate(x, y - 0.08, FAR + 0.12), 'brass'),
     ink(block(0.11, 0.2, 0.05, { bevel: 0.02 }).translate(x, y - 0.155, FAR + 0.02), 'brass'),
+  ];
+}
+
+/**
+ * A railway for the crank, which slides aside on it once it is the regulator. It runs from the middle of the ledge to
+ * the post on the right, where the ledge is broader, and ends at a pair of buffers. A hint that the crank will move.
+ */
+function slide(): BufferGeometry[] {
+  const top = sill.height;
+  const end = SLIDE.x + 0.27;
+  const rail = (side: number) => rod(Array.from({ length: 11 }, (_, i) => {
+    const x = -0.3 + ((end + 0.3) * i) / 10;
+    return [x, top + 0.008, sill.z + slideZ(x) + side * 0.075] as const;
+  }), 0.013, { sides: 5, bend: true, steps: 18 });
+  const sleepers = Array.from({ length: 13 }, (_, i) => {
+    const x = -0.27 + ((end + 0.2) * i) / 12;
+    const turn = Math.atan2(slideZ(x + 0.02) - slideZ(x - 0.02), 0.04);
+    return ink(block(0.05, 0.008, 0.23, { bevel: 0.003 }).rotateY(-turn).translate(x, top, sill.z + slideZ(x)), 'plum');
+  });
+  // What the ledge is broader by, on a bracket.
+  const shelf = plate([[0.5, 0], [0.72, 0.17], [end + 0.1, 0.17], [end + 0.22, 0.09], [end + 0.22, 0]], 0.07, { bevel: 0.02 });
+  return [
+    ink(rail(-1), 'brass', { tone: 1 }),
+    ink(rail(1), 'brass', { tone: 1 }),
+    ...sleepers,
+    ink(shelf.rotateX(Math.PI / 2).translate(0, top - 0.035, FAR + 0.34), 'timber'),
+    ink(block(0.045, 0.055, 0.25, { bevel: 0.012 }).translate(end + 0.02, top + 0.05, sill.z + SLIDE.z), 'bottle', { tone: 0.4 }),
+    ...[-1, 1].map((side) => ink(plate([[-0.01, 0], [0.13, 0], [0.035, 0.09], [-0.01, 0.09]], 0.03, { bevel: 0.006 }).translate(end + 0.02, top, sill.z + SLIDE.z + side * 0.075), 'bottle')),
+    ...[-1, 1].map((side) => ink(turned([[0.014, 0], [0.014, 0.03], [0.036, 0.035], [0.032, 0.05], [0, 0.054]], 12).rotateZ(Math.PI / 2).translate(end, top + 0.078, sill.z + SLIDE.z + side * 0.075), 'brass', { tone: 0.5 })),
   ];
 }
 
@@ -117,6 +146,7 @@ export function carriageInside(): BufferGeometry {
     ink(block(LONG, 0.07, 0.36, { bevel: 0.02 }).translate(0, sill.height - 0.07, FAR + 0.17), 'timber'),
     ink(block(LONG, 0.045, 0.045, { bevel: 0.015 }).translate(0, sill.height - 0.06, FAR + 0.36), 'brass'),
   );
+  pieces.push(...slide());
   for (const x of windowPlaces) pieces.push(ink(block(pane.width - 0.1, 0.6, 0.04, { bevel: 0.018 }).translate(x, 0.18, FAR + 0.02), 'timber', { tone: -0.2 }));
 
   for (const x of windowPlaces) {
@@ -161,13 +191,18 @@ export function carriageInside(): BufferGeometry {
   return join(...pieces);
 }
 
-/** What swings with the carriage. Its origin is the height that all of it hangs from. */
-export const HANGING = { y: RACK.height + 0.02, z: RACK.front + 0.045 } as const;
+/** Everything that dangles from the front of the rack, at this height. */
+const HANGS = { y: RACK.height + 0.02, z: RACK.front + 0.045 } as const;
 
-export function hangings(): BufferGeometry {
-  return join(
-    ...luggage.flatMap(([x, , , tag], i) => (tag ? [label(tag).rotateZ((i % 3) * 0.12 - 0.12).translate(x + (i % 2 ? 0.16 : -0.14), 0, 0)] : [])),
-  );
+/** Labels by where they hang along the carriage. The two that a passenger looks past come by themselves, and can swing. */
+export function hangings(): { place: Vector3; geometry: BufferGeometry }[] {
+  const labels = luggage.flatMap(([x, , , tag], i) => (tag ? [{ x: x + (i % 2 ? 0.16 : -0.14), geometry: label(tag) }] : []));
+  const inView = (x: number) => Math.abs(x) < 1.5;
+  const others = labels.filter(({ x }) => !inView(x)).map(({ x, geometry }, i) => geometry.rotateZ((i % 3) * 0.12 - 0.12).translate(x, 0, 0));
+  return [
+    { place: new Vector3(0, HANGS.y, HANGS.z), geometry: join(...others) },
+    ...labels.filter(({ x }) => inView(x)).map(({ x, geometry }) => ({ place: new Vector3(x, HANGS.y, HANGS.z), geometry })),
+  ];
 }
 
 /** The inside of a carriage that nobody enters: what shows through its windows from across the shed. */
@@ -189,7 +224,7 @@ export function insideFromAfar(): BufferGeometry {
     ink(box(BENCH, seat.height, 0.6).translate(0, 0, seat.z), 'vermilion'),
     ink(box(BENCH, 0.5, 0.13).translate(0, 0.52, seat.z + 0.38), 'vermilion'),
     ...windowPlaces.flatMap((x) => [cloth(x, 1), cloth(x, -1)]),
-    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'bulb')),
+    ...piers.map((x) => ink(crease(new SphereGeometry(0.11, 8, 5), Math.PI).translate(x * 0.985, pane.height + 0.3, FAR + 0.24), 'globe')),
     ...luggage.map(([x, , , , colour, wide, tall]) => ink(box(wide, tall, 0.28).translate(x, RACK.height, (RACK.back + RACK.front) / 2), colour)),
   );
 }

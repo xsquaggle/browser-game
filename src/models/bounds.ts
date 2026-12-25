@@ -24,28 +24,18 @@ export function restMatrices(parts: readonly ModelPart[]): Matrix4[] {
   });
 }
 
-/** Every vertex of a model at rest. The next one reuses the vector. */
-function* verticesOf({ parts }: Model): Generator<Vector3> {
-  const point = new Vector3();
-  const rest = restMatrices(parts);
-  for (const [i, { geometry }] of parts.entries()) {
-    const position = geometry.getAttribute('position');
-    for (let v = 0; v < position.count; v++) yield point.fromBufferAttribute(position, v).applyMatrix4(rest[i]!);
-  }
-}
-
 /** The room a model takes at rest. Measured from every vertex, so turned parts are exact. */
 export function boundsOf(model: Model): Box3 {
   const box = new Box3();
-  for (const vertex of verticesOf(model)) box.expandByPoint(vertex);
+  const point = new Vector3();
+  const rest = restMatrices(model.parts);
+  for (const [i, { geometry }] of model.parts.entries()) {
+    const position = geometry.getAttribute('position');
+    for (let v = 0; v < position.count; v++) {
+      box.expandByPoint(point.fromBufferAttribute(position, v).applyMatrix4(rest[i]!));
+    }
+  }
   return box;
-}
-
-/** How far a model at rest reaches from an upright axis, whichever way it is turned around that. */
-export function reachFrom(axis: Vector3, model: Model): number {
-  let reach = 0;
-  for (const { x, z } of verticesOf(model)) reach = Math.max(reach, Math.hypot(x - axis.x, z - axis.z));
-  return reach;
 }
 
 export function trianglesIn(geometry: BufferGeometry): number {

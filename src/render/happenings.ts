@@ -4,6 +4,7 @@
  */
 import { Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import { TILL } from '../models/parts/train-parts.ts';
 import { MAIN, TICKS_PER_SECOND, cellCount, mainStrip } from '../sim/index.ts';
 import type { ReadonlyState, SectionSeen, SimEvent } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
@@ -12,7 +13,7 @@ import type { SnowSource } from '../techart/effects/index.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { frameAt } from './route.ts';
-import { CARRIAGE, TILL, worksOf } from './works.ts';
+import { CARRIAGE, worksOf } from './works.ts';
 
 /** The machine that lets it snow. */
 const SNOWS = 'weather-loft';
@@ -81,7 +82,7 @@ export class Happenings {
     const { min, max } = worksOf(state).carriage;
     const coins = because === 'first' ? MOST_COINS : Math.max(1, Math.min(MOST_COINS, Math.round(mainStrip(state).fare)));
     from.set((min.x + max.x) / 2, min.y + CARRIAGE.window.height, max.z);
-    to.set(min.x + TILL.x, min.y + TILL.y, CARRIAGE.z + TILL.z);
+    to.set((min.x + max.x) / 2 + TILL.x, min.y + TILL.y, CARRIAGE.z + TILL.z);
     this.#effects.fares.add({ from, spread: CARRIAGE.length * 0.4, to, coins, at });
   }
 }
