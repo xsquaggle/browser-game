@@ -59,6 +59,8 @@ export class Passengers {
   readonly #feelings = new Feelings();
   readonly #companies: Company[] = [];
   readonly #input = idleInput();
+  /** The lever that somebody has a hand on, or had last. It stays, because heads still turn away from it. */
+  readonly #lever = { x: 0, z: 0, held: false };
 
   constructor(parent: Object3D) {
     this.#parent = parent;
@@ -67,6 +69,15 @@ export class Passengers {
   /** The passenger with this hat does something, such as saying a line. */
   act(hat: string, mood: Mood): void {
     this.#feelings.act(hat, mood);
+  }
+
+  /**
+   * The two who sit nearest to this place in the world turn their heads to it. Call it while the player has a hand on
+   * the lever, with where its knob is, and with null once they let go.
+   */
+  watch(knob: { x: number; z: number } | null): void {
+    this.#lever.held = knob !== null;
+    if (knob) Object.assign(this.#lever, { x: knob.x, z: knob.z });
   }
 
   /** One of the carriages lands on its springs, and every hat in it hops. The first is 0. */
@@ -83,6 +94,7 @@ export class Passengers {
     eye: Eye, carriages: Carriages = STACKED,
   ): void {
     this.#feelings.sync(state, events, moment.now);
+    this.#feelings.watch(this.#lever.held ? beside(works, this.#lever.x) : null);
     const input = this.#input;
     input.time = moment.now / TICKS_PER_SECOND;
     input.travel = travel;
@@ -99,6 +111,7 @@ export class Passengers {
         const person = people[floor * seat.count + i]!;
         feel(input, person);
         sit(person, works, carriages[floor]!, eye);
+        input.toLever = Math.atan2(this.#lever.x - place.elements[12]!, place.elements[14]! - this.#lever.z);
         const rig = company.rigs[i]!;
         rig.pose(place, input);
         for (const pose of rig.poses) company.crowd.add(pose);
@@ -130,6 +143,13 @@ function feel(input: AnimationInput, person: Passenger): void {
   input.moodBefore = person.moodBefore;
   input.sinceMood = input.time - person.since;
   input.side = sideOf(person);
+}
+
+/** The two seats of the first carriage that a place along it lies between. */
+function beside({ carriage: { min, max } }: Works, x: number): [number, number] {
+  const seats = (x - (min.x + max.x) / 2) / seat.apart + (seat.count - 1) / 2;
+  const left = Math.max(0, Math.min(seat.count - 2, Math.floor(seats)));
+  return [left, left + 1];
 }
 
 /** Puts `place` on this person's seat, facing the window. */

@@ -112,6 +112,19 @@ const postures: Readonly<Record<Mood, (p: Posture, t: number, input: AnimationIn
     p.hatForward = 0.24;
   },
 
+  watching(p, _, { toLever }, child) {
+    // The head goes most of the way, the shoulders a little. A child leans over to be closer. The others make room, or
+    // a wide brim would hide the lever.
+    const side = Math.sign(toLever);
+    p.look = 0.85 * toLever;
+    p.turn = 0.25 * toLever;
+    p.nod = 0.14;
+    p.tip = side * (child ? 0.13 : -0.09);
+    p.rise = child ? STANDING * 0.5 : 0;
+    p.lean = child ? 0.2 : -0.06;
+    p.tilt = side * (child ? 0 : -0.08);
+  },
+
   applause(p, t, { phase, side }, child) {
     if (child || phase > 0.3) {
       // Both arms in the air. They lean back a little, so that no hat hides them.
