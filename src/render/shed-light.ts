@@ -32,6 +32,7 @@ export class ShedLight {
 
   /** After something else has set the light: the next sync() sets all of it again. */
   restore(): void {
+    this.#rig.closeDoors();
     this.#works = null;
     this.#lamps = [];
   }

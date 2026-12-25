@@ -55,6 +55,7 @@ so nobody models a night version. Need another colour? Ask art direction. Do not
   `lilac` for mountains, `paper` for wool, walls and snow. Bare land is `paper` too: a page not printed yet.
 - **Works:** `bottle`, `vermilion` and `brass` by rule 6. `timber` for boards and slats, `navy` for drum faces and holes.
 - **`dusk` is for the shed itself** and nothing else. It keeps the background quiet.
+- **`cloud` is paper that stays pale by night.** Only for the cloud of the Weather Loft, which would sink into the navy.
 - **`signal` is for marks the player must read**, such as pegs. It looks the same everywhere.
 - `tone` pushes a surface towards light or shade, and sprays grain if it varies over a face. Use it to darken
   hollows and to lift a tool off its frame, by 0.5 at most.
@@ -107,7 +108,7 @@ Each has its own outline. These are starting points for the modelers, and the fi
 | Planter | one brass star with a fir on each point, always upright like the cars of a Ferris wheel; it slides to where the tree belongs | very low A-frame with a mast, star higher than the frame |
 | Village Press | a book press with a village cut into its plate | square, with a huge screw and hand wheel |
 | Weather Loft | a flour sieve under a cloud-shaped bellows | four thin legs, wide at the top |
-| Shaker | two giant woven carpet beaters that strike the back of the strip in turn, so that one always stands up | hangs, a V with the drum at its foot, on two feet with a low tie; one arm in the middle carries both beaters, which lean out like the ears of a hare, all within 2.3 m behind the strip |
+| Shaker | two giant woven carpet beaters that strike the back of the strip in turn, so that one always stands up | hangs, a V with the drum at its foot, on one low sill; one arm in the middle carries both beaters, which lean out like the ears of a hare, all within 2.3 m behind the strip |
 
 **Where the player should look.** One bay at a time can call: a flat yellow cone stands *behind* whatever is there, so that the
 machine is dark against it, and an empty bay looks like an open stage. It is the only large bright shape in the works, so it is
@@ -155,7 +156,8 @@ see-through, and nothing fades: it pops up, shrinks, or drops into something. `s
 - **Contrast sits at the feet.** Dark legs on pale grass, pale walls on green. That is how a fallen thing reads as missing.
 - Hills are broad overlapping domes in three rows, never spikes. Only mountains and spires are pointed.
 - **Bare hills are folded paper:** three or four crisp folds, and one flat tone on each face. Grain sprayed across blank paper
-  looks like dirt, and shows square patches when it hangs.
+  looks like dirt, and shows square patches when it hangs. A broad light face, then a narrow shaded one, about three to one:
+  faces of the same width turn into stripes by moonlight, and only the station's awning is striped.
 - Three varieties of each thing are enough if their outlines differ. A house differs by its roof line, not its windows.
 - Three houses make a section of village. A church turns up in about every seventh group. Its nave has the red roof of the
   houses, because it hangs in front of grass. Only the spire is `bottle`.
@@ -215,6 +217,9 @@ outline: a bare platform, then a sign on it with nothing behind, a house, a roof
 
 - **The page lies at the height of the stage.** Above it is day, below it is night. That is the rule inside the shed too, and
   now the player sees why. The hall stands on the page, and the works were under it all along.
+- **The day comes in like a carpet.** Blank paper unrolls through the open doors to the edge of the stage, no wider than the
+  opening, and the daylight comes in with it (`LightRig.openDoors`). The walls beside it stay night, and the hall casts no
+  shadow into the beam, or the paper turns lilac.
 - **The finished strip is the only land there is.** No backdrop, no mountains, no sun. Sky and ground are two creams that
   nearly match. Everything with a colour out there was made by the player or by the Company.
 - **The land passes the windows exactly as before.** The strip lies on an upper sheet, the rails on one 1.8 m lower.

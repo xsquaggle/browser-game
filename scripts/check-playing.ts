@@ -180,7 +180,11 @@ async function buildingByKeys(page: Page): Promise<void> {
 }
 
 async function pegs(page: Page): Promise<void> {
-  const [drum] = await page.evaluate(() => window.testInterface!.drums());
+  // The drum with the most room around it, so that no other one is under the pointer on the way up.
+  const drums = await page.evaluate(() => window.testInterface!.drums());
+  const room = (drum: (typeof drums)[number]) =>
+    Math.min(...drums.map(({ machine, x, y }) => (machine === drum.machine ? Infinity : Math.hypot(x - drum.x, y - drum.y))));
+  const [drum] = drums.sort((a, b) => room(b) - room(a));
   // Feels its way up from the middle of the drum to the peg at the top.
   let peg = null;
   for (let up = 0; up < 40 && !peg; up += 2) {
@@ -209,11 +213,11 @@ async function cameraByHand(page: Page): Promise<void> {
   const slip = Math.hypot(zoomed.x - start.x, zoomed.y - start.y);
   expect('zooming keeps the place under the mouse', slip < 6, slip);
 
-  // Dragging moves the works exactly with the mouse.
-  await page.mouse.move(640, 700);
+  // Dragging moves the works exactly with the mouse. It starts beside them, where no paper lies.
+  await page.mouse.move(560, 560);
   await wait(page, 0.05);
   await page.mouse.down();
-  await page.mouse.move(700, 670, { steps: 6 });
+  await page.mouse.move(620, 530, { steps: 6 });
   await wait(page, 0.02);
   const dragged = await at(page, 'floor', 3);
   const lag = Math.hypot(dragged.x - zoomed.x - 60, dragged.y - zoomed.y + 30);

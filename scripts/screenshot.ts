@@ -72,6 +72,9 @@ async function main(): Promise<void> {
       throw new Error(`The game did not start.\n  ${problems.join('\n  ')}`);
     });
 
+    // Only the scene. scripts/interface/shots.ts takes the pictures with the interface in them.
+    await page.addStyleTag({ content: '#interface { display: none }' });
+
     if (options.model) await photographModels(page, out, positionals);
     else await photographWorld(page, out);
     failures.push(...problems.map((problem) => `page: ${problem}`));

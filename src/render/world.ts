@@ -98,6 +98,8 @@ export class World {
     this.#moment.passed = Math.max(0, now - this.#moment.now);
     this.#moment.now = now;
 
+    // Before anything else sets the light, so that no frame is drawn in the wrong one.
+    if (this.#staged && !staging.light) this.#light.restore();
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, staging.routes);
     this.#syncMachines(state, alpha, builder, seconds, staging);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
@@ -107,8 +109,7 @@ export class World {
 
   #syncLight({ background, light }: Staging): void {
     this.stage.scene.background = background ?? this.#background;
-    if (light) light(this.stage.light);
-    else if (this.#staged) this.#light.restore();
+    light?.(this.stage.light);
     this.#staged = light !== undefined;
   }
 
