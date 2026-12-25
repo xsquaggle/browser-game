@@ -4,14 +4,14 @@
  */
 import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
-import { AXLES, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
+import { AXLES, FLYWHEEL, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
 import { ORGAN } from '../models/parts/organ-measures.ts';
 import { BAY } from '../models/measures.ts';
 import { CELLS_PER_SECTION, SHAFT_RUNS, TICKS_PER_SECOND, mainStrip, steam } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, ShaftRun } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
-import { TEETH, TURNS, governorLift, governorRatio, lineAt, sectionAt } from '../techart/gearing.ts';
+import { TEETH, TURNS, governorLift, governorRatio, lineAt, sectionAt, turned as turnedBy } from '../techart/gearing.ts';
 import { baysOf } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { ModelBatch } from './model-batch.ts';
@@ -68,6 +68,7 @@ const at = (x: number, y: number, z: number) => matrix.makeTranslation(x, y, z);
 
 /** The bevel gear on the line shaft looks along it, and the one on the upright looks down. */
 const foot = new Matrix4().makeTranslation(LINE.foot.x - BAY / 2, LINE.y, LINE.z);
+const FACING_ALONG = new Matrix4().makeRotationY(Math.PI / 2);
 const ON_SHAFT = foot.clone().multiply(turn.makeRotationY(Math.PI / 2));
 const ON_UPRIGHT = foot.clone().multiply(turn.makeRotationX(Math.PI / 2)).multiply(turn.makeRotationZ(Math.PI / TEETH.bevel));
 
@@ -89,16 +90,18 @@ export class Drive {
   #pipes: number[] = [];
   #hidden: ReadonlySet<string> | undefined;
   #outside = false;
+  #cleared = false;
 
   constructor(parent: Object3D) {
     this.#parent = parent;
   }
 
   /** Call it before the machines, whose feet want to know how far the shafts have turned. */
-  begin(state: ReadonlyState, { stage }: Works, alpha: number, { now }: Moment, seconds: number, { turned = 0, hidden, outside = false, amounts }: Staging): void {
+  begin(state: ReadonlyState, { stage }: Works, alpha: number, { now }: Moment, seconds: number, { turned = 0, hidden, outside = false, cleared = false, amounts }: Staging): void {
     for (const batch of this.#batches.values()) batch.begin();
     this.#hidden = hidden;
     this.#outside = outside;
+    this.#cleared = cleared;
     const main = mainStrip(state);
     const loaded = state.strips !== this.#strips;
     this.#strips = state.strips;
@@ -116,12 +119,14 @@ export class Drive {
     this.#organ(state, stage, travel, speed, loaded, seconds);
     this.#add('main-drive', at(stage.from, stage.y, 0), travel, this.#used);
     const lying = raised(amounts?.[FRAME] ?? 1) - raised(1);
-    for (const [run, line] of this.#lines) this.#line(state, run, line, travel, loaded, run === 'return' ? lying : 0);
+    for (const [run, line] of this.#lines) {
+      if (this.#isThere(run)) this.#line(state, run, line, travel, loaded, run === 'return' ? lying : 0);
+    }
   }
 
   /** Two bevel gears and an upright at the foot of a machine. While the machine rests, the upright does too. */
   machine({ id, run }: DeepReadonly<Machine>, bay: Bay, working: number): void {
-    const line = isShaftRun(run) ? this.#lines.get(run) : undefined;
+    const line = isShaftRun(run) && this.#isThere(run) ? this.#lines.get(run) : undefined;
     if (!line || !line.bays.includes(bay)) return;
     let foot = this.#feet.get(id);
     if (!foot) this.#feet.set(id, (foot = { behind: 0, held: line.turned, on: true }));
@@ -145,6 +150,11 @@ export class Drive {
       const alive = new Set(state.machines.map(({ id }) => id));
       for (const id of this.#feet.keys()) if (!alive.has(id)) this.#feet.delete(id);
     }
+  }
+
+  /** The train needs the room in front of the stage when it leaves. */
+  #isThere(run: ShaftRun): boolean {
+    return !(this.#cleared && run === 'stage');
   }
 
   #add(model: string, where: Matrix4, travel: number, amount = 0): void {
@@ -203,6 +213,19 @@ export class Drive {
     }
     for (let along = 0; along < line.length; along += BAY) {
       this.#add('shaft-hanger', this.#on(line, lift, along, 0, 0), 0);
+    }
+    this.#flywheel(line, lift);
+  }
+
+  /** At the far end, where the whole hall can see whether the shaft is fast. */
+  #flywheel(line: Line, lift: number): void {
+    const x = line.length - FLYWHEEL.end;
+    this.#add('shaft-hanger', this.#on(line, lift, x - 0.8, 0, 0), 0);
+    this.#add('machine-foot', this.#on(line, lift, x, LINE.y, LINE.z).multiply(FACING_ALONG), line.turned);
+    this.#add('run-flywheel', this.#on(line, lift, x, LINE.y, LINE.z), line.turned);
+    for (let i = 0; i < FLYWHEEL.spokes; i++) {
+      const angle = turnedBy(line.turned, TURNS.line) + (i / FLYWHEEL.spokes) * Math.PI * 2;
+      this.#add('flywheel-weight', this.#on(line, lift, x, LINE.y, LINE.z).multiply(turn.makeRotationZ(angle)), line.turned, line.ring);
     }
   }
 

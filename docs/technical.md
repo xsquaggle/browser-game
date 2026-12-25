@@ -193,6 +193,7 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 
 - `falls.ts` turns `thing-fell` into a fall. The thing leaves its place at once, and if it lands on its feet the same one, with
   its size and variety, stands up there when the fall is over. `arrivals.ts` knows how each thing on a strip stands.
+  What a plough shoves off upright land is thrown over the front rail (`Fall.over`) and comes down in front of all works below.
 - `net-loads.ts` draws what lies in the nets, at most four of a kind under each bay, the way each came down.
 - `happenings.ts` lets fares hop out of the carriage, one coin for each that a single passenger pays, lets it snow under a
   Weather Loft that is at work, and keeps the stitches of the splice on the seam.
@@ -267,13 +268,18 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places.
 
+**The model room** starts a machine from the left, over its drum, and everything else with its front to the player. A model that
+looks better from another side says so itself, with `firstLook`: the Shaker, for one, starts hanging. "Hanging" turns the piece over
+and keeps the same side in view (`turnedOver()` in `src/render/turntable.ts`), by moonlight unless the player has switched the night
+off or the piece says that it is too dark for that (`byDay`). The pictures of `shots:model` and `shots:review` do not use `firstLook`, so that they stay comparable.
+
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.
 
 | | Machine | Fitting | Scenery | Fixture |
 |---|---|---|---|---|
 | What | Fills a bay, placed by the player | Bolted onto a machine | Stands on the land and rides with it | Everything else |
-| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 12 for all kinds together | one part, plus a far shape | 16 at most |
+| Draw calls: parts, plus parts that cast a shadow | 12 at most | 6 at most, and 14 for all kinds together | one part, plus a far shape | 16 at most |
 | Triangles | 9,000 | 600 | 900, far shape 100 | 20,000, and 400,000 for all together |
 | Origin | On the bare strip, middle of the bay | That of its machine | Where it touches the land | See the table below |
 
@@ -288,15 +294,20 @@ has one place on every machine, so one model fits all: it is bolted to the front
 
 - **The way in.** Rendering a new kind takes a model and an animation with the id of its entry. `src/render/fittings.ts` puts it
   on every machine that carries it, with the machine's own `AnimationInput`.
-- **Room.** Stay inside `FITTING_SPACE`. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
+- **Room.** Stay inside `FITTING_SPACE`. Between the rails it is larger: the plough reaches over the land of the next bay, and a test
+  holds it clear of every machine there. The line shaft runs along every sill at y = -1.295 and z = 4.6, 0.1 thick to every
   side, with bearings at the ends of the bay and gears at x = -1.62. Whatever reaches below the sill stands in front of
   it, on `sleeves()` that pass over it. Nothing may touch it, or cover the peg drum or the tool.
 - **What it costs.** All fittings are in one batch, `FittingBatch`, in which parts that share a geometry share a draw call. Hold
   each with the same two nuts, `nutsAt()`, which cost one draw call for the whole works. Leave the shadow to the one part that needs it.
+  All four kinds together take 14, and that is all there is.
+- **One that changes the tool.** Felt covers the Shaker's beaters. Its animation asks the Shaker's own where they are, so change that
+  one freely. The machine learns from `padded` that it wears felt. The numbers that both share are in `BEATER`, and tests hold them together.
 - **The moment it is put on** is the same for all and comes for free: include `nuts` from `src/techart/fitting-moment.ts` in the
   animation. It comes down on a hook, the nuts spin down, and the machine shakes itself. The sounds keep to the same times.
 - **What it knows of the land.** `Strips.topOf()` says how high a cell reaches, for the feeler's roller. `Headroom.under()` lets
   things duck under a fitting, and `Headroom.start()` lifts what stands on one slot for a moment, as the mallet does.
+  `Strips.groundOf()` is the land alone, for the plough's blade, which bites into hills.
 - **Checking one.** `node studies/shoot.ts --review fittings+planter` shows a machine bare and with everything that fits it: in
   black, by day, by night, hanging, and as large as in the shed. In a layout for the test interface, `fitting: 'mallet'`.
 
@@ -349,6 +360,7 @@ follow from the path. A new one needs a line here first.
 | `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
 | `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
 | `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
+| `run-flywheel`, at the far end of a line shaft, and its three `flywheel-weight` | Where its axle meets the shaft, and each weight turned to its spoke. `travel` is what the shaft has turned | how far the weight has gone from the hub, 0 slow, to the rim, 1 fast |
 | `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
@@ -370,7 +382,8 @@ and those turn the line shaft in front of the run, which every machine stands on
 - `src/render/drive.ts` places all of it. Everything follows `travel`, so it stands still, runs backwards and is skipped
   along with the strip. Only four things need real time: the needle, a governor that rises, a boiler that lands, and lids.
 - A line shaft changes speed when its gap in the pegs comes round, at most a section after `set-shaft`. The sliding gear moves
-  from the ring of 9 pegs to that of 18 then, and never between two pegs.
+  from the ring of 9 pegs to that of 18 then, and never between two pegs. The weights of the flywheel at the other end go to
+  the rim with it, which shows from across the hall which run is fast.
 - Stripes wind so that they run away from the drive, at the speed of the strip on a slow shaft.
 - `ORGAN.pipes` needs one place for each size of the boiler, and `TEETH.gearing` one wheel for each step of gearing.
 
@@ -403,9 +416,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
-- **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
-  land, and `seeks` what it feels for. The
-  mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
+- **What a fitting shows:** `under` is how high the land under the feeler's roller or the plough's blade reaches. `found` is
+  whether the coming blow may land, or how far the blade is down, and `seeks` what a feeler feels for. The blade lands on the
+  beat that brings the first cell with a peg under it. The mallet goes by its machine's own `sinceStrike` and `cellsSinceStrike`. `sinceFitted` counts from when it was put on.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.
 
@@ -422,8 +435,10 @@ one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the oth
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
 them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
-`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
-`fastForward()` drops events, so passengers sit through it unmoved.
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. When a scene shows the train
+out in the open (`outside` in its `Staging`, unless `train.shades` is off because somebody looks out of the carriage), they
+lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
+hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
@@ -483,6 +498,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, whether its ends are `closed`, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
 | `amounts`, `working`, `hidden`, `turned` | The `amount` and the `working` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
+| `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `cleared` | The stage has been cleared for the train: its line shaft and what its machines are fitted with are not drawn |
 | `splice` | When the needle came down, for the effect on the seam, and whether the passengers applaud yet |

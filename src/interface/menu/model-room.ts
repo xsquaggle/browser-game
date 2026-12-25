@@ -1,6 +1,7 @@
 import { manifest } from '../../content/manifest.ts';
-import { hasModel, varietiesOf } from '../../models/registry.ts';
+import { firstLookOf, hasModel, varietiesOf } from '../../models/registry.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
+import { turnedOver } from '../../render/index.ts';
 import type { TurntablePose } from '../../render/index.ts';
 import { labels } from '../../words/index.ts';
 import { h, press, setAttribute, setClass, setText, show } from '../dom.ts';
@@ -10,11 +11,9 @@ import type { MenuLink, Page } from './menu.ts';
 const text = labels.gallery;
 /** Degrees a second that the table turns by itself, until somebody takes hold of it. */
 const TURNING = 14;
-const TILT = 14;
-/** Machines are best seen from the left, over their drum. Everything else has its good side in front. */
-const startOf = (exhibit: Exhibit) => ({ turn: exhibit.machine ? -24 : 44, tilt: TILT });
-/** What hangs is looked up at, or the boards that it hangs from would hide it. */
-const HANGING_TILT = -20;
+/** Degrees that the player can look down from, or up at what hangs, and how far past the edge. Many models have no underside. */
+const STEEPEST = 80;
+const BEYOND = 20;
 const DRAG = 0.4;
 const KEY_TURN = 15;
 
@@ -51,7 +50,9 @@ export class ModelRoom implements Page {
   #pose: ((pose: TurntablePose) => void) | null = null;
   #at = 0;
   #variety = 0;
-  #view = { turn: 0, tilt: TILT, seconds: 0, night: false, hanging: false, atWork: true };
+  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, byDay: false, atWork: true };
+  /** What the player asked for with the switches. It holds for every exhibit, and wins over how a piece would start. */
+  #wish: { night: boolean | null; hanging: boolean } = { night: null, hanging: false };
   #turning = true;
   #holding = false;
 
@@ -61,16 +62,21 @@ export class ModelRoom implements Page {
       const entry = press('exhibit', () => this.#show(i), hasIcon(id) && drawIcon(id), h('b', '', name));
       this.#list.append(entry);
     }
-    const flip = (key: 'night' | 'hanging' | 'atWork', name: string) => {
-      const button = press('tool words', () => {
-        this.#view[key] = !this.#view[key];
-        if (key === 'hanging') this.#view.tilt = this.#view.hanging ? HANGING_TILT : TILT;
+    const flip = (name: string, act: () => void) =>
+      press('tool words', () => {
+        act();
         link.game.playCue('press');
         this.#showSwitches();
       }, name);
-      return button;
+    this.#switches = {
+      atWork: flip(text.atWork, () => (this.#view.atWork = !this.#view.atWork)),
+      night: flip(text.night, () => (this.#wish.night = !this.#night)),
+      hanging: flip(text.hanging, () => {
+        this.#turnOver();
+        // What only ever hangs says nothing about the pieces after it.
+        if (!firstLookOf(this.#exhibits[this.#at]!.models[0]!).hanging) this.#wish.hanging = this.#view.hanging;
+      }),
     };
-    this.#switches = { atWork: flip('atWork', text.atWork), night: flip('night', text.night), hanging: flip('hanging', text.hanging) };
     this.#varieties = h('div', 'varieties',
       press('tool', () => this.#change(-1), h('i', 'left')), press('tool', () => this.#change(1), h('i', 'right')));
     this.#varieties.children[0]!.setAttribute('aria-label', text.previous);
@@ -103,10 +109,22 @@ export class ModelRoom implements Page {
 
   update(_state: ReadonlyState, seconds: number): void {
     const view = this.#view;
-    if (view.atWork) view.seconds += seconds;
+    // Only machines have the switch.
+    if (view.atWork || !this.#exhibits[this.#at]!.machine) view.seconds += seconds;
     if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += TURNING * seconds;
-    const { turn, tilt, hanging, night } = view;
-    this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, light: night ? 'night' : 'day' });
+    const { turn, tilt, hanging } = view;
+    this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, light: this.#night ? 'night' : 'day' });
+  }
+
+  /** Land hangs below, where only the moon shines, so what hangs is seen by night unless the player says otherwise. */
+  get #night(): boolean {
+    return this.#wish.night ?? (this.#view.hanging && !this.#view.byDay);
+  }
+
+  /** Turns the piece over and the view with it, so that whatever the player was looking at stays in sight. */
+  #turnOver(): void {
+    const { turn, tilt, hanging } = this.#view;
+    Object.assign(this.#view, { turn: turnedOver(turn), tilt: -tilt, hanging: !hanging });
   }
 
   close(): void {
@@ -118,7 +136,10 @@ export class ModelRoom implements Page {
   #show(at: number, variety = 0): void {
     const exhibit = this.#exhibits[at];
     if (!exhibit) return;
-    if (at !== this.#at || !this.#pose) Object.assign(this.#view, startOf(exhibit), this.#view.hanging && { tilt: HANGING_TILT });
+    if (at !== this.#at || !this.#pose) {
+      Object.assign(this.#view, firstLookOf(exhibit.models[0]!), { seconds: 0 });
+      if (this.#wish.hanging && !this.#view.hanging) this.#turnOver();
+    }
     this.#turning = true;
     this.#at = at;
     this.#variety = variety;
@@ -141,14 +162,17 @@ export class ModelRoom implements Page {
   }
 
   #showSwitches(): void {
-    for (const key of ['night', 'hanging', 'atWork'] as const) setAttribute(this.#switches[key], 'aria-pressed', String(this.#view[key]));
+    const on = { night: this.#night, hanging: this.#view.hanging, atWork: this.#view.atWork };
+    for (const key of ['night', 'hanging', 'atWork'] as const) setAttribute(this.#switches[key], 'aria-pressed', String(on[key]));
   }
 
   #listen(table: HTMLElement): void {
     const turn = (across: number, down: number) => {
       this.#turning = false;
-      this.#view.turn += across;
-      this.#view.tilt = Math.max(-20, Math.min(80, this.#view.tilt + down));
+      const view = this.#view;
+      const [lowest, highest] = view.hanging ? [-STEEPEST, BEYOND] : [-BEYOND, STEEPEST];
+      view.turn += across;
+      view.tilt = Math.max(lowest, Math.min(highest, view.tilt + down));
     };
     table.addEventListener('pointerdown', (event) => {
       table.setPointerCapture(event.pointerId);

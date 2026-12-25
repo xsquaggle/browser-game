@@ -95,6 +95,7 @@ function arms(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'machine',
+  firstLook: { turn: 28 },
   parts: [
     {
       name: 'frame',

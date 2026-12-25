@@ -4,6 +4,7 @@
  * Most of the time they are seen from behind, so whatever matters happens beside the head or above
  * the shoulders. A posture is a handful of numbers. The one before fades into the one that is on.
  */
+import { Euler, Quaternion, Vector3 } from 'three';
 import type { Animation, AnimationInput, PartPose } from './animation.ts';
 import { MOODS } from './moods.ts';
 import type { Mood } from './moods.ts';
@@ -36,11 +37,18 @@ interface Posture {
   rightLong: number;
   /** 1 with a handkerchief in the right hand. */
   cloth: number;
+  /** 0 if it hangs from a raised hand, 1 if the wind has it. `sag` is how far it then hangs down, and `twist` how far its flat side looks up. */
+  flying: number;
+  sag: number;
+  twist: number;
+  /** How far the loose half of it is bent. */
+  bend: number;
 }
 
 const none = (): Posture => ({
   rise: 0, breath: 0, lean: 0, tip: 0, turn: 0, nod: 0, tilt: 0, look: 0, hatUp: 0, hatForward: 0, hatTip: 0,
   leftUp: 0, leftOut: 0, leftIn: 0, leftLong: 0, rightUp: 0, rightOut: 0, rightIn: 0, rightLong: 0, cloth: 0,
+  flying: 0, sag: 0, twist: 0, bend: 0,
 });
 const NAMES = Object.keys(none()) as (keyof Posture)[];
 
@@ -123,6 +131,38 @@ const postures: Readonly<Record<Mood, (p: Posture, t: number, input: AnimationIn
     p.rise = child ? STANDING * 0.5 : 0;
     p.lean = child ? 0.2 : -0.06;
     p.tilt = side * (child ? 0 : -0.08);
+  },
+
+  farewell(p, _, { time, phase }, child) {
+    // The arm is out and up, and goes to and fro along the train. The wind of the journey comes from their right.
+    const at = time + phase * 7;
+    const pace = 0.62 + 0.2 * phase;
+    const swing = wave(at, pace);
+    p.rightUp = 2.74 + 0.1 * wave(at + 0.2, pace * 2);
+    p.rightOut = 0.6 + 0.34 * swing;
+    p.rightLong = 0.62;
+    // Against the wind the cloth pulls flat. With the wind it goes slack and sinks, and either way a moment after the hand.
+    const pull = wave(at - 0.16, pace) - wave(at - 0.36, pace);
+    p.cloth = 1.7;
+    p.flying = 1;
+    p.sag = 0.14 + 0.34 * pull + 0.08 * wave(at, 2.9);
+    p.twist = 0.65 + 0.2 * wave(at, 2.1 + phase);
+    // The loose half does the same as the half before it, a little later, and flaps.
+    p.bend = -0.4 + 0.45 * wave(at - 0.14, 2.1 + phase) + 0.25 * (wave(at - 0.3, pace) - wave(at - 0.5, pace));
+    p.tip = -0.07 - 0.05 * swing;
+    p.rise = (child ? STANDING : 0) + 0.025 * Math.abs(wave(at, pace));
+    p.nod = -0.3;
+    p.look = -0.35 + 0.15 * swing;
+  },
+
+  ahead(p, _, { time, phase }) {
+    // Now and then a look back along the train.
+    const back = during(fraction(time / 6 + phase) * 6, 0, 1.9, 0.4);
+    p.look = 0.75 - 1.5 * back;
+    p.turn = 0.3 - 0.35 * back;
+    p.nod = -0.5;
+    p.tilt = 0.06 * wave(time + phase * 5, 0.3);
+    p.hatForward = -0.12;
   },
 
   applause(p, t, { phase, side }, child) {
@@ -264,6 +304,16 @@ const postures: Readonly<Record<Mood, (p: Posture, t: number, input: AnimationIn
   },
 };
 
+/** A cloth lies along its arm, with its flat sides to the front and to the back. In the wind it points to their left. */
+const FORWARD = new Vector3(1, 0, 0);
+/** How far behind the hand its model has it. */
+const BEHIND = 0.09;
+const UP = new Vector3(0, 1, 0);
+const angles = new Euler();
+const turned = new Quaternion();
+const held = new Quaternion();
+const flown = new Quaternion();
+
 const now = none();
 const before = none();
 
@@ -292,8 +342,11 @@ function sit(input: AnimationInput, child: boolean): void {
   now.rise += 0.01 * going * Math.exp(-fraction(travel / 8) * 9);
 }
 
+const bodyTurn = (angle: Euler): Euler => angle.set(now.tip, -now.turn, -now.lean);
+const armTurn = (angle: Euler, up: number, out: number, inwards: number, side: 1 | -1): Euler => angle.set(-side * out, side * inwards, up);
+
 const arm = (pose: PartPose, up: number, out: number, inwards: number, long: number, side: 1 | -1): void => {
-  pose.rotation.set(-side * out, side * inwards, up);
+  armTurn(pose.rotation, up, out, inwards, side);
   pose.scale.y = 1 + long;
 };
 
@@ -303,7 +356,7 @@ export const passengerAnimation = (child: boolean): Animation => ({
   body(pose, input) {
     sit(input, child);
     pose.position.y = now.rise;
-    pose.rotation.set(now.tip, -now.turn, -now.lean);
+    bodyTurn(pose.rotation);
     pose.scale.y = 1 + now.breath;
   },
   head(pose) {
@@ -323,5 +376,16 @@ export const passengerAnimation = (child: boolean): Animation => ({
   handkerchief(pose) {
     const size = Math.max(1e-4, now.cloth);
     pose.scale.setScalar(size);
+    if (now.flying === 0) return;
+    // The wind does not care which way the arm points, so take back what the body and the arm have turned.
+    held.setFromEuler(bodyTurn(angles)).multiply(turned.setFromEuler(armTurn(angles, now.rightUp, now.rightOut, now.rightIn, 1))).invert();
+    flown.setFromAxisAngle(UP, -0.5).multiply(turned.setFromAxisAngle(FORWARD, -Math.PI / 2 - now.sag)).multiply(turned.setFromAxisAngle(UP, -now.twist));
+    turned.identity().slerp(held.multiply(flown), now.flying);
+    pose.rotation.setFromQuaternion(turned);
+    // Hanging, it is behind the hand, or the cuff would show through it. In the wind it is in the hand.
+    pose.position.set(BEHIND * size * now.flying, 0, 0).applyQuaternion(turned);
+  },
+  'handkerchief-end'(pose) {
+    pose.rotation.z = now.bend;
   },
 });

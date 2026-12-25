@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { GOVERNOR_TOP, TEETH, TURNS, governorLift, governorRatio, lineAt, sectionAt, turned } from '../../techart/gearing.ts';
-import { AXLES, DOGS, GEARS, GOVERNOR } from './drive-measures.ts';
+import { GOVERNOR_TOP, TEETH, TURNS, WEIGHTS, governorLift, governorRatio, lineAt, sectionAt, turned } from '../../techart/gearing.ts';
+import { AXLES, DOGS, FLYWHEEL, GEARS, GOVERNOR, LINE } from './drive-measures.ts';
 import { outlineOf } from './gears.ts';
 import type { Gear } from './gears.ts';
+import { TRACK } from './shed-measures.ts';
 
 type Point = readonly [number, number];
 interface Placed { gear: Gear; axle: { x: number; y: number }; turns: number }
@@ -150,5 +151,15 @@ describe('a line shaft that changes', () => {
     expect(at(42, true, 40).ring).toBe(1);
     expect(at(42, true, 40).turned).toBe(84);
     expect(at(42, false, 40).ring).toBe(0);
+  });
+});
+
+describe('a flywheel', () => {
+  it('clears the sleepers under the locomotive, also with its weights on the rim', () => {
+    expect(LINE.y - Math.max(FLYWHEEL.radius, WEIGHTS.rim + FLYWHEEL.weight)).toBeGreaterThan(TRACK.sleepers);
+  });
+
+  it('has weights that do not run into each other at the hub', () => {
+    expect(2 * WEIGHTS.hub * Math.sin(Math.PI / FLYWHEEL.spokes)).toBeGreaterThan(2 * FLYWHEEL.weight);
   });
 });

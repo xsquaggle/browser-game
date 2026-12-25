@@ -194,7 +194,7 @@ export class World {
   /** True if the train was on its way at the last frame. */
   #travelled = false;
 
-  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train }: Staging): void {
+  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, outside = false }: Staging): void {
     // Until the train stands in the next shed, they are who they were when it left. Their clock is always the game's own.
     const riding = train?.there ? state : real;
     const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
@@ -207,7 +207,7 @@ export class World {
     if (train?.points && train.points !== this.#pointing) this.#passengers.act(train.points, 'delight');
     this.#pointing = train?.points ?? null;
     if (!train) {
-      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, ridingOn);
+      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, { ridingOn });
       return;
     }
     const { min, max } = works.carriage;
@@ -215,7 +215,9 @@ export class World {
     const { x, y } = first!;
     const moved = { ...works, stage: { ...works.stage, y: works.stage.y + y }, carriage: { min: { ...min, x: min.x + x, y: min.y + y }, max: { ...max, x: max.x + x, y: max.y + y } } };
     const carriages = train.cars.map((car, i) => ({ x: car.x - x, y: car.y - y + i * CARRIAGE.storey }));
-    this.#passengers.sync(riding, events, moved, moment, travel, eye, carriages, ridingOn);
+    // While somebody looks out of the carriage, they all sit in it.
+    const atWindows = outside && train.shades;
+    this.#passengers.sync(riding, events, moved, moment, travel, eye, carriages, { ridingOn, atWindows });
   }
 
   #syncLight({ background, light }: Staging): void {
@@ -230,7 +232,7 @@ export class World {
   }
 
   #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, staging: Staging): void {
-    const { outside, routes, lamps: staged = [] } = staging;
+    const { outside, cleared, routes, lamps: staged = [] } = staging;
     const { hovered, selected, tool, kind: inHand } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
@@ -265,6 +267,7 @@ export class World {
       const moving = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
       // It holds still until it stands.
       const input = hanging ? AT_REST : moving;
+      moving.padded = this.#fittings.padding(machine.id);
       const { peg } = builder;
       look.glow = input.working;
       look.seed = input.phase;
@@ -280,7 +283,7 @@ export class World {
       batch.add(matrix, input, look, casts);
       this.#happenings.noticeMachine(machine.id, machine.kind, bay.matrix, input, seconds);
       this.#strips.headroom.add(row, strip, bay, underside, batch.poses, routes?.[row]);
-      this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look, casts, routes?.[row]);
+      if (!cleared || machine.run !== 'stage') this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look, casts, routes?.[row]);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);
