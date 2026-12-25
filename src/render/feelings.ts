@@ -29,6 +29,8 @@ const SLEEPY = 25;
 const PATIENCE = 6;
 /** Seconds for which nobody stirs once the belt has stopped. It is the first silence of the game. */
 const HUSH = 2.4;
+/** They look at the lever for at least this many seconds longer than it is held, and not all equally long. */
+const LINGER = 0.5;
 /** A lasting mood is not left before it has shown for this many seconds. */
 const SETTLED = 1.2;
 
@@ -62,6 +64,8 @@ export class Feelings {
   #dullSince = 0;
   #bare = 0;
   #hilly = true;
+  /** The seats beside the lever that somebody has a hand on, and when it was let go. */
+  #watching: { seats: readonly number[]; until: number } = { seats: [], until: 0 };
   #now = 0;
 
   /**
@@ -94,6 +98,17 @@ export class Feelings {
   act(hat: string, mood: Mood): void {
     const person = this.people.find((p) => p.hat === hat) ?? this.people[4];
     if (person) this.#begin(person, mood);
+  }
+
+  /** Whoever sits on these seats of the first carriage looks at the lever, until this is called with null. */
+  watch(seats: readonly number[] | null): void {
+    if (seats) this.#watching = { seats, until: Infinity };
+    else if (this.#watching.until === Infinity) this.#watching.until = this.#now + LINGER;
+    if (!seats) return;
+    for (const person of this.people) {
+      // Not in the middle of clapping. That ends first.
+      if (this.#watches(person) && person.mood !== 'watching' && !Number.isFinite(MOODS[person.mood])) this.#begin(person, 'watching');
+    }
   }
 
   /** A carriage comes down on its springs, and all the hats in it hop at once. The lowest is 0. */
@@ -230,6 +245,11 @@ export class Feelings {
     if (over && person.mood !== lasting) this.#begin(person, lasting);
   }
 
+  #watches({ floor, seat, phase }: Passenger): boolean {
+    const { seats, until } = this.#watching;
+    return floor === 0 && seats.includes(seat) && this.#now < until + phase;
+  }
+
   #begin(person: Passenger, mood: Mood): void {
     person.moodBefore = person.mood;
     person.mood = mood;
@@ -237,7 +257,9 @@ export class Feelings {
     person.next = null;
   }
 
-  #lasting({ phase, hat }: Passenger, state: ReadonlyState): Mood {
+  #lasting(person: Passenger, state: ReadonlyState): Mood {
+    if (this.#watches(person)) return 'watching';
+    const { phase, hat } = person;
     // Sitting up, with an eye on the crank: before the first journey, and again when the land is drawn into the station.
     if (!hasMoved(state) || state.arrival === 'letting-go') return 'waiting';
     // Nobody sleeps through the arrival.

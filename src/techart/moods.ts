@@ -11,6 +11,8 @@ export const MOODS = {
   looking: Infinity,
   bored: Infinity,
   asleep: Infinity,
+  /** Somebody has a hand on the lever next to them. Their heads follow it. */
+  watching: Infinity,
 
   applause: 3.6,
   /** For something never seen before. For those whose hat comes off. */

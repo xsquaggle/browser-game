@@ -10,6 +10,8 @@ import type { BuildLink } from './builder.ts';
 import { CameraDirector } from './camera/director.ts';
 import type { Margins } from './camera/margins.ts';
 import { Controls } from './controls.ts';
+import { hasMoved } from './feelings.ts';
+import { crank, regulator, turnOn } from './handles.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
@@ -49,8 +51,12 @@ export class View {
   #viewpoint: ViewpointName | null = null;
   /** Seconds since the world was last brought up to date. */
   #passed = 0;
+  /** Whether the crank is out of the player's hands. */
+  #childTurns = false;
   #state: ReadonlyState | null = null;
   #staging: Staging = NO_STAGING;
+  readonly #link: BuildLink;
+  readonly #cues: string[] = [];
   #margins: Readonly<Margins> = { top: 0, right: 0, bottom: 0, left: 0 };
   readonly #governor = new Governor();
   #detail: Detail | 'auto' = 'auto';
@@ -61,7 +67,9 @@ export class View {
     this.director = new CameraDirector(this.#camera);
     this.director.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.builder = new Builder(link);
-    this.controls = new Controls(canvas, this.#camera, this.director, this.builder);
+    this.#link = link;
+    const handles = [crank(link), regulator(link, () => this.#cues.push('lever'))];
+    this.controls = new Controls(canvas, this.#camera, this.director, this.builder, handles);
     this.scenes = new Scenes(this.#world.stage.content, this.director, [new Braking(), new Silence(), new Crossing()]);
   }
 
@@ -135,6 +143,7 @@ export class View {
   /** Puts one bay in the spotlight, for a machine that the player should place there. */
   markBay(bay: Pick<Bay, 'strip' | 'run' | 'bay'> | null): void {
     this.#world.markedBay = bay;
+    this.controls.offering = bay !== null;
   }
 
   /** The passenger with this hat does something. Call it with the `voice` and `mood` of whatever is said. */
@@ -147,6 +156,21 @@ export class View {
     const machine = this.#state?.machines.find(({ id }) => id === machineId);
     const bay = machine && findBay(this.#state!, machine);
     return bay ? this.#spot(new Vector3().copy(FITTINGS['peg-drum']).applyMatrix4(bay.matrix)) : null;
+  }
+
+  /**
+   * Where a line hangs that a passenger with this hat says. In the carriage that is over their head,
+   * and `visible` is false if they sit outside the picture. Out in the shed it is over the roof of the
+   * highest carriage.
+   */
+  speakerOnScreen(voice: string): PageSpot | null {
+    if (!this.#state) return null;
+    if (this.director.mode === 'carriage') {
+      const head = this.#world.overHead(this.#state, voice, this.#camera.position);
+      if (head) return this.#spot(head);
+    }
+    const { carriage: { min, max }, roof } = worksOf(this.#state);
+    return this.#spot(new Vector3((min.x + max.x) / 2, roof + 0.3, CARRIAGE.z));
   }
 
   /** The middle of the carriage window that the player looks out of. */
@@ -171,6 +195,7 @@ export class View {
     fitToCanvas(this.renderer, this.#quality.pixelRatio);
     if (this.#turntable) return;
     this.advance(state, seconds, alpha);
+    this.#world.watched = this.director.mode === 'shed';
     this.#world.sync(state, alpha, this.#camera.position, this.director.inside, this.builder, this.#passed, events, this.#staging);
     this.#passed = 0;
   }
@@ -179,7 +204,13 @@ export class View {
   advance(state: ReadonlyState, seconds: number, alpha = 1): void {
     this.#passed += seconds;
     // A loaded save is another object.
-    if (state.strips !== this.#state?.strips) this.director.free.startOver();
+    if (state.strips !== this.#state?.strips) {
+      this.director.free.startOver();
+      // A game in which nothing has moved yet starts on the bench, in front of the crank.
+      if (hasMoved(state)) this.director.startInShed();
+      else this.director.startInCarriage();
+      this.#childTurns = false;
+    }
     this.#state = state;
     this.director.free.setMargins(this.#covered());
     const works = worksOf(state);
@@ -187,6 +218,9 @@ export class View {
     if (held) this.director.hold(held);
     this.#viewpoint = null;
     this.controls.update(state, works, seconds);
+    // Out in the shed the player needs both hands. The child by the window takes over, and keeps at it.
+    if (hasMoved(state) && this.director.mode !== 'carriage') this.#childTurns = true;
+    if (this.#childTurns) turnOn(state, this.#link);
     this.#staging = this.scenes.update(state, works, alpha, this.#aspect());
     this.director.update(this.#staging.works ?? works, this.#aspect(), seconds);
   }
@@ -214,6 +248,11 @@ export class View {
   /** Goes straight to the arrival card. False if it is too early for that. */
   skipEnding(): boolean {
     return this.scenes.skip();
+  }
+
+  /** The sounds that have come due since the last call, by the name of their cue. */
+  takeCues(): string[] {
+    return [...this.#cues.splice(0), ...this.#world.takeCues(), ...this.scenes.takeCues()];
   }
 
   /** Where a point of the world is on the page, in pixels. */

@@ -131,7 +131,7 @@ export const REGULATOR = { ledge: 0.4, disc: 0.155, arm: 0.3, arc: 0.36 } as con
  * The way that it goes along the ledge once it is the regulator, on two little rails: from the middle of the window to the
  * post on the right, and out from under the curtain. `z` is counted from where it started, and it ends up at `size`.
  */
-export const SLIDE = { x: 1.3, z: 0.22, bend: [0.3, 0.95], size: 0.8 } as const;
+export const SLIDE = { x: 1.25, z: 0.22, bend: [0.3, 0.95], size: 0.8 } as const;
 
 /** Where it is on that way, `share` of 0 to 1 along it. On the ledge all the while, though its axle comes down as it shrinks. */
 export function slideAt(share: number): { x: number; y: number; z: number; size: number } {

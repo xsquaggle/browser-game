@@ -7,7 +7,7 @@ import type { DeepReadonly, ReadonlyState, SimEvent, Strip, Thing } from '../sim
 import type { Falling } from '../techart/effects/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { MaterialKey } from '../techart/materials.ts';
-import { Arrivals, KINDS, SHEEP, touchOf } from './arrivals.ts';
+import { Arrivals, FELL, KINDS, SHEEP, touchOf } from './arrivals.ts';
 import { drop } from './falls.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
 import { addToStrip, isHidden, landHeight, onlyCastShadow, stripWidth } from './land.ts';
@@ -19,6 +19,7 @@ import { NetLoads } from './net-loads.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
 import { Station } from './station.ts';
+import { walkedAfter } from './strip-placement.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -48,6 +49,8 @@ export class Things {
   #clockStart = 0;
   /** Until this tick something is on its way out, and has to be cleared away after. */
   #goingUntil = -Infinity;
+  /** The tick at which the next sheep on its way reaches its spot. */
+  #walkingUntil = Infinity;
 
   /** `falling` shows what is in the air between two places on the land. */
   constructor(parent: Object3D, placement: StripPlacement, falling: Falling) {
@@ -76,7 +79,8 @@ export class Things {
     }
     const cleared = moment.now > this.#goingUntil && this.#goingUntil > -Infinity;
     if (cleared) this.#goingUntil = -Infinity;
-    if (this.#near.update(strips, eye, routes) || stirred || cleared) this.#fill(strips, moment.now);
+    const arrived = moment.now > this.#walkingUntil;
+    if (this.#near.update(strips, eye, routes) || stirred || cleared || arrived) this.#fill(strips, moment.now);
     this.#nets.sync(strips, moment.now);
   }
 
@@ -145,6 +149,7 @@ export class Things {
   #fill(strips: ReadonlyState['strips'], now: number): void {
     this.#clockStart = now;
     this.#clock.value = 0;
+    this.#walkingUntil = Infinity;
     this.#near.beginCount(strips);
     for (const pools of this.#pools.values()) for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) this.#fillStrip(index, strip, now);
@@ -166,9 +171,13 @@ export class Things {
         if (!stands && until(gone) <= -GOING) continue;
 
         const { along, across, rise, turn, scale, variety, tone } = arrivals.stand(strip, slot, k);
-        const pool = this.#poolOf(kind.field, variety);
         const comesUp = until(born), sets = stands ? until(land[kind.sets][slot]!) : LONG_AGO, goes = stands ? NEVER : until(gone);
-        const way = k === SHEEP && now - born < WALK * TICKS_PER_SECOND ? arrivals.wayOf(strip, slot) : STAYS;
+        const way = k === SHEEP && comes !== FELL && now - born < WALK * TICKS_PER_SECOND ? arrivals.wayOf(strip, slot) : STAYS;
+        const walked = born + walkedAfter(Math.hypot(way[0], way[2])) * TICKS_PER_SECOND;
+        const walks = way !== STAYS && now <= walked;
+        if (walks) this.#walkingUntil = Math.min(this.#walkingUntil, walked);
+        // Every sheep hangs in the sling and walks as the first of its kind. One that grazes or lies down does so on its spot.
+        const pool = this.#poolOf(kind.field, walks ? 0 : variety);
         const add = ({ onStrip, stripBase, thingLife, thingWay, instanceLook }: ThingShape) => {
           onStrip.push(along, path.z + across, turn, scale);
           stripBase.push(index, rise, pool.height * scale);

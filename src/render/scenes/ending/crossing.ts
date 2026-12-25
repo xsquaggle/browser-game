@@ -274,17 +274,17 @@ const matrix = new Matrix4();
 /** The train on its way out of its own shed. */
 function leaving(cars: number, t: number): TrainMove {
   const at = Array.from({ length: cars }, (_, car) => carAt(car, t));
-  return { cars: at, rolled: rolledAt(t), loose: loweredAt(t), landed: at.filter((_, car) => car > 0 && t >= setDownAt(car)).length, there: false, shades: true, points: null, lit: 1, lever: 1 };
+  return { cars: at, rolled: rolledAt(t), loose: loweredAt(t), landed: at.filter((_, car) => car > 0 && t >= setDownAt(car)).length, there: false, shades: true, points: null, lit: 1, lever: 1, parked: 1 };
 }
 
 /**
- * And on its way into the next, where the next run begins. The lever becomes a crank again, for all
- * to see, and as the wheels stand, the lamps go out.
+ * And on its way into the next, where the next run begins. The lever slides back
+ * to the middle of the ledge and becomes a crank again, for all to see, and as the wheels stand, the lamps go out.
  */
 function arriving(t: number): TrainMove {
   return {
     cars: [{ x: JOURNEY.whole - rolledAt(t), y: 0 }], rolled: rolledAt(t), loose: 0, landed: 0, there: t >= STANDS - 0.3, shades: true, points: null,
-    lit: 1 - share(t, STANDS - 0.4, STANDS + 0.2), lever: 1 - ease(share(t, STANDS - 5.5, STANDS - 2)),
+    lit: 1 - share(t, STANDS - 0.4, STANDS + 0.2), parked: 1 - share(t, STANDS - 5.5, STANDS - 4.4), lever: 1 - ease(share(t, STANDS - 4.2, STANDS - 2)),
   };
 }
 

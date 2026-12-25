@@ -29,6 +29,8 @@ export interface TrainMove {
   points: string | null;
   /** 1 while the player has a lever in the carriage, and 0 for a crank. */
   lever: number;
+  /** 1 while that stands at its post, and 0 in the middle of the ledge. */
+  parked: number;
 }
 
 export interface Staging {

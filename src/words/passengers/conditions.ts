@@ -197,6 +197,11 @@ export const conditions = {
   'seen-sheep': seen('sheep'),
   'seen-houses': seen('houses'),
 
+  /** The first houses that a plough has shoved off, when the hill it left there comes past. */
+  'house-ploughed': passing('once', (here, o) =>
+    o.ploughed && o.lapAgo !== null && o.lapAgo.cover.houses >= PRESENT
+    && here.cover.houses === 0 && here.cover.hill >= PRESENT),
+
   /** The player has made something else of land that passengers know. */
   changed: about('change', passing('remark', (here, o) =>
     o.lapAgo !== null && o.lapAgo.scene !== here.scene && wellMade(here))),
@@ -261,6 +266,7 @@ const MOODS: Readonly<Record<Manner, Mood>> = {
 };
 const MOOD_FOR: Readonly<Partial<Record<Condition, Mood>>> = {
   'not-moving': 'cough',
+  'house-ploughed': 'puzzled',
   'engine-starts': 'startled',
   'first-village': 'hat-up',
   'first-mountains': 'hat-up',
