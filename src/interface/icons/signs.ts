@@ -1,0 +1,17 @@
+/** The same signs that tickets carry, small and in one ink, for the line that names a loss. On 16 by 20. */
+import type { Icon } from '../icon.ts';
+import type { Cause } from '../journal.ts';
+import { box } from './shapes.ts';
+
+const signs = {
+  repeat: [['brass', 'M0 0H9L6 4L10 8L6 12L10 16L7 20H0Z']],
+  seen: [['lilac', box(3, 8, 13, 12)], ['brass', 'M0 0H13V11L9.8 8L6.5 11L3.2 8L0 11Z']],
+  thin: [['brass', box(0, 0, 3.5, 20) + box(6.2, 0, 3.5, 20) + box(12.4, 0, 3.5, 20)]],
+  bare: [['brass', 'M0 0H16V20H0ZM2.5 2.5V17.5H13.5V2.5Z']],
+  muddle: [['lilac', box(0, 0, 11, 14)], ['brass', box(5, 6, 11, 14)]],
+} as const satisfies Record<string, Icon>;
+
+export function signOf(cause: Cause): Icon {
+  if (cause === 'repeat' || cause === 'bare' || cause === 'muddle') return signs[cause];
+  return cause.startsWith('thin') ? signs.thin : signs.seen;
+}

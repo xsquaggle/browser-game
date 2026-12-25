@@ -1,5 +1,6 @@
 import { createAudio } from '../audio/index.ts';
 import { mountInterface } from '../interface/index.ts';
+import type { GameInterface } from '../interface/index.ts';
 import { View } from '../render/index.ts';
 import { FixedClock, Simulation, TICKS_PER_SECOND } from '../sim/index.ts';
 import type { Command, CommandResult, SimState } from '../sim/index.ts';
@@ -11,12 +12,12 @@ import { newGame } from './new-game.ts';
 export class Game {
   readonly view: View;
   readonly saving: Autosave;
+  readonly interface: GameInterface;
   simulation = new Simulation();
   /** Game seconds per real second. */
   speed = 1;
 
   readonly #clock = new FixedClock(TICKS_PER_SECOND);
-  readonly #interface;
   readonly #audio = createAudio();
   #running = false;
   #lastFrame: number | null = null;
@@ -33,7 +34,7 @@ export class Game {
       begin: newGame,
       timeAway: (seconds) => this.simulation.dispatch({ type: 'time-away', seconds }),
     });
-    this.#interface = mountInterface(interfaceRoot, {
+    this.interface = mountInterface(interfaceRoot, {
       dispatch: (command) => this.dispatch(command),
       view: this.view,
       playCue: (name) => this.#audio.playCue(name),
@@ -67,13 +68,24 @@ export class Game {
     this.#running = false;
   }
 
+  /** Plays on without drawing. Unlike a fast-forward, everyone hears of everything that happens. */
+  play(ticks: number): void {
+    for (let i = 0; i < ticks; i++) {
+      this.simulation.step();
+      const { state } = this.simulation;
+      const events = this.simulation.takeEvents();
+      this.interface.update(state, events, 1 / TICKS_PER_SECOND);
+      this.#audio.update(state, events, { alpha: 1, ...this.view.listener() });
+    }
+  }
+
   /** Draws the current state once and hands out pending events. `seconds` is real time since the last. */
   draw(seconds = 0): void {
     const { state } = this.simulation;
     const events = this.simulation.takeEvents();
     const { alpha } = this.#clock;
     this.view.render(state, alpha, seconds);
-    this.#interface.update(state, events);
+    this.interface.update(state, events, seconds);
     this.#audio.update(state, events, { alpha, ...this.view.listener() });
     this.saving.update();
     // Another tab has the game now. Playing on here would be progress that is lost.

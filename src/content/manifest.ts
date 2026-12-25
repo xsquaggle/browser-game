@@ -33,7 +33,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is already under the window when the game starts, and the first turn of the crank moves it.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'blank-ground',
     sound: { notNeeded: 'Bare land makes no sound of its own. The belt under it does.' },
   },
   {
@@ -45,7 +45,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Crimper presses the first one within half a minute.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'hill',
     sound: { notNeeded: 'Heard as the blow of the Crimper.' },
   },
   {
@@ -57,7 +57,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It leaps up under the Flocker before the first minute is over.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'grass',
     sound: { notNeeded: 'Heard as the puff of the Flocker.' },
   },
   {
@@ -69,7 +69,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Shepherd lowers the first flock at about minute 3.',
     model: 'sheep',
     animation: null,
-    icon: null,
+    icon: 'sheep',
     sound: { notNeeded: 'Heard with the Shepherd, and as the cue bleat when one falls.' },
   },
   {
@@ -81,7 +81,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Planter stabs the first one in at about minute 5.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'tree',
     sound: { notNeeded: 'Heard as the stake of the Planter, and as the cue fall.' },
   },
   {
@@ -93,7 +93,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Village Press stamps the first ones at about minute 11.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'house',
     sound: { notNeeded: 'Heard as the stamp of the Village Press, and as the cue fall.' },
   },
   {
@@ -105,7 +105,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Weather Loft shakes it down at about minute 17.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'snow',
     sound: { notNeeded: 'Heard as the bellows of the Weather Loft.' },
   },
   // What the works run on.
@@ -118,7 +118,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The first coins drop when passengers feel the carriage move.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'fares',
     sound: { notNeeded: 'Heard as the cue fare, with more coins for a better scene.' },
   },
   {
@@ -130,7 +130,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The gauge wakes with the locomotive, once grass is growing. It matters when the third machine does not fit.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'steam',
     sound: { notNeeded: 'An amount and not an event. What it drives is heard.' },
   },
   // Machines the player places.
@@ -152,7 +152,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is the only thing to buy after a few turns of the crank.',
     model: 'crimper',
     animation: 'crimper',
-    icon: null,
+    icon: 'crimper',
     sound: 'crimper',
   },
   {
@@ -173,7 +173,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Its dust sheet falls once the first hill has passed the window looking bare.',
     model: 'flocker',
     animation: 'flocker',
-    icon: null,
+    icon: 'flocker',
     sound: 'flocker',
   },
   {
@@ -194,7 +194,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Its dust sheet is the first one with a price on it, at about minute 2.',
     model: 'shepherd',
     animation: 'shepherd',
-    icon: null,
+    icon: 'shepherd',
     sound: 'shepherd',
   },
   {
@@ -215,7 +215,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Unlocked at about minute 5, when hills with sheep have become the only view.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'planter',
     sound: 'planter',
   },
   {
@@ -236,7 +236,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Unlocked at about minute 11, once pegs allow more than one scene.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'village-press',
     sound: 'village-press',
   },
   {
@@ -257,7 +257,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Unlocked at about minute 17, around the time the bell first rings.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'weather-loft',
     sound: 'weather-loft',
   },
   {
@@ -278,7 +278,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It comes with the splice. The first one is free, because the land now needs clearing.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'shaker',
     sound: 'shaker',
   },
   // Fixed equipment.
@@ -291,7 +291,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is lit and moving slightly when the game starts, and it is the only thing to touch.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'crank',
     sound: { notNeeded: 'Heard as the cue crank, once for each click of the ratchet.' },
   },
   {
@@ -303,7 +303,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It replaces the crank when the locomotive takes over, at the end of the first minute.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'regulator',
     sound: { notNeeded: 'Heard as the cue lever.' },
   },
   {
@@ -315,7 +315,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It coughs into life at the end of the first minute and turns the belt from then on.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'locomotive',
     sound: { notNeeded: 'Heard as the cue engine when it starts.' },
   },
   {
@@ -327,7 +327,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is seen under the carriage in the first pull-back, faking the sound of a journey.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'clack-wheel',
     sound: { notNeeded: 'Played by the clock of the belt itself, from the recording clack.' },
   },
   {
@@ -339,7 +339,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It towers over the train in the first pull-back, and is a little thinner every time the player looks.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'roll',
     sound: { notNeeded: 'Heard as the cues warning and alarm.' },
   },
   {
@@ -351,7 +351,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It carries used land over the edge into the Pit from the first pull-back on.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'great-wheel',
     sound: { notNeeded: 'Part of the rumble of the belt.' },
   },
   {
@@ -363,7 +363,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is wheeled out when the bell rings and a quarter of the roll is left.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'splicer',
     sound: { notNeeded: 'Heard as the cue splice.' },
   },
   {
@@ -375,7 +375,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'They drop open under the return run at the splice.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'nets',
     sound: { notNeeded: 'Heard as the cue nets.' },
   },
   {
@@ -387,7 +387,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It takes up the slack at the splice, and can be moved from the second lap on.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'tension-wheel',
     sound: { notNeeded: 'Heard as the cue lever.' },
   },
   {
@@ -399,7 +399,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'They hang behind glass in the first pull-back, with no explanation. The glass opens at the arrival.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'shears',
     sound: { notNeeded: 'Heard as the cues shears and cut.' },
   },
   // Upgrades.
@@ -416,7 +416,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'People are waiting on the platform by minute 3, and the next carriage gives them seats.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'carriage',
     sound: { notNeeded: 'Heard as the cue buy. The murmur of the passengers is the recording carriage.' },
   },
   {
@@ -428,7 +428,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Offered at the steam gauge the first time a machine cannot be placed for want of steam.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'boiler',
     sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
@@ -440,7 +440,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Offered at the regulator as soon as it has been pushed to its stop.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'gearing',
     sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
@@ -452,7 +452,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'oil',
     sound: { notNeeded: 'Heard as the cue buy.' },
   },
   {
@@ -464,7 +464,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Offered the first time something falls because it had not set.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'paste',
     sound: { notNeeded: 'Heard as the cue buy.' },
   },
   // Unlocks.
@@ -477,7 +477,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The floor under the stage slides open at about minute 6, and the roll sinks two storeys.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'undercroft',
     sound: { notNeeded: 'Heard as the cue undercroft. The tune then plays upside down as well.' },
   },
   {
@@ -489,7 +489,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Passengers have begun to yawn at the same view. At about minute 9 every machine gets its drum.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'peg-drums',
     sound: { notNeeded: 'Heard as the cue unlock. Pegs are the cues peg-in and peg-out.' },
   },
   {
@@ -501,7 +501,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It arrives at about minute 15, second-hand from another railway and already joined into a loop.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'mountain-strip',
     sound: { notNeeded: 'Heard as the cue unlock. Strings then join the band.' },
   },
   {
@@ -513,7 +513,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It happens when the roll is empty, at about minute 19. The player pulls the lever, and may pull it early.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'splice',
     sound: { notNeeded: 'Heard as the cue splice, and a lap of music a whole tone higher.' },
   },
   {
@@ -525,7 +525,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Two laps after the splice, a child asks when they will arrive. The first part is offered then, at about minute 23.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'station',
     sound: { notNeeded: 'Heard as the cue unlock for each part.' },
   },
   {
@@ -537,7 +537,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 27 to 41 minutes.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'arrival',
     sound: { notNeeded: 'Heard as the cues glass, shears, cut, doors, settle, train, whistle and arrival.' },
   },
   {
@@ -549,7 +549,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'It is the next shed that the train reaches after its first real journey.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'coast-line',
     sound: { notNeeded: 'Uses the sounds of the first line.' },
   },
   // Scenes. Each has a postcard, stamped the first time passengers see it.
@@ -562,7 +562,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The first grass passes the window.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-meadow',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -574,7 +574,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Grass grows on the first hill.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-downs',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -586,7 +586,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Sheep are put out on flat land.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-pasture',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -598,7 +598,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Sheep are put out on a hill, usually the first thing the Shepherd does.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-fell',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -610,7 +610,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Trees are planted on flat land.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-wood',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -622,7 +622,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Trees are planted on a hill.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-hanger',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -634,7 +634,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Trees and sheep share flat land, usually once pegs let the hills pause.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-parkland',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -646,7 +646,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Village Press stamps flat land.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-cottages',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -658,7 +658,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'The Village Press stamps a hill.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-hill-village',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -670,7 +670,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Houses and sheep share flat land.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-farm',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
   {
@@ -682,7 +682,7 @@ export const manifest: readonly ManifestEntry[] = [
     introducedBy: 'Trees are planted after houses. In the other order the Press flattens them, which is how players learn about order.',
     model: null,
     animation: null,
-    icon: null,
+    icon: 'scene-village',
     sound: { notNeeded: 'The first time, passengers are heard as the cue delight.' },
   },
 ];

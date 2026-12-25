@@ -1,0 +1,302 @@
+/*
+ * Railway paper laid on the picture. docs/art-bible.md, "Interface", has the rules: flat
+ * paper, one hard shadow, square or cut corners, and one red thing at a time.
+ */
+@import '@fontsource-variable/jost/index.css';
+@import '@fontsource-variable/jost/wght-italic.css';
+
+:root {
+  /* One rem is 17 px at 900 px height. Everything on screen is measured in it. */
+  font-size: clamp(12px, min(1.9vh, 1.07vw), 40px);
+
+  /* Paper and text. */
+  --sheet: #fff4da;
+  --sheet-shade: #f1dcb4;
+  --sheet-lilac: #a79cc9;
+  --ink: #0f1f48;
+  --quiet: #5b5a9c;
+  --rule: #b9a4a8;
+  --red: #c9341f;
+  --red-shade: #8c1f42;
+  --cast: #0a1840;
+  --shadow: 0.3rem 0.35rem 0 var(--cast);
+
+  /* Inks for icons, from src/techart/style/inks.ts. */
+  --bottle: #22646a;
+  --bottle-dark: #123a55;
+  --vermilion: #e2402b;
+  --vermilion-dark: #8c1f42;
+  --brass: #eda52f;
+  --brass-dark: #9c5230;
+  --navy: #1d3768;
+  --paper: #fff4da;
+  --paper-dark: #e3c99a;
+  --lilac: #a194d8;
+  --lilac-light: #cdbdec;
+  --lime: #a3c94c;
+  --meadow: #5fae4e;
+  --pine: #1f7a56;
+  --timber: #b9583f;
+  --sky: #8ccbcb;
+  --wheat: #f5b83d;
+  --plum: #64304f;
+}
+
+/* ---------- The page ---------- */
+
+.ui {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  font: 500 1rem / 1.25 'Jost Variable', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+.ui [hidden] { display: none !important; }
+.ui b { font-weight: 600; }
+.ui small { font-size: 0.88rem; color: var(--quiet); }
+.ui h2 { margin: 0; font-weight: 700; font-size: 1.5rem; line-height: 1; letter-spacing: 0.07em; text-transform: uppercase; }
+.ui .n { font-variant-numeric: tabular-nums; }
+.ui button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; text-align: left; cursor: pointer; }
+.ui kbd { font: 600 0.88rem 'Jost Variable', sans-serif; color: var(--quiet); }
+.ui :focus-visible { outline: 0.18rem solid var(--brass); outline-offset: 0.15rem; }
+.ui svg.icon { display: block; width: 100%; height: 100%; }
+.sheet { background: var(--sheet); box-shadow: var(--shadow); pointer-events: auto; }
+
+.top { position: absolute; left: 1.8rem; right: 1.9rem; top: 1.7rem; display: flex; gap: 1.4rem; align-items: flex-start; justify-content: space-between; }
+.top-left { display: grid; gap: 0.85rem; justify-items: start; }
+.offers { display: grid; grid-template-columns: repeat(2, 15.4rem); gap: 0.45rem 0.5rem; }
+.offers .offer { box-sizing: border-box; margin: 0 !important; height: 3.2rem; padding: 0 1.05rem 0 0.8rem !important; }
+.offers .offer .text { flex: 1; grid-template-columns: 1fr auto; line-height: 1.12; }
+.offers .offer small { grid-column: span 2; line-height: 1.1; white-space: nowrap; }
+.offers .offer.go small { display: none; }
+.top-middle { flex: 1; display: grid; justify-items: center; min-width: 0; }
+.top-right { display: grid; gap: 1.1rem; justify-items: end; }
+.desk { position: absolute; left: 1.8rem; right: 1.9rem; bottom: 1.9rem; display: flex; gap: 1.4rem; align-items: flex-end; justify-content: space-between; }
+
+/* ---------- The board ---------- */
+
+.board { display: flex; white-space: nowrap; }
+.board .cell { padding: 0.65rem 1.15rem 0.5rem; min-width: 7rem; }
+.board .cell + .cell { border-left: 0.12rem solid var(--ink); }
+.board b { display: block; font-size: 1.85rem; line-height: 1.1; }
+.board .main { background: var(--ink); color: var(--sheet); min-width: 10rem; }
+.board .main small { color: var(--brass); }
+.board .pair { display: flex; align-items: center; gap: 0.5rem; height: 2.05rem; }
+.arrow { width: 0; height: 0; border: 0.5rem solid transparent; visibility: hidden; }
+.arrow.up { visibility: visible; border-bottom-color: var(--meadow); translate: 0 -0.25rem; }
+.arrow.down { visibility: visible; border-top-color: var(--red); translate: 0 0.25rem; }
+.notches { display: flex; gap: min(0.22rem, 12%); }
+.notches i { flex: 1; height: 1.35rem; background: linear-gradient(to top, var(--ink) var(--filled, 0%), var(--sheet-shade) 0); }
+
+/* ---------- The timetable, with the tickets as its last row ---------- */
+
+.timetable { --column: 2.75rem; display: grid; }
+.timetable .row { display: grid; grid-template-columns: 9.3rem repeat(8, var(--column)); }
+.rows { max-height: min(42vh, 24rem); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--quiet) transparent; }
+.rows .row { height: 2.6rem; border-bottom: 1px solid var(--rule); }
+.stop { display: flex; align-items: center; gap: 0.45rem; padding-left: 0.7rem !important; min-width: 0; }
+.stop .icon { width: 1.75rem !important; height: 1.75rem !important; flex: none; }
+.rows .stop { display: grid; grid-template-columns: 1.75rem 1fr; grid-template-rows: 1.15rem 1rem; gap: 0 0.5rem; align-content: center; line-height: 1.15rem; }
+.rows .stop .icon { grid-row: span 2; align-self: center; }
+.rows .stop .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rows .stop small { white-space: nowrap; line-height: 1rem; }
+.row.chosen .stop { background: var(--sheet-shade); box-shadow: inset 0.3rem 0 0 var(--red); }
+
+.peg { background: var(--ink) !important; display: grid; place-items: center; position: relative; touch-action: none; }
+.peg i { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
+.peg[aria-checked='true'] i { background: var(--sheet); box-shadow: inset -0.2rem -0.2rem 0 #c9b8d0; }
+.peg.now::after { content: ''; position: absolute; inset: 0; margin: auto; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 0.16rem solid var(--brass); }
+/* It could not keep up: a slice of the peg is missing, as large as what it missed. */
+.peg.bitten i { background: conic-gradient(var(--sheet) var(--done), var(--sheet-lilac) 0); box-shadow: none; }
+/* It worked, and nothing took hold. */
+.peg.hollow i { background: transparent; box-shadow: inset 0 0 0 0.25rem var(--sheet-lilac); }
+.peg:focus-visible { outline-offset: -0.18rem; }
+.peg.turned i { animation: peg 0.16s steps(4, end); }
+@keyframes peg { from { transform: translateY(-0.5rem) scale(1.25); } }
+.timetable[data-lit='0'] [data-column='0'], .timetable[data-lit='1'] [data-column='1'],
+.timetable[data-lit='2'] [data-column='2'], .timetable[data-lit='3'] [data-column='3'],
+.timetable[data-lit='4'] [data-column='4'], .timetable[data-lit='5'] [data-column='5'],
+.timetable[data-lit='6'] [data-column='6'], .timetable[data-lit='7'] [data-column='7'] { background: #33508c !important; }
+.timetable[data-lit] .slot[data-column] { background: none !important; }
+.timetable[data-lit='0'] .slot[data-column='0'], .timetable[data-lit='1'] .slot[data-column='1'],
+.timetable[data-lit='2'] .slot[data-column='2'], .timetable[data-lit='3'] .slot[data-column='3'],
+.timetable[data-lit='4'] .slot[data-column='4'], .timetable[data-lit='5'] .slot[data-column='5'],
+.timetable[data-lit='6'] .slot[data-column='6'], .timetable[data-lit='7'] .slot[data-column='7'] { background: var(--sheet-shade) !important; }
+
+.tickets { padding: 0; }
+.tickets .stop { font-size: 0.95rem; line-height: 1.1; }
+.slot { height: 5.35rem; padding: 1.1rem 0.16rem 0; position: relative; }
+.timetable .slot[data-column] { transition: none; }
+.printed-ticket { display: grid; justify-items: center; position: relative; }
+.ticket-paper { width: 2.4rem; height: 2.7rem; position: relative; filter: drop-shadow(0.12rem 0.14rem 0 var(--rule)); }
+.face { position: absolute; inset: 0; background: #fffaf0; box-shadow: inset 0 0 0 0.12rem #fffaf0; overflow: hidden; }
+.face svg { position: absolute; inset: 0.14rem; width: calc(100% - 0.28rem); height: calc(100% - 0.28rem); }
+/* The ticket that was sold here last time round, in faded ink. */
+.ticket-paper:has(.last-lap) { translate: -0.15rem 0; }
+.face.last-lap { translate: 0.3rem 0.22rem; background: var(--sheet-lilac); box-shadow: none; }
+.face.last-lap svg { opacity: 0.38; filter: grayscale(1); }
+.face.muddle svg { mix-blend-mode: multiply; }
+.face.muddle path:first-child { fill: transparent !important; }
+.face .misprint-a { transform: translate(-0.16rem, 0.08rem); }
+.face .misprint-b { transform: translate(0.2rem, -0.12rem); }
+.face .misprint-a path { fill: #f3a08c !important; }
+.face .misprint-b path { fill: #9ccfca !important; }
+.paid { font-weight: 600; font-size: 0.95rem; line-height: 1.35rem; }
+.change { position: absolute; top: -0.85rem; left: 50%; translate: -50% 0; padding: 0 0.3rem; font-weight: 700; font-size: 0.88rem; line-height: 1.15rem; background: var(--ink); color: var(--sheet); }
+.change.less { background: var(--red); }
+.postmark { position: absolute; right: -0.45rem; bottom: -0.3rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 0.16rem solid var(--red-shade); background: repeating-linear-gradient(115deg, transparent 0 0.16rem, var(--red-shade) 0.16rem 0.26rem); }
+.slot.latest::before { content: ''; position: absolute; left: 0.3rem; right: 0.3rem; bottom: 0; height: 0.22rem; background: var(--brass); }
+.slot.fresh .printed-ticket { animation: print 0.22s steps(5, end); }
+@keyframes print { from { transform: translateY(-1.1rem); clip-path: inset(1.1rem -1rem -1rem -1rem); } }
+
+.line { display: flex; align-items: center; gap: 0.6rem; height: 1.95rem; padding: 0 0.8rem; background: var(--ink); color: var(--sheet); white-space: nowrap; }
+.line .lead:empty { display: none; }
+.line .lead { color: var(--brass); }
+.sign { flex: none; width: 0.94rem; height: 1.18rem; }
+.sign:empty { display: none; }
+
+/* ---------- Tickets that can be pressed ---------- */
+
+.ticket {
+  --bg: var(--sheet);
+  position: relative;
+  pointer-events: auto;
+  background:
+    radial-gradient(circle at 0 var(--hole, 50%), transparent 0.5rem, var(--bg) 0.54rem) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--hole, 50%), transparent 0.5rem, var(--bg) 0.54rem) right / 51% 100% no-repeat !important;
+  filter: drop-shadow(var(--shadow));
+}
+.ticket.far { --bg: var(--sheet-lilac); }
+.ticket.far .price, .ticket.far small, .ticket.far kbd { color: var(--ink); }
+/* What cannot be had yet is printed in two inks only. */
+.ticket.far, .ticket.far .icon {
+  --bottle: var(--ink); --bottle-dark: var(--ink); --navy: var(--ink); --vermilion-dark: var(--ink); --plum: var(--ink); --timber: var(--ink);
+  --vermilion: #57559b; --pine: #57559b; --brass-dark: #57559b; --meadow: #57559b;
+  --brass: #d9cdf0; --wheat: #d9cdf0; --lilac: #d9cdf0; --lilac-light: #d9cdf0; --sky: #d9cdf0; --lime: #d9cdf0; --paper-dark: #d9cdf0;
+}
+.ui svg.want { display: none; width: 1.65rem; height: 1.65rem; }
+.ui svg.want path { fill: var(--ink) !important; }
+.ui .steamless svg.want { display: block; }
+.ticket .cost { display: flex; align-items: center; gap: 0.3rem; }
+.ticket.go { --bg: var(--red); color: var(--sheet); }
+.ticket.go kbd, .ticket.go small { color: var(--sheet); }
+.ticket.go .picture { background: var(--sheet); }
+.ticket .name { font-size: 1.1rem; font-weight: 700; line-height: 1.15; }
+.ticket .price { font-weight: 600; }
+.ticket.chosen { translate: 0 -0.8rem; }
+.ticket.chosen::after { content: ''; position: absolute; left: 1rem; right: 1rem; bottom: 0; height: 0.35rem; background: var(--red); }
+.ticket:hover { translate: 0 -0.25rem; }
+.ticket.chosen:hover { translate: 0 -0.8rem; }
+.ticket:active { translate: 0 0.1rem; filter: drop-shadow(0.12rem 0.14rem 0 var(--cast)); }
+.ticket.refused { animation: refused 0.24s steps(6, end); }
+@keyframes refused { 25% { transform: translateX(-0.35rem); } 75% { transform: translateX(0.35rem); } }
+.ticket.plain { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 1.1rem; font-weight: 600; --bg: var(--sheet-shade); filter: none; }
+
+.rack { display: flex; gap: 0.5rem; flex-wrap: wrap-reverse; justify-content: center; }
+.rack .ticket { display: flex; align-items: center; gap: 0.7rem; height: 5.6rem; padding: 0.6rem 1.3rem 0.6rem 1.1rem; }
+.rack .picture { width: 3.9rem; height: 4.1rem; padding: 0.15rem; box-sizing: border-box; position: relative; flex: none; }
+.rack .text { display: grid; }
+.rack kbd { position: absolute; right: 0.75rem; top: 0.35rem; }
+/* The more there are, the less each says. */
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .ticket { --hole: 2.1rem; flex-direction: column; gap: 0.1rem; height: 6.7rem; width: 5.3rem; padding: 0.4rem 0.2rem 0.45rem; text-align: center; justify-content: flex-start; }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .picture { width: 2.9rem; height: 2.9rem; }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .text { flex: 1; justify-items: center; align-content: space-between; line-height: 1; }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) kbd { right: 0.38rem; }
+.rack[data-count='8'] { gap: 0.4rem; }
+.rack[data-count='8'] .ticket { width: 4.75rem; }
+.rack[data-count='8'] .name { font-size: 0.88rem; }
+.dust-sheet { position: absolute; left: -0.1rem; right: -0.1rem; top: 0; height: 72%; background: var(--lilac-light); clip-path: polygon(22% 6%, 78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 100%, 52% 84%, 36% 98%, 20% 82%, 0 96%, 8% 42%); }
+.dust-sheet::after { content: ''; position: absolute; inset: 0; background: var(--lilac); clip-path: polygon(78% 0, 92% 40%, 100% 94%, 84% 82%, 70% 30%, 66% 90%, 60% 30%); }
+
+/* ---------- The speed lever ---------- */
+
+.regulator { position: relative; width: 14rem; display: grid; justify-items: center; pointer-events: auto; }
+.dial-stand { width: 100%; }
+.regulator .dial { width: 100%; display: block; cursor: grab; touch-action: none; overflow: visible; }
+.dial:active { cursor: grabbing; }
+.dial-paper { fill: var(--sheet); }
+.dial-shadow { fill: var(--cast); }
+.dial-boss { fill: var(--bottle); }
+.dial-pin { fill: var(--brass); }
+.lever-arm { fill: var(--vermilion); }
+.lever-knob { fill: var(--brass); }
+.lever { transition: transform 0.12s steps(4, end); }
+.out-of-reach { fill: var(--sheet-lilac); }
+.tick { stroke: var(--ink); stroke-width: 2; }
+.mark { font: 600 13px 'Jost Variable', sans-serif; text-anchor: middle; fill: var(--ink); }
+.speed { position: absolute; bottom: -1.15rem; background: var(--ink); color: var(--sheet); padding: 0 0.8rem 0.05rem; display: flex; gap: 0.35rem; align-items: baseline; }
+.speed b { font-size: 1.5rem; line-height: 1.8rem; }
+.speed small { color: var(--brass) !important; }
+.at-the-stop .dial { animation: refused 0.2s steps(5, end); }
+.offer { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1.2rem 0.45rem 0.9rem !important; margin-bottom: 0.7rem !important; }
+.offer .picture { width: 2.2rem; height: 2.2rem; }
+.offer .text { display: grid; line-height: 1.15; }
+.offer .name { font-size: 1rem; }
+
+/* ---------- The label of the chosen machine ---------- */
+
+.label { width: 17.5rem; position: relative; filter: drop-shadow(var(--shadow)); pointer-events: auto; }
+.label.on-left { position: fixed; left: 1.8rem; top: 7.4rem; }
+.label-paper { background: var(--sheet); clip-path: polygon(2.4rem 0, calc(100% - 2.4rem) 0, 100% 2.4rem, 100% 100%, 0 100%, 0 2.4rem); padding: 3.1rem 1.4rem 1.3rem; display: grid; }
+.eyelet { position: absolute; left: 50%; top: 0.95rem; width: 0.95rem; height: 0.95rem; margin-left: -0.78rem; border-radius: 50%; background: var(--cast); border: 0.3rem solid var(--red); }
+.label dl { display: grid; grid-template-columns: 1fr auto; border-top: 0.12rem solid var(--ink); margin: 0.7rem 0 0.9rem; }
+.label dt, .label dd { margin: 0; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+.label dd { font-weight: 600; text-align: right; }
+.label dd.bad { background: var(--ink); color: var(--sheet); padding: 0.3rem 0.5rem; }
+.peg-tools { display: grid; grid-template-columns: 2.4rem 2.4rem 1fr 1fr; gap: 0.35rem; margin-bottom: 0.6rem; }
+.tool { background: var(--ink) !important; color: var(--sheet) !important; height: 2.1rem; display: grid; place-items: center; font-weight: 600 !important; }
+.tool:hover { background: var(--navy) !important; }
+.tool .left, .tool .right { border: 0.42rem solid transparent; }
+.tool .left { border-right-color: var(--sheet); translate: -0.2rem 0; }
+.tool .right { border-left-color: var(--sheet); translate: 0.2rem 0; }
+.label .buttons { display: grid; gap: 0.35rem; }
+.string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
+
+/* ---------- From the Company ---------- */
+
+.letter { border: 0; padding: 0; background: none; width: min(29rem, 90vw); overflow: visible; color: var(--ink); font: 500 1rem / 1.25 'Jost Variable', sans-serif; }
+.letter:focus { outline: none; }
+.letter::backdrop { background: var(--cast); opacity: 0.72; }
+.letter[open] { animation: spoken 0.16s steps(4, end); }
+.letter-paper { background: var(--sheet); box-shadow: var(--shadow); padding: 1.3rem 1.8rem 1.6rem; display: grid; gap: 0.8rem; justify-items: start; }
+.letter-head { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 0.92rem; color: var(--quiet); border-bottom: 0.12rem solid var(--ink); padding-bottom: 0.7rem; width: 100%; }
+.letter-head .icon { width: 1.9rem !important; height: 1.9rem !important; }
+.letter p { margin: 0; font-size: 1.2rem; line-height: 1.35; }
+.letter .choices { display: flex; gap: 0.7rem; margin-top: 0.4rem; }
+.letter .ticket { font-size: 1.1rem; padding: 0.6rem 1.7rem 0.65rem; }
+
+.notice { max-width: 34rem; box-sizing: border-box; background: var(--red); color: var(--sheet); box-shadow: var(--shadow); pointer-events: auto; display: grid; grid-template-columns: 1fr 1.6rem; gap: 0.8rem; align-items: center; padding: 0.75rem 0.7rem 0.85rem 1.2rem; }
+.notice b { display: block; font-weight: 700; }
+.notice p { margin: 0; line-height: 1.25; font-size: 1.06rem; }
+.notice.laid { animation: laid 0.2s steps(5, end); }
+@keyframes laid { from { transform: translateY(-6rem); } }
+.put-away { width: 1.8rem; height: 1.8rem; display: grid; place-items: center; align-self: start; }
+.put-away i { width: 0.95rem; height: 0.95rem; background: var(--sheet); clip-path: polygon(16% 0, 50% 34%, 84% 0, 100% 16%, 66% 50%, 100% 84%, 84% 100%, 50% 66%, 16% 100%, 0 84%, 34% 50%, 0 16%); }
+.put-away:hover { background: var(--red-shade) !important; }
+
+/* ---------- The buttons in the top right corner ---------- */
+
+.passes { display: flex; gap: 0.6rem; }
+.pass.menu-button { padding: 0 0.45rem !important; }
+.pass { display: flex; align-items: center; gap: 0.6rem; pointer-events: auto; height: 3.1rem; background: var(--sheet) !important; box-shadow: var(--shadow); padding: 0 0.9rem 0 0.5rem !important; font-weight: 600 !important; font-size: 1.1rem !important; }
+.pass .picture { width: 2.2rem; height: 2.2rem; }
+.pass:hover { background: var(--sheet-shade) !important; }
+.ui:not([data-place='carriage']) .to-shed, .ui[data-place='carriage'] .to-carriage { display: none; }
+
+/* ---------- Slips ---------- */
+
+.says { position: absolute; left: 0; top: 0; translate: calc(50vw - 50%) 62vh; background: var(--sheet); box-shadow: var(--shadow); padding: 0 1.1rem 0 0.5rem; height: 2.7rem; display: flex; align-items: center; gap: 0.55rem; white-space: nowrap; }
+.says .words { font-size: 1.3rem; font-style: italic; }
+.says .who { width: 2.9rem; height: 2.9rem; margin-top: -0.9rem; }
+.says.pointing::after { content: ''; position: absolute; left: 26%; top: 100%; border: 0.75rem solid transparent; border-top-color: var(--sheet); border-left-color: var(--sheet); }
+.spoken { animation: spoken 0.16s steps(4, end); }
+@keyframes spoken { from { transform: translateY(0.7rem); opacity: 0; } }
+.hint { padding: 0.4rem 1rem 0.45rem; font-weight: 600; }
+.middle { flex: 1; display: grid; justify-items: center; gap: 0.9rem; }
+
+/* From the carriage it is a perfect journey, and the works do not exist. */
+.ui[data-place='carriage'] :is(.rack, .rows, .label, .string, .offers, .regulator .offer) { display: none !important; }

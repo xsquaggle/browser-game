@@ -1,0 +1,127 @@
+import { machinePrice, nextUnlock, steam } from '../sim/index.ts';
+import type { Command, CommandResult, ReadonlyState } from '../sim/index.ts';
+import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
+import { pounds } from './figures.ts';
+import { drawIcon } from './icon.ts';
+import { placeable } from './machines.ts';
+import { nameOf } from './names.ts';
+import { refusalText } from './refusals.ts';
+
+export interface RackLink {
+  dispatch(command: Command): CommandResult;
+  playCue(name: string): void;
+  /** Takes a kind of machine in hand, or puts it away. */
+  choose(kind: string): void;
+  /** Says a sentence to the player. */
+  tell(text: string): void;
+}
+
+interface Ticket {
+  root: HTMLButtonElement;
+  name: HTMLElement;
+  price: HTMLElement;
+}
+
+/** The machines that can be placed, as tickets, and under a dust sheet the next thing to come. */
+export class Rack {
+  readonly root = h('section', 'rack');
+  readonly #link: RackLink;
+  readonly #tickets = new Map<string, Ticket>();
+  readonly #sheet: Ticket;
+  #next: string | null = null;
+  #nextPrice = 0;
+  #money = 0;
+  /** What each kind costs now. */
+  readonly #prices = new Map<string, number>();
+
+  constructor(link: RackLink) {
+    this.#link = link;
+    for (const [i, { id }] of placeable.entries()) {
+      const ticket = this.#makeTicket(id, String(i + 1), () => this.#take(id));
+      this.#tickets.set(id, ticket);
+      this.root.append(ticket.root);
+    }
+    this.#sheet = this.#makeTicket(null, '', () => this.#unveil());
+    this.#sheet.root.classList.add('covered');
+    this.root.append(this.#sheet.root);
+    this.root.hidden = true;
+  }
+
+  /** `inHand` is the kind being placed. Returns true if the next unlock is the one thing to do. */
+  update(state: ReadonlyState, inHand: string | null): void {
+    // In the first minute the crane brings the machines. After that, the player chooses.
+    show(this.root, state.locomotive);
+    if (!state.locomotive) return;
+
+    this.#money = state.money;
+    const { used, available } = steam(state);
+    const next = nextUnlock(state);
+    const unveil = next !== null && next.price <= state.money;
+    for (const { id, steam: needs } of placeable) {
+      const { root, price } = this.#tickets.get(id)!;
+      const unlocked = state.unlocked.includes(id);
+      show(root, unlocked);
+      if (!unlocked) continue;
+      const cost = machinePrice(state, id);
+      this.#prices.set(id, cost);
+      const steamless = used + needs > available + 1e-6;
+      setText(price, pounds(cost));
+      setClass(root, 'far', cost > state.money || steamless);
+      setClass(root, 'steamless', steamless);
+      setClass(root, 'chosen', id === inHand);
+      setAttribute(root, 'aria-pressed', String(id === inHand));
+      // One red ticket at a time. A machine that has never been used comes before the next sheet.
+      const untried = !state.machines.some((machine) => machine.kind === id);
+      setClass(root, 'go', untried && !unveil && !inHand && cost <= state.money && !steamless);
+    }
+
+    show(this.#sheet.root, next !== null);
+    setAttribute(this.root, 'data-count', String([...this.root.children].filter((child) => !(child as HTMLElement).hidden).length));
+    if (!next) return;
+    this.#nextPrice = next.price;
+    if (next.id !== this.#next) {
+      this.#next = next.id;
+      this.#sheet.root.querySelector('.picture')!.replaceChildren(drawIcon(next.id), h('i', 'dust-sheet'));
+      setText(this.#sheet.name, nameOf(next.id));
+    }
+    setText(this.#sheet.price, pounds(next.price));
+    setClass(this.#sheet.root, 'far', !unveil);
+    setClass(this.#sheet.root, 'go', unveil);
+  }
+
+  #makeTicket(id: string | null, key: string, act: () => void): Ticket {
+    const name = h('b', 'name', id && nameOf(id));
+    const price = h('span', 'price n');
+    const picture = h('span', 'picture', id && drawIcon(id));
+    const root = press('ticket', act, picture, h('span', 'text', name, h('span', 'cost', price, drawIcon('steam', 'icon want'))), key && h('kbd', '', key));
+    root.addEventListener('pointerenter', () => this.#link.playCue('hover'));
+    return { root, name, price };
+  }
+
+  #take(id: string): void {
+    const { root } = this.#tickets.get(id)!;
+    if (root.classList.contains('far') && !root.classList.contains('chosen')) {
+      this.#refuse(root, refusalText(root.classList.contains('steamless') ? 'steam' : 'money', { short: this.short(id) }));
+      return;
+    }
+    this.#link.playCue('press');
+    this.#link.choose(id);
+  }
+
+  /** What is missing for another machine of a kind. */
+  short(id: string | null): number {
+    return (this.#prices.get(id ?? '') ?? 0) - this.#money;
+  }
+
+  #unveil(): void {
+    if (!this.#next) return;
+    const result = this.#link.dispatch({ type: 'unlock', id: this.#next });
+    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money }));
+  }
+
+  #refuse(ticket: HTMLElement, why: string): void {
+    this.#link.playCue('refuse');
+    this.#link.tell(why);
+    replay(ticket, 'refused');
+  }
+}

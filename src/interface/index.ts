@@ -1,19 +1,29 @@
+import './paper.css';
 import type { View } from '../render/index.ts';
 import type { Command, CommandResult, ReadonlyState, SimEvent } from '../sim/index.ts';
 import type { Autosave } from '../storage/index.ts';
+import { newJourney } from '../words/index.ts';
+import { Hud } from './hud.ts';
+import { keep, recall } from './kept.ts';
+import { openLetter } from './letter.ts';
+import { Menu } from './menu/menu.ts';
+import type { PageName } from './menu/menu.ts';
+import { applySettings } from './menu/settings.ts';
 import { SaveNotice } from './save-notice.ts';
+
+export type { PageName } from './menu/menu.ts';
 
 /** What the interface may do to the game. */
 export interface InterfaceLink {
   dispatch(command: Command): CommandResult;
   /**
    * `builder` holds the player's tools: choose(kind) takes a machine in hand, `status` says what is
-   * pointed at and why it would not fit. `director` moves the camera. Set `controls.enabled` to
-   * false while a menu covers the works. The rest is explained where View defines it.
+   * pointed at and why it would not fit. `director` moves the camera. `controls.enabled` is false
+   * while a menu covers the works. The rest is explained where View defines it.
    */
   view: Pick<
     View,
-    | 'builder' | 'director' | 'controls' | 'toScreen' | 'machineOnScreen' | 'windowOnScreen'
+    | 'builder' | 'director' | 'controls' | 'machineOnScreen' | 'windowOnScreen'
     | 'setMargins' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
   >;
   playCue(name: string): void;
@@ -22,22 +32,55 @@ export interface InterfaceLink {
   /**
    * `refusal` says why a stored game cannot be used, and startFresh() begins a new one.
    * `status` says whether saving works, and turns to 'other-tab' in the last frame this
-   * tab draws. Offer startFresh() for "new game" too, after asking.
+   * tab draws.
    */
   saving: Pick<Autosave, 'refusal' | 'status' | 'startFresh'>;
 }
 
 export interface GameInterface {
-  /** Called once per frame with the current state and what happened since the last frame. */
-  update(state: ReadonlyState, events: readonly SimEvent[]): void;
+  /** Called once per frame with the current state, what happened since the last frame, and the time since. */
+  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number): void;
+  /** Turns to a page of the menu, or puts the menu away. The game opens with the title. */
+  openMenu(page: PageName | null): void;
 }
 
-/** Builds the HUD and menus inside `root`, a layer over the canvas. Only a notice so far. */
+/** One letter on an empty page, for a browser that cannot run the game at all. */
+export function showLetter(root: HTMLElement, text: string): void {
+  openLetter(root, { text }, []);
+}
+
+/** Builds the HUD and menus inside `root`, a layer over the canvas. */
 export function mountInterface(root: HTMLElement, link: InterfaceLink): GameInterface {
-  const notice = new SaveNotice(root, link.saving);
+  const kept = recall();
+  const save = () => keep(kept);
+  applySettings({ kept, game: link });
+
+  const hud = new Hud(root, link, kept, save, () => menu.open('title'));
+  const beginAgain = () => {
+    const letter = openLetter(root, newJourney, [
+      [newJourney.cancel, () => letter.remove()],
+      [newJourney.confirm, () => {
+        letter.remove();
+        link.saving.startFresh();
+        menu.close();
+      }],
+    ], () => letter.remove());
+  };
+  const menu = new Menu(root, hud, { game: link, kept, save, beginAgain });
+  const saveNotice = new SaveNotice(root, link.saving);
+  menu.open('title');
+
   return {
-    update() {
-      notice.update();
+    update(state, events, seconds) {
+      // After a pause, or in a tab that was hidden, paper moves on by one ordinary frame.
+      const passed = Math.min(seconds, 0.1);
+      hud.update(state, events, passed);
+      menu.update(state, passed);
+      saveNotice.update();
+    },
+    openMenu(page) {
+      if (page) menu.open(page);
+      else menu.close();
     },
   };
 }
