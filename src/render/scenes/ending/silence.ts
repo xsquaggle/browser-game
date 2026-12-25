@@ -11,6 +11,7 @@ import { copyPose, createPose, mixPoses, smooth } from '../../camera/pose.ts';
 import { throughWindow } from '../../camera/shots.ts';
 import type { Lamp } from '../../../techart/style/light-rig.ts';
 import type { Staging } from '../../staging.ts';
+import { POOL_OVER_LAND } from '../../shed-light.ts';
 import type { Works } from '../../works.ts';
 import type { Cue, EndingStatus, Scene, SceneFrame } from '../scenes.ts';
 import { frameShots, move, through } from '../shot-list.ts';
@@ -121,7 +122,9 @@ export class Silence implements Scene {
 
 /** A lamp on the blades, where they hang open. Laying out light takes time, so it warms up in a few steps. */
 export function overShears({ stage: { from, y } }: Works, power: number): Lamp {
-  return { x: from - 0.9, y: y + 8.6, z: 0.6, power: Math.round(power * 6) / 6 };
+  const x = from - 0.9;
+  // Around all of the shears, from the strip under them to the eyes of the handles.
+  return { x, y: y + 5, z: 0.6, power: Math.round(power * 12) / 12, pool: { x: x - 0.9, y: y + POOL_OVER_LAND, z: 0.6, radius: 3.9 } };
 }
 
 /** The case opens, and the shears travel until they hang open over the strip. */
