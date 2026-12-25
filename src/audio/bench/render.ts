@@ -3,7 +3,7 @@
  * loudspeakers, so that the result can be measured and saved.
  */
 import type { Command } from '../../sim/index.ts';
-import type { Listener, Rolling } from '../index.ts';
+import type { Listener, Rolling, TuneNote } from '../index.ts';
 import type { Bank } from '../engine/bank.ts';
 import { Soundscape } from '../soundscape.ts';
 import { PretendFactory } from './pretend-factory.ts';
@@ -11,7 +11,7 @@ import type { Settings } from './pretend-factory.ts';
 import { RealFactory } from './real-factory.ts';
 
 export const RATE = 48_000;
-const FRAME = 1 / 60;
+export const FRAME = 1 / 60;
 
 export interface Moment extends Partial<Settings> {
   /** Seconds from the start. */
@@ -55,6 +55,8 @@ export function metresAfter({ legs }: Ride, time: number): number {
 export interface Rendering {
   channels: Float32Array[];
   report: Soundscape['report'];
+  /** What `tune` said on each frame. */
+  tune: (TuneNote | null)[];
 }
 
 /** The middle of the shed, looking at the stage from where the audience would sit. */
@@ -70,6 +72,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   let outdoors = 0;
   let ride: { rolls: Ride; since: number } | undefined;
   let last = 0;
+  const tune: (TuneNote | null)[] = [];
 
   const frame = (time: number) => {
     const cues: string[] = [];
@@ -93,6 +96,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
     const rolling = ride && { on: ride.rolls.on, metres: metresAfter(ride.rolls, time - ride.since) };
     soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, rolling });
     for (const cue of cues) soundscape.playCue(cue);
+    tune.push(soundscape.tune);
   };
 
   frame(0);
@@ -110,7 +114,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   }
   const buffer = await context.startRendering();
   if (problem) throw problem;
-  return { channels: [buffer.getChannelData(0), buffer.getChannelData(1)], report: soundscape.report };
+  return { channels: [buffer.getChannelData(0), buffer.getChannelData(1)], report: soundscape.report, tune };
 }
 
 /** A plain 16-bit WAV file. */
