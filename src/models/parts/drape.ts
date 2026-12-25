@@ -1,12 +1,16 @@
 /**
  * A dust sheet over a machine. The cloth lies on the machine's own top edge, worked out from its
  * shape, and a few broad folds run from the shoulders down to the hem, so that the outline tells what
- * comes next. Give it the machine's `build` function.
+ * comes next. The drum and the lamp are under it too. Give it the machine's `build` function.
  */
-import { Vector3 } from 'three';
-import type { Box3, BufferGeometry } from 'three';
+import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import type { BufferGeometry } from 'three';
 import { boundsOf, restMatrices } from '../bounds.ts';
-import { ink } from '../kit.ts';
+import { ink, join } from '../kit.ts';
+import { FITTINGS, RAIL } from '../measures.ts';
+import drum from '../peg-drum.model.ts';
+import lamp from '../work-lamp.model.ts';
+import { STRAPS } from './crane-measures.ts';
 import { surface } from './ironwork.ts';
 import type { BuildModel, ModelPart } from '../types.ts';
 
@@ -16,6 +20,8 @@ const PEEK = 0.35;
 const STEEP = 10;
 /** Air between the machine and the cloth. */
 const AIR = 0.14;
+/** What is left of it at least, once the cloth has been smoothed. */
+const CLEAR = 0.05;
 /** Cloth hangs through this far between two high points along the strip, and across it. */
 const SAG = { along: 0.55, across: 0.3 } as const;
 const GRID = 0.1;
@@ -30,15 +36,25 @@ const SIDE_FOLDS = [[0.2, 0.2], [0.5, 0.4], [0.78, 0.12]] as const;
 /** Half the width of a fold's dark side at the hem. Broader at the ends, which one mostly sees at a slant. */
 const FOLD = { front: 0.3, side: 0.55 } as const;
 
+/** The brass around a strap, seen from above: half its size along the strip and across it, and half the brass. */
+const EYELET = { along: 0.18, across: 0.15, thick: 0.07, sides: 16 } as const;
+const DOWN = new Vector3(0, -1, 0);
+
 type Point = readonly [x: number, y: number];
 
 const clamp = (t: number): number => Math.max(0, Math.min(1, t));
 const smooth = (t: number): number => clamp(t) ** 2 * (3 - 2 * clamp(t));
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
-/** Goes along every edge of the machine at rest, in steps a little shorter than the grid. */
-function walk(parts: readonly ModelPart[], visit: (x: number, y: number, z: number) => void): void {
-  const rest = restMatrices(parts);
+/** A model under the cloth, and where it is. */
+interface Covered {
+  parts: readonly ModelPart[];
+  at: { x: number; y: number; z: number };
+}
+
+/** Goes along every edge of a model at rest, in steps a little shorter than the grid. */
+function walk({ parts, at }: Covered, visit: (x: number, y: number, z: number) => void): void {
+  const rest = restMatrices(parts).map((matrix) => matrix.premultiply(new Matrix4().makeTranslation(at.x, at.y, at.z)));
   const corner = [new Vector3(), new Vector3(), new Vector3()] as const;
   for (const [n, { geometry }] of parts.entries()) {
     const position = geometry.getAttribute('position');
@@ -114,7 +130,7 @@ function over(held: readonly Point[], hemline: number): Point[] {
     return i;
   };
   const [left, right] = [flat(3, 1), flat(237, -1)];
-  const stops: Point[] = [[0, 0], [0.1, left - 14], [0.42, left + 14], [0.58, right - 14], [0.9, right + 14], [1, 240]];
+  const stops: Point[] = [[0, 0], [0.1, Math.max(0, left - 14)], [0.42, left + 14], [0.58, right - 14], [0.9, Math.min(240, right + 14)], [1, 240]];
   return Array.from({ length: COLUMNS + 1 }, (_, i) => {
     const share = i / COLUMNS;
     const s = Math.max(1, stops.findIndex(([end]) => end >= share));
@@ -125,19 +141,22 @@ function over(held: readonly Point[], hemline: number): Point[] {
 }
 
 /** The cloth's line over the machine at any depth. */
-function slices(parts: readonly ModelPart[], { min, max }: Box3, hemline: number, back: number, front: number): (z: number) => Point[] {
+function slices(covered: readonly Covered[], { min, max }: Box3, hemline: number, back: number, front: number): (z: number) => Point[] {
   const count = 12;
   const left = min.x;
   const bins = Math.round((max.x - left) / GRID);
-  const peaks = Array.from({ length: count + 1 }, () => new Array<number>(bins + 1).fill(-Infinity));
-  walk(parts, (x, y, z) => {
-    // Whatever is close to the front counts as the front.
-    const deep = z > front - FLAT ? front : z < back + FLAT ? back : z;
-    const slice = Math.round(((deep - back) / (front - back)) * count);
+  const empty = () => Array.from({ length: count + 1 }, () => new Array<number>(bins + 1).fill(-Infinity));
+  const [peaks, tips] = [empty(), empty()];
+  for (const model of covered) walk(model, (x, y, z) => {
     const bin = Math.round((x - left) / GRID);
+    const sliceAt = (depth: number) => Math.max(0, Math.min(count, Math.round(((depth - back) / (front - back)) * count)));
+    // Whatever is close to the front counts as the front as well.
+    const end = z > front - FLAT ? count : z < back + FLAT ? 0 : null;
+    if (end !== null) peaks[end]![bin] = Math.max(peaks[end]![bin]!, y);
     // One slice more on either side, because the cloth is smoothed below and must stay outside the machine.
-    for (let i = Math.max(1, slice - 1); i <= Math.min(count - 1, slice + 1); i++) peaks[i]![bin] = Math.max(peaks[i]![bin]!, y);
-    if (slice % count === 0) peaks[slice]![bin] = Math.max(peaks[slice]![bin]!, y);
+    const own = sliceAt(z);
+    tips[own]![bin] = Math.max(tips[own]![bin]!, y);
+    for (let i = Math.max(1, own - 1); i <= Math.min(count - 1, own + 1); i++) peaks[i]![bin] = Math.max(peaks[i]![bin]!, y);
   });
   let lines: Point[][] = [];
   const spans = Array.from({ length: bins + 1 }, (_, bin) => taut(peaks.flatMap((slice, i) => (slice[bin]! > hemline ? [[i, slice[bin]!] as const] : []))));
@@ -156,6 +175,12 @@ function slices(parts: readonly ModelPart[], { min, max }: Box3, hemline: number
       return a && b ? line.map((p, k) => [(a[k]![0] + p[0] * 2 + b[k]![0]) / 4, (a[k]![1] + p[1] * 2 + b[k]![1]) / 4]) : line;
     });
   }
+  // Smoothing takes a little off the top. Where the machine would prick through, the cloth goes up again.
+  lines = lines.map((line, i) => {
+    const top = Math.max(...line.map(([, y]) => y));
+    const short = Math.max(0, ...line.map(([x, y]) => (y > top - 0.8 ? (tips[i]![Math.round((x - left) / GRID)] ?? -Infinity) + CLEAR - y : 0)));
+    return line.map(([x, y]) => [x, y + short * smooth((y - hemline) / (top - hemline))] as const);
+  });
   return (z) => {
     const at = clamp((z - back) / (front - back)) * count;
     const [a, b] = [lines[Math.floor(at)]!, lines[Math.min(count, Math.floor(at) + 1)]!];
@@ -174,11 +199,12 @@ function depth(folds: readonly (readonly [at: number, from: number])[], share: n
 }
 
 export function drape(build: BuildModel): BufferGeometry {
-  const machine = build();
-  const box = boundsOf(machine);
+  const models = [{ model: build(), at: { x: 0, y: 0, z: 0 } }, { model: drum(), at: FITTINGS['peg-drum'] }, { model: lamp(), at: FITTINGS['work-lamp'] }];
+  const covered = models.map(({ model, at }) => ({ parts: model.parts, at }));
+  const box = models.reduce((all, { model, at }) => all.union(boundsOf(model).clone().translate(new Vector3(at.x, at.y, at.z))), new Box3());
   const hemline = box.min.y + PEEK;
   const [front, back] = [box.max.z + AIR, box.min.z - AIR];
-  const lineAt = slices(machine.parts, box, hemline, back, front);
+  const lineAt = slices(covered, box, hemline, back, front);
   const half = Math.max(...[0, 0.25, 0.5, 0.75, 1].flatMap((t) => lineAt(mix(back, front, t)).map(([x]) => Math.abs(x))));
 
   // One cloth: down the front, over the top and down the back. Each row is a depth and a share of the way down.
@@ -228,8 +254,33 @@ export function drape(build: BuildModel): BufferGeometry {
   return ink(cloth, 'paper', { tone: () => tones[next++]! });
 }
 
+/** Brass eyes in the cloth, wherever a strap of the sling goes through. They follow its slope. */
+function eyelets(cloth: BufferGeometry): BufferGeometry[] {
+  const hung = new Mesh(cloth, new MeshBasicMaterial({ side: DoubleSide }));
+  const { along, across, thick, sides } = EYELET;
+  return [-RAIL.z, RAIL.z].flatMap((z) => [-STRAPS.apart, STRAPS.apart].flatMap((x) => {
+    const around = Array.from({ length: sides }, (_, i) => {
+      const angle = (-i / sides) * Math.PI * 2;
+      const out = new Vector3(Math.cos(angle), 0, Math.sin(angle));
+      const hit = new Raycaster(new Vector3(x + out.x * along, STRAPS.top + 1, z + out.z * across), DOWN).intersectObject(hung)[0];
+      if (!hit) return null;
+      const up = hit.face!.normal.clone();
+      if (up.y < 0) up.negate();
+      return { at: hit.point, up, out: out.projectOnPlane(up).normalize() };
+    });
+    // The shaker's sheet does not reach back that far.
+    if (around.includes(null)) return [];
+    const ring = surface(sides, 6, (u, v) => {
+      const { at, up, out } = around[Math.round(u * sides) % sides]!;
+      const turn = v * Math.PI * 2;
+      return at.clone().addScaledVector(out, Math.cos(turn) * thick).addScaledVector(up, Math.sin(turn) * thick).toArray();
+    });
+    return [ink(ring, 'brass', { tone: 0.12 })];
+  }));
+}
+
 /** The model of a dust sheet for that machine, with the same origin. */
-export const sheeted = (build: BuildModel): BuildModel => () => ({
-  class: 'fixture',
-  parts: [{ name: 'sheet', material: 'solid', geometry: drape(build) }],
-});
+export const sheeted = (build: BuildModel): BuildModel => () => {
+  const cloth = drape(build);
+  return { class: 'fixture', parts: [{ name: 'sheet', material: 'solid', geometry: join(cloth, ...eyelets(cloth)) }] };
+};
