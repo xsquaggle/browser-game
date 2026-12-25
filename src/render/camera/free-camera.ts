@@ -15,6 +15,8 @@ const LEAST_PITCH = -24;
 const MOST_PITCH = 62;
 /** How fast the camera closes in on where it should be, per second. */
 const FOLLOW = 11;
+/** The same when the Undercroft opens and the picture grows with it, which is worth a look. */
+const OPEN_UP = 1.3;
 /** How fast a throw dies away, per second. */
 const FRICTION = 5;
 /** Metres of empty shed that may show beside the works. */
@@ -24,6 +26,16 @@ const FRAME = 2.5;
 
 /** How fast the picture makes room when the margins change, per second. */
 const MAKE_ROOM = 5;
+
+/**
+ * The view of everything. `near` is the share of the distance from which all of it fits, and `aside`
+ * metres from its middle. Before the Undercroft opens, the camera stands further to the left, where
+ * the roll towers and the locomotive shows its face. Art direction chose both.
+ */
+const OVERVIEW = {
+  shut: { yaw: -14, pitch: 3, near: 0.97, aside: -2 },
+  open: { yaw: -7, pitch: 5, near: 1, aside: 0 },
+};
 
 /** A place on the works, and from how far and which side the camera looks at it. */
 interface View {
@@ -50,15 +62,23 @@ export class FreeCamera {
   readonly #marginsGoal: Margins = { ...this.#margins };
   #works: Works | null = null;
   #aspect = 16 / 9;
+  #pace = FOLLOW;
 
   /** Tells it what there is to see. Call when the works or the shape of the window change. */
   fit(works: Works, aspect: number): void {
     const first = this.#works === null;
     if (works === this.#works && aspect === this.#aspect) return;
     const everything = !first && this.#showsAll();
+    const openingUp = this.#pace === OPEN_UP || (this.#works?.shut === true && !works.shut);
     this.#works = works;
     this.#aspect = aspect;
     if (first || everything) this.showAll(first);
+    if (everything && openingUp) this.#pace = OPEN_UP;
+  }
+
+  /** The next works are not these ones grown, but those of another game. It starts from the view of everything. */
+  startOver(): void {
+    this.#works = null;
   }
 
   /** Keeps the works out of what covers the edges of the frame. It glides there. */
@@ -68,6 +88,7 @@ export class FreeCamera {
 
   /** Steps back until the whole works fit. */
   showAll(atOnce = false): void {
+    this.#pace = FOLLOW;
     if (atOnce) Object.assign(this.#margins, this.#marginsGoal);
     Object.assign(this.#goal, this.#overview());
     this.#throw.x = this.#throw.y = 0;
@@ -76,6 +97,7 @@ export class FreeCamera {
 
   /** Slides along just far enough to bring a point of the works well into view. */
   bringIntoView({ x, y }: { x: number; y: number }): void {
+    this.#pace = FOLLOW;
     const goal = this.#goal;
     const { wide, tall } = this.#reach(goal.distance * 0.75);
     goal.x = MathUtils.clamp(goal.x, x - wide, x + wide);
@@ -85,6 +107,7 @@ export class FreeCamera {
 
   /** Goes to look at a point, from `distance` or from as near as it already is. */
   lookAt(point: { x: number; y: number }, distance = Math.min(this.#goal.distance, 22)): void {
+    this.#pace = FOLLOW;
     Object.assign(this.#goal, { x: point.x, y: point.y, distance });
     this.#throw.x = this.#throw.y = 0;
   }
@@ -128,6 +151,7 @@ export class FreeCamera {
   }
 
   orbit(yaw: number, pitch: number): void {
+    this.#pace = FOLLOW;
     this.#goal.yaw += yaw;
     this.#goal.pitch += pitch;
     this.#hold(this.#goal);
@@ -138,6 +162,7 @@ export class FreeCamera {
    * that stays where it is on screen, usually the one under the pointer.
    */
   zoom(factor: number, around: { x: number; y: number } | null): void {
+    this.#pace = FOLLOW;
     const goal = this.#goal;
     const distance = MathUtils.clamp(goal.distance * factor, CLOSEST, this.#farthest());
     if (around) {
@@ -159,10 +184,14 @@ export class FreeCamera {
       this.#throw.y = Math.abs(y) < 0.05 ? 0 : y * left;
     }
     this.#hold(this.#goal);
-    const share = 1 - Math.exp(-FOLLOW * seconds);
+    const share = 1 - Math.exp(-this.#pace * seconds);
+    let left = 0;
     for (const key of ['x', 'y', 'distance', 'yaw', 'pitch'] as const) {
-      this.#now[key] += (this.#goal[key] - this.#now[key]) * share;
+      const step = this.#goal[key] - this.#now[key];
+      this.#now[key] += step * share;
+      left = Math.max(left, Math.abs(step));
     }
+    if (left < 0.05) this.#pace = FOLLOW;
     this.#write();
   }
 
@@ -193,6 +222,7 @@ export class FreeCamera {
   }
 
   #move(x: number, y: number, atOnce: boolean): void {
+    this.#pace = FOLLOW;
     this.#goal.x += x;
     this.#goal.y += y;
     const before = { x: this.#goal.x, y: this.#goal.y };
@@ -210,11 +240,11 @@ export class FreeCamera {
     view.pitch = MathUtils.clamp(view.pitch, LEAST_PITCH, MOST_PITCH);
     view.distance = MathUtils.clamp(view.distance, CLOSEST, this.#farthest());
 
-    // The further away, the less room there is to move aside, until only the middle is left.
+    // The further away, the less room there is to move aside, until only the view of everything is left.
     // However near, the camera looks at the strips or the train and not past them.
     const { bounds, strips, carriage, roof } = this.#works;
     const { wide, tall } = this.#reach(view.distance);
-    const middle = this.#middle();
+    const middle = this.#overview();
     const left = Math.min(middle.x, Math.max(strips.min.x, bounds.min.x - SPARE + wide));
     const right = Math.max(middle.x, Math.min(strips.max.x, bounds.max.x + SPARE - wide));
     const low = Math.min(middle.y, Math.max(strips.min.y, bounds.min.y - SPARE + tall));
@@ -225,14 +255,13 @@ export class FreeCamera {
     view.y = MathUtils.clamp(view.y, low, high);
   }
 
-  #middle(): { x: number; y: number } {
-    if (!this.#works) return { x: 0, y: 0 };
-    const { min, max } = this.#works.bounds;
-    return { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2 };
-  }
-
   #overview(): View {
-    return { ...this.#middle(), distance: this.#farthest(), yaw: -7, pitch: 5 };
+    if (!this.#works) return { ...this.#goal };
+    const { shut, view } = this.#works;
+    const { yaw, pitch, aside } = shut ? OVERVIEW.shut : OVERVIEW.open;
+    const x = (view.min.x + view.max.x) / 2 + aside;
+    const y = (view.min.y + view.max.y) / 2;
+    return { x, y, distance: this.#farthest(), yaw, pitch };
   }
 
   #showsAll(): boolean {
@@ -247,14 +276,16 @@ export class FreeCamera {
     return { wide: half * this.#aspect * width, tall: half * height };
   }
 
-  /** The distance from which the whole works fit the frame, with a little to spare. */
+  /** The distance of the view of everything. The camera goes no further. */
   #farthest(): number {
     if (!this.#works) return 60;
-    const { min, max } = this.#works.bounds;
+    const { shut, view } = this.#works;
+    const { min, max } = view;
+    const { near } = shut ? OVERVIEW.shut : OVERVIEW.open;
     const reach = this.#reach(1);
     const tall = (max.y - min.y) / 2 + FRAME;
     const wide = (max.x - min.x) / 2 + FRAME;
-    return Math.max(tall / reach.tall, wide / reach.wide) + max.z;
+    return near * (Math.max(tall / reach.tall, wide / reach.wide) + max.z);
   }
 
   #metresPerPixel(viewHeight: number): number {

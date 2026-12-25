@@ -1,0 +1,47 @@
+/**
+ * What a scene may change about the picture. The scenes in scenes/ work one out for every frame in
+ * which they are on, and the rest of the renderer draws it. Whatever a scene leaves out is drawn as
+ * the state of the game says.
+ */
+import type { Color } from 'three';
+import type { ReadonlyState } from '../sim/index.ts';
+import type { LightRig } from '../techart/style/light-rig.ts';
+import type { Routes } from './route.ts';
+import type { Works } from './works.ts';
+
+/** Where a scene has taken the train, in metres from where it stands in the shed. */
+export interface TrainMove {
+  /** One for each carriage, from the lowest. The locomotive goes with the first. */
+  cars: readonly { x: number; y: number }[];
+  /** Metres it has rolled, for its wheels. */
+  rolled: number;
+  /** 0 bolted down, 1 travelling. */
+  loose: number;
+}
+
+export interface Staging {
+  /**
+   * Drawn in place of the game's own state. A new object here counts as a loaded game, so keep the
+   * same one for as long as it says the same.
+   */
+  state?: ReadonlyState;
+  /** Where the strips lie, if not on their own paths. */
+  routes?: Routes;
+  /** The `amount` of fixtures that the scene moves itself, by model. */
+  amounts?: Readonly<Record<string, number>>;
+  /** Cells that the works have turned since the scene began. Below 0 they run backwards. */
+  turned?: number;
+  /** Fixtures that are not there. */
+  hidden?: ReadonlySet<string>;
+  /** Out of doors nothing of the works is drawn, only the land, the train and what the scene brings. */
+  outside?: boolean;
+  train?: TrainMove;
+  /** The works with the train where it is now, for the camera and the light. */
+  works?: Works;
+  /** What is seen where nothing is. */
+  background?: Color;
+  /** Changes the light after the shed's own has been set. */
+  light?: (rig: LightRig) => void;
+}
+
+export const NO_STAGING: Staging = {};

@@ -1,10 +1,12 @@
+import type { Object3D } from 'three';
+import { HOUSE } from '../render/index.ts';
 import type { View } from '../render/index.ts';
 
 /** What one rendered frame contains, measured from its pixels. */
 export interface FrameReport {
   /** Distinct colors in the frame. A blank canvas has one. */
   colors: number;
-  /** Share of the frame, 0 to 1, that the content covers. Backdrop and shadows do not count. */
+  /** Share of the frame, 0 to 1, that the content covers. Neither the floor, its shadows nor the empty shed count. */
   coverage: number;
   /** True if the content runs into the edge of the frame. */
   touchesEdge: boolean;
@@ -25,11 +27,12 @@ export function inspectFrame(view: View): FrameReport {
   backdrop.visible = false;
   view.redraw();
   const outline = readPixels(view).data;
-  content.visible = false;
+  const subject = subjectOf(content);
+  for (const thing of subject) thing.visible = false;
   view.redraw();
   const empty = readPixels(view).data;
   backdrop.visible = hasBackdrop;
-  content.visible = true;
+  for (const thing of subject) thing.visible = true;
   view.redraw();
   const frame = readPixels(view);
   // Three.js resets these counts on each render, so this is the full frame alone.
@@ -58,6 +61,13 @@ export function inspectFrame(view: View): FrameReport {
     drawCalls: calls,
     triangles,
   };
+}
+
+/** All that is drawn, without the building around it. On the turntable the building itself may be the subject. */
+function subjectOf(content: Object3D): Object3D[] {
+  const shown = content.children.filter(({ visible }) => visible);
+  const works = shown.filter(({ name }) => !HOUSE.includes(name));
+  return works.length > 0 ? works : shown;
 }
 
 /** Shrinks a saved image of the canvas in the same way, so that the two can be compared. */

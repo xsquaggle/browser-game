@@ -89,11 +89,6 @@ async function main(): Promise<void> {
 }
 
 async function photographWorld(page: Page, out: string): Promise<void> {
-  const names = await page.evaluate(() => window.testInterface!.viewpoints());
-  if (options.view !== undefined && !names.includes(options.view)) {
-    throw new Error(`No viewpoint "${options.view}". There are: ${names.join(', ')}`);
-  }
-
   const { start, seconds } = scenarios[options.scenario]!;
   const refused = await page.evaluate(({ save, seconds }) => {
     const game = window.testInterface!;
@@ -104,6 +99,10 @@ async function photographWorld(page: Page, out: string): Promise<void> {
   }, { save: writeSave(start), seconds });
   if (refused) failures.push(`scenario ${options.scenario}: ${refused}`);
 
+  const names = await page.evaluate(() => window.testInterface!.viewpoints());
+  if (options.view !== undefined && !names.includes(options.view)) {
+    throw new Error(`No viewpoint "${options.view}", or nothing to see from it yet. There are: ${names.join(', ')}`);
+  }
   if (options.guides) await page.evaluate(() => window.testInterface!.showGuides(true));
   for (const name of options.view === undefined ? names : [options.view]) {
     await page.evaluate((view) => window.testInterface!.lookFrom(view), name);

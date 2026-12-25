@@ -3,6 +3,7 @@
  * the state and events that sound depends on, with any machines at any speed, and has no
  * rules: nothing is bought, planted or paid for.
  */
+import { manifest } from '../../content/manifest.ts';
 import { CELLS_PER_SECTION, MAIN, MOUNTAINS, TICKS_PER_SECOND, bayPlace, createState, createStrip } from '../../sim/index.ts';
 import type { SimEvent, SimState, StripPath } from '../../sim/index.ts';
 
@@ -12,6 +13,10 @@ export interface PretendMachine {
   pace: number;
   /** Which of the eight sections it works on. */
   pegs: readonly boolean[];
+  /** What it carries. A feeler here holds it back wherever a peg is off. */
+  fitting?: string;
+  /** Cells of work that it has saved up, which a flywheel is heard by. 1 if not given. */
+  charge?: number;
 }
 
 export interface Settings {
@@ -63,17 +68,17 @@ export class PretendFactory {
     });
     // Nothing stops a loop but the station.
     this.state.arrival = spliced && speed === 0 ? 'arrived' : 'running';
-    this.state.machines = machines.map(({ kind, pegs }, i) => ({
+    this.state.machines = machines.map(({ kind, pegs, fitting, charge }, i) => ({
       id: i + 1,
       kind,
       strip: MAIN,
       run: i < BAYS_PER_RUN || !undercroft ? 'stage' : 'floor',
       bay: i % BAYS_PER_RUN,
       given: false,
-      fitting: null,
+      fitting: fitting ?? null,
       feels: 'clear',
       pegs: [...pegs],
-      charge: 1,
+      charge: charge ?? 1,
       lift: 0,
       struckAt: 0,
     }));
@@ -108,7 +113,7 @@ export class PretendFactory {
       const on = pegs[Math.floor(step / CELLS_PER_SECTION) % pegs.length];
       const ready = step >= (this.#readyAt.get(machine.id) ?? 0);
       if (on && ready) this.#readyAt.set(machine.id, step + pace);
-      const outcome = !on ? 'off' : ready ? 'struck' : 'busy';
+      const outcome = !on ? (machine.fitting === 'feeler' ? 'held' : 'off') : ready ? 'struck' : 'busy';
       events.push({ type: 'machine-beat', outcome, took: outcome === 'struck', machineId: machine.id, kind: machine.kind, strip: MAIN, run: machine.run, bay: machine.bay, place, step });
     });
   }
@@ -140,5 +145,18 @@ export function crew(count: number): PretendMachine[] {
     // Rows of the same kind take turns, which is what a player would compose.
     const pegs = ALL_PEGS.map((_, peg) => i < kinds.length || (peg + i) % 2 === 0);
     return { kind, pace, pegs };
+  });
+}
+
+const FITTINGS = manifest
+  .filter(({ kind }) => kind === 'fitting')
+  .map(({ id, design }) => ({ id, ...(design as { fits: readonly string[]; savesUpSections?: number }) }));
+
+/** The same machines, each with a fitting that it can carry, taking turns. Flywheels are full. */
+export function fitted(machines: readonly PretendMachine[]): PretendMachine[] {
+  return machines.map((machine, i) => {
+    const possible = FITTINGS.filter(({ fits }) => fits.includes(machine.kind));
+    const { id, savesUpSections = 0 } = possible[i % possible.length]!;
+    return { ...machine, fitting: id, charge: Math.max(1, savesUpSections * CELLS_PER_SECTION) };
   });
 }

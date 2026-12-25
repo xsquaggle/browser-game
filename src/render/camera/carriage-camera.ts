@@ -6,7 +6,7 @@ import type { CameraPose } from './pose.ts';
 
 /** From art direction's study: level, on the middle of a window, behind the passengers' heads. */
 const FOV = 54;
-const EYE_HEIGHT = 1.72;
+const EYE_HEIGHT = 1.64;
 const EYE_BACK = 1.36;
 /** How far the view leans after the pointer, in metres at the window. */
 const LEAN = { x: 0.7, y: 0.28 };

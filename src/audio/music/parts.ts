@@ -16,6 +16,8 @@ export interface PlannedNote {
   place: Place;
   /** -1 left to 1 right. */
   pan: number;
+  /** For the melody: how high the note lies, from 0 for its lowest to 1 for its highest. */
+  height?: number;
 }
 
 export interface Manner {

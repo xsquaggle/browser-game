@@ -1,14 +1,17 @@
 import { Matrix4, Vector3 } from 'three';
+import type { Color } from 'three';
 import { FITTINGS } from '../models/measures.ts';
 import { getModel, modelIds } from '../models/registry.ts';
-import type { ReadonlyState } from '../sim/index.ts';
+import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
+import type { Mood } from '../techart/moods.ts';
 import { CALL_HEIGHT, CALL_POWER } from '../techart/style/light-rig.ts';
 import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import { Fixtures } from './fixtures.ts';
+import { Happenings } from './happenings.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { undersideOf } from './headroom.ts';
 import type { Underside } from './headroom.ts';
@@ -17,10 +20,13 @@ import type { Look } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
 import { MachineMotions, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
+import { Passengers } from './passengers.ts';
 import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
 import type { Quality } from './quality.ts';
 import { ShedLight } from './shed-light.ts';
+import { NO_STAGING } from './staging.ts';
+import type { Staging } from './staging.ts';
 import { Stage } from './stage.ts';
 import { Strips } from './strips.ts';
 import type { MarkedPeg } from './strips.ts';
@@ -56,22 +62,33 @@ export class World {
   markedPeg: MarkedPeg | null = null;
   /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
-  readonly #strips = new Strips(this.stage.content);
+  readonly #happenings = new Happenings(this.stage.content);
+  readonly #strips = new Strips(this.stage.content, this.#happenings.falling);
   readonly #motions = new MachineMotions(this.#strips);
   readonly #machines = new Map<string, Machines>();
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
+  readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
   readonly #moment: Moment = { now: 0, passed: 0 };
   /** Where each machine stands, and for how many seconds it has. */
   readonly #standing = new Map<number, { at: string; seconds: number }>();
   #strip: ReadonlyState['strips'] | null = null;
+  /** True while a scene has changed the light. */
+  #staged = false;
+  readonly #background: Color;
 
   constructor() {
+    this.#background = this.stage.scene.background as Color;
     // The building brings a floor of its own.
     this.stage.backdrop.visible = !modelIds().includes('shed');
+  }
+
+  /** The passenger with this hat does something, such as saying a line. */
+  act(hat: string, mood: Mood): void {
+    this.#passengers.act(hat, mood);
   }
 
   setQuality(quality: Quality): void {
@@ -81,18 +98,33 @@ export class World {
 
   /**
    * `alpha` is how far the frame lies between the last tick (0) and the next (1). `seconds` is
-   * the real time since the last frame, and `inside` 1 while the camera is in the carriage.
+   * the real time since the last frame, `inside` 1 while the camera is in the carriage, and
+   * `events` what the simulation has reported since then. `staging` is what a scene wants to look
+   * different.
    */
-  sync(state: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, inside: number, builder: Builder, seconds: number): void {
+  sync(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, inside: number, builder: Builder, seconds: number, events: readonly SimEvent[], staging: Staging = NO_STAGING): void {
+    const state = staging.state ?? real;
     // Drawn up to one tick behind the simulation, so that both ends of a move are known.
     const now = state.tick - 1 + alpha;
     this.#moment.passed = Math.max(0, now - this.#moment.now);
     this.#moment.now = now;
 
-    this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg);
-    this.#syncMachines(state, alpha, builder, seconds);
-    this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds);
+    // Before anything else sets the light, so that no frame is drawn in the wrong one.
+    if (this.#staged && !staging.light) this.#light.restore();
+    this.#happenings.begin(state);
+    this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
+    this.#syncMachines(state, alpha, builder, seconds, staging);
+    this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
+    this.#passengers.sync(state, events, worksOf(state), this.#moment, travelOf(state.strips[0]!, alpha), eye);
+    this.#syncLight(staging);
     this.#preview.sync(state, builder, seconds);
+    this.#happenings.end(state, alpha, this.#moment, events);
+  }
+
+  #syncLight({ background, light }: Staging): void {
+    this.stage.scene.background = background ?? this.#background;
+    light?.(this.stage.light);
+    this.#staged = light !== undefined;
   }
 
   #pointedPeg(state: ReadonlyState, { peg }: Builder): MarkedPeg | null {
@@ -100,7 +132,7 @@ export class World {
     return machine ? { strip: machine.strip, peg: peg.peg } : null;
   }
 
-  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number): void {
+  #syncMachines(state: ReadonlyState, alpha: number, builder: Builder, seconds: number, { outside, routes }: Staging): void {
     const { hovered, selected, tool } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
@@ -108,9 +140,11 @@ export class World {
     this.#lamps?.begin();
     this.#strips.headroom.begin();
     const lamps: Lamp[] = [];
+    // Only the stage lies in the sun. What stands on the other runs would cast shadows that no one sees.
+    const dawn = worksOf(state).stage.y - 1;
     const marked = this.markedBay && findBay(state, this.markedBay);
     for (const { batch } of this.#machines.values()) batch.begin();
-    for (const machine of state.machines) {
+    for (const machine of outside ? [] : state.machines) {
       const row = state.strips.findIndex((s) => s.id === machine.strip);
       const strip = state.strips[row];
       const bay = findBay(state, machine);
@@ -122,14 +156,16 @@ export class World {
       look.seed = input.phase;
       look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : 0;
       matrix.copy(bay.matrix).multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity));
-      batch.add(matrix, input, look);
-      this.#strips.headroom.add(row, strip, bay, underside, batch.poses);
+      const casts = bay.matrix.elements[13]! > dawn;
+      batch.add(matrix, input, look, casts);
+      this.#happenings.noticeMachine(machine.id, machine.kind, bay.matrix, input, seconds);
+      this.#strips.headroom.add(row, strip, bay, underside, batch.poses, routes?.[row]);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
-      this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed);
-      this.#lamps?.add(matrix.multiply(LAMP_AT), input, look);
+      this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
+      this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);
       if (bay !== marked) lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
     }
-    if (marked) lamps.push(callingLight(marked));
+    if (marked && !outside) lamps.push(callingLight(marked));
     for (const { batch } of this.#machines.values()) batch.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();

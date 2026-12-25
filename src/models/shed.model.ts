@@ -261,9 +261,9 @@ function cabin(): BufferGeometry[] {
 const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
-    { name: 'hall', material: 'solid', castsShadow: false, geometry: join(...windows(), ...arcade(), ...roof(), ...ends()) },
-    { name: 'cellar', material: 'solid', castsShadow: false, geometry: join(...stonework(), ...works(), ...vaults(), ...floor()) },
-    { name: 'cabin', material: 'solid', castsShadow: false, geometry: join(...cabin()) },
+    { name: 'hall', material: 'hall', castsShadow: false, geometry: join(...windows(), ...arcade(), ...roof(), ...ends()) },
+    { name: 'cellar', material: 'hall', castsShadow: false, geometry: join(...stonework(), ...works(), ...vaults(), ...floor()) },
+    { name: 'cabin', material: 'hall', castsShadow: false, geometry: join(...cabin()) },
   ],
 });
 

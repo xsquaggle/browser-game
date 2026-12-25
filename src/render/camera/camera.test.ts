@@ -1,7 +1,8 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { createState } from '../../sim/index.ts';
+import { createState, stateWith } from '../../sim/index.ts';
 import { worksOf } from '../works.ts';
+import type { Box } from '../works.ts';
 import { CarriageCamera, insideCarriage } from './carriage-camera.ts';
 import { FreeCamera } from './free-camera.ts';
 import { clearDepth } from './keep-clear.ts';
@@ -11,6 +12,7 @@ import { WINDOW_REACH, throughKeys, throughWindow } from './shots.ts';
 import type { Shot } from './shots.ts';
 
 const works = worksOf(createState(1));
+const openWorks = worksOf(stateWith({ phase: 'undercroft', sectionsPerMinute: 20, machines: [] }));
 const ASPECT = 16 / 9;
 
 function film(shot: Shot, frames = 240): CameraPose[] {
@@ -135,11 +137,10 @@ describe('the free camera', () => {
     }
   });
 
-  /** The edges of the works on screen, as shares of the frame from its top left corner. */
-  const framed = (camera: FreeCamera) => {
+  /** The edges of a part of the works on screen, as shares of the frame from its sides. */
+  const framed = (camera: FreeCamera, { min, max }: Pick<Box, 'min' | 'max'>, aspect = ASPECT) => {
     const lens = new PerspectiveCamera();
-    applyPose(lens, camera.pose, ASPECT);
-    const { min, max } = works.bounds;
+    applyPose(lens, camera.pose, aspect);
     const corners = [min.x, max.x].flatMap((x) => [min.y, max.y].map((y) => new Vector3(x, y, 0).project(lens)));
     const across = corners.map(({ x }) => (x + 1) / 2);
     const down = corners.map(({ y }) => (1 - y) / 2);
@@ -148,17 +149,43 @@ describe('the free camera', () => {
 
   it('fits the works into what the margins leave, and glides there', () => {
     const camera = create();
+    camera.fit(openWorks, ASPECT);
+    settle(camera, 10);
     const covered = { top: 0.1, right: 0.05, bottom: 0.3, left: 0.2 };
     const before = camera.pose.eye.clone();
     camera.setMargins(covered);
     camera.update(1 / 60);
     expect(camera.pose.eye.distanceTo(before)).toBeLessThan(2);
     settle(camera);
-    const free = framed(camera);
+    const free = framed(camera, openWorks.bounds);
     for (const side of ['top', 'right', 'bottom', 'left'] as const) expect(free[side], side).toBeGreaterThan(covered[side]);
     camera.setMargins({ top: 0, right: 0, bottom: 0, left: 0 });
     settle(camera);
     expect(camera.pose.eye.distanceTo(before)).toBeLessThan(0.1);
+  });
+
+  it('shows the whole roll and the train until the Undercroft opens, in any window', () => {
+    for (const aspect of [4 / 3, 16 / 10, ASPECT, 21 / 9]) {
+      const camera = new FreeCamera();
+      camera.fit(works, aspect);
+      settle(camera, 0.1);
+      const { min, max } = works.bounds;
+      const seen = framed(camera, { min: { ...min, y: works.stage.y }, max: { ...max, x: works.carriage.max.x } }, aspect);
+      for (const side of ['top', 'right', 'bottom', 'left'] as const) expect(seen[side], `${side} at ${aspect}`).toBeGreaterThan(0);
+    }
+  });
+
+  it('steps back slowly when the Undercroft opens', () => {
+    const camera = create();
+    const before = camera.pose.eye.clone();
+    camera.fit(openWorks, ASPECT);
+    camera.update(0.1);
+    const step = camera.pose.eye.distanceTo(before);
+    settle(camera, 10);
+    const whole = camera.pose.eye.distanceTo(before);
+    expect(whole).toBeGreaterThan(5);
+    expect(step).toBeLessThan(whole * 0.15);
+    expect(framed(camera, openWorks.bounds).bottom).toBeGreaterThan(0);
   });
 
   it('stays where the player left it when the margins change', () => {

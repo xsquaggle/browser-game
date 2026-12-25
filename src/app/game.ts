@@ -84,8 +84,9 @@ export class Game {
     const { state } = this.simulation;
     const events = this.simulation.takeEvents();
     const { alpha } = this.#clock;
-    this.view.render(state, alpha, seconds);
+    this.view.render(state, alpha, seconds, events);
     this.interface.update(state, events, seconds);
+    for (const cue of this.view.scenes.takeCues()) this.#audio.playCue(cue);
     this.#audio.update(state, events, { alpha, ...this.view.listener() });
     this.saving.update();
     // Another tab has the game now. Playing on here would be progress that is lost.

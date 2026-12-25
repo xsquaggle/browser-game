@@ -44,8 +44,8 @@ const build: BuildModel = () => {
   return {
     class: 'fixture',
     parts: [
-      { name: 'near-leaf', material: 'solid', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z + HALF), geometry: near },
-      { name: 'far-leaf', material: 'solid', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z - HALF), geometry: far },
+      { name: 'near-leaf', material: 'hall', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z + HALF), geometry: near },
+      { name: 'far-leaf', material: 'hall', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z - HALF), geometry: far },
       {
         name: 'daylight',
         material: 'solid',
