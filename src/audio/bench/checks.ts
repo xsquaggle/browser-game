@@ -69,7 +69,7 @@ export function createChecks(): Checks {
         ...new Set([
           ...[...machineSounds.values()].flatMap((sound) => [sound.recording, ...(sound.occasionally ? [sound.occasionally.recording] : [])]),
           ...[...cues.values()].flatMap((cue) => cue.recording ?? []),
-          ...['clack', 'missed', 'belt', 'shed', 'carriage'],
+          ...['clack', 'missed', 'belt', 'shed', 'carriage', 'rail', 'chuff', 'rolling', 'paper', 'country'],
         ]),
       ].sort(),
       present: [...recordingUrls().keys()].sort(),

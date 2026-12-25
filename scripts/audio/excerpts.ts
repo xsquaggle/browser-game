@@ -3,7 +3,7 @@
  * game is played here first, so that everything happens when it would, whatever the numbers are today.
  */
 import { crew } from '../../src/audio/bench/pretend-factory.ts';
-import type { Moment } from '../../src/audio/bench/render.ts';
+import type { Moment, Ride } from '../../src/audio/bench/render.ts';
 import { manifest } from '../../src/content/manifest.ts';
 import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, mainStrip, rollCells, writeSave } from '../../src/sim/index.ts';
 import type { Command, ReadonlyState, SimState } from '../../src/sim/index.ts';
@@ -76,25 +76,46 @@ function splice(): Excerpt {
   return { seconds: 55, moments: [{ at: 0, rules: writeSave(start) }, { at: 20, commands: [{ type: 'splice' }] }] };
 }
 
+/** The land running out over the floor, and the train that then really leaves. As staged in `src/render/scenes/ending`. */
+const RUNNING_OUT: Ride = { on: 'works', legs: [[3, 6], [5, 20], [5, 20], [4.4, 6], [2, 0]] };
+export const CROSSING: Ride = { on: 'rails', legs: [[17.78, 7.2], [32.22, 7.2], [6.67, 0]] };
+
+/** Into the station, the cut, and the works backwards. */
 function ending(): Excerpt {
   const { from, near } = approach(8);
   const letGo = near + 3;
-  const last = (after: number, cue: string): Moment => ({ at: letGo + after, cue });
+  const cut = letGo + 18;
   return {
-    seconds: letGo + 62,
+    seconds: cut + 38,
     moments: [
       from,
       { at: letGo, commands: [{ type: 'let-go' }] },
-      last(12, 'glass'),
-      last(14, 'shears'),
-      { at: letGo + 18, commands: [{ type: 'cut' }] },
-      last(21, 'doors'),
-      last(27, 'settle'),
-      last(32, 'train'),
-      last(41, 'whistle'),
-      last(46, 'arrival'),
+      { at: letGo + 12, cue: 'glass' },
+      { at: letGo + 13.5, cue: 'shears' },
+      { at: cut, commands: [{ type: 'cut' }] },
+      { at: cut + 2.5, cue: 'doors' },
+      { at: cut + 13, rolls: RUNNING_OUT },
+      { at: cut + 31, cue: 'settle' },
+      { at: cut + 34, rolls: null, cue: 'lowered' },
     ],
   };
+}
+
+/** From the whistle to the next station. The train sets off at `start`. */
+export function lastJourney(start: number): Moment[] {
+  const on = (after: number, moment: Omit<Moment, 'at'>): Moment => ({ at: start + after, ...moment });
+  return [
+    { at: 0, speed: 0, spliced: true },
+    on(0, { rolls: CROSSING, cue: 'train' }),
+    on(11.5, { cue: 'coupled' }),
+    on(15.7, { cue: 'coupled' }),
+    on(17.8, { outdoors: 0.3 }),
+    on(18.6, { outdoors: 0.7 }),
+    on(19.4, { outdoors: 1 }),
+    on(50, { cue: 'brakes' }),
+    on(51, { outdoors: 0.6 }),
+    on(52, { outdoors: 0 }),
+  ];
 }
 
 export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
@@ -110,6 +131,10 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
   }),
   splice,
   ending,
+  'last-journey': () => ({
+    seconds: 78,
+    moments: [{ at: 0.5, cue: 'lowered' }, { at: 3, cue: 'whistle' }, ...lastJourney(5), { at: 67, cue: 'arrival' }],
+  }),
   'speeding-up': () => ({
     seconds: SPEEDS.length * 9,
     moments: SPEEDS.map((speed, i) => ({ at: i * 9, speed, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),

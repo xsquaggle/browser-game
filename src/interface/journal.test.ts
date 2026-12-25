@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PEGS, Simulation, stateWith } from '../sim/index.ts';
 import type { Layout, SimState } from '../sim/index.ts';
-import { Journal, bestWithin } from './journal.ts';
+import { Journal, bestWithin, scenes } from './journal.ts';
 
 function play(layout: Layout, seconds: number) {
   const simulation = new Simulation(stateWith(layout));
@@ -53,6 +53,9 @@ describe('Journal', () => {
 });
 
 it('finds the best scene inside a muddle', () => {
-  expect(bestWithin(['grass', 'hill', 'trees', 'houses'])?.id).toBe('scene-village');
+  const muddle = ['grass', 'hill', 'trees', 'houses'] as const;
+  const within = scenes.filter(({ shows }) => shows.every((part) => (muddle as readonly string[]).includes(part)));
+  expect(within).toContainEqual(expect.objectContaining({ id: bestWithin(muddle)?.id }));
+  expect(bestWithin(muddle)?.fare).toBe(Math.max(...within.map(({ fare }) => fare)));
   expect(bestWithin(['grass'])?.id).toBe('scene-meadow');
 });
