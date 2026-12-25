@@ -41,9 +41,9 @@ export function sill(side: 1 | -1): BufferGeometry {
   return ink(block(3.86, 0.44, 0.7, { bevel: 0.08, taper: [0.95, 0.8] }).translate(0, RAIL.foot, side * RAIL.z), 'bottle', { tone: -0.12 });
 }
 
-/** A brass cap on the end of an axle, facing the audience or away from it. */
+/** A brass cap on the end of an axle, facing the audience or away from it. Closed behind, because machines hang and turn. */
 export function axleCap(radius: number, side: 1 | -1): BufferGeometry {
-  const profile = [[1, 0], [1, 0.24], [0.84, 0.38], [0.6, 0.38], [0.52, 0.28], [0.4, 0.28], [0.34, 0.52], [0, 0.56]] as const;
+  const profile = [[0, 0], [1, 0], [1, 0.24], [0.84, 0.38], [0.6, 0.38], [0.52, 0.28], [0.4, 0.28], [0.34, 0.52], [0, 0.56]] as const;
   return ink(turned(profile.map(([r, y]) => [r * radius, y * radius] as const), 24).rotateX((side * Math.PI) / 2), 'brass');
 }
 
