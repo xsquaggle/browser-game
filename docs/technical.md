@@ -364,10 +364,11 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   rolls on it. `speed` is in cells per second.
 - **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
-  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
-  strike again. `working` fades the lamp and anything that runs while the machine is on. It never blinks: it rises
-  in 0.2 s, falls in 0.4 s and changes direction once a second at most, at any belt speed. When a section passes in
-  less than a second it stays on, and machines side by side start a little after one another (`src/render/motion.ts`).
+  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `strikes` counts them, for tools that
+  turn on by one place each time. `charge` is how ready it is to strike again. `working` fades the lamp and
+  anything that runs while the machine is on. It never blinks: it rises in 0.2 s, falls in 0.4 s and changes
+  direction once a second at most, at any belt speed. When a section passes in less than a second it stays on,
+  and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.

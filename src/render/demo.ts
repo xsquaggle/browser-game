@@ -34,6 +34,7 @@ export function demoInput(seconds: number): AnimationInput {
     striking: cellsSinceStrike >= EVERY - 1 ? 1 : 0,
     sinceStrike: cellsSinceStrike / SPEED,
     cellsSinceStrike,
+    strikes,
     charge: Math.min(1, cellsSinceStrike / (EVERY * READY)),
     working: 1,
     // The gallery has no hills, so nothing here rises.
