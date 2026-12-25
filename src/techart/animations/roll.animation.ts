@@ -11,22 +11,30 @@ export const CORE = 1;
 /** Metres of paper on a new roll: 420 sections. */
 const LENGTH = 1680;
 
-/** As in src/models/parts/roll-measures.ts: how far the hammer stands off at rest. */
-export const HAMMER_SET = 0.36;
+/** As in src/models/parts/roll-measures.ts: how far the hammer stands off at rest, and how far the rod goes down. */
+export const HAMMER_SET = 0.5;
+export const TRIP_DROP = 0.16;
+/** The bell first rings with this much left. */
+const RED_MARK = 0.25;
+/** How far off the hammer stands once the rod is down, as a share of its place at rest. */
+const READY = 0.25;
 /** One round of the bell, as it was recorded: the sound `warning` strikes this often, this many seconds apart. */
 const STROKES = 6;
 const EVERY = 0.304;
 /** How far a stroke pushes the bell, in radians, and how fast that dies away. Strokes come in time with its swing. */
-const PUSH = 0.045;
+const PUSH = 0.07;
 const CALMS = 2.2;
 
-/** How far the hammer is from the bell: 0 where it touches, 1 at rest. */
-function off(since: number): number {
+/** How far the pointer has pushed the rod down, 0 to 1. It is all the way down when the bell begins to ring. */
+const tripped = (left: number): number => Math.max(0, Math.min(1, (radius(RED_MARK) + TRIP_DROP - radius(left)) / TRIP_DROP));
+
+/** How far the hammer is from the bell: 0 where it touches, 1 at rest. The rod brings it close, so that the first stroke is short. */
+function off(since: number, left: number): number {
+  const rest = 1 - (1 - READY) * tripped(left);
   const last = (STROKES - 1) * EVERY;
-  if (since < 0) return 1;
-  if (since >= last) return 1 - (1 - Math.min(1, (since - last) / 0.5)) ** 2;
+  if (since >= last) return rest * (1 - (1 - Math.min(1, (since - last) / 0.5)) ** 2);
   // It jumps back from the bell and is thrown at it again.
-  return Math.sin(((since / EVERY) % 1) * Math.PI) * 0.9;
+  return Math.sin(((since / EVERY) % 1) * Math.PI) * 0.85;
 }
 
 /** Every stroke pushes the bell away from the hammer, and it swings on. */
@@ -67,8 +75,11 @@ const animation: Animation = {
   bell(pose, { sinceStrike }) {
     if (sinceStrike < 10) pose.rotation.z = swing(sinceStrike);
   },
-  hammer(pose, { sinceStrike }) {
-    pose.rotation.z = HAMMER_SET * (off(sinceStrike) - 1);
+  trip(pose, { amount }) {
+    pose.position.y = -TRIP_DROP * tripped(amount);
+  },
+  hammer(pose, { sinceStrike, amount }) {
+    pose.rotation.z = HAMMER_SET * (off(sinceStrike, amount) - 1);
   },
 };
 

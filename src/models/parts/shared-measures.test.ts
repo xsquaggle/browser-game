@@ -10,7 +10,7 @@ import * as wall from '../../techart/animations/undercroft-wall.animation.ts';
 import { LAND_TOP } from '../measures.ts';
 import { LOW } from '../return-frame.model.ts';
 import { CARRIAGE_CRANE, CRANE } from './crane-measures.ts';
-import { HAMMER_SET, ROLL, rollRadius } from './roll-measures.ts';
+import { HAMMER_SET, ROLL, TRIP_DROP, rollRadius } from './roll-measures.ts';
 import { SHEARS } from './shears-measures.ts';
 import { SHED } from './shed-measures.ts';
 import { SPLICER } from './splicer-measures.ts';
@@ -25,7 +25,7 @@ it('moves the crane by the sizes it was built with', () => {
 
 it('thins the roll to the radius that its scale shows', () => {
   for (const left of [0, 0.25, 0.5, 1]) expect(roll.radius(left)).toBeCloseTo(rollRadius(left), 9);
-  expect([roll.FULL, roll.CORE, roll.HAMMER_SET]).toEqual([ROLL.full, ROLL.core, HAMMER_SET]);
+  expect([roll.FULL, roll.CORE, roll.HAMMER_SET, roll.TRIP_DROP]).toEqual([ROLL.full, ROLL.core, HAMMER_SET, TRIP_DROP]);
 });
 
 it('sinks the yard through the cellar floor', () => {

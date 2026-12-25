@@ -1,7 +1,7 @@
 /**
  * The roll of blank ground: the whole country, not made yet. It rests on the strip by its own
  * weight, so its axle sinks in the slots of the stand as it thins, past a brass scale with a red
- * mark at a quarter. There the pointer trips a rod that lets the hammer go at the bell on top.
+ * mark at a quarter. There the pointer pushes down a rod, and that sets off the hammer of the bell on top.
  * The stand is on a lift, which takes it down two storeys when the Undercroft opens.
  *
  * The origin is where the strip starts, on its surface. The roll touches down 3.7 m before that.
@@ -12,7 +12,7 @@ import { block, curve, ink, join, plate, rod, turned } from './kit.ts';
 import { RAIL, STRIP_THICKNESS, STRIP_WIDTH } from './measures.ts';
 import { bolts } from './parts/machine-parts.ts';
 import { arc, archway, pathOf, sheet, slab, surface } from './parts/ironwork.ts';
-import { HAMMER_SET, ROLL, rollRadius } from './parts/roll-measures.ts';
+import { HAMMER_SET, ROLL, TRIP_DROP, rollRadius } from './parts/roll-measures.ts';
 import { LEVEL, SHED } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
@@ -20,10 +20,15 @@ const { full, at } = ROLL;
 const HALF = STRIP_WIDTH / 2 - 0.05;
 const STAND_Z = 3.62;
 const TURNS = 7;
+/** The rod beside the scale. */
+const ROD = { x: 1.13, z: STAND_Z + 0.25 } as const;
 const STAND_TOP = full + 0.95;
 /** The bell hangs from `y`, over the front half of the stand. The hammer turns on a pin beside it. */
-const BELL = { y: STAND_TOP + 2, z: STAND_Z + 0.1, tall: 1.12, mouth: 0.6 } as const;
-const HAMMER = { x: 0.96, y: BELL.y - 0.3 } as const;
+const BELL = { y: STAND_TOP + 2.06, z: STAND_Z + 0.1, tall: 1.12, mouth: 0.6 } as const;
+const HAMMER = { x: 1, y: BELL.y - 0.62 } as const;
+/** The arch over the bell. The rod runs up in front of the middle of its right leg. */
+const ARCH = { outer: 3.14, inner: 2.64, foot: STAND_TOP - 0.1, shelf: 0.36 } as const;
+const LEG = (ARCH.outer + ARCH.inner) / 4;
 /** Its column stands on the yard, which sinks faster than the roll does, so this is as much as ever shows. */
 const LIFT = { foot: SHED.cellar - LEVEL.floor - 0.4 } as const;
 
@@ -103,20 +108,32 @@ function stand(): BufferGeometry {
 
 function belfry(): BufferGeometry[] {
   const { y, z } = BELL;
-  const foot = STAND_TOP - 0.1;
-  const trip = rollRadius(0.25);
-  const rodX = 1.13;
-  const face = STAND_Z + 0.24;
+  const { outer, inner, foot, shelf } = ARCH;
+  const arch = [...archway(outer, foot + shelf - 0.02, y + 0.42, 24), ...archway(inner, foot + shelf - 0.02, y + 0.17, 24).reverse()];
   return [
-    ink(block(3, 0.3, 0.8, { bevel: 0.07, taper: [0.92, 0.9] }).translate(0, foot, z), 'bottle', { tone: 0.12 }),
-    ink(plate([...archway(2.74, foot + 0.28, y + 0.42), ...archway(2.24, foot + 0.28, y + 0.14).reverse()], 0.42, { bevel: 0.06 }).translate(0, 0, z), 'bottle', { tone: 0.1 }),
+    ink(block(3.44, shelf, 0.84, { bevel: 0.07, taper: [0.95, 0.94] }).translate(0, foot, z), 'bottle', { tone: 0.12 }),
+    ink(plate(arch, 0.42, { bevel: 0.06 }).translate(0, 0, z), 'bottle', { tone: 0.1 }),
     ink(turned([[0.2, 0], [0.2, 0.07], [0.09, 0.13], [0.16, 0.26], [0.16, 0.34], [0, 0.46]], 16).translate(0, y + 0.38, z), 'brass', { tone: 0.12 }),
-    ink(turned([[0.11, -0.2], [0.11, 0.34], [0, 0.34]], 14).rotateX(Math.PI / 2).translate(HAMMER.x, HAMMER.y, z), 'brass', { tone: 0.1 }),
-    // The rod from the red mark up to the hammer.
-    ink(rod([[rodX, trip, face], [rodX, foot - 0.12, face], [1.27, foot + 0.3, z + 0.3], [1.27, HAMMER.y - 0.12, z + 0.3], [HAMMER.x + 0.1, HAMMER.y, z + 0.3]], 0.045, { sides: 6 }), 'brass'),
-    ...[2.7, 3.5].map((at) => ink(block(0.22, 0.14, 0.16, { bevel: 0.03 }).translate(rodX, at, face - 0.02), 'bottle', { tone: 0.25 })),
-    ink(plate([[-0.14, 0], [0.09, -0.11], [0.09, 0.11]], 0.12, { bevel: 0.02 }).translate(rodX, trip, face), 'vermilion', { tone: 0.12 }),
+    // What the hammer's pin sits in, behind the hammer.
+    ink(plate([[-0.14, -0.14], [0.4, -0.2], [0.4, 0.2], [-0.14, 0.14]], 0.12, { bevel: 0.03 }).translate(HAMMER.x, HAMMER.y, z - 0.14), 'bottle', { tone: 0.2 }),
+    ...[2.55, 3.55].map((at) => ink(block(0.24, 0.16, 0.16, { bevel: 0.03 }).translate(ROD.x, at, ROD.z - 0.03), 'bottle', { tone: 0.25 })),
   ];
+}
+
+/**
+ * The rod that the pointer pushes down when it comes to the red mark, and an arm of the hammer lies on its upper end.
+ * It steps to the side inside the shelf, where nobody sees that it is two.
+ */
+function trip(): BufferGeometry {
+  const { foot } = ARCH;
+  const mark = rollRadius(0.25) + TRIP_DROP;
+  const front = BELL.z + 0.31;
+  return join(
+    ink(rod([[ROD.x, mark, ROD.z], [ROD.x, foot + 0.25, ROD.z]], 0.055), 'vermilion'),
+    ink(rod([[LEG, foot + 0.2, front], [LEG, HAMMER.y - 0.1, front]], 0.055), 'vermilion'),
+    ink(plate([[-0.14, 0], [0.1, -0.13], [0.1, 0.13]], 0.14, { bevel: 0.02 }).translate(ROD.x, mark, ROD.z), 'vermilion', { tone: 0.14 }),
+    ink(turned([[0.1, 0], [0.1, 0.05], [0, 0.05]], 12).translate(LEG, HAMMER.y - 0.11, front), 'vermilion', { tone: 0.14 }),
+  );
 }
 
 function bell(): BufferGeometry {
@@ -138,16 +155,19 @@ function bell(): BufferGeometry {
   );
 }
 
-/** At rest it stands off by `SET` in the roll's animation, and then its ball touches the bell's lip. */
+/** At rest it stands off by `HAMMER_SET`. Without that its ball touches the bell's lip. */
 function hammer(): BufferGeometry {
   const ball = 0.16;
   const x = BELL.mouth + ball - HAMMER.x;
   const y = BELL.y - 0.14 - BELL.tall * 0.93 - HAMMER.y;
+  const front = 0.31;
   return join(
-    ink(turned([[0.14, -0.13], [0.14, 0.13]], 16).rotateX(Math.PI / 2), 'vermilion'),
-    ink(rod([[0, 0, 0], [x, y, 0]], 0.055, { sides: 8 }), 'vermilion'),
-    ink(turned(arc(0, 0, ball, -90, 90, 10), 20).translate(x, y, 0), 'vermilion', { tone: 0.14 }),
-  ).rotateZ(HAMMER_SET);
+    ink(turned([[0.14, -0.08], [0.14, front + 0.08], [0.07, front + 0.12], [0, front + 0.12]], 18).rotateX(Math.PI / 2), 'vermilion'),
+    ink(rod([[0, 0, 0], [x, y, 0]], 0.06).rotateZ(HAMMER_SET), 'vermilion'),
+    ink(turned(arc(0, 0, ball, -90, 90, 10), 20).translate(x, y, 0).rotateZ(HAMMER_SET), 'vermilion', { tone: 0.14 }),
+    // The arm that lies on the rod.
+    ink(plate([[0, -0.09], [LEG - HAMMER.x + 0.12, -0.05], [LEG - HAMMER.x + 0.12, 0.05], [0, 0.09]], 0.1, { bevel: 0.02 }).translate(0, 0, front), 'vermilion', { tone: 0.06 }),
+  );
 }
 
 /** A ledge that brings the paper from under the roll to where the strip begins. */
@@ -174,6 +194,7 @@ const build: BuildModel = () => ({
     { name: 'paper', material: 'solid', position: new Vector3(at, 0, 0), geometry: paper() },
     { name: 'spindle', material: 'solid', position: new Vector3(at, 0, 0), geometry: spindle() },
     { name: 'bell', material: 'solid', castsShadow: false, position: new Vector3(at, BELL.y, BELL.z), geometry: bell() },
+    { name: 'trip', material: 'solid', castsShadow: false, position: new Vector3(at, 0, 0), geometry: trip() },
     { name: 'hammer', material: 'solid', castsShadow: false, position: new Vector3(at + HAMMER.x, HAMMER.y, BELL.z), geometry: hammer() },
   ],
 });
