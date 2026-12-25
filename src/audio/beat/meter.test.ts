@@ -65,4 +65,14 @@ describe('Meter', () => {
       }
     }
   });
+
+  it('runs down with the belt when the gear is kept', () => {
+    const meter = new Meter(0, 8);
+    const gear = meter.cellsPerBeat;
+    for (let cell = 0; cell < 200; cell++) meter.follow(cell, 0.8, true);
+    expect(meter.cellsPerBeat).toBe(gear);
+    // Called off, it finds the right gear again.
+    for (let cell = 200; cell < 300; cell++) meter.follow(cell, 1.6);
+    expect(meter.cellsPerBeat).toBe(1);
+  });
 });

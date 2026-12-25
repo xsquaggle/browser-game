@@ -16,16 +16,14 @@ import { createServer } from 'vite';
 import type {} from '../src/audio/bench/bench.ts';
 import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
-import { CELLS_PER_SECTION, MAIN, TICKS_PER_SECOND } from '../src/sim/index.ts';
-import type { Layout, Placed } from '../src/sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
+import { EXCERPTS, SPEEDS, TOP_SPEED, approach, lateFactory } from './audio/excerpts.ts';
 import { recipes } from './audio/recipes.ts';
 
 const { values: options } = parseArgs({ options: { save: { type: 'string' }, only: { type: 'string' } } });
 
-/** Speeds in sections a minute, from the first crank to a late factory. */
-const SPEEDS = [10, 30, 60, 90];
 /** The whole mix, in LUFS. A lone music box may be quiet, a full factory may not be deafening. */
 const LOUDNESS = { alone: [-34, -20], full: [-23, -15] } as const;
 /** Above this many decibels below full scale the ceiling in the mixer starts to bend the sound. */
@@ -40,25 +38,6 @@ const DELAY = 1 / TICKS_PER_SECOND + 0.035 + 0.006;
 
 const full: Partial<Moment> = { machines: crew(20), undercroft: true, spliced: true, mountains: true };
 const quiet = { music: 0, ambience: 0 } as const;
-
-const placed = (kind: string, run: string, bay: number, pegs?: string): Placed => ({ kind, run, bay, ...(pegs ? { pegs } : {}) });
-/** Works a player might have after the splice, under the real rules: things fall, coins drop, passengers sigh. */
-const loop = (sectionsPerMinute: number): Layout => ({
-  phase: 'loop',
-  sectionsPerMinute,
-  machines: [
-    placed('crimper', 'floor', 0, '10100000'),
-    placed('flocker', 'floor', 2),
-    placed('flocker', 'floor', 3),
-    placed('planter', 'floor', 5),
-    placed('planter', 'floor', 6, '11110000'),
-    placed('village-press', 'floor', 7, '10001000'),
-    placed('shepherd', 'stage', 0, '00001111'),
-    placed('weather-loft', 'stage', 2, '01000100'),
-    placed('shaker', 'return', 3),
-    placed('shaker', 'ceiling', 3, '10101010'),
-  ],
-});
 
 const failures: string[] = [];
 const fail = (text: string) => failures.push(text);
@@ -127,13 +106,14 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
   ['levels with the real rules', async (page) => {
     const heard: string[] = [];
-    for (const speed of [55, 90]) {
-      const { peak, loudness } = await measure(page, 40, [{ at: 0, rules: loop(speed) }]);
-      const music = await measure(page, 40, [{ at: 0, rules: loop(speed), volumes: { effects: 0, ambience: 0 } }]);
+    for (const speed of [30, TOP_SPEED]) {
+      const start = lateFactory(speed);
+      const { peak, loudness } = await measure(page, 40, [start]);
+      const music = await measure(page, 40, [{ ...start, volumes: { effects: 0, ambience: 0 } }]);
       const [low, high] = LOUDNESS.full;
-      if (peak > HEADROOM) fail(`a loop at ${speed} peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
-      if (loudness < low || loudness > high) fail(`a loop at ${speed}: ${db(loudness)} LUFS is outside ${low} to ${high}`);
-      if (music.loudness < loudness - 10) fail(`a loop at ${speed} drowns its music: ${db(music.loudness)} of ${db(loudness)} LUFS`);
+      if (peak > HEADROOM) fail(`a late factory at ${speed} peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
+      if (loudness < low || loudness > high) fail(`a late factory at ${speed}: ${db(loudness)} LUFS is outside ${low} to ${high}`);
+      if (music.loudness < loudness - 10) fail(`a late factory at ${speed} drowns its music: ${db(music.loudness)} of ${db(loudness)} LUFS`);
       heard.push(`${db(loudness)} LUFS at ${speed}, of which music ${db(music.loudness)}, with peaks of ${db(peak)} dB`);
     }
     return heard.join('; ');
@@ -141,9 +121,9 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
   ['blows land on the beat', async (page) => {
     const off: number[] = [];
-    for (const speed of [30, 60, 90]) {
+    for (const speed of SPEEDS) {
       for (const [kind, strikeAt] of [['crimper', 0], ['planter', 0.25], ['shaker', 0.5]] as const) {
-        const seconds = 6;
+        const seconds = Math.max(6, (3 * 60) / speed);
         const cell = 60 / (speed * CELLS_PER_SECTION);
         const pace = 8;
         // Quiet enough to leave the limiter alone, or the machine could not be taken out of the mix by itself.
@@ -187,6 +167,20 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `from ${db(playing)} dB to ${Number.isFinite(after) ? `${db(after)} dB` : 'nothing at all'} within six seconds`;
   }],
 
+  ['the arrival is silent', async (page) => {
+    // Joins the train at the end of its braking.
+    const { from, near } = approach(-12);
+    const letGo = near + 2;
+    const levels = await page.evaluate(
+      ({ seconds, moments }) => window.soundChecks!.levels(seconds, moments, 1),
+      { seconds: Math.ceil(letGo + 16), moments: [from, { at: letGo, commands: [{ type: 'let-go' }] }] as Moment[] },
+    );
+    const [crawling, arrived] = [levels[Math.floor(letGo)]!, levels.at(-1)!];
+    if (crawling < -50) fail(`the belt crawls into the station at only ${db(crawling)} dB`);
+    if (arrived > -75) fail(`at the station there is still sound at ${db(arrived)} dB`);
+    return `from ${db(crawling)} dB on the last few metres to ${Number.isFinite(arrived) ? `${db(arrived)} dB` : 'nothing at all'}`;
+  }],
+
   ['a change of speed is smooth', async (page) => {
     const moments: Moment[] = Array.from({ length: 17 }, (_, i) => ({ at: i, speed: 10 + i * 5, ...(i === 0 ? full : {}) }));
     const { peak, loudness, voices } = await measure(page, 18, moments);
@@ -194,62 +188,6 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `${db(loudness)} LUFS, peaks of ${db(peak)} dB, ${voices.played} voices`;
   }],
 ];
-
-/** A few minutes of play for people to listen to, after the first minute, the splice and the ending in the game bible. */
-const EXCERPTS: Readonly<Record<string, { seconds: number; moments: Moment[] }>> = {
-  'first-minute': {
-    seconds: 90,
-    moments: [
-      { at: 0, rules: 'new game', inside: 1 },
-      ...Array.from({ length: 41 }, (_, i): Moment => ({ at: 3 + i * 1.5, cue: 'crank', commands: [{ type: 'crank' }] })),
-      { at: 8, inside: 0.5 },
-      { at: 8.5, inside: 0 },
-      { at: 13, cue: 'crane' },
-      { at: 15, commands: [{ type: 'place', kind: 'crimper', strip: MAIN, run: 'stage', bay: 2 }] },
-      { at: 46, cue: 'crane' },
-      { at: 48, commands: [{ type: 'place', kind: 'flocker', strip: MAIN, run: 'stage', bay: 3 }] },
-      { at: 65.4, cue: 'stamp' },
-    ],
-  },
-  'full-factory': {
-    seconds: 60,
-    moments: [
-      { at: 0, speed: 55, machines: crew(7) },
-      { at: 14, cue: 'undercroft' },
-      { at: 18, undercroft: true, machines: crew(14) },
-      { at: 34, inside: 1 },
-      { at: 42, inside: 0, mountains: true },
-    ],
-  },
-  'real-loop': { seconds: 60, moments: [{ at: 0, rules: loop(55) }] },
-  splice: {
-    seconds: 50,
-    moments: [
-      { at: 0, speed: 55, machines: crew(14), undercroft: true, mountains: true },
-      ...[8, 10, 12, 14].map((at): Moment => ({ at, cue: 'warning' })),
-      { at: 17, ...full },
-    ],
-  },
-  ending: {
-    seconds: 80,
-    moments: [
-      { at: 0, speed: 55, ...full },
-      ...Array.from({ length: 20 }, (_, i): Moment => ({ at: 6 + i, speed: 55 * (1 - (i + 1) / 20) ** 1.5 })),
-      { at: 33, cue: 'glass' },
-      { at: 35, cue: 'shears' },
-      { at: 39, cue: 'cut' },
-      { at: 42, cue: 'doors' },
-      { at: 48, cue: 'settle' },
-      { at: 53, cue: 'train' },
-      { at: 62, cue: 'whistle' },
-      { at: 67, cue: 'arrival' },
-    ],
-  },
-  'speeding-up': {
-    seconds: 40,
-    moments: Array.from({ length: 5 }, (_, i) => ({ at: i * 8, speed: [12, 20, 35, 55, 90][i]!, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),
-  },
-};
 
 async function measure(page: Page, seconds: number, moments: Moment[], without?: Moment[]) {
   return page.evaluate((given) => window.soundChecks!.measure(given.seconds, given.moments, given.without), { seconds, moments, without });
@@ -271,7 +209,7 @@ try {
     mkdirSync(folder, { recursive: true });
     for (const [name, excerpt] of Object.entries(EXCERPTS)) {
       jobs.push([`save ${name}`, async (page) => {
-        const wav = await page.evaluate(({ seconds, moments }) => window.soundChecks!.wav(seconds, moments), excerpt);
+        const wav = await page.evaluate(({ seconds, moments }) => window.soundChecks!.wav(seconds, moments), excerpt());
         writeFileSync(join(folder, `${name}.wav`), Buffer.from(wav, 'base64'));
         return join(folder, `${name}.wav`);
       }]);

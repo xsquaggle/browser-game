@@ -1,6 +1,6 @@
 /**
  * The form every entry in the content manifest takes. Each field belongs to one
- * discipline (see FIELD_OWNERS) and starts out as null, which means "not done yet".
+ * discipline (see FIELD_OWNERS). A text or number that is null is not done yet.
  */
 
 export const KINDS = ['resource', 'machine', 'upgrade', 'unlock'] as const;
@@ -39,13 +39,14 @@ export interface ManifestEntry {
   /** The moment that introduces this to the player, in one sentence. */
   introducedBy: Field<string>;
 
-  /** File name in src/models, without `.model.ts`. */
+  /**
+   * File names without their endings: `.model.ts` in src/models, `.animation.ts` in
+   * src/techart/animations, `.icon.ts` in src/interface/icons, `.sound.ts` in src/audio/sounds.
+   * **The file may not exist yet**, so ask hasModel() or its like before you use one.
+   */
   model: Field<string>;
-  /** File name in src/techart/animations, without `.animation.ts`. */
   animation: Field<string>;
-  /** File name in src/interface/icons, without `.icon.ts`. */
   icon: Field<string>;
-  /** File name in src/audio/sounds, without `.sound.ts`. */
   sound: Field<string>;
 }
 

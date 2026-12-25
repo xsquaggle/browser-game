@@ -34,13 +34,13 @@ function texts(value: unknown, path = ''): [string, string][] {
 }
 const words = (text: string) => text.split(/\s+/).length;
 
-const { credits, endingLines, arrivalCard, keepsakes, labels, map, newJourney, noWebGL, notices, postcards, saveChoices, saveNotices, signs, stations } = all;
+const { credits, endingLines, arrivalCard, labels, map, newJourney, noWebGL, notices, postcards, saveChoices, saveNotices, signs, stations } = all;
 const named = manifest.flatMap(({ id, name, description }) =>
   Object.entries({ name, description }).flatMap(([field, text]) => (typeof text === 'string' ? [[`${id}.${field}`, text] as [string, string]] : [])));
 
 const company = texts({ notices, saveNotices, newJourney, noWebGL });
 const short = texts({ labels, saveChoices });
-const everything = [...company, ...short, ...named, ...texts({ arrivalCard, credits, endingLines, keepsakes, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
+const everything = [...company, ...short, ...named, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
 
 describe('everything the player reads', () => {
   it('never says what the passengers must not hear, or what the bible rules out', () => {

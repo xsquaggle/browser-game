@@ -207,11 +207,9 @@ describe('the shed', () => {
     return (points[place]!.x + points[place + 1]!.x) / 2;
   };
 
-  it('has loops that close at every length of the tension wheel', () => {
-    for (const [slack, sections] of [[0, 56], [1, 57], [2, 58], [3, 59]] as const) {
-      expect(pathFault(loopPath(slack), true)).toBeNull();
-      expect(pathSections(loopPath(slack))).toBe(sections);
-    }
+  it('has loops that close', () => {
+    expect(pathFault(loopPath(), true)).toBeNull();
+    expect(pathSections(loopPath())).toBe(58);
     expect(pathFault(mountainPath(), true)).toBeNull();
     expect(pathFault(openPath(false), false)).toBeNull();
     expect(pathFault(openPath(true), false)).toBeNull();
@@ -221,15 +219,15 @@ describe('the shed', () => {
     const at = (path: StripPath, run: string) => pathPoints(path)[bayPlace(path, run, 2)!]!;
     expect(at(openPath(true), 'stage')).toMatchObject({ x: at(openPath(false), 'stage').x });
     for (const run of ['floor', 'ceiling', 'stage']) {
-      const [before, after] = [at(openPath(true), run), at(loopPath(1), run)];
+      const [before, after] = [at(openPath(true), run), at(loopPath(), run)];
       expect(before.x).toBeCloseTo(after.x);
       expect(before.y).toBeCloseTo(after.y);
     }
-    expect(at(openPath(false), 'stage').y).toBeCloseTo(at(loopPath(1), 'stage').y);
+    expect(at(openPath(false), 'stage').y).toBeCloseTo(at(loopPath(), 'stage').y);
   });
 
   it('puts bays with the same number above one another', () => {
-    const path = loopPath(1);
+    const path = loopPath();
     for (let bay = 0; bay < 10; bay++) {
       // The middle cell lies half a cell to the right or left of the middle of the bay.
       const middle = -20 + bay * 4 + 2;
@@ -242,7 +240,7 @@ describe('the shed', () => {
 
   it('turns the land over once on each wheel at the right-hand end', () => {
     const angle = (path: StripPath, place: number) => pathPoints(path)[place]!.angle;
-    for (const [path, count] of [[openPath(false), 1], [openPath(true), 2], [loopPath(1), 2], [mountainPath(), 1]] as const) {
+    for (const [path, count] of [[openPath(false), 1], [openPath(true), 2], [loopPath(), 2], [mountainPath(), 1]] as const) {
       const places = turningPlaces(path);
       expect(places).toHaveLength(count);
       for (const place of places) {

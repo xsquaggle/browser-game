@@ -1,9 +1,10 @@
 import { bayPlace, pathSections } from './path.ts';
-import { MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { isCountryLand } from './ending.ts';
+import { KEEPSAKES, MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { isPegs } from './rules.ts';
 import { MAIN, MOUNTAINS, emptyNets, pathsOf } from './shed.ts';
-import { CELLS_PER_SECTION, LAND_FIELDS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
-import type { DeepReadonly, SimState } from './types.ts';
+import { ARRIVALS, CELLS_PER_SECTION, LAND_FIELDS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
+import type { Arrival, DeepReadonly, SimState, Strip } from './types.ts';
 
 const FORMAT = 'factory-save';
 
@@ -57,7 +58,7 @@ export function readSave(text: string, migrations: Migrations = MIGRATIONS): Loa
 /** Names the first thing wrong with a would-be state. Keep in step with SimState. */
 function findFault(state: unknown): string | null {
   if (!isRecord(state)) return 'state is missing';
-  for (const key of ['tick', 'random', 'nextId', 'splicedAt', 'stationParts']) {
+  for (const key of ['tick', 'random', 'nextId', 'splicedAt', 'stationParts', 'arrivalSince']) {
     if (!isCount(state[key])) return `state.${key}`;
   }
   for (const key of ['money', 'regulator', 'cranked']) {
@@ -66,6 +67,10 @@ function findFault(state: unknown): string | null {
   if (typeof state['locomotive'] !== 'boolean') return 'state.locomotive';
   if (!isTextList(state['unlocked']) || !isTextList(state['postcards'])) return 'state.unlocked or state.postcards';
   if ((state['stationParts'] as number) > STATION_PRICES.length) return 'state.stationParts';
+  if (!ARRIVALS.includes(state['arrival'] as Arrival)) return 'state.arrival';
+  if (!isKeepsakes(state['keepsakes']) || !isKeepsakes(state['offered'])) return 'state.keepsakes or state.offered';
+  const { countries } = state;
+  if (!Array.isArray(countries) || !countries.every((c) => isRecord(c) && isCountryLand(c['land']) && isCount(c['cells']))) return 'state.countries';
   if (!isList(state['recentFares'], tuning.timeAway.recentFaresWindowSeconds, isAmount)) return 'state.recentFares';
   const { levels } = state;
   if (!isRecord(levels)) return 'state.levels';
@@ -81,15 +86,30 @@ function findFault(state: unknown): string | null {
     if (strip.id !== [MAIN, MOUNTAINS][i]) return `state.strips[${i}]: id`;
   }
 
+  const stationFault = findStationFault(state as unknown as SimState);
+  if (stationFault) return stationFault;
+
   if (!Array.isArray(machines)) return 'state.machines';
   for (const [i, m] of machines.entries()) {
     const sound =
       isRecord(m) && isCount(m['id']) && isCount(m['struckAt']) && isAmount(m['charge']) &&
-      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) &&
+      MACHINES.has(m['kind'] as string) && isPegs(m['pegs']) && typeof m['given'] === 'boolean' &&
       strips.some((strip) => strip.id === m['strip'] && bayPlace(strip.path, m['run'] as string, m['bay'] as number) !== null);
     if (!sound) return `state.machines[${i}]`;
   }
   return null;
+}
+
+/** The station takes one section of the main strip, and there is no arriving without all of it. */
+function findStationFault({ strips, stationParts, arrival }: SimState): string | null {
+  const cells = (strip: Strip) => strip.land.station.filter((parts) => parts !== 0);
+  const built = cells(strips[0]!);
+  const first = strips[0]!.land.station.findIndex((parts) => parts !== 0);
+  const whole =
+    built.length === (stationParts > 0 ? CELLS_PER_SECTION : 0) && built.every((parts) => parts === stationParts) &&
+    (stationParts === 0 || (first % CELLS_PER_SECTION === 0 && strips[0]!.land.station[first + CELLS_PER_SECTION - 1] !== 0));
+  if (!whole || strips.slice(1).some((strip) => cells(strip).length > 0)) return 'state.strips: station';
+  return arrival !== 'running' && stationParts < STATION_PRICES.length ? 'state.arrival' : null;
 }
 
 function stripFault(strip: Record<string, unknown>): string | null {
@@ -109,9 +129,7 @@ function stripFault(strip: Record<string, unknown>): string | null {
     if (!isList(values, cells, isCount)) return `land.${field}`;
   }
 
-  for (const key of ['seenLast', 'seenBefore']) {
-    if (!isTextList(strip[key]) || strip[key].length !== cells / CELLS_PER_SECTION) return key;
-  }
+  if (!isTextList(strip['seenLast']) || strip['seenLast'].length !== cells / CELLS_PER_SECTION) return 'seenLast';
   if (!isTextList(strip['passed']) || strip['passed'].length !== 2 || !isAmount(strip['fare'])) return 'passed or fare';
   const { nets } = strip;
   for (const thing of THINGS) {
@@ -130,6 +148,10 @@ function isList(value: unknown, length: number, holds: (item: unknown) => boolea
 
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isKeepsakes(value: unknown): boolean {
+  return isTextList(value) && new Set(value).size === value.length && value.every((id) => KEEPSAKES.some((k) => k.id === id));
 }
 
 /** A whole number from zero up. JSON has no NaN or Infinity, they arrive as null. */
