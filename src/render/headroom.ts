@@ -127,6 +127,14 @@ function hull(points: readonly Vector3[]): Vector3[] {
   });
 }
 
+/** Where the numbers for a cell are, counted from the middle of a bay. Negative if the strip does not reach that far. */
+function texelAt(row: number, strip: DeepReadonly<Strip>, bay: Bay, from: number, route: Route | null): number {
+  const cells = route ? route.points.length - 1 : cellCount(strip);
+  let cell = (route ? Math.round(pointOn(route, bay.place, cellCount(strip))) : bay.place) + from;
+  if (strip.joined && !route) cell = (cell + cells) % cells;
+  return cell < 0 || cell >= cells ? -1 : (row * MAX_CELLS + cell) * 4;
+}
+
 /**
  * How much room there is over every cell of land, frame by frame. Whatever stands on the land
  * ducks under the tools of the machines and springs up again behind them.
@@ -137,6 +145,7 @@ export class Headroom {
    * x  metres from the bare strip to what hangs over it
    * y  metres since the middle of the last tool, for the cell's near end
    * z  how high that tool hangs when it rests
+   * w  what a mallet has just given a start here: its slot, plus how many metres it is off the ground
    */
   readonly texture = new DataTexture(new Float32Array(MAX_CELLS * MAX_STRIPS * 4), MAX_CELLS, MAX_STRIPS, RGBAFormat, FloatType);
   readonly #data = this.texture.image.data as Float32Array;
@@ -174,19 +183,33 @@ export class Headroom {
     for (let i = 1; i < REACH; i++) low[i] = Math.min(low[i]!, low[i - 1]! + SLOPE);
     for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
 
-    const cells = route ? route.points.length - 1 : cellCount(strip);
-    const middle = route ? Math.round(pointOn(route, bay.place, cellCount(strip))) : bay.place;
     for (let i = 0; i < REACH; i++) {
-      let cell = middle + i - MIDDLE;
-      if (strip.joined && !route) cell = (cell + cells) % cells;
-      else if (cell < 0 || cell >= cells) continue;
-      const at = (row * MAX_CELLS + cell) * 4;
+      const at = texelAt(row, strip, bay, i - MIDDLE, route);
+      if (at < 0) continue;
       this.#data[at] = Math.min(this.#data[at]!, low[i]!);
       // The middle of the tool's own cell is where the way back up begins.
       const since = (i - tool.cell - 0.5) * CELL_LENGTH;
       if (i < tool.cell || i > tool.cell + RECOVERY || since >= this.#data[at + 1]!) continue;
       this.#data[at + 1] = since;
       this.#data[at + 2] = tool.height;
+    }
+  }
+
+  /** Something lies across the strip here, `x` metres past the middle of a bay and never higher than `height`. */
+  under(row: number, strip: DeepReadonly<Strip>, bay: Bay, x: number, height: number, route: Route | null = null): void {
+    const cell = Math.floor(x / CELL_LENGTH + 0.5);
+    for (let beside = -2; beside <= 2; beside++) {
+      const at = texelAt(row, strip, bay, cell + beside, route);
+      if (at >= 0) this.#data[at] = Math.min(this.#data[at]!, height + Math.max(0, Math.abs(beside) - 1) * SLOPE);
+    }
+  }
+
+  /** Lifts what stands on one slot off the ground, by less than a metre. It has moved on by `cells` since it was under the tool. */
+  start(row: number, strip: DeepReadonly<Strip>, bay: Bay, slot: number, cells: number, height: number, route: Route | null = null): void {
+    // Nobody but that slot looks at the number, so it may lie in every cell that its things may be over.
+    for (let on = 0; on <= 1; on++) {
+      const at = texelAt(row, strip, bay, Math.floor(cells) + on, route);
+      if (at >= 0) this.#data[at + 3] = slot + height;
     }
   }
 
