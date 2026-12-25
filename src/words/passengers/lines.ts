@@ -692,7 +692,7 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
   },
   'night-banging': {
     nightcap: ['Carpets! At this hour!'],
-    bear: ['It was Bear.'],
+    bear: ['That banging was not Bear.'],
     curlers: ['Next door is at it again.'],
     'eye-mask': ['What is that banging?'],
   },
