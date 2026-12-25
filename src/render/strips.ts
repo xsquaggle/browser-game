@@ -66,8 +66,10 @@ export class Strips implements Spots, Tops {
 
   /** Returns true if any land has changed since the last frame. */
   #syncGround({ tick, strips }: ReadonlyState): boolean {
-    // Between ticks only the travel has changed. A loaded save is another object.
-    if (tick === this.#drawnTick && strips === this.#drawnStrips) return false;
+    // Between ticks only the travel has changed, unless the player has pulled the lever of the splice or opened the
+    // Undercroft: that lays a strip along another path at once. A loaded save is another object.
+    const same = tick === this.#drawnTick && strips === this.#drawnStrips;
+    if (same && strips.every(({ path }, index) => this.#drawn[index]?.path === path)) return false;
     this.#drawnTick = tick;
     this.#drawnStrips = strips;
 
@@ -84,6 +86,11 @@ export class Strips implements Spots, Tops {
 class DrawnLand {
   #values = new Int32Array(0);
   #path: ReadonlyStrip['path'] | null = null;
+
+  /** The path along which it was last drawn. */
+  get path(): ReadonlyStrip['path'] | null {
+    return this.#path;
+  }
 
   /** Returns the slots that changed, or 'all' if this is another strip or path. */
   update(strip: ReadonlyStrip): number[] | 'all' {
