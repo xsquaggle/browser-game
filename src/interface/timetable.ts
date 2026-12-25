@@ -49,7 +49,7 @@ interface Row {
   where: HTMLElement;
   /** Where its fitting sits, or could. */
   place: HTMLButtonElement;
-  pegs: HTMLElement[];
+  pegs: HTMLButtonElement[];
 }
 
 /** The rows of the machines on one run, beside the shaft that drives them. */
@@ -118,7 +118,10 @@ export class Timetable {
     const stripOf = (machine: ReadonlyMachine) => state.strips.find(({ id }) => id === machine.strip)!;
     const place = (machine: ReadonlyMachine) => bayPlace(stripOf(machine).path, machine.run, machine.bay) ?? 0;
     const on = (id: string) => state.machines.filter(({ strip }) => strip === id).sort((a, b) => place(a) - place(b));
-    this.#machines = state.unlocked.includes('peg-drums') ? [...on(MOUNTAINS), ...on(MAIN)] : [];
+    // A borrowed shaft brings the rows before the pegs can be moved, because its levers stand beside them.
+    const isFixed = !state.unlocked.includes('peg-drums');
+    const withShafts = hasShafts(state);
+    this.#machines = isFixed && !withShafts ? [] : [...on(MOUNTAINS), ...on(MAIN)];
 
     // The kind is part of it, because another game can use the same id for another machine.
     const order = this.#machines.map(({ id, kind, strip }) => `${id} ${kind} ${strip}`).join();
@@ -146,8 +149,8 @@ export class Timetable {
       this.#countHidden();
     }
 
-    const withShafts = hasShafts(state);
     setClass(this.root, 'has-shafts', withShafts);
+    setClass(this.root, 'fixed', isFixed);
     if (withShafts) for (const { lever } of this.#groups.values()) lever?.update(state);
 
     const hasPlaces = this.#machines.some(({ kind }) => canCarry(state, kind));
@@ -165,6 +168,7 @@ export class Timetable {
         setAttribute(peg, 'aria-checked', String(isIn));
         setClass(peg, 'now', column === now);
         setClass(peg, 'asks', asks);
+        if (peg.disabled !== isFixed) peg.disabled = isFixed;
         showMark(peg, isIn ? (marks[column] ?? null) : null);
       }
     }
@@ -246,7 +250,7 @@ export class Timetable {
       const machine = this.#machines.find((each) => each.id === id);
       if (machine) {
         const on = machine.pegs[column.peg]!;
-        const words = labels.pegs[machine.kind as 'crimper'];
+        const words = machine.fitting === 'plough' ? labels.pegs.plough : labels.pegs[machine.kind as 'crimper'];
         const mark = journal.marksOf(machine.id)[column.peg] ?? null;
         return { lead: on ? words.peg : words.gap, sentence: labels.machineStatus[on ? statusOf(mark) : 'off'] };
       }

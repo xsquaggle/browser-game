@@ -8,12 +8,14 @@ const HEAD_SHADE = 'M34 27C44 27 48 30 48 34C48 48 42 58 32 58C40 52 42 38 34 27
 
 const hats: Readonly<Record<Voice, readonly [IconInk, string][]>> = {
   sailor: [
-    ['paper', 'M10 26C6 12 58 12 54 26Z'],
-    ['navy', box(14, 25, 36, 7) + shape([48, 29], [58, 36], [54, 41], [46, 32])],
+    ['navy', shape([46, 26], [60, 38], [53, 46], [43, 31])],
+    ['lilac-light', 'M7 22C4 8 60 8 57 22C55 28 9 28 7 22Z'],
+    ['navy', box(14, 24, 36, 7)],
+    ['vermilion', disc(32, 8, 7)],
   ],
   bobble: [
     ['vermilion', 'M14 32C14 12 50 12 50 32Z'],
-    ['paper', disc(32, 10, 7) + box(12, 27, 40, 7)],
+    ['lilac-light', disc(32, 9, 7) + box(12, 26, 40, 8)],
   ],
   topper: [
     ['navy', shape([16, 3], [48, 3], [45, 30], [19, 30]) + 'M7 27H57Q54 34 32 34T7 27Z'],
@@ -40,8 +42,8 @@ const hats: Readonly<Record<Voice, readonly [IconInk, string][]>> = {
     ['vermilion-dark', 'M17 17Q32 12 47 17Q32 22 17 17Z'],
   ],
   cornette: [
-    ['paper', shape([32, 14], [2, 4], [10, 26], [18, 34]) + shape([32, 14], [62, 4], [54, 26], [46, 34]) + 'M16 34C16 16 48 16 48 34Z'],
-    ['lilac-light', shape([32, 14], [62, 4], [46, 30])],
+    ['lilac-light', shape([32, 14], [2, 4], [10, 26], [18, 34]) + shape([32, 14], [62, 4], [54, 26], [46, 34]) + 'M16 34C16 8 48 8 48 34Z'],
+    ['lilac', shape([32, 14], [62, 4], [46, 30])],
   ],
   feather: [
     ['pine', 'M18 28C20 8 30 14 34 12S46 14 47 28Z' + 'M8 27Q32 34 56 27L52 35Q32 38 12 35Z'],
