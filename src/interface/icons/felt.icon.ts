@@ -1,13 +1,18 @@
 import type { Icon } from '../icon.ts';
 import { bar, disc } from './shapes.ts';
 
-// A mitten for a carpet beater with three loops, strapped on at the wrist: it knocks things over and leaves the land alone.
+/** A spot on the mitten, which leans to the right: so far up from its wrist, and so far across towards the thumb. */
+const at = (up: number, across: number): [number, number] => [20 + up * 0.5 + across * 0.866, 46 - up * 0.866 + across * 0.5];
+/** A sausage from one spot to another. */
+const pad = (from: [number, number], to: [number, number], r: number) => disc(...from, r) + bar(...from, ...to, 2 * r) + disc(...to, r);
+
+// A mitten for a carpet beater, tied on at the wrist: it knocks things over and leaves the land alone.
 const icon: Icon = [
-  ['vermilion', bar(24, 41, 8, 60, 7)],
-  ['lilac', disc(26, 21, 14) + disc(44, 18, 14.5) + disc(42, 35, 14) + bar(33, 14, 47, 28, 21) + bar(36, 27, 17.7, 48.8, 16)],
-  ['lilac-light', bar(25.5, 20.5, 40, 15, 14) + disc(25.5, 20.5, 7) + disc(40, 15, 7)],
-  ['vermilion', bar(17, 34.6, 32, 47.4, 5.5)],
-  ['brass', disc(32.6, 48, 4.6)],
+  ['vermilion', bar(...at(0, 0), ...at(-17, 0), 7)],
+  ['lilac', pad(at(14, 0), at(30, 0), 12.5) + pad(at(9, 8), at(13, 18.5), 5) + pad(at(13, 18.5), at(21, 21), 5) + bar(...at(-5, 0), ...at(12, 0), 17)],
+  ['lilac-light', pad(at(19, -4.5), at(31, -4.5), 5)],
+  ['vermilion', bar(...at(2.5, -10), ...at(2.5, 10), 5.5)],
+  ['brass', disc(...at(2.5, 9), 4.8)],
 ];
 
 export default icon;
