@@ -84,13 +84,13 @@ over (snow slides off, whatever has not set falls), hoists bring what lies in th
 use for it, shafts change gear if a section begins, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
-**Machines** save up strokes in `charge`, for at most two sections unless a fitting allows more, and spend one per cell. They keep the stroke
+**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
 
 **Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
-comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `savesUpSections`,
-`setSecondsMultiplier` and `feels`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `setSecondsMultiplier`,
+`feels`, `shovesAhead` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
 `Fitting` in `numbers.ts` and one place in `land.ts`.
 
 | To | Use |
@@ -99,25 +99,30 @@ comes from the entries of kind `fitting`: which machines it `fits`, and its effe
 | fit, swap or take off (`id: null`) | the command `fit`, then the event `fitted` |
 | know what comes back for it | `fittingRefund()`. `machineRefund()` includes it |
 | set a feeler, for free | the command `set-feeler`, then the event `feeler-set` |
+| know what an empty peg means | `worksWithoutPeg()`: true for a Crimper, which then presses flat, unless it has a plough |
 
 Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
 machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
 stays with the machine while it carries something else.
 
+A plough's blade stands `shovesAhead` cells ahead of its Crimper. Where the peg is in, it shoves off whatever stands there, on every
+step and without a stroke, and the Crimper finds the land bare when it arrives. A Crimper that is too busy leaves the cell cleared
+but not pressed. What stands behind the blade already, or lands there, is lifted over as ever. The event is `thing-fell`, as under a
+Shaker: its cause is `shaken` and its `place` is the blade's.
+
 **Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
-has twice the pace and draws twice the steam. The upgrade `shafts` says how many runs may be fast.
+has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 | To | Use |
 |---|---|
 | set a run fast or slow, for free | the command `set-shaft`, then the event `shaft-set` |
-| see the setting, and what steam is counted by | `state.shafts[run].setFast` |
+| see the setting | `state.shafts[run].setFast` |
 | see how it turns now, and what pace follows | `state.shafts[run].fast`, and the event `shaft-changed` |
-| ask what a machine does or draws on a run | `machinePace()` and `machineSteam()` |
+| ask how much a machine does on a run | `machinePace()` |
 | show how many may still be fast | `fastRuns()` |
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
-is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
-machines that are placed on a fast run or moved to one.
+is refused for `shafts` if no more runs may be fast.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -210,8 +215,15 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 - `openDoors(doorway, reach)` is for the last scene: day beyond the great doors, and a beam in the shape of their arch
   that reaches so many metres into the hall. It costs the same whether it is used or not. `closeDoors()` takes it back.
 - `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
-- `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
-  changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
+- `setLamps(lamps, levels, left, length)` lights any number of work lamps for two texture lookups. Call it when a lamp
+  changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run:
+  three at most, which is four runs. A lamp with a `pool` fills a ball around that spot as well as its cone, so that
+  it lights the machine and not only the land. The ball opens with the lamp's `power`, like an iris, and a spot
+  belongs to the lamp whose light reaches furthest over it. No shaft of light is drawn. The one cone in the hall
+  is the white one of a lamp that `calls`.
+- `setPools(spray, stretch, stop)` says how those balls end: how wide their edge is sprayed, how much further they
+  reach along each axis, and how far below their middle the light stops in a clean line. The shed stops it under
+  the machines' feet (`src/render/shed-light.ts`), or the rail below would be half lit along its whole length.
 - `setMoonlight(moonlight)` lets the moon in through tall windows that nobody sees. It is described by the
   shapes it throws on the far wall, and the shader works out where the same light meets every other surface of the
   building. The rows below may have windows of their own (`lower`), it stops where `reach` ends, and `dark` is a room
@@ -352,7 +364,9 @@ their movement away from rest, from an `AnimationInput` and nothing else.
 - **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
   `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
-  strike again. `working` fades the lamp and anything that runs while the machine is on.
+  strike again. `working` fades the lamp and anything that runs while the machine is on. It never blinks: it rises
+  in 0.2 s, falls in 0.4 s and changes direction once a second at most, at any belt speed. When a section passes in
+  less than a second it stays on, and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
@@ -374,7 +388,8 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
 one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
-them, and `view.act(voice, mood)` moves the one who speaks. Note that
+them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
 `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
@@ -580,8 +595,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
-  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
-  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher

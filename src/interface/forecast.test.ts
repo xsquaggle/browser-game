@@ -8,7 +8,7 @@ import { Journal } from './journal.ts';
 const works: Layout = {
   phase: 'undercroft',
   sectionsPerMinute: 28,
-  levels: { gearing: 2, boiler: 5, carriage: 2 },
+  levels: { gearing: 2, boiler: 4, carriage: 2 },
   machines: [
     { kind: 'crimper', run: 'floor', bay: 0, pegs: '10101100' },
     { kind: 'flocker', run: 'floor', bay: 1 },
@@ -34,7 +34,7 @@ describe('running the works ahead', () => {
     it(`says what then really happens, ${phase}`, () => {
       const sim = worksAfter(130, { ...works, phase });
       const { id, ...place } = machineOf(sim.state, 'planter');
-      const commands: Command[] = [{ type: 'fit', machineId: id, id: 'flywheel' }];
+      const commands: Command[] = [{ type: 'fit', machineId: id, id: 'mallet' }];
       const span = spanOf(sim.state, [place]);
       const trial = new Trial(sim.state, commands, span);
       expect(trial.run(forever)).toBe(true);

@@ -124,7 +124,8 @@ async function building(page: Page): Promise<void> {
   await wait(page, 0.05);
   expect('Escape puts the tool away', (await tools(page)).tool === 'hand');
 
-  await page.keyboard.press('1');
+  // The Shaker, because it takes no steam.
+  await page.keyboard.press('7');
   await page.keyboard.down('Shift');
   for (const bay of [6, 7]) {
     await moveTo(page, await at(page, 'ceiling', bay));

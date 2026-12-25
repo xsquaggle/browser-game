@@ -5,7 +5,7 @@ export { canLetGo, cellsToStation, hasArrived, readCountry } from './ending.ts';
 export type { CountryCell } from './ending.ts';
 export { BARE, MUDDLE, SNOW, STATION, backdrop, countrySights, lookAt, sceneOf } from './fares.ts';
 export { hashState } from './hash.ts';
-export { outcomeAt } from './land.ts';
+export { outcomeAt, worksWithoutPeg } from './land.ts';
 export { stateWith } from './layout.ts';
 export type { Layout, Placed } from './layout.ts';
 export { bayPlace, headsRight, pathGap, pathPoints, pathSections, pieceStart, wheelRadius } from './path.ts';
@@ -67,7 +67,6 @@ export {
   machinePace,
   machinePrice,
   machineRefund,
-  machineSteam,
   mainStrip,
   nextUnlock,
   nextUpgrade,

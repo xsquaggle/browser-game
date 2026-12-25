@@ -11,7 +11,6 @@ export class Loop {
   readonly #gain: GainNode;
   #level = 0;
   #rate = 1;
-  #flutter: { oscillator: OscillatorNode; gain: GainNode; perSecond: number; depth: number } | null = null;
 
   constructor(context: BaseAudioContext, mixer: Mixer, buffer: AudioBuffer, channel: Channel, place: Place) {
     this.#context = context;
@@ -31,27 +30,6 @@ export class Loop {
     if (Math.abs(rate - this.#rate) > 0.004) {
       this.#source.playbackRate.setTargetAtTime(rate, now, 0.1);
       this.#rate = rate;
-    }
-  }
-
-  /** Makes it swell and sink this many times a second, by up to `depth` either way, as something out of balance does. */
-  flutter(perSecond: number, depth: number): void {
-    const now = this.#context.currentTime;
-    if (!this.#flutter) {
-      const oscillator = new OscillatorNode(this.#context, { frequency: 0 });
-      const gain = new GainNode(this.#context, { gain: 0 });
-      oscillator.connect(gain).connect(this.#gain.gain);
-      oscillator.start();
-      this.#flutter = { oscillator, gain, perSecond: 0, depth: 0 };
-    }
-    const flutter = this.#flutter;
-    if (Math.abs(perSecond - flutter.perSecond) > 0.02) {
-      flutter.oscillator.frequency.setTargetAtTime(perSecond, now, 0.1);
-      flutter.perSecond = perSecond;
-    }
-    if (Math.abs(depth - flutter.depth) > 0.001 || (depth === 0 && flutter.depth !== 0)) {
-      flutter.gain.gain.setTargetAtTime(depth, now, 0.1);
-      flutter.depth = depth;
     }
   }
 }

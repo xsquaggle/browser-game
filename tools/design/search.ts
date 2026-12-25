@@ -5,8 +5,8 @@
  */
 import { number, type Kind } from './content.ts';
 import {
-  buildPath, canStand, run, runFar, RUNS, steamUsed,
-  type Layout, type Machine, type Outcome, type Path, type Phase, type Rules,
+  buildPath, canStand, FEELERS, isFeeler, run, runFar, RUNS, steamUsed, takes,
+  type Fitting, type Layout, type Machine, type Outcome, type Path, type Phase, type Rules,
 } from './rules.ts';
 
 export interface Situation {
@@ -19,9 +19,10 @@ export interface Situation {
   pegs: readonly number[];
   /** Whether the mountain strip has been unlocked. */
   far: boolean;
-  /** Levels of the two upgrades that change the rules: how fast machines are, and how fast things set. */
-  oil: number;
-  paste: number;
+  /** Fittings on offer, how many machines may carry one, and how many runs may go fast. */
+  parts: readonly Fitting[];
+  fittings: number;
+  fastRuns: number;
 }
 
 export interface Found {
@@ -85,9 +86,18 @@ export function refresh(layout: Layout, path: Path, outcome: Outcome): string {
 const speedName = (speed: number, max: number) =>
   speed < max * 0.45 ? 'slow' : speed < max * 0.75 ? 'medium' : 'fast';
 
+const bits = (mask: number) => mask.toString(2).replaceAll('0', '').length;
+
 export function fits(rules: Rules, s: Situation, l: Layout): boolean {
   if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l) > s.steam) return false;
   if (l.far.length && !s.far) return false;
+  if (bits(l.fast ?? 0) > s.fastRuns) return false;
+  let fitted = 0;
+  for (const m of l.machines) if (m.fit) {
+    if (!takes(m.kind, m.fit)) return false;
+    fitted++;
+  }
+  if (fitted > s.fittings) return false;
   for (const [machines, path] of [[l.machines, pathOf(s.phase)], [l.far, FAR_PATH]] as const) {
     const taken = new Set<number>();
     for (const m of machines) {
@@ -136,8 +146,41 @@ function mountainPlans(rules: Rules, s: Situation, rnd: () => number): Machine[]
 export function variations(s: Situation, rnd: () => number, plans: Machine[][]) {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]!;
   const add = (machines: Machine[], path: Path) => {
-    const m = { kind: pick(s.kinds), at: pick(path.bays), pegs: pick(s.pegs) };
+    const m: Machine = { kind: pick(s.kinds), at: pick(path.bays), pegs: pick(s.pegs) };
     if (canStand(m.kind, path.places[m.at]!)) machines.push(m);
+  };
+  /** Fits a part, takes one off, or hands it to another machine. */
+  const refit = (machines: Machine[]) => {
+    const m = pick(machines);
+    const r = rnd();
+    if (m.fit && r < 0.35) delete m.fit;
+    else if (m.fit && r < 0.55) {
+      const to = pick(machines);
+      if (!takes(to.kind, m.fit)) return;
+      const { fit } = m;
+      if (to.fit && takes(m.kind, to.fit)) m.fit = to.fit; else delete m.fit;
+      to.fit = fit;
+    } else {
+      const fit = pick(s.parts);
+      if (takes(m.kind, fit)) m.fit = fit;
+    }
+  };
+  /** What costs nothing with fittings: handing one to another machine, or setting a feeler. */
+  const rehang = (machines: Machine[]) => {
+    const m = pick(machines.filter((x) => x.fit));
+    if (isFeeler(m.fit!) && rnd() < 0.5) m.fit = pick(FEELERS);
+    else {
+      const to = pick(machines);
+      const { fit } = m as { fit: Fitting };
+      if (to === m || !takes(to.kind, fit) || (to.fit && !takes(m.kind, to.fit))) return;
+      if (to.fit) m.fit = to.fit; else delete m.fit;
+      to.fit = fit;
+    }
+  };
+  const shift = (l: Layout) => {
+    const run = 1 << Math.floor(rnd() * RUNS.length);
+    l.fast = (l.fast ?? 0) ^ run;
+    if (bits(l.fast) > s.fastRuns) l.fast = run;
   };
   const usePegs = (m: Machine, pegs: number) => {
     if (s.pegs.includes(pegs)) m.pegs = pegs;
@@ -155,6 +198,14 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
     };
     if (plans.length && rnd() < 0.06) l.far = pick(plans).map((m) => ({ ...m }));
     for (let i = 1 + Math.floor(rnd() * 3); i > 0; i--) {
+      if (!onlyFar && s.fittings && l.machines.length && rnd() < 0.2) {
+        refit(l.machines);
+        continue;
+      }
+      if (!onlyFar && s.fastRuns && rnd() < 0.05) {
+        shift(l);
+        continue;
+      }
       const far = onlyFar || (s.far && rnd() < 0.06);
       const machines = far ? l.far : l.machines;
       const path = far ? FAR_PATH : pathOf(s.phase);
@@ -165,7 +216,11 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       else if (r < 0.46) {
         const [a, b] = [pick(machines), pick(machines)];
         [a.at, b.at] = [b.at, a.at];
-      } else if (r < 0.52) pick(machines).kind = pick(s.kinds);
+      } else if (r < 0.52) {
+        const m = pick(machines);
+        m.kind = pick(s.kinds);
+        if (m.fit && !takes(m.kind, m.fit)) delete m.fit;
+      }
       else if (r < 0.62) pick(machines).pegs = pick(s.pegs);
       else if (r < 0.7) {
         const m = pick(machines);
@@ -187,6 +242,14 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       ...from, machines: from.machines.map((m) => ({ ...m })), far: from.far.map((m) => ({ ...m })),
     };
     for (let i = 1 + Math.floor(rnd() * 2); i > 0; i--) {
+      if (s.fastRuns && rnd() < 0.05) {
+        shift(l);
+        continue;
+      }
+      if (rnd() < 0.15 && l.machines.some((m) => m.fit)) {
+        rehang(l.machines);
+        continue;
+      }
       const far = l.far.length > 0 && rnd() < 0.15;
       const machines = far ? l.far : l.machines;
       const r = rnd();
@@ -257,9 +320,10 @@ export function describe(phase: Situation['phase'], layout: Layout): string {
   const list = (machines: Machine[], path: Path) =>
     [...machines].sort((a, b) => a.at - b.at).map((m) => {
       const p = path.places[m.at]!;
-      return `${m.kind}@${RUNS[p.run]}${p.column + 1}${pegText(m.pegs)}`;
+      return `${m.kind}@${RUNS[p.run]}${p.column + 1}${pegText(m.pegs)}${m.fit ? `+${m.fit}` : ''}`;
     }).join(' ');
   const path = pathOf(phase);
   const far = layout.far.length ? ` || mountains: ${list(layout.far, FAR_PATH)}` : '';
-  return `speed ${layout.speed}: ${list(layout.machines, path)}${far}`;
+  const fast = RUNS.filter((_, run) => ((layout.fast ?? 0) >> run) & 1);
+  return `speed ${layout.speed}${fast.length ? `, fast ${fast.join(' and ')}` : ''}: ${list(layout.machines, path)}${far}`;
 }
