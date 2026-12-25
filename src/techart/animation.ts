@@ -39,6 +39,9 @@ export interface AnimationInput {
   across: number;
   rise: number;
 
+  /** Shaker: 1 while its beaters wear felt, or 0. */
+  padded: number;
+
   /** Fittings: seconds since the machine got it. Large after loading. */
   sinceFitted: number;
   /** Feeler: how high the land under its roller reaches, with what stands there. In metres. */

@@ -2,7 +2,7 @@
  * Two beaters take turns, as two people beat one carpet: the first lands on the strike and the second
  * when the machine is half ready for the next, so that one of them always stands up. Each leans back further and further as it
  * gathers strength, then slaps flat on the back of the strip and bounces. The head lags behind the
- * handle on the way down and shivers afterwards, as cane does.
+ * handle on the way down and shivers afterwards, as cane does. In felt it stays where it lands for a moment.
  */
 import type { Animation, AnimationInput, PartPose } from '../animation.ts';
 
@@ -47,25 +47,25 @@ function second({ sinceStrike, charge }: AnimationInput): Beater {
   return { falling: 0, since: sinceStrike * (1 - TURN / charge), strength: (charge - TURN) / (1 - TURN) };
 }
 
-function swing(pose: PartPose, { falling, since, strength }: Beater): void {
+function swing(pose: PartPose, { falling, since, strength }: Beater, { padded }: AnimationInput): void {
   const rested = smooth((strength - 0.5) / 0.5);
   // On a fast belt it is ready again before it had the time to come up.
   const up = Math.max(smooth((since - BOUNCING) / RISING), rested);
-  const bounce = since < BOUNCING ? BOUNCE * Math.sin((since / BOUNCING) * Math.PI) : 0;
+  const bounce = since < BOUNCING ? (1 - padded) * BOUNCE * Math.sin((since / BOUNCING) * Math.PI) : 0;
   const back = SLAP - (SLAP - STRAIN * (1 - rested)) * up - bounce * (1 - up);
   pose.rotation.x = back + (SLAP - back) * falling;
 }
 
-function whip(pose: PartPose, { falling, since }: Beater): void {
+function whip(pose: PartPose, { falling, since }: Beater, { padded }: AnimationInput): void {
   // Bent back while it falls, straight as it lands, and then it can only spring away from the strip.
-  pose.rotation.x = -1.4 * falling * (1 - falling) - 0.16 * Math.abs(Math.sin(since * 24)) * Math.exp(-since * 7);
+  pose.rotation.x = -1.4 * falling * (1 - falling) - (1 - padded) * 0.16 * Math.abs(Math.sin(since * 24)) * Math.exp(-since * 7);
 }
 
 const animation: Animation = {
-  'handle-first': (pose, input) => swing(pose, first(input)),
-  'head-first': (pose, input) => whip(pose, first(input)),
-  'handle-second': (pose, input) => swing(pose, second(input)),
-  'head-second': (pose, input) => whip(pose, second(input)),
+  'handle-first': (pose, input) => swing(pose, first(input), input),
+  'head-first': (pose, input) => whip(pose, first(input), input),
+  'handle-second': (pose, input) => swing(pose, second(input), input),
+  'head-second': (pose, input) => whip(pose, second(input), input),
 };
 
 export default animation;
