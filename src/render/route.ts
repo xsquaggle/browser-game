@@ -4,8 +4,8 @@ import { pathPoints } from '../sim/index.ts';
 import type { DeepReadonly, PathPoint, StripPath } from '../sim/index.ts';
 
 /**
- * Where a scene lays a strip instead of on its own path. The land keeps its order. It has two ends,
- * also if it was a loop, and nothing of it is changed.
+ * Where a scene lays a strip instead of on its own path. The land keeps its order, and nothing of it
+ * is changed. It has two ends, also if it was a loop, unless the scene has `closed` it.
  */
 export interface Route {
   /** One for every cell, and enough to reach the strip's far end from `shift` on. A shape that changes is a new list. */
@@ -14,6 +14,8 @@ export interface Route {
   start: number;
   /** Cells from the first point to that end. Never below 0. */
   shift: number;
+  /** The last point is the first one, and the land runs on over it. */
+  closed?: boolean;
 }
 
 /** What each strip is laid on, by its number. Null or missing for its own path. */

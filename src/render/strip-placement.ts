@@ -313,7 +313,7 @@ export class StripPlacement implements Placement {
     // Wrapped here, in double precision. The full number would run out of digits.
     this.uniforms.stripTravel.value[index] = (travelled + cells - (route?.start ?? 0)) % cells;
     this.uniforms.stripCells.value[index] = cells;
-    this.uniforms.stripOpen.value[index] = strip.joined && !route ? 0 : 1;
+    this.uniforms.stripOpen.value[index] = (route ? route.closed : strip.joined) ? 0 : 1;
     this.uniforms.stripCount.value[index] = travelled % PEG_CYCLE;
     this.uniforms.stripPeg.value[index] = peg ?? -1;
 

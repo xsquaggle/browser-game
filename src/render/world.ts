@@ -166,7 +166,7 @@ export class World {
     this.#fixtures.sinceBell = this.#bell.sync(state, events, now / TICKS_PER_SECOND);
     this.#hallLife.sync(state.strips[0]!, this.#moment, seconds);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
-    this.#syncPassengers(real, alpha, eye, events, staging);
+    this.#syncPassengers(real, alpha, eye, this.#told(events, staging), staging);
     this.#syncLight(staging);
     const { preview } = builder;
     this.#preview.sync(state, builder, seconds, {
@@ -174,6 +174,18 @@ export class World {
       held: preview !== null && Crane.reaches(preview.bay) && this.#crane?.holdsOver(preview.bay, worksOf(state)) === true,
     });
     this.#happenings.end(state, alpha, this.#moment, events, staging);
+  }
+
+  /** True if the passengers have applauded the splice in the scene that is on. */
+  #applauded = false;
+
+  /** What the passengers have seen happen. In the scene, the splice comes later than in the rules. */
+  #told(events: readonly SimEvent[], { splice }: Staging): readonly SimEvent[] {
+    const now = splice?.applause === true && !this.#applauded;
+    this.#applauded = splice?.applause ?? false;
+    if (!splice) return events;
+    const rest = events.filter(({ type }) => type !== 'spliced');
+    return now ? [...rest, { type: 'spliced' }] : rest;
   }
 
   /** Upper carriages that had come down at the last frame. */
@@ -186,8 +198,8 @@ export class World {
   #travelled = false;
 
   #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, outside = false }: Staging): void {
-    // Until the train stands, they are who they were when it left. Their clock is always the game's own.
-    const riding = train && !train.there ? real : state;
+    // Until the train stands in the next shed, they are who they were when it left. Their clock is always the game's own.
+    const riding = train?.there ? state : real;
     const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
     const ridingOn = this.#travelled;
     this.#travelled = train !== undefined;
