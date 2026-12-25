@@ -7,7 +7,7 @@ import type { FittingLink } from './fitting.ts';
 import { drawIcon } from './icon.ts';
 import type { Journal } from './journal.ts';
 import { fill, labels } from '../words/index.ts';
-import { placeable } from './machines.ts';
+import { steamOf } from './machines.ts';
 import { bayName, nameOf } from './names.ts';
 
 const text = labels.machineLabel;
@@ -112,7 +112,7 @@ export class MachineLabel {
     setText(this.#title, nameOf(machine.kind));
     setText(this.#where, bayName(machine));
     setText(this.#pace, fill(labels.units.sections, { n: Math.round(machinePace(state, machine.kind, machine)) }));
-    setText(this.#steam, String(placeable.find(({ id }) => id === machine.kind)!.steam));
+    setText(this.#steam, String(steamOf(machine.kind)));
     let [missed, all] = [0, 0];
     for (const mark of journal.marksOf(machine.id)) {
       if (!mark) continue;

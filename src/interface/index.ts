@@ -18,6 +18,8 @@ export type { PageName } from './menu/menu.ts';
 /** What the interface may do to the game. */
 export interface InterfaceLink {
   dispatch(command: Command): CommandResult;
+  /** What dispatch() would answer, without doing it. */
+  check(command: Command): CommandResult;
   /**
    * `builder` holds the player's tools: choose(kind) takes a machine in hand, `status` says what is
    * pointed at and why it would not fit. `director` moves the camera. `controls.enabled` is false
@@ -30,7 +32,9 @@ export interface InterfaceLink {
   > & {
     /** What is on in the last scene, or null outside of it. */
     readonly ending?: EndingStage | null;
-    /** Jumps to the end of the last scene. False while it is too early for that. */
+    /** Whether a scene is on that wants the picture free of paper. */
+    readonly bare?: boolean;
+    /** Jumps to the end of the scene that is on. False while it is too early for that. */
     skipEnding?(): boolean;
   };
   playCue(name: string): void;
