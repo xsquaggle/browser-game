@@ -22,6 +22,12 @@ describe.each(modelIds())('model %s', (id) => {
     }
   });
 
+  it('names its own parts where it says how it is first seen', () => {
+    const { follow, beside = [] } = model.firstLook ?? {};
+    const names = model.parts.map(({ name }) => name);
+    for (const name of [...(follow ? [follow] : []), ...beside]) expect(names).toContain(name);
+  });
+
   it('keeps to the limits of its class', () => {
     const limits = MODEL_LIMITS[model.class];
     const triangles = model.parts.reduce((sum, part) => sum + trianglesIn(part.geometry), 0);

@@ -1,4 +1,5 @@
 import type { AnimationInput } from '../techart/animation.ts';
+import { CELLS_PER_SECTION } from '../sim/index.ts';
 import { MOODS } from '../techart/moods.ts';
 import type { Mood } from '../techart/moods.ts';
 import { idleInput } from './motion.ts';
@@ -15,15 +16,34 @@ const READY = 0.8;
 const MOOD_SECONDS = 4;
 const moods = Object.keys(MOODS) as Mood[];
 
-/** What a machine or fixture would be doing `seconds` into a steady run. For looking at models. */
-export function demoInput(seconds: number): AnimationInput {
+/** Seconds in which a machine comes to work and to rest, as the lamps in the works do. */
+const WAKES = 0.2;
+const RESTS = 0.4;
+const ALL_IN = [true];
+
+/**
+ * What a machine or fixture would be doing `seconds` into a steady run. For looking at models. `pegs` are those of its
+ * drum: a machine rests on every section of land that has none.
+ */
+export function demoInput(seconds: number, pegs: readonly boolean[] = ALL_IN): AnimationInput {
   const travel = seconds * SPEED;
-  const cellsSinceStrike = travel % EVERY;
   const turn = Math.floor(seconds / MOOD_SECONDS);
   const beat = travel % 1;
-  const strikes = Math.floor(travel / EVERY);
+  const cell = Math.floor(travel);
+  const pegAt = (section: number) => pegs[((section % pegs.length) + pegs.length) % pegs.length]!;
+  const strikesAt = (at: number) => at >= 0 && at % EVERY === 0 && pegAt(Math.floor(at / CELLS_PER_SECTION));
+  let last = cell;
+  while (last >= 0 && !strikesAt(last)) last -= 1;
+  const cellsSinceStrike = last < 0 ? 1e6 : travel - last;
+  const round = pegs.length * CELLS_PER_SECTION;
+  const strikesUpTo = (at: number) => Array.from({ length: at }, (_, i) => strikesAt(i + 1)).filter(Boolean).length;
+  const strikes = Math.floor(cell / round) * strikesUpTo(round) + strikesUpTo(cell % round);
+  const striking = strikesAt(cell + 1);
   // In the beat that ends in a strike the tool moves on to the next spot.
-  const next = cellsSinceStrike >= EVERY - 1 ? Math.min(1, beat * 2) : 0;
+  const next = striking ? Math.min(1, beat * 2) : 0;
+  const section = Math.floor(travel / CELLS_PER_SECTION);
+  const since = (travel - section * CELLS_PER_SECTION) / SPEED;
+  const [before, now] = [pegAt(section - 1), pegAt(section)];
   const [from, to] = [LANES[strikes % LANES.length]!, LANES[(strikes + 1) % LANES.length]!];
   return {
     ...idleInput(),
@@ -31,12 +51,12 @@ export function demoInput(seconds: number): AnimationInput {
     travel,
     speed: SPEED,
     beat,
-    striking: cellsSinceStrike >= EVERY - 1 ? 1 : 0,
+    striking: striking ? 1 : 0,
     sinceStrike: cellsSinceStrike / SPEED,
     cellsSinceStrike,
     strikes,
     charge: Math.min(1, cellsSinceStrike / (EVERY * READY)),
-    working: 1,
+    working: before === now ? Number(now) : now ? Math.min(1, since / WAKES) : Math.max(0, 1 - since / RESTS),
     // The gallery has no hills, so nothing here rises.
     across: from + (to - from) * next * next * (3 - 2 * next),
     // Up and down again every eight seconds.

@@ -1,7 +1,7 @@
-import { Matrix4, Vector3 } from 'three';
+import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { firstLookOf, modelIds } from '../models/registry.ts';
-import { AROUND, turnedOver } from './turntable.ts';
+import { firstLookOf, getModel, modelIds } from '../models/registry.ts';
+import { AROUND, Turntable, turnedOver } from './turntable.ts';
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
@@ -28,5 +28,42 @@ it('starts every model of the model room where the player can also go', () => {
     const { tilt, hanging } = firstLookOf(id);
     expect(hanging ? -tilt : tilt, id).toBeGreaterThanOrEqual(-20);
     expect(Math.abs(tilt), id).toBeLessThanOrEqual(80);
+  }
+});
+
+/** How far from the middle anything drawn is, as a share of half the picture. More than 1 is outside. */
+function furthest({ stage, camera }: Turntable): number {
+  const spot = new Vector3();
+  const matrix = new Matrix4();
+  let most = 0;
+  camera.updateMatrixWorld();
+  stage.content.updateMatrixWorld(true);
+  stage.content.traverse((mesh) => {
+    if (!(mesh instanceof InstancedMesh)) return;
+    const corners = mesh.geometry.getAttribute('position');
+    for (let copy = 0; copy < mesh.count; copy++) {
+      mesh.getMatrixAt(copy, matrix);
+      matrix.premultiply(mesh.matrixWorld);
+      for (let v = 0; v < corners.count; v += 5) {
+        const { x, y } = spot.fromBufferAttribute(corners, v).applyMatrix4(matrix).project(camera);
+        most = Math.max(most, Math.abs(x), Math.abs(y));
+      }
+    }
+  });
+  return most;
+}
+
+it('keeps every model of the model room in the picture and fills it, whichever way it is turned', () => {
+  for (const id of modelIds()) {
+    if (getModel(id).firstLook?.beside) continue;
+    const table = new Turntable(id, {});
+    const { turn, tilt, hanging } = firstLookOf(id);
+    const reached = [0, 70, 200].flatMap((on) => [[tilt, 0.4], [tilt * 4, 1.7], [tilt, 3.3]].map(([from, seconds]) => {
+      table.pose({ turn: turn + on, tilt: from!, seconds: seconds!, hanging }, 1.4);
+      return furthest(table);
+    }));
+    expect(Math.max(...reached), id).toBeLessThan(1);
+    expect(Math.max(...reached), id).toBeGreaterThan(0.5);
+    table.dispose();
   }
 });

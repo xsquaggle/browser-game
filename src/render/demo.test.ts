@@ -31,6 +31,27 @@ it('keeps each tree of the Planter on its point when the star turns on', () => {
   expect(planted.size).toBe(5);
 });
 
+it('rests while there is no peg, and works on as before when there is one again', () => {
+  const pegs = [true, false, true];
+  // A section takes a second.
+  const at = (seconds: number) => demoInput(seconds, pegs);
+  expect([0.5, 1.5, 2.5, 3.5, 4.5].map((seconds) => at(seconds).working)).toEqual([1, 0, 1, 1, 0]);
+  expect(at(0.9).striking).toBe(0);
+  expect(at(1.9).striking).toBe(1);
+  expect(at(1.7).cellsSinceStrike).toBeCloseTo(1.7 * 8 - 6);
+  // Four strikes in each section with a peg. The one at the very start does not count.
+  expect([0.99, 1.99, 2.99, 3.99].map((seconds) => at(seconds).strikes)).toEqual([3, 3, 7, 11]);
+});
+
+it('strikes on every second cell with all pegs in', () => {
+  for (const seconds of [0, 0.3, 1.01, 7.77, 60.4]) {
+    const { strikes, cellsSinceStrike, working, striking } = demoInput(seconds);
+    expect({ strikes, working }).toEqual({ strikes: Math.floor(seconds * 4), working: 1 });
+    expect(cellsSinceStrike).toBeCloseTo((seconds * 8) % 2, 9);
+    expect(striking).toBe((seconds * 8) % 2 >= 1 ? 1 : 0);
+  }
+});
+
 it('shows a Planter that never struck as it was modelled', () => {
   for (const { tall } of trees(idleInput())) expect(tall).toBeCloseTo(1, 5);
 });

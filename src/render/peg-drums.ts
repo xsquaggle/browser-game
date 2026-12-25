@@ -76,6 +76,11 @@ export class PegDrums {
     this.#draw(at, 0, ALL_IN, 0, null, false);
   }
 
+  /** The drum of a machine on the turntable. `out` says how far each peg is out, 0 to 1. */
+  addOnShow(at: Matrix4, travel: number, out: readonly number[], working: number): void {
+    this.#draw(at, turnAt(travel, 0), out, working, null, true);
+  }
+
   #draw(at: Matrix4, turn: number, out: readonly number[], working: number, pointed: number | null, casts: boolean): void {
     drumAt(at, this.#at);
     look.glow = working;
@@ -96,11 +101,15 @@ export class PegDrums {
     }
   }
 
-  end(machines: ReadonlyState['machines']): void {
+  end(machines: ReadonlyState['machines'] = []): void {
     for (const { pool } of this.#parts) pool.end();
     if (this.#out.size <= machines.length) return;
     const alive = new Set(machines.map((machine) => machine.id));
     for (const id of this.#out.keys()) if (!alive.has(id)) this.#out.delete(id);
+  }
+
+  dispose(): void {
+    for (const { pool } of this.#parts) pool.dispose();
   }
 }
 

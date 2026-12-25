@@ -1,11 +1,11 @@
-import { manifest } from '../../content/manifest.ts';
-import { firstLookOf, hasModel, varietiesOf } from '../../models/registry.ts';
+import { firstLookOf } from '../../models/registry.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
 import { turnedOver } from '../../render/index.ts';
 import type { TurntablePose } from '../../render/index.ts';
 import { labels } from '../../words/index.ts';
 import { h, press, setAttribute, setClass, setText, show } from '../dom.ts';
 import { drawIcon, hasIcon } from '../icon.ts';
+import { exhibits } from './exhibits.ts';
 import type { MenuLink, Page } from './menu.ts';
 
 const text = labels.gallery;
@@ -16,25 +16,6 @@ const STEEPEST = 80;
 const BEYOND = 20;
 const DRAG = 0.4;
 const KEY_TURN = 15;
-
-interface Exhibit {
-  id: string;
-  /** Model files: the thing itself and its varieties. */
-  models: string[];
-  name: string;
-  description: string;
-  machine: boolean;
-}
-
-/** Every entry of the manifest that has a model, machines first, as the manifest lists them. */
-function exhibits(): Exhibit[] {
-  return manifest
-    .flatMap(({ id, kind, name, description, model }) => {
-      if (typeof model !== 'string' || !hasModel(model) || typeof name !== 'string') return [];
-      return [{ id, models: varietiesOf(model), name, description: typeof description === 'string' ? description : '', machine: kind === 'machine' }];
-    })
-    .sort((a, b) => Number(b.machine) - Number(a.machine));
-}
 
 /** The model room: each model on a turntable, by day and by night, at work, and hanging as it does on the way home. */
 export class ModelRoom implements Page {
@@ -50,7 +31,7 @@ export class ModelRoom implements Page {
   #pose: ((pose: TurntablePose) => void) | null = null;
   #at = 0;
   #variety = 0;
-  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, byDay: false, atWork: true };
+  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, atWork: true };
   /** What the player asked for with the switches. It holds for every exhibit, and wins over how a piece would start. */
   #wish: { night: boolean | null; hanging: boolean } = { night: null, hanging: false };
   #turning = true;
@@ -118,7 +99,7 @@ export class ModelRoom implements Page {
 
   /** Land hangs below, where only the moon shines, so what hangs is seen by night unless the player says otherwise. */
   get #night(): boolean {
-    return this.#wish.night ?? (this.#view.hanging && !this.#view.byDay);
+    return this.#wish.night ?? this.#view.hanging;
   }
 
   /** Turns the piece over and the view with it, so that whatever the player was looking at stays in sight. */
@@ -137,17 +118,18 @@ export class ModelRoom implements Page {
     const exhibit = this.#exhibits[at];
     if (!exhibit) return;
     if (at !== this.#at || !this.#pose) {
-      Object.assign(this.#view, firstLookOf(exhibit.models[0]!), { seconds: 0 });
-      if (this.#wish.hanging && !this.#view.hanging) this.#turnOver();
+      Object.assign(this.#view, firstLookOf(exhibit.models[0]!));
+      if (this.#wish.hanging && exhibit.hangs && !this.#view.hanging) this.#turnOver();
     }
     this.#turning = true;
     this.#at = at;
     this.#variety = variety;
-    this.#pose = this.#link.game.view.showModel(exhibit.models[variety]!);
+    this.#pose = this.#link.game.view.showModel(exhibit.models[variety]!, { working: exhibit.working });
     setText(this.#name, exhibit.name);
     setText(this.#description, exhibit.description);
     show(this.#varieties, exhibit.models.length > 1);
     show(this.#switches.atWork, exhibit.machine);
+    show(this.#switches.hanging, exhibit.hangs);
     for (const [i, entry] of [...this.#list.children].entries()) {
       setClass(entry, 'chosen', i === at);
       setAttribute(entry, 'aria-pressed', String(i === at));
