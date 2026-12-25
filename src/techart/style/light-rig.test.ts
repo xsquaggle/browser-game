@@ -91,3 +91,68 @@ describe('moonlight through the windows', () => {
     expect(look.uMoonWindow.value.x).toBeCloseTo(MOON.width / 2);
   });
 });
+
+describe('the work lamps', () => {
+  const LEVELS = [20, 10, 0];
+  const LEFT = -32;
+  const LENGTH = 64;
+  const rig = new LightRig();
+
+  /** What the shader reads for a spot: the nearest lamp of its row, and that lamp's ball of light. */
+  function read(x: number, row: number): { lamp: number[]; pool: number[] } {
+    rig.use(720);
+    const { data, width } = look.uLamps.value.image as { data: Float32Array; width: number };
+    const cell = Math.floor(((x - LEFT) / LENGTH) * width);
+    const texel = (line: number): number[] => [...data.subarray((line * width + cell) * 4, (line * width + cell) * 4 + 4)];
+    return { lamp: texel(row), pool: texel(row + 4) };
+  }
+  const pool = { x: 0, y: 2, z: 1, radius: 3 };
+
+  it('gives every run its own row, also one whose lamps shine up', () => {
+    rig.setLamps([{ x: 0, y: 25, z: 0, power: 1 }, { x: 0, y: 15, z: 0, power: 1 }, { x: 0, y: 6, z: 0, power: 1, up: true }], LEVELS, LEFT, LENGTH);
+    expect(read(0, 0).lamp).toEqual([0, 25, 0, 1]);
+    expect(read(0, 1).lamp).toEqual([0, 15, 0, 1]);
+    // It is aimed at the run above it, and its power is written as less than nothing.
+    expect(read(0, 2).lamp).toEqual([0, 6, 0, -1]);
+    expect(read(0, 3).pool[3]).toBeLessThan(0);
+  });
+
+  it('opens the ball with the power of its lamp, like an iris', () => {
+    const lit = (power: number): number => {
+      rig.setLamps([{ x: 1, y: 25, z: 0, power, pool }], LEVELS, LEFT, LENGTH);
+      return read(0, 0).pool[3]!;
+    };
+    expect(lit(1)).toBeCloseTo(3);
+    expect(lit(0.5)).toBeCloseTo(1.5);
+    expect(lit(1 / 6)).toBeGreaterThan(0);
+    expect(lit(1 / 6)).toBeLessThan(0.5);
+    // A lamp that is off is not there at all.
+    expect(lit(0)).toBeLessThan(-1);
+  });
+
+  it('leaves a spot to the lamp whose light reaches furthest over it', () => {
+    const full = { x: 1, y: 25, z: 0, power: 1, pool };
+    const opening = { x: 5, y: 25, z: 0, power: 1 / 6, pool: { ...pool, x: 4 } };
+    rig.setLamps([full, opening], LEVELS, LEFT, LENGTH);
+    // The lamp that is fully on keeps all that its ball covers. The other one has only its own middle.
+    expect(read(2, 0).pool[0]).toBe(0);
+    expect(read(2.9, 0).pool[0]).toBe(0);
+    expect(read(4, 0).pool[0]).toBe(4);
+  });
+
+  it('keeps the light that calls apart from the lamps, so that it lights its whole bay beside one', () => {
+    const beside = { x: -4, y: 25, z: 0, power: 1, pool: { ...pool, x: -4 } };
+    rig.setLamps([beside, { x: 0, y: 25, z: 0, power: 1.25, calls: true }], LEVELS, LEFT, LENGTH);
+    // Under the calling light the shader still finds the lamp beside it, and adds the calling one.
+    expect(read(-1.5, 0).pool[0]).toBe(-4);
+    expect(look.uCall.value.toArray()).toEqual([0, 25, 0, 1.25]);
+    expect(look.uCallRow.value).toBe(0);
+    rig.setLamps([beside, { x: 0, y: 6, z: 0, power: 1.25, calls: true, up: true }], LEVELS, LEFT, LENGTH);
+    read(0, 0);
+    expect(look.uCall.value.w).toBe(-1.25);
+    expect(look.uCallRow.value).toBe(2);
+    rig.setLamps([beside], LEVELS, LEFT, LENGTH);
+    read(0, 0);
+    expect(look.uCallRow.value).toBe(-1);
+  });
+});

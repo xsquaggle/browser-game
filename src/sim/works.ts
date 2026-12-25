@@ -1,6 +1,6 @@
 /** What things cost, what the player can have next, and how steam and speed limit it. */
 import {
-  FAST_SHAFT, FITTINGS, FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
+  FAST_SHAFT_PACE, FITTINGS, FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
 } from './numbers.ts';
 import { MAIN, lapsSince } from './shed.ts';
 import { CELLS_PER_SECTION } from './types.ts';
@@ -85,25 +85,16 @@ export function isStationOffered(state: ReadonlyState): boolean {
   return main.joined && lapsSince(main, state.splicedAt) >= 2;
 }
 
-type Where = Pick<Machine, 'strip' | 'run'>;
-
-/** The shaft that drives the machines on a run. The mountains have none. */
-const shaftOf = (state: ReadonlyState, { strip, run }: Where) => (strip === MAIN ? state.shafts[run as ShaftRun] : undefined);
-
-/** Sections a minute that a kind of machine covers on a run, as its shaft turns now. */
-export function machinePace(state: ReadonlyState, kind: string, where: Where): number {
-  return MACHINES.get(kind)!.sectionsPerMinute * upgradeLevel(state, 'oil') * (shaftOf(state, where)?.fast ? FAST_SHAFT.pace : 1);
-}
-
-/** Steam that a kind of machine draws on a run, as its shaft is set. */
-export function machineSteam(state: ReadonlyState, kind: string, where: Where): number {
-  return MACHINES.get(kind)!.steam * (shaftOf(state, where)?.setFast ? FAST_SHAFT.steam : 1);
+/** Sections a minute that a kind of machine covers on a run, as its shaft turns now. The mountains have no shafts. */
+export function machinePace(state: ReadonlyState, kind: string, { strip, run }: Pick<Machine, 'strip' | 'run'>): number {
+  const fast = strip === MAIN && state.shafts[run as ShaftRun].fast;
+  return MACHINES.get(kind)!.sectionsPerMinute * upgradeLevel(state, 'oil') * (fast ? FAST_SHAFT_PACE : 1);
 }
 
 /** Steam that the machines draw, and what the boiler gives. */
 export function steam(state: ReadonlyState): { used: number; available: number } {
   let used = 0;
-  for (const machine of state.machines) used += machineSteam(state, machine.kind, machine);
+  for (const { kind } of state.machines) used += MACHINES.get(kind)!.steam;
   return { used, available: upgradeLevel(state, 'boiler') };
 }
 
@@ -112,10 +103,10 @@ export function fastRuns(state: ReadonlyState): { used: number; available: numbe
   return { used: Object.values(state.shafts).filter(({ setFast }) => setFast).length, available: upgradeLevel(state, 'shafts') };
 }
 
-/** Whether there is steam for this much more. */
-export function hasSteamFor(state: ReadonlyState, more: number): boolean {
+/** Whether there is steam for one more machine of a kind. */
+export function hasSteamFor(state: ReadonlyState, kind: string): boolean {
   const { used, available } = steam(state);
-  return more <= 0 || used + more <= available;
+  return used + MACHINES.get(kind)!.steam <= available;
 }
 
 export function speedLimits(state: ReadonlyState): { slowest: number; fastest: number } {

@@ -50,6 +50,10 @@ export const notices = {
     when: 'The mountain strip has arrived.',
     text: 'The Company has bought some mountains, second-hand. The last railway had finished with them.',
   },
+  feeler: {
+    when: 'The mountain strip has arrived, and a feeler can be bought. After the notice about the mountains.',
+    text: 'There was a crate behind the mountains, full of feelers. A machine that carries one looks before it works.',
+  },
   'roll-quarter': {
     when: 'The bell rings for the first time: a quarter of the roll is left.',
     text: 'A quarter of the ground is left. The Company had understood that there was no end to it.',
@@ -65,6 +69,14 @@ export const notices = {
   'second-lap': {
     when: 'The first lap after the splice is over.',
     text: 'The land is coming back with everything still on it. The Shaker removes it, and the Company will say it was never there.',
+  },
+  felt: {
+    when: 'A Shaker has beaten grass off the land along with what stood on it, and felt can be bought.',
+    text: 'The Shaker takes off the grass along with everything else. The Company could put some felt on it.',
+  },
+  plough: {
+    when: 'A plough can be bought, and old land keeps a Crimper from its work.',
+    text: 'Old scenery is standing in the way of new hills. The Company is not sentimental, and has found a plough.',
   },
   'station-offered': {
     when: 'Two laps after the splice, once the child has asked.',

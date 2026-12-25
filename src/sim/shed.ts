@@ -119,10 +119,10 @@ function turnLanding(path: DeepReadonly<StripPath>, place: number): Landing {
   return { onto: 'net', at: baysPerRun - 1 };
 }
 
-/** Where a thing lands that is shaken off under a machine. */
-export function shakenLanding(path: DeepReadonly<StripPath>, runId: string, bay: number): Landing {
+/** Where a thing lands that a machine takes off the land, under itself or some cells ahead. */
+export function shakenLanding(path: DeepReadonly<StripPath>, runId: string, bay: number, ahead = 0): Landing {
   // Straight down lies the cell before the middle one, because the floor runs the other way.
-  if (runId === 'ceiling') return { onto: 'land', at: bayPlace(path, 'floor', bay)! - 1 };
+  if (runId === 'ceiling') return { onto: 'land', at: bayPlace(path, 'floor', bay)! - 1 + ahead };
   return { onto: 'net', at: bay };
 }
 
