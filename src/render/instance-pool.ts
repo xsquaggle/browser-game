@@ -27,6 +27,8 @@ export class InstancePool {
   #mesh: InstancedMesh;
   #look: InstancedBufferAttribute;
   #count = 0;
+  /** The copies that cast a shadow come first. This many. */
+  #casting = 0;
 
   constructor(parent: Object3D, geometry: BufferGeometry, material: Material, castShadow = true) {
     this.#parent = parent;
@@ -35,14 +37,28 @@ export class InstancePool {
     this.#mesh = this.#createMesh(geometry, material, 16);
   }
 
-  begin(): void {
-    this.#count = 0;
+  /** Whose cost this is, on the bill that `check:budgets` writes. */
+  set name(name: string) {
+    this.#mesh.name = name;
   }
 
-  add(matrix: Matrix4, look: Readonly<InstanceLook> = PLAIN_LOOK): void {
+  begin(): void {
+    this.#count = this.#casting = 0;
+  }
+
+  /** `casts` is false for a copy that stands where the sun does not reach, which saves drawing its shadow. */
+  add(matrix: Matrix4, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
     if (this.#count === this.#mesh.instanceMatrix.count) this.#grow();
-    matrix.toArray(this.#mesh.instanceMatrix.array, this.#count * 16);
-    this.#look.setXYZW(this.#count, look.glow, look.snow, look.highlight, look.seed);
+    let at = this.#count;
+    if (casts) {
+      // The first that casts none makes room.
+      at = this.#casting;
+      this.#mesh.instanceMatrix.array.copyWithin(this.#count * 16, at * 16, at * 16 + 16);
+      this.#look.array.copyWithin(this.#count * 4, at * 4, at * 4 + 4);
+      this.#casting += 1;
+    }
+    matrix.toArray(this.#mesh.instanceMatrix.array, at * 16);
+    this.#look.setXYZW(at, look.glow, look.snow, look.highlight, look.seed);
     this.#count += 1;
   }
 
@@ -68,6 +84,7 @@ export class InstancePool {
     this.#look.array.set(old.look.array);
     this.#mesh = this.#createMesh(old.mesh.geometry, old.mesh.material as Material, capacity);
     this.#mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array);
+    this.#mesh.name = old.mesh.name;
     release(old.mesh);
   }
 
@@ -82,6 +99,12 @@ export class InstancePool {
     const mesh = new InstancedMesh(own, material, capacity);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.castShadow = this.#castShadow;
+    mesh.onBeforeShadow = () => {
+      mesh.count = this.#casting;
+    };
+    mesh.onAfterShadow = () => {
+      mesh.count = this.#count;
+    };
     mesh.receiveShadow = true;
     // Copies are spread over the whole world, so culling them as one object is no use.
     mesh.frustumCulled = false;

@@ -5,9 +5,9 @@ import { Snowfall } from './snowfall.ts';
 import type { SnowSource } from './snowfall.ts';
 import { Splice } from './splice.ts';
 
-export { fallLasts, fallTime } from './falling.ts';
-export type { Fall, Landing } from './falling.ts';
-export { coinLands, fareLasts } from './fares.ts';
+export { fallLasts, fallPose, fallTime } from './falling.ts';
+export type { Fall, Falling, Landing } from './falling.ts';
+export { MOST_COINS, coinLands, fareLasts } from './fares.ts';
 export type { Fare } from './fares.ts';
 export type { SnowSource } from './snowfall.ts';
 export { SPLICE_LASTS, stitchLands } from './splice.ts';

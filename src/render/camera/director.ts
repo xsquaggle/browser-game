@@ -14,6 +14,8 @@ export type CameraMode = 'carriage' | 'shed' | 'shot';
 export interface ShotOptions {
   /** Where the camera is afterwards. `hold` keeps the last frame until it is told otherwise. */
   then?: 'shed' | 'carriage' | 'hold';
+  /** Plays also for players who asked for less motion, because it has a calm version of its own. */
+  firm?: boolean;
   /** Starts on the shot's first frame. Otherwise the camera glides there from where it is. */
   cut?: boolean;
   onEnd?: () => void;
@@ -90,7 +92,7 @@ export class CameraDirector {
   play(shot: Shot, options: ShotOptions = {}): void {
     this.#shot = { shot, at: 0, options };
     this.#enter('shot', options.cut ?? false);
-    if (this.calm) this.skip();
+    if (this.calm && !options.firm) this.skip();
   }
 
   /** Jumps to the end of the move that is playing. */
