@@ -63,6 +63,11 @@ export interface Staging {
    * while it stands on its wheels and 1 as it hangs, and `hung` is true once the wheels have touched the rail.
    */
   night?: { x: number; y: number; z: number; turned: number; hung: boolean };
+  /**
+   * While the ends of the strip are being sewn together: the tick at which the needle came down, or null
+   * before that, and whether the passengers have seen it. Until then nobody is told of the splice.
+   */
+  splice?: { met: number | null; applause: boolean };
   /** Lamps beside those of the machines. */
   lamps?: readonly Lamp[];
   /** Changes the light after the shed's own has been set. */

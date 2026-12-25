@@ -6,14 +6,17 @@
  */
 import { Euler, MathUtils, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import { tuning } from '../content/tuning.ts';
 import { WHEEL_RADIUS } from '../models/measures.ts';
 import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
+import { SPLICER } from '../models/parts/splicer-measures.ts';
 import { CARRIAGE_SIZE, TILL, TRAIN, slideAt } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
+import { SPLICE_SECONDS, WAITS, behind } from '../techart/animations/splicer.animation.ts';
 import { CHAIN } from '../techart/drive.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
@@ -42,6 +45,8 @@ const FRAME_CATCHES = 2.3;
 const NETS_FALL = 2.4;
 const NEXT_NET = 0.1;
 const NET_OPENS = 1.1;
+/** Seconds in which the splicer is wheeled out of its tunnel. */
+const WHEELED_OUT = 4;
 /** Seconds in which the crank turns into the lever, and in which a lamp or a lever follows. */
 const LEVER = 1.1;
 /** Seconds after the locomotive starts, in which everybody cheers. One thing after the other. */
@@ -65,6 +70,8 @@ interface Spot {
   car: number | null;
   /** Which one it is in a row of nets, from the left. */
   row: number;
+  /** Stands on the splicer's trolley, and is wheeled in with it. */
+  wheeled: boolean;
   input: AnimationInput;
   look: InstanceLook;
 }
@@ -85,6 +92,7 @@ const WALL = 'undercroft-wall';
 /** What looks the same as a fixture at one end of its movement, in one draw call. */
 const STILL: Readonly<Record<string, { at: number; model: string }>> = {
   shears: { at: 0, model: 'shears-shut' },
+  splicer: { at: 1, model: 'splicer-parked' },
 };
 
 /** The building. It fills every picture, whether there is anything else in it or not. */
@@ -116,6 +124,8 @@ interface Progress {
   opened: number;
   /** Seconds since the splice. Infinity in a loaded game. */
   spliced: number;
+  /** The `amount` of the splicer. */
+  splicer: number;
   /** How much of the cheering is over. */
   cheered: number;
   /** 0 while there is a crank, 1 when it has become the regulator. */
@@ -130,7 +140,7 @@ interface Progress {
 export class Fixtures {
   readonly #parent: Object3D;
   readonly #shapes = new Map<string, Shape>();
-  readonly #progress: Progress = { opened: 0, spliced: 0, cheered: 0, lever: 0, throttle: 0, parked: 0, lamps: 0 };
+  readonly #progress: Progress = { opened: 0, spliced: 0, splicer: 0, cheered: 0, lever: 0, throttle: 0, parked: 0, lamps: 0 };
   /** 1 at the moment when a coin drops into the till, and then 0 again. */
   coin = 0;
   /** Seconds since the bell on the roll began to ring. */
@@ -140,7 +150,7 @@ export class Fixtures {
   #spots: Spot[] = [];
   readonly #cues: string[] = [];
   /** What the spots were worked out for. */
-  #laidOut: { paths: object[]; carriages: number } = { paths: [], carriages: 0 };
+  #laidOut: { paths: object[]; joined: boolean; carriages: number } = { paths: [], joined: false, carriages: 0 };
   #strips: ReadonlyState['strips'] | null = null;
 
   constructor(parent: Object3D) {
@@ -156,12 +166,14 @@ export class Fixtures {
    * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
    * `staging` is what a scene wants to look different.
    */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train }: Staging): void {
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train, splice }: Staging): void {
     // A scene that moves the girder itself brings its own sounds.
     this.#advance(state, seconds, staged?.['return-frame'] === undefined);
     this.#layOut(state, works);
     const main = mainStrip(state);
-    const { opened, spliced, lever, throttle, parked, lamps } = this.#progress;
+    const { opened, spliced, splicer, lever, throttle, parked, lamps } = this.#progress;
+    // In the scene the needle comes down long after the lever was pulled.
+    const sewn = splice ? (now - (splice.met ?? now)) / TICKS_PER_SECOND : spliced;
     const left = main.roll === 0 ? 0 : (rollShare(state) * (main.roll - main.phase + main.moved * (1 - alpha))) / main.roll;
     const amounts: Readonly<Record<string, number>> = {
       roll: left,
@@ -171,17 +183,18 @@ export class Fixtures {
       'sky-cloth': 1 - inside,
       regulator: throttle,
       till: this.coin,
+      splicer,
       ...staged,
     };
 
     for (const shape of this.#shapes.values()) shape.begin();
-    for (const { model, far, at, strip: index, car, row, input, look } of this.#spots) {
+    for (const { model, far, at, strip: index, car, row, wheeled, input, look } of this.#spots) {
       if (hidden?.has(model) || (outside && car === null && model !== 'shed-doors')) continue;
       const strip = state.strips[index]!;
       input.time = now / TICKS_PER_SECOND;
       input.travel = travelOf(strip, alpha) + (car === null ? turned : 0);
       input.speed = strip.speed;
-      input.amount = amounts[model] ?? (model.startsWith('net') ? part(spliced - row * NEXT_NET, NETS_FALL, NETS_FALL + NET_OPENS) : 0);
+      input.amount = amounts[model] ?? (model.startsWith('net') ? part(sewn - row * NEXT_NET, NETS_FALL, NETS_FALL + NET_OPENS) : 0);
       input.working = model === 'regulator' ? (train?.lever ?? lever) : (working?.[model] ?? 1);
       if (model === 'roll') input.sinceStrike = this.sinceBell;
       // The roll stands on the yard, and goes down with it.
@@ -207,7 +220,9 @@ export class Fixtures {
         // The storeys above would put the land at the player's window in the shade.
         const casts = (car === null || car === 0) && !NO_SHADOW.has(model);
         const still = STILL[model];
-        this.#shapeOf(still?.at === input.amount ? still.model : model, far ?? false).add(at, input, look, casts);
+        const shown = still?.at === input.amount && known(still.model) ? still.model : model;
+        const place = wheeled ? moved.copy(at).setPosition(at.elements[12]! - behind(amounts['splicer']!), at.elements[13]!, at.elements[14]!) : at;
+        this.#shapeOf(shown, far ?? false).add(place, input, look, casts);
       }
     }
     if (!outside) for (const { model, at, input, look } of this.night) this.#shapeOf(model, false).add(at, input, look, false);
@@ -219,6 +234,7 @@ export class Fixtures {
     const goal: Progress = {
       opened: main.path.pieces.some(({ id }) => id === 'floor') ? 1 : 0,
       spliced: main.joined ? Infinity : 0,
+      splicer: main.joined ? 1 : rollShare(state) <= tuning.belt.rollWarningShares[0] ? WAITS : 0,
       cheered: state.locomotive ? 1 : 0,
       lever: state.locomotive ? 1 : 0,
       throttle: Math.min(1, state.regulator / speedLimits(state).fastest),
@@ -228,10 +244,11 @@ export class Fixtures {
     const loaded = state.strips !== this.#strips;
     this.#strips = state.strips;
     if (loaded) Object.assign(this.#progress, goal);
-    const { opened, spliced, cheered, lever, parked } = this.#progress;
+    const { opened, spliced, splicer, cheered, lever, parked } = this.#progress;
     this.#progress.opened = Math.min(goal.opened, opened + seconds / OPENING);
     this.#progress.spliced = Math.min(goal.spliced, spliced + seconds);
     if (spliced < FRAME_CLIMBS && this.#progress.spliced >= FRAME_CLIMBS && climbs) this.#cues.push('rails-up');
+    this.#progress.splicer = Math.min(goal.splicer, splicer + seconds * (splicer < WAITS ? WAITS / WHEELED_OUT : (1 - WAITS) / SPLICE_SECONDS));
     this.#progress.cheered = Math.min(goal.cheered, cheered + seconds / CHEER);
     if (this.#progress.cheered === 1) this.#progress.lever = Math.min(goal.lever, lever + seconds / LEVER);
     if (this.#progress.lever === 1 && parked < 1) {
@@ -244,13 +261,13 @@ export class Fixtures {
 
   #layOut(state: ReadonlyState, works: Works): void {
     const carriages = storeysOf(state);
+    const { joined } = mainStrip(state);
     const { paths } = this.#laidOut;
-    if (carriages === this.#laidOut.carriages && paths.length === state.strips.length && state.strips.every(({ path }, i) => path === paths[i])) return;
-    this.#laidOut = { paths: state.strips.map(({ path }) => path), carriages };
-    const known = new Set(modelIds());
-    this.#spots = [...houseAt(works), ...framesAt(state, works), ...state.strips.flatMap(wheelsOf), ...state.strips.flatMap(netsOf), ...rollAt(state, works), ...trainAt(works, carriages)]
-      .filter(({ model }) => known.has(model))
-      .map((spot, i) => ({ strip: 0, car: null, row: 0, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
+    if (carriages === this.#laidOut.carriages && joined === this.#laidOut.joined && paths.length === state.strips.length && state.strips.every(({ path }, i) => path === paths[i])) return;
+    this.#laidOut = { paths: state.strips.map(({ path }) => path), joined, carriages };
+    this.#spots = [...houseAt(works), ...framesAt(state, works), ...state.strips.flatMap(wheelsOf), ...state.strips.flatMap(netsOf), ...rollAt(state, works), ...splicerAt(state), ...trainAt(works, carriages)]
+      .filter(({ model }) => known(model))
+      .map((spot, i) => ({ strip: 0, car: null, row: 0, wheeled: false, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
   }
 
   #shapeOf(id: string, far: boolean): Shape {
@@ -273,7 +290,10 @@ export class Fixtures {
   }
 }
 
-type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip' | 'car' | 'row'>>;
+type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip' | 'car' | 'row' | 'wheeled'>>;
+
+let ids: ReadonlySet<string> | undefined;
+const known = (model: string): boolean => (ids ??= new Set(modelIds())).has(model);
 
 const SIZES = Object.keys(WHEEL_RADIUS) as (keyof typeof WHEEL_RADIUS)[];
 
@@ -303,7 +323,7 @@ function wheelsOf(strip: DeepReadonly<Strip>, index: number): Placing[] {
     const side = Math.sign(piece.turn);
     const axle = at(x - side * radius * Math.sin(angle), y + side * radius * Math.cos(angle), strip.path.z);
     const size = SIZES.find((name) => Math.abs(WHEEL_RADIUS[name] - radius) < 0.01);
-    if (size) placings.push({ model: `wheel-${size}`, at: axle, strip: index });
+    if (size) placings.push({ model: `wheel-${size}`, at: axle, strip: index, wheeled: piece.id === 'tail-wheel' });
     if (size === 'great' && index === 0) placings.push({ model: 'wheel-stand', at: axle });
   }
   return placings;
@@ -333,6 +353,18 @@ export function regulatorAt({ stage, carriage }: Works, parked: number): { x: nu
   const { crank } = CARRIAGE;
   const { x, y, z, size } = slideAt(parked);
   return { x: (carriage.min.x + carriage.max.x) / 2 + x, y: stage.y + crank.y + y, z: crank.z + z, size };
+}
+
+/** The splicer, once there is an Undercroft for it, and the last wheel of the loop, which it brings along. */
+function splicerAt(state: ReadonlyState): Placing[] {
+  const { path } = mainStrip(state);
+  const has = (piece: string) => path.pieces.some(({ id }) => id === piece);
+  if (!has('floor')) return [];
+  const { axle } = SPLICER;
+  return [
+    { model: 'splicer', at: at(path.x, path.y) },
+    ...(has('tail-wheel') ? [] : [{ model: 'wheel-small', at: at(path.x + axle.x, path.y + axle.y), wheeled: true }]),
+  ];
 }
 
 /**

@@ -44,7 +44,7 @@ export function stateWith(layout: Layout, seed = 1): SimState {
   };
 
   const unlockAll = () => {
-    for (let next = nextUnlock(state); next && !next.needs; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
+    for (let next = nextUnlock(state); next?.delivered; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
   };
 
   state.money = 1e12;
