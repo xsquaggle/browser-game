@@ -3,8 +3,7 @@
  * things that fall, the bell of the roll, and everything new. Machines are not in here,
  * because they play on the beat, see soundscape.ts. Knows no browser, so it can be tested.
  */
-import { tuning } from '../content/tuning.ts';
-import { MAIN, STATION, mainStrip, rollShare } from '../sim/index.ts';
+import { MAIN, STATION, mainStrip } from '../sim/index.ts';
 import type { ReadonlyState, SectionSeen, SimEvent, ThingFell } from '../sim/index.ts';
 
 export interface CueChange {
@@ -31,8 +30,6 @@ const SAME_AGAIN = 20;
 const ANY_AGAIN = 4;
 /** Nobody sighs right after a sight that is new to them. Seconds of wonder. */
 const WONDER = 25;
-/** Seconds between two rounds of the bell once it does not stop. */
-const RING = 4;
 /** Seconds between two bleats from falling sheep. */
 const BLEAT = 12;
 /** In a late factory something falls all the time. Seconds between two thumps, and until a fall is news again. */
@@ -64,7 +61,6 @@ export class Reactions {
   #wonder = -Infinity;
   /** The station has grown, and nobody has seen it yet. */
   #grown = false;
-  #ring = -Infinity;
   #bleat = -Infinity;
   /** What has fallen since the last thump. */
   #fallen: ThingFell[] = [];
@@ -76,7 +72,7 @@ export class Reactions {
 
   /** Called once per frame, at audio time `now`. */
   hear(events: readonly SimEvent[], state: ReadonlyState, now: number): void {
-    /** Swapping two machines, or paying for two things at once, is one sound. */
+    /** Paying for two things at once is one sound. */
     const once = new Set<string>();
     const falls: ThingFell[] = [];
     let shifted: { fast: boolean } | undefined;
@@ -100,7 +96,6 @@ export class Reactions {
       this.#ears.playCue('gear-in', { cell: steps + BETWEEN_GEARS, rate: shifted.fast ? 1.12 : 0.92 });
     }
     this.#fall(falls, now);
-    this.#bell(state, now, once.has('warning'));
   }
 
   #seen({ strip, sight, because, paid }: SectionSeen, state: ReadonlyState, now: number): void {
@@ -160,24 +155,11 @@ export class Reactions {
     this.#fallen = [];
     this.#thump = now;
   }
-
-  /** Read from the state and not from the event, so that it goes on ringing after a save was loaded. */
-  #bell(state: ReadonlyState, now: number, justRang: boolean): void {
-    const main = mainStrip(state);
-    const nearlyOver = !main.joined && rollShare(state) <= tuning.belt.rollWarningShares[1];
-    if (justRang) this.#ring = now;
-    if (!nearlyOver || main.moved === 0 || now - this.#ring < RING) return;
-    this.#ring = now;
-    this.#ears.playCue('alarm');
-  }
 }
 
-/** The events that always have the same answer. */
+/** The events that always have the same answer. The renderer calls for whatever has to wait for the picture: `place`, `warning` and `alarm`. */
 function plainCue(event: SimEvent): string | undefined {
   switch (event.type) {
-    case 'machine-placed':
-    case 'machine-moved':
-      return 'place';
     case 'machine-removed':
       return 'remove';
     case 'fitted':
@@ -195,8 +177,6 @@ function plainCue(event: SimEvent): string | undefined {
       return 'buy';
     case 'station-part-built':
       return 'unlock';
-    case 'roll-low':
-      return 'warning';
     case 'spliced':
       return 'splice';
     case 'arrival':

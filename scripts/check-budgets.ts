@@ -66,9 +66,9 @@ async function bill(page: Page, name: string, view: string): Promise<void> {
     window.testInterface!.lookFrom(view);
     return window.testInterface!.bill();
   }, view);
-  const sum = (part: 'drawCalls' | 'triangles') => rows.reduce((total, row) => total + row[part], 0);
-  for (const row of [...rows, { name: `all, from ${view}`, drawCalls: sum('drawCalls'), triangles: sum('triangles') }]) {
-    console.log(`${row.name.padEnd(24)}${String(row.drawCalls).padStart(4)} calls${row.triangles.toLocaleString('en').padStart(12)} triangles`);
+  const sum = (part: 'drawCalls' | 'shadows' | 'triangles') => rows.reduce((total, row) => total + row[part], 0);
+  for (const row of [...rows, { name: `all, from ${view}`, drawCalls: sum('drawCalls'), shadows: sum('shadows'), triangles: sum('triangles') }]) {
+    console.log(`${row.name.padEnd(24)}${String(row.drawCalls).padStart(4)} calls, ${String(row.shadows).padStart(2)} for shadows${row.triangles.toLocaleString('en').padStart(12)} triangles`);
   }
 }
 

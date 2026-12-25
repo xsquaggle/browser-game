@@ -18,6 +18,8 @@ export interface Handle {
   reach(state: ReadonlyState, works: Works): Box3 | null;
   /** Called on every frame while it is held. `ray` is what the hand points along, or null for the space bar. */
   hold(state: ReadonlyState, works: Works, ray: Ray | null): void;
+  /** Where the hand is while it is held, for whoever sits beside it and looks. */
+  grip?(state: ReadonlyState, works: Works): { x: number; z: number };
 }
 
 /** Cells that are left of a pull when the next one follows, so that the belt does not stand still in between. */
@@ -57,6 +59,11 @@ export function regulator(link: BuildLink, clicks: () => void): Handle {
       const { slowest, fastest } = speedLimits(state);
       const sectionsPerMinute = Math.max(slowest, Math.min(fastest, Math.round(open * fastest)));
       if (sectionsPerMinute !== Math.round(state.regulator) && link.dispatch({ type: 'set-speed', sectionsPerMinute }).ok) clicks();
+    },
+    grip(state, works) {
+      const { x, z, size } = regulatorAt(works, 1);
+      const lean = LEVER.shut + (LEVER.open - LEVER.shut) * Math.min(1, state.regulator / speedLimits(state).fastest);
+      return { x: x - Math.sin(lean) * REGULATOR.arm * size, z };
     },
   };
 }

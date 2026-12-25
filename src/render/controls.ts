@@ -290,6 +290,12 @@ export class Controls {
     for (const handle of this.#handles) if (handle.onSpace && this.#isInReach(handle)) handle.hold(state, works, null);
   }
 
+  /** Where the player's hand is on the lever, or null while they have none on it. */
+  get grip(): { x: number; z: number } | null {
+    if (this.#gesture.type !== 'handle' || !this.#isInReach(this.#gesture.handle)) return null;
+    return this.#gesture.handle.grip?.(this.#state!, this.#works!) ?? null;
+  }
+
   #isInReach(handle: Handle): boolean {
     return this.#state !== null && this.#works !== null && this.#director.mode === handle.from && handle.reach(this.#state, this.#works) !== null;
   }

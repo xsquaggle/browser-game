@@ -100,7 +100,7 @@ export interface TestInterface {
   /** What the last frame drew, and what the graphics card is holding. Quick, unlike inspectFrame(). */
   cost(): { drawCalls: number; triangles: number; geometries: number; textures: number; programs: number };
   /** Draws once more, and says what each model costs, its shadow included. The dearest comes first. */
-  bill(): { name: string; drawCalls: number; triangles: number }[];
+  bill(): { name: string; drawCalls: number; shadows: number; triangles: number }[];
   /**
    * Plays on at 60 frames a second without drawing, and times what our own code does for each
    * frame, in milliseconds: the simulation's tick, if one is due, and the preparing.
@@ -285,14 +285,16 @@ function billOf(view: View): ReturnType<TestInterface['bill']> {
   const { renderer } = view;
   const { render } = renderer.info;
   const draw = renderer.renderBufferDirect;
-  const rows = new Map<string, { name: string; drawCalls: number; triangles: number }>();
+  const rows = new Map<string, ReturnType<TestInterface['bill']>[number]>();
   renderer.renderBufferDirect = (...args) => {
     const { calls, triangles } = render;
     draw(...args);
     const name = args[4].name || 'other';
     let row = rows.get(name);
-    if (!row) rows.set(name, (row = { name, drawCalls: 0, triangles: 0 }));
+    if (!row) rows.set(name, (row = { name, drawCalls: 0, shadows: 0, triangles: 0 }));
     row.drawCalls += render.calls - calls;
+    // Only what is drawn for the sun comes without a scene.
+    if (!args[1]) row.shadows += render.calls - calls;
     row.triangles += render.triangles - triangles;
   };
   try {

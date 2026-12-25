@@ -665,8 +665,9 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
@@ -683,8 +684,8 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 206 |
-| Triangles | 2,500,000 | 1,969,164 |
+| Draw calls | 250 | 233 |
+| Triangles | 2,500,000 | 2,100,921 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -700,21 +701,22 @@ shadow of their far shape, and all looks of a hill share one. The upper carriage
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 206 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Fittings on machines | 12 | 600 each, about 30,000 | Machines' upgrades |
-| Engine room and drive shafts | 17 | 80,000 | Engine room |
-| Frames under the return runs and the mountains | 3 | 10,000 | Shed, rendering |
+| Plough and felt | 6 | 600 each, about 20,000 | Machines' upgrades |
 | Shears, their case, and the splicer | 4 | 10,000 | Shed, staging |
 | Lamps, bags and wires that swing in the hall | 5 | 10,000 | Graphics |
-| Torn holes | 3 | 10,000 | Scenery |
-| All of it | 44 | 150,000 | |
+| Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
+| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -6 | | Who models them |
+| All of it | 12 | 80,000 | |
 
-That makes 250 and about 2.1 million, so nothing is left over. The station needs nothing extra, since it takes the place of land and
-machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer shadows is the first place to look: the locomotive casts seven.
+That makes 245 and about 2.2 million, which leaves five. Houses and sheep in the nets could be of one kind each, which would
+save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place of land and
+machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
+shadows is the first place to look: the bill says how many each model draws, and `NO_SHADOW` in `fixtures.ts` names those that do without.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
 

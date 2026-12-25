@@ -50,6 +50,8 @@ export function collectProblems(page: Page): string[] {
     const text = message.text();
     // Our own readback of the canvas makes Chrome print this. It is not a fault.
     if (text.includes('GPU stall due to ReadPixels')) return;
+    // Now and then the driver that renders without a GPU splits a pass with many uploads in two, and says so. The picture is the same.
+    if (text.includes('Running out of reserved outsideRenderPass queueSerial')) return;
     if (message.type() === 'error' || message.type() === 'warning') problems.push(`${message.type()}: ${text}`);
   });
   page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
