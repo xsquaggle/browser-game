@@ -56,15 +56,18 @@ export function validateManifest(
       const value = entry[field];
       if (typeof value !== 'string' || isEmpty(value)) continue;
       used.add(`${field}/${value}`);
-      if (!assets[field].includes(value)) {
-        report.errors.push(`${label}: ${field} "${value}" does not exist`);
-      }
+      if (assets[field].includes(value)) continue;
+      // Every entry looks for the file named after it until somebody makes one.
+      if (value === entry.id) report.empty.push({ entry: label, field, owner: FIELD_OWNERS[field] });
+      else report.errors.push(`${label}: ${field} "${value}" does not exist`);
     }
   }
 
   for (const field of ASSET_FIELDS) {
     for (const id of assets[field]) {
-      if (!used.has(`${field}/${id}`)) report.unused.push({ field, id });
+      // tree-2 is a variety of tree.
+      const uses = [id, id.replace(/-\d+$/, '')].some((name) => used.has(`${field}/${name}`));
+      if (!uses) report.unused.push({ field, id });
     }
   }
   return report;

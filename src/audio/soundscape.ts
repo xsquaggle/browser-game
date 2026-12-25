@@ -6,7 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, pathPoints } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
 import { BeltClock } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
@@ -89,6 +89,8 @@ export class Soundscape {
     this.#listener = listener;
     this.#strips = state.strips;
     this.mixer.setInside(listener.inside);
+    // The next run starts the tune from its first note, as if nothing had been heard yet.
+    if (events.some(({ type }) => type === 'run-began')) this.#hasRun = false;
 
     const [main, ...others] = state.strips;
     if (main) this.#followBelt(main, listener.alpha, now);
@@ -105,7 +107,7 @@ export class Soundscape {
 
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
-      this.#setLoops(main);
+      this.#setLoops(hasArrived(state));
     }
   }
 
@@ -203,7 +205,8 @@ export class Soundscape {
 
   #planAhead(strip: Strip, state: ReadonlyState, now: number): void {
     const horizon = this.#clock.cellAt(now + AHEAD - LAG);
-    this.#meter.follow(horizon, this.#clock.rate);
+    // Towards the station the music runs down with the belt, like a music box.
+    this.#meter.follow(horizon, this.#clock.rate, isWindingDown(state));
 
     for (; this.#nextCell < horizon; this.#nextCell++) this.#clack(this.#nextCell);
 
@@ -361,6 +364,12 @@ export class Soundscape {
       }
       if (machines.size > 0) working.set(kind, machines.size);
     }
+    if (isWindingDown(state)) {
+      // The band packs up one by one, until only the music box of the first minute is left.
+      const share = (strip.speed * 60) / CELLS_PER_SECTION / state.regulator;
+      const staying = [...working].slice(0, Math.floor(working.size * share));
+      return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false };
+    }
     return {
       working,
       undercroft: strip.path.pieces.filter(({ kind }) => kind === 'run').length > 2,
@@ -370,13 +379,11 @@ export class Soundscape {
     };
   }
 
-  #setLoops(strip: Strip): void {
+  #setLoops(silent: boolean): void {
     const speed = this.#clock.rate;
     const share = Math.min(1, speed / 12);
     this.#loop('belt', 'effects', 'shed')?.set(0.3 * Math.sqrt(share), 0.7 + 0.6 * share);
-    // The belt stops twice at most: when the Roll runs out, and once more at the very end.
-    // The second time, with the loop long since spliced, even the air falls silent.
-    const silent = this.#hasRun && !this.#running && strip.joined;
+    // Once the train has arrived, even the air falls silent.
     this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);
     this.#loop('carriage', 'ambience', 'carriage')?.set(silent ? 0 : 0.2, 1, silent ? 0.5 : 0.4);
   }
@@ -425,6 +432,11 @@ export class Soundscape {
 /** Where the renderer draws the strip on this frame, in cells since the start. */
 function drawnCell({ steps, phase, moved }: Strip, alpha: number): number {
   return steps + phase - moved * (1 - alpha);
+}
+
+/** From the first touch of the brake until the belt stands at the station. */
+function isWindingDown({ arrival }: ReadonlyState): boolean {
+  return arrival === 'braking' || arrival === 'letting-go';
 }
 
 /** A number from 0 to 1 that looks random but is the same every time. */

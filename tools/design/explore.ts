@@ -8,6 +8,8 @@ import { pathOf, polish, search, type Found, type Situation } from './search.ts'
 const DIFFERENT = 0.5;
 /** How many of the strongest kinds are improved further, so that they compare fairly. */
 const POLISHED = 24;
+/** The searchers stop this often to share what they have found, or each gets stuck on its own. */
+const ROUNDS = 4;
 
 interface Job {
   rules: Rules;
@@ -45,7 +47,11 @@ export async function explore(
   const each = (make: (i: number) => Partial<Job>) =>
     Promise.all(Array.from({ length: workers }, (_, i) =>
       runJob({ rules, situation, tries: share, seed: seed + i, starts: [], polish: [], ...make(i) })));
-  keep((await each(() => ({ starts: options.starts ?? [] }))).flat());
+  let starts = options.starts ?? [];
+  for (let round = 0; round < ROUNDS; round++) {
+    keep((await each((i) => ({ starts, tries: Math.ceil(share / ROUNDS), seed: seed + round * 100 + i }))).flat());
+    starts = strongest(best.values()).slice(0, 80).map((f) => f.layout);
+  }
   const top = distinct(situation, strongest(best.values()), 0).slice(0, POLISHED);
   keep((await each((i) => ({ seed: seed + 500 + i, polish: top.filter((_, k) => k % workers === i) }))).flat());
   return strongest(best.values());
@@ -66,7 +72,7 @@ export function distance(s: Situation, a: Found, b: Found): number {
 function traits(s: Situation, { layout, outcome }: Found): Map<string, number> {
   const counts = new Map<string, number>();
   const put = (key: string, by: number) => counts.set(key, (counts.get(key) ?? 0) + by);
-  const { places } = pathOf(s.phase, layout);
+  const { places } = pathOf(s.phase);
   for (const m of layout.machines) put(`${m.kind}@${RUNS[places[m.at]!.run]}`, 1);
   for (const m of layout.far) put(`${m.kind}@mountains`, 1);
   const machines = layout.machines.length + layout.far.length;
