@@ -504,6 +504,10 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
   and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
   hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+- **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
+  comes with those that divide by 8, and is louder. That is on the beat at every speed.
+- **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher
+  if the run is now fast. After that the run is heard to be fast, because its machines strike twice as often.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
@@ -530,8 +534,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
