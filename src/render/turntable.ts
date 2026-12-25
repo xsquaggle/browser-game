@@ -1,5 +1,5 @@
 import { Matrix4, Mesh, PerspectiveCamera, Sphere, Vector3 } from 'three';
-import { boundsOf } from '../models/bounds.ts';
+import { boundsOf, reachFrom } from '../models/bounds.ts';
 import { block, ink } from '../models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
@@ -147,9 +147,8 @@ function axisOf(model: Model): Vector3 {
 /** A sphere around the model at rest, centred on the axis it turns around. */
 function sphereAround(model: Model, axis: Vector3): Sphere {
   const { min, max } = boundsOf(model).translate(axis.clone().negate());
-  const [x, z] = [Math.max(-min.x, max.x), Math.max(-min.z, max.z)];
   // The corners of a square piece reach further than its sides. The margin in pose() covers most of that, but not all.
-  const reach = Math.max(x, z, Math.hypot(x, z) / 1.15);
+  const reach = Math.max(-min.x, max.x, -min.z, max.z, reachFrom(axis, model) / 1.15);
   const center = new Vector3(0, (min.y + max.y) / 2, 0);
   return new Sphere(center, Math.hypot(reach, (max.y - min.y) / 2));
 }
