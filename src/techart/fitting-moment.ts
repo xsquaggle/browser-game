@@ -51,6 +51,9 @@ export const hookHangs = (sinceFitted: number): number => hangs(sinceFitted) + 7
 /** Radians that the fitting swings on its hook. */
 export const swings = (sinceFitted: number): number => 0.22 * Math.sin(sinceFitted * 11) * (1 - clamp(sinceFitted / FITTED.seated));
 
+/** How far something soft has been pulled over what it covers: from 0 to 1 while the last of the way comes down. */
+export const pulledOver = (sinceFitted: number): number => clamp((sinceFitted - FITTED.seated + 0.15) / 0.13);
+
 /** How the machine takes it: it gives way when the fitting lands, and later shakes itself like a dog. In metres and radians. */
 export function takesIt(sinceFitted: number): { up: number; tilt: number } {
   const landed = sinceFitted - FITTED.seated;

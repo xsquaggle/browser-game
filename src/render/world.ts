@@ -255,6 +255,7 @@ export class World {
       const moving = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
       // It holds still until it stands.
       const input = hanging ? AT_REST : moving;
+      moving.padded = this.#fittings.padding(machine.id);
       const { peg } = builder;
       look.glow = input.working;
       look.seed = input.phase;
