@@ -3,6 +3,7 @@
  * benchmark beside it at the same scale, its movement frame by frame, and its size in the game.
  */
 import { AmbientLight, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3, PCFShadowMap, WebGLRenderer } from 'three';
+import { manifest } from '../src/content/manifest.ts';
 import { boundsOf } from '../src/models/bounds.ts';
 import { block, ink } from '../src/models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../src/models/measures.ts';
@@ -150,26 +151,31 @@ function row(title: string, height: number, pictures: Picture[]): void {
 function machine(id: string): void {
   const beside = id === 'crimper' ? 'planter' : 'crimper';
   const other = modelIds().includes(beside) ? beside : 'test-machine';
-  const outline = { tall: 8, at: 1.3, light: 'outline' } as const;
-  row(`${id}: at rest, at contact, from straight in front, hanging, and ${other} at the same scale`, 290, [
-    { ...outline, copies: [{ id }] },
-    { ...outline, copies: [{ id, input: contact }] },
-    { ...outline, copies: [{ id }], around: 0, up: 3 },
-    { ...outline, copies: [{ id, hanging: true }], at: -1.3, up: -8 },
-    { ...outline, copies: [{ id: other }] },
+  // A machine that works on hanging land alone hangs in every row, and so does its neighbour.
+  const design = manifest.find((entry) => entry.model === id)?.design;
+  const hanging = !!design && 'worksOnRuns' in design && String(design['worksOnRuns']) === 'hanging';
+  const way = hanging ? -1 : 1;
+  const outline = { tall: 8, at: hanging ? -1.1 : 1.3, up: hanging ? -8 : 12, light: 'outline' } as const;
+  row(`${id}: at rest, at contact, from straight in front, ${hanging ? 'from the other side' : 'hanging'}, and ${other} at the same scale`, 290, [
+    { ...outline, copies: [{ id, hanging }] },
+    { ...outline, copies: [{ id, hanging, input: contact }] },
+    { ...outline, copies: [{ id, hanging }], around: 0, up: 3 * way },
+    hanging ? { ...outline, copies: [{ id, hanging }], around: -32 } : { ...outline, copies: [{ id, hanging: true }], at: -1.3, up: -8 },
+    { ...outline, copies: [{ id: other, hanging }] },
   ]);
-  const pair = [{ id, x: -2.6, input: contact }, { id: other, x: 2.6, input: contact }];
+  const pair = (input: AnimationInput) => [{ id, hanging, x: -2.6, input }, { id: other, hanging, x: 2.6, input }];
+  const works = { at: hanging ? -1.1 : 1.4, up: hanging ? -8 : 12 };
   row('Beside its neighbour, on the stage and in the works', 520, [
-    { copies: pair, tall: 9, at: 1.4, around: 24, light: 'day' },
-    { copies: pair, tall: 9, at: 1.4, around: 24, light: 'night' },
+    { ...works, copies: pair(hanging ? idle : contact), tall: 9, around: 24, light: 'day' },
+    { ...works, copies: pair(contact), tall: 9, around: 24, light: 'night' },
   ]);
   row('Two cells of movement, from one strike to the next', 230, Array.from({ length: 8 }, (_, i) => ({
-    copies: [{ id, input: demoInput((i / 8) * 0.25) }], tall: 9.4, at: 1.4, light: 'day' as const,
+    ...works, copies: [{ id, hanging, input: demoInput((i / 8) * 0.25) }], tall: 9.4, light: 'day' as const,
   })));
-  const many = [-12, -6, 0, 6, 12].map((x, i) => ({ id: i % 2 ? other : id, x, input: i === 4 ? idle : contact }));
+  const many = [-12, -6, 0, 6, 12].map((x, i) => ({ id: i % 2 ? other : id, hanging, x, input: i === 4 ? idle : contact }));
   row('As large as in the view of the whole shed. The last one is idle', 190, [
-    { copies: many, tall: 190 / FAR_AWAY, at: 1.4, around: 8, up: 6, light: 'day' },
-    { copies: many, tall: 190 / FAR_AWAY, at: 1.4, around: 8, up: 6, light: 'night' },
+    { ...works, copies: many, tall: 190 / FAR_AWAY, around: 8, up: 6 * way, light: 'day' },
+    { ...works, copies: many, tall: 190 / FAR_AWAY, around: 8, up: 6 * way, light: 'night' },
   ]);
 }
 
