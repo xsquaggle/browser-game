@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { manifest } from '../content/manifest.ts';
 import {
-  CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, createState, lookAt, machinePrice, mainStrip,
-  nextUnlock, rollCells, sectionOf, slotAt, speedLimits, stateWith, steam,
+  CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, cellNumber, createState, fastRuns, fittingPrice, fittingsFor,
+  lookAt, machinePace, machinePrice, machineRefund, mainStrip, nextUnlock, pegAt, rollCells, sectionOf, slotAt, speedLimits, stateWith, steam,
 } from './index.ts';
-import { SNOW_MULTIPLIER } from './numbers.ts';
-import type { Command, Layout, LandField, Placed, SimEvent, SimState } from './index.ts';
+import { FITTINGS, SNOW_MULTIPLIER } from './numbers.ts';
+import type { Command, Feel, Layout, LandField, Placed, SimEvent, SimState } from './index.ts';
 
 /** Works on the stage alone, at a speed every machine can keep up with. */
 const stage = (machines: Placed[], sectionsPerMinute = 10, extra: Partial<Layout> = {}) =>
@@ -218,16 +218,18 @@ describe('setting and falling', () => {
     expect(new Set(beats.map((beat) => beat.outcome))).toEqual(new Set(['spared']));
   });
 
+  const aboveTheNets = () => running({
+    phase: 'loop', sectionsPerMinute: 40, levels: { gearing: 3, boiler: 5 },
+    machines: [on('flocker', 0), on('planter', 1), on('planter', 3), on('shepherd', 2)],
+  });
+
   it('nets what falls from the return run, and hoists it to the nearest machine that can use it, for free', () => {
-    const sim = running({
-      phase: 'loop', sectionsPerMinute: 40, levels: { gearing: 3, boiler: 5 },
-      machines: [on('flocker', 0), on('planter', 1), on('planter', 3), on('shepherd', 2)],
-    });
+    const sim = aboveTheNets();
     const state = sim.state as SimState;
     const { nets } = mainStrip(state);
     const charges = () => state.machines.map((machine) => machine.charge);
     const step = () => roll(sim, 1 / CELLS_PER_SECTION);
-    for (const machine of state.machines) machine.charge = 0;
+    for (const machine of state.machines) [machine.charge, machine.lift] = [0, 4];
     nets.tree[9] = 3;
     step();
     // Both Planters have room for them, and bay 3 is nearer than bay 1.
@@ -241,8 +243,19 @@ describe('setting and falling', () => {
     step();
     expect(nets.house[1]).toBe(1);
     expect(nets.tree[0]).toBeGreaterThan(60);
-    roll(sim, 30);
+    roll(sim, 200);
     expect(nets.tree[0]).toBe(0);
+  });
+
+  it('hoists as much to a machine as it could stand by itself in that time, and leaves the rest in the nets', () => {
+    const sim = aboveTheNets();
+    const planters = sim.state.machines.filter(({ kind }) => kind === 'planter');
+    const { nets } = mainStrip(sim.state as SimState);
+    nets.tree[4] = 1000;
+    sim.fastForward(60 * TICKS_PER_SECOND);
+    const own = planters.length * machinePace(sim.state, 'planter', planters[0]!) * CELLS_PER_SECTION;
+    expect(1000 - nets.tree[4]!).toBeGreaterThan(own * 0.9);
+    expect(1000 - nets.tree[4]!).toBeLessThanOrEqual(own);
   });
 });
 
@@ -517,6 +530,202 @@ describe('buying', () => {
     expect(sim.dispatch({ type: 'move', machineId: flocker!, ...spot('ceiling', 1) })).toEqual({ ok: false, reason: 'wrong-way-up' });
     expect(sim.dispatch({ type: 'move', machineId: planter!, ...spot('ceiling', 5) })).toEqual({ ok: false, reason: 'wrong-way-up' });
     expect(sim.dispatch({ type: 'move', machineId: shaker!, ...spot('ceiling', 5) })).toEqual({ ok: true });
+  });
+});
+
+describe('fittings', () => {
+  /** On the floor, where houses from the last bays meet the inner wheel soon after. */
+  const floor = (machines: Placed[], sectionsPerMinute = 10) =>
+    running({ phase: 'loop', sectionsPerMinute, machines, levels: { gearing: 3, boiler: 5 } }, (state) => { state.money = 1e6; });
+  const at = (kind: string, bay: number, more: Partial<Placed> = {}): Placed => ({ ...on(kind, bay, undefined, 'floor'), ...more });
+  const beatsOf = (events: SimEvent[], kind: string) => of(events, 'machine-beat').filter((beat) => beat.kind === kind);
+
+  it.each<[Feel, (cell: Record<LandField, number>) => boolean]>([
+    ['clear', (cell) => cell.tree + cell.house + cell.sheep === 0],
+    ['taken', (cell) => cell.tree + cell.house + cell.sheep > 0],
+    ['hill', (cell) => cell.ground !== 0],
+    ['flat', (cell) => cell.ground === 0],
+  ])('let a machine that feels for %s work only on such cells, and only where its peg is in', (feels, wanted) => {
+    const sim = floor([
+      at('crimper', 0, { pegs: '11001100' }), at('flocker', 1), at('planter', 2, { pegs: '10101010' }),
+      at('shepherd', 4, { pegs: '11110000', fitting: 'feeler', feels }),
+    ]);
+    roll(sim, 8);
+    const strip = mainStrip(sim.state);
+    const outcomes = new Set<string>();
+    for (let step = 0; step < 64; step++) {
+      const place = bayPlace(strip.path, 'floor', 4)!;
+      // The land just before the stroke is what lies one cell before the machine now.
+      const slot = slotAt(strip, place - 1);
+      const cell = Object.fromEntries(Object.entries(strip.land).map(([field, cells]) => [field, cells[slot]])) as Record<LandField, number>;
+      const steps = strip.steps;
+      while (strip.steps === steps) sim.step();
+      const [beat] = beatsOf(sim.takeEvents(), 'shepherd').slice(-1);
+      const peg = pegAt(strip, place) < 4;
+      expect(beat!.outcome).toBe(!peg ? 'off' : wanted(cell) ? 'struck' : 'held');
+      outcomes.add(beat!.outcome);
+    }
+    expect([...outcomes].sort()).toEqual(['held', 'off', 'struck']);
+  });
+
+  it('let what a mallet knocks in set in half the time', () => {
+    const fallen = (fitting: string | null = null) =>
+      of(roll(floor([at('flocker', 0), at('village-press', 7, { fitting })], 20), 40), 'thing-fell').filter((e) => e.cause === 'unset').length;
+    expect(fallen()).toBeGreaterThan(0);
+    expect(fallen('mallet')).toBe(0);
+  });
+
+  it('let a flywheel save up work for six sections', () => {
+    const busy = (fitting: string | null = null) => {
+      const sim = floor([at('flocker', 0, { pegs: '11110000', fitting })], 32);
+      roll(sim, 16);
+      return beatsOf(roll(sim, 32), 'flocker').filter((beat) => beat.outcome === 'busy').length;
+    };
+    expect(busy()).toBeGreaterThan(0);
+    expect(busy('flywheel')).toBe(0);
+  });
+
+  it('cost more for each of a kind, and pay the last price back when taken off, swapped or removed', () => {
+    const sim = floor([at('planter', 0), at('planter', 1), at('planter', 2)]);
+    const [a, b, c] = sim.state.machines.map((machine) => machine.id) as [number, number, number];
+    const { price } = FITTINGS.get('mallet')!;
+    const fit = (machineId: number, id: string | null) => expect(sim.dispatch({ type: 'fit', machineId, id })).toEqual({ ok: true });
+    fit(a, 'mallet');
+    fit(b, 'mallet');
+    expect(sim.state.money).toBe(1e6 - price - price * 1.3);
+    expect(fittingPrice(sim.state, 'mallet')).toBe(Math.round(price * 1.3 * 1.3));
+    expect(of(sim.takeEvents(), 'fitted')).toEqual([a, b].map((machineId) => ({ type: 'fitted', machineId, kind: 'planter', id: 'mallet' })));
+    fit(b, null);
+    expect(sim.state.money).toBe(1e6 - price);
+    fit(a, 'flywheel');
+    expect(sim.state.money).toBe(1e6 - FITTINGS.get('flywheel')!.price);
+    fit(c, 'feeler');
+    // The Planter itself pays back what the last of three costs.
+    const last = Math.round(200 * 1.3 * 1.3);
+    expect(machineRefund(sim.state, sim.state.machines[2]!)).toBe(last + FITTINGS.get('feeler')!.price);
+    sim.dispatch({ type: 'remove', machineId: c });
+    expect(sim.state.money).toBe(1e6 - FITTINGS.get('flywheel')!.price + last);
+  });
+
+  it('can be swapped for as much as the old one pays back', () => {
+    const sim = floor([at('planter', 0, { fitting: 'mallet' })]);
+    (sim.state as SimState).money = 0;
+    const machineId = sim.state.machines[0]!.id;
+    expect(sim.dispatch({ type: 'fit', machineId, id: 'flywheel' })).toEqual({ ok: true });
+    expect(sim.state.money).toBe(0);
+  });
+
+  it('go along when the machine moves, and a feeler is set for free', () => {
+    const sim = floor([at('planter', 0, { fitting: 'feeler' })]);
+    const machineId = sim.state.machines[0]!.id;
+    const { money } = sim.state;
+    expect(sim.dispatch({ type: 'set-feeler', machineId, feels: 'hill' })).toEqual({ ok: true });
+    expect(sim.dispatch({ type: 'move', machineId, strip: 'near', run: 'floor', bay: 5 })).toEqual({ ok: true });
+    expect(sim.state.machines[0]).toMatchObject({ bay: 5, fitting: 'feeler', feels: 'hill' });
+    expect(sim.state.money).toBe(money);
+    expect(of(sim.takeEvents(), 'feeler-set')).toEqual([{ type: 'feeler-set', machineId, kind: 'planter', feels: 'hill' }]);
+  });
+
+  it.each<[string, string, Command]>([
+    ['invalid', 'a fitting that does not exist', { type: 'fit', machineId: 0, id: 'wings' }],
+    ['invalid', 'a machine that cannot carry it', { type: 'fit', machineId: 0, id: 'mallet' }],
+    ['invalid', 'a machine that does not exist', { type: 'fit', machineId: 99, id: 'feeler' }],
+    ['done', 'what it carries already', { type: 'fit', machineId: 1, id: 'feeler' }],
+    ['done', 'taking off nothing', { type: 'fit', machineId: 0, id: null }],
+    ['money', 'too little money', { type: 'fit', machineId: 0, id: 'flywheel' }],
+    ['invalid', 'setting a feeler that is not there', { type: 'set-feeler', machineId: 0, feels: 'hill' }],
+    ['invalid', 'a setting that does not exist', { type: 'set-feeler', machineId: 1, feels: 'warm' as Feel }],
+  ])('are refused as %s for %s', (reason, _, command) => {
+    const sim = floor([at('flocker', 0), at('planter', 1, { fitting: 'feeler' })]);
+    (sim.state as SimState).money = 0;
+    const { machineId } = command as { machineId: number };
+    expect(sim.dispatch({ ...command, machineId: sim.state.machines[machineId]?.id ?? 999 } as Command)).toEqual({ ok: false, reason });
+  });
+
+  it('are listed for a kind of machine with their price and what they still need', () => {
+    const early = running({ phase: 'stage', sectionsPerMinute: 10, machines: [on('flocker', 0)] }, (state) => { state.money = 1e6; });
+    expect(fittingsFor(early.state, 'flocker').map(({ id, needs }) => [id, needs])).toEqual([['feeler', 'undercroft'], ['flywheel', 'undercroft']]);
+    const machineId = early.state.machines[0]!.id;
+    expect(early.dispatch({ type: 'fit', machineId, id: 'feeler' })).toEqual({ ok: false, reason: 'locked' });
+    expect(fittingsFor(floor([]).state, 'shepherd').map(({ id, needs }) => [id, needs])).toEqual([['feeler', null], ['mallet', null], ['flywheel', null]]);
+    expect(fittingsFor(early.state, 'crimper').map(({ id }) => id)).toEqual(['flywheel']);
+  });
+});
+
+describe('shafts', () => {
+  const works = (machines: Placed[], levels: Layout['levels'], extra: Partial<Layout> = {}) =>
+    running({ phase: 'loop', sectionsPerMinute: 32, machines, levels: { gearing: 3, ...levels }, ...extra }, (state) => { state.money = 1e6; });
+  const turn = (run: string, fast = true): Command => ({ type: 'set-shaft', run, fast });
+  const refused = (reason: string) => ({ ok: false, reason });
+
+  it('give every machine on a fast run twice its pace, and no other', () => {
+    const sim = works([on('flocker', 3, undefined, 'floor'), on('flocker', 0)], { boiler: 5, shafts: 1 }, {
+      fast: ['floor'], mountains: [on('flocker', 0)],
+    });
+    const pace = (run: string, strip = 'near') => machinePace(sim.state, 'flocker', { strip, run });
+    // A Flocker covers 16 sections a minute.
+    expect([pace('floor'), pace('stage'), pace('stage', 'far')]).toEqual([32, 16, 16]);
+    roll(sim, 8);
+    const beats = of(roll(sim, 30), 'machine-beat').filter((beat) => beat.strip === 'near' && beat.run === 'floor');
+    expect(beats.some((beat) => beat.outcome === 'busy')).toBe(false);
+  });
+
+  it('take hold when the next section begins, wherever it is', () => {
+    const sim = works([on('flocker', 3, undefined, 'floor')], { boiler: 5, shafts: 2 });
+    const main = mainStrip(sim.state);
+    const atBay = (run: string) => cellNumber(main, bayPlace(main.path, run, 0)!) % CELLS_PER_SECTION;
+    roll(sim, 5 + 3 / CELLS_PER_SECTION);
+    expect(sim.dispatch(turn('floor'))).toEqual({ ok: true });
+    expect(sim.dispatch(turn('return'))).toEqual({ ok: true });
+    // Changed back in time, so nothing comes of it.
+    expect(sim.dispatch(turn('return', false))).toEqual({ ok: true });
+    expect(sim.takeEvents().filter((event) => event.type === 'shaft-set')).toHaveLength(3);
+    expect(sim.state.shafts.floor).toEqual({ setFast: true, fast: false });
+    const events: SimEvent[] = [];
+    while (!sim.state.shafts.floor.fast) {
+      sim.step();
+      events.push(...sim.takeEvents());
+    }
+    expect(of(events, 'shaft-changed')).toEqual([{ type: 'shaft-changed', run: 'floor', fast: true }]);
+    expect(['stage', 'ceiling', 'floor', 'return'].map(atBay)).toEqual([0, 0, 0, 0]);
+    expect(of(events, 'machine-beat').filter((beat) => beat.strip === 'near').length).toBeLessThanOrEqual(CELLS_PER_SECTION);
+  });
+
+  it('draw twice the steam for every machine there, from the moment they are set', () => {
+    const three = [0, 1, 2].map((bay) => on('flocker', bay, undefined, 'floor'));
+    const sim = works([...three, on('flocker', 0)], { boiler: 1, shafts: 1 });
+    expect(steam(sim.state)).toEqual({ used: 4, available: 6 });
+    expect(sim.dispatch(turn('floor'))).toEqual(refused('steam'));
+    expect(sim.dispatch(turn('stage'))).toEqual({ ok: true });
+    expect(steam(sim.state)).toEqual({ used: 5, available: 6 });
+    // One steam is left, and a machine on the stage would need two.
+    const place = (run: string): Command => ({ type: 'place', kind: 'flocker', strip: 'near', run, bay: 3 });
+    expect(sim.check(place('stage'))).toEqual(refused('steam'));
+    expect(sim.dispatch(place('floor'))).toEqual({ ok: true });
+    const [first] = sim.state.machines;
+    const move = (bay: number): Command => ({ type: 'move', machineId: first!.id, strip: 'near', run: 'stage', bay });
+    expect(sim.check(move(1))).toEqual(refused('steam'));
+    // Changing places with a machine there costs nothing.
+    expect(sim.dispatch(move(0))).toEqual({ ok: true });
+    expect(steam(sim.state)).toEqual({ used: 6, available: 6 });
+    expect(sim.dispatch(turn('stage', false))).toEqual({ ok: true });
+    expect(steam(sim.state).used).toBe(5);
+  });
+
+  it('are fast on as many runs as have been bought, and can be changed about', () => {
+    const none = works([], { boiler: 5 });
+    expect(none.dispatch(turn('floor'))).toEqual(refused('locked'));
+    const sim = works([], { boiler: 5, shafts: 1 });
+    expect(sim.dispatch(turn('floor'))).toEqual({ ok: true });
+    expect(sim.dispatch(turn('floor'))).toEqual(refused('done'));
+    expect(sim.dispatch(turn('ceiling'))).toEqual(refused('shafts'));
+    expect(sim.dispatch(turn('floor', false))).toEqual({ ok: true });
+    expect(sim.dispatch(turn('ceiling'))).toEqual({ ok: true });
+    expect(fastRuns(sim.state)).toEqual({ used: 1, available: 1 });
+    expect(sim.state.money).toBe(1e6);
+    // There is no return run before the splice.
+    const open = running({ phase: 'undercroft', sectionsPerMinute: 10, machines: [], levels: { shafts: 1 } });
+    expect(open.dispatch(turn('return'))).toEqual(refused('locked'));
   });
 });
 
