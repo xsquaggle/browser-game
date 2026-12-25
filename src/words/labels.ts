@@ -245,7 +245,7 @@ export const refusals = {
   train: 'Not there. The passengers would see.',
   /** For a machine in the bays of the night carriage, and for the carriage where there is no room. */
   'train-night': 'The night carriage hangs there.',
-  'taken-night': 'It needs three empty bays side by side.',
+  'taken-night': 'It needs three empty bays under the return run.',
   'wrong-way-up': 'It needs the land the right way up.',
   /** For the Shaker, which wants it the other way. */
   'wrong-way-up-shaker': 'It only works on land that hangs.',
