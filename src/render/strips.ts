@@ -4,6 +4,7 @@ import type { DeepReadonly, ReadonlyState, SimEvent, Strip } from '../sim/index.
 import type { Falling } from '../techart/effects/index.ts';
 import { Ground } from './ground.ts';
 import { Headroom } from './headroom.ts';
+import type { Tops } from './fittings.ts';
 import type { Moment, Spot, Spots } from './motion.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
@@ -19,7 +20,7 @@ export interface MarkedPeg {
 }
 
 /** Draws every strip and all that stands on it. Reads the land once per tick. */
-export class Strips implements Spots {
+export class Strips implements Spots, Tops {
   /** Tell it about every machine after sync(), so that things duck under the tools. */
   readonly headroom = new Headroom();
   readonly #placement = new StripPlacement(this.headroom.texture);
@@ -57,6 +58,10 @@ export class Strips implements Spots {
 
   spotOf(strip: ReadonlyStrip, slot: number, machine: string): Spot | null {
     return this.#things.spotOf(strip, slot, machine);
+  }
+
+  topOf(strip: ReadonlyStrip, slot: number): number {
+    return this.#things.topOf(strip, slot);
   }
 
   /** Returns true if any land has changed since the last frame. */
