@@ -1,4 +1,4 @@
-import { Box3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boundsOf, restMatrices, trianglesIn } from './bounds.ts';
@@ -52,11 +52,18 @@ describe.each(modelIds())('model %s', (id) => {
       expect(Math.max(-min.z, max.z), 'reach to the audience').toBeLessThanOrEqual(FITTING_SPACE.z);
       expect(max.y, 'height').toBeLessThanOrEqual(FITTING_SPACE.top);
       const rest = restMatrices(model.parts);
+      const corner = new Vector3();
       for (const [i, { name, geometry }] of model.parts.entries()) {
-        const { min, max } = new Box3().setFromBufferAttribute(geometry.clone().applyMatrix4(rest[i]!).getAttribute('position') as never);
-        const between = min.z > -RAIL.z && max.z < RAIL.z;
-        expect(min.x, `${name}, reach against the travel`).toBeGreaterThanOrEqual(-(between ? FITTING_SPACE.between.ahead : FITTING_SPACE.x));
-        expect(min.y, `${name}, lowest point`).toBeGreaterThanOrEqual(between ? FITTING_SPACE.between.bottom : FITTING_SPACE.bottom);
+        const corners = geometry.getAttribute('position');
+        const [between, outside] = [new Box3(), new Box3()];
+        for (let at = 0; at < corners.count; at++) {
+          corner.fromBufferAttribute(corners, at).applyMatrix4(rest[i]!);
+          (Math.abs(corner.z) < RAIL.z ? between : outside).expandByPoint(corner);
+        }
+        for (const [box, ahead, bottom] of [[between, FITTING_SPACE.between.ahead, FITTING_SPACE.between.bottom], [outside, FITTING_SPACE.x, FITTING_SPACE.bottom]] as const) {
+          expect(box.min.x, `${name}, reach against the travel`).toBeGreaterThanOrEqual(-ahead);
+          expect(box.min.y, `${name}, lowest point`).toBeGreaterThanOrEqual(bottom);
+        }
       }
     });
   }

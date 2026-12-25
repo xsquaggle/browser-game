@@ -29,6 +29,13 @@ const FACING = [[0, 0], [0.17, 0.11], [0.33, 0.33], [0.4, 0.58], [0.36, 0.83]] a
 const LIP = [[0.36, 0.83], [0.24, 1], [0.33, 1.02], [0.44, 0.82]] as const;
 const BACK = [[0.44, 0.82], [0.47, 0.56], [0.41, 0.27], [0.26, 0.05], [0, 0]] as const;
 
+/** The outer wing: where it stands across the strip, where its tip is and how low it reaches. */
+const OUTER = { from: 4.16, to: 4.6, tip: -1.98, foot: -0.12 };
+/** Its section, from the tip up the hollow face, over the curl, and down the back to the heel. */
+const BOW = [[0, 0], [0.32, 0.1], [0.55, 0.34], [0.62, 0.68], [0.53, 1], [0.27, 1.25]] as const;
+const CREST = [[0.27, 1.25], [0.46, 1.33], [0.78, 1.12]] as const;
+const HEEL = [[0.78, 1.12], [1.1, 0.64], [1.42, 0.2], [1.42, 0]] as const;
+
 /** Where a wing stands along the strip: a sharp prow, and nearly straight across further out. */
 const sweep = (s: number): number => PLOUGH.prow + SWEEP * s ** 0.5;
 
@@ -53,7 +60,32 @@ function wing(side: 1 | -1): BufferGeometry[] {
 const middleOf = (points: readonly Point[]): Point =>
   [0, 1, 2].map((axis) => points.reduce((sum, point) => sum + point[axis]!, 0) / points.length) as [number, number, number];
 
-/** Both arms on their shaft, which also goes through the bracket in front. Turns around the shaft. */
+/**
+ * The outer wing, before the leg. It clears the rail, and it is what the player sees of the plough from the front:
+ * its section, a curled bow that points against the travel. It stands clear of the leg, where the blade itself is hidden.
+ */
+function outerWing(): BufferGeometry[] {
+  const at = (points: readonly (readonly [number, number])[], z: number, back: number, small: number): Point[] =>
+    points.map(([x, y]) => [OUTER.tip + back + x * small - HELD.x, OUTER.foot + y * small - HELD.y, z] as const);
+  const between = (points: readonly (readonly [number, number])[]) => [at(points, OUTER.from, 0, 1), at(points, OUTER.to, 0.2, 0.96)];
+  const open = { closed: false, flip: true };
+  const front = (points: readonly (readonly [number, number])[], proud = 0): Point[] => at(points, OUTER.to + proud, 0.2, 0.96);
+  const cap = front([...BOW, ...CREST.slice(1), ...HEEL.slice(1)]);
+  const [bow, heel] = [[...BOW, CREST[1]!], [...HEEL]];
+  // The dark edge keeps its brass apart from that of the rollers behind it.
+  const stripe = [bow, bow.map(([x, y], i) => [x + (i === 0 ? 0.34 : i === 1 ? 0.2 : 0.14), y] as const)];
+  const edge = [heel, heel.map(([x, y], i) => [x - (i === 3 ? 0.2 : 0.15), y - (i === 0 ? 0.04 : 0)] as const)];
+  return [
+    ink(loft(between(BOW), open), 'brass', { tone: ({ y }) => (y + HELD.y) * 0.55 - 0.3 }),
+    ink(loft(between(CREST), open), 'paper'),
+    ink(loft(between(HEEL), open), 'navy'),
+    ink(loft([cap, cap.map(() => middleOf(cap))], { caps: false, flip: true }), 'brass'),
+    ink(loft(stripe.map((points) => front(points, 0.012)), open), 'paper'),
+    ink(loft(edge.map((points) => front(points, 0.012)), open), 'navy'),
+  ];
+}
+
+/** The arms on their shaft, which also goes through the bracket in front. Turns around the shaft. */
 function arms(): BufferGeometry {
   const [x, y] = [HELD.x - SHAFT.x, HELD.y - SHAFT.y];
   const long = Math.hypot(x, y);
@@ -63,9 +95,8 @@ function arms(): BufferGeometry {
   return join(
     ...[-1, 1].map((side) => ink(plate(arm, 0.14, { bevel: 0.03 }).rotateZ(angle).translate(0, 0, side * reach), 'vermilion')),
     ...[-1, 1].map((side) => ink(turned([[0.1, 0], [0.1, 1.24]], 8).rotateX((side * Math.PI) / 2).translate(0, 0, side * reach), 'vermilion', { tone: -0.2 })),
-    // The lever that the player sees, before the leg. Red on the red crank it would be lost, so only its ball is.
-    ink(plate([[-0.2, -0.14], [0, -0.22], [0.75, -0.12], [0.75, 0.12], [0, 0.22], [-0.2, 0.14]], 0.16, { bevel: 0.035 }).rotateZ(angle).translate(0, 0, 4.14), 'navy'),
-    ink(turned([[0, -0.12], [0.24, -0.12], [0.24, 0.08], [0.16, 0.14], [0, 0.14]], 10).rotateX(Math.PI / 2).translate(Math.cos(angle) * 0.85, Math.sin(angle) * 0.85, 4.14), 'vermilion'),
+    // The third arm, before the leg, which carries the outer wing.
+    ink(plate(arm, 0.1, { bevel: 0 }).rotateZ(angle).translate(0, 0, OUTER.from - 0.07), 'vermilion'),
   );
 }
 
@@ -84,7 +115,7 @@ const build: BuildModel = () => ({
   parts: [
     { name: 'brackets', material: 'solid', castsShadow: false, geometry: brackets() },
     { name: 'shaft', material: 'solid', castsShadow: false, position: new Vector3(SHAFT.x, SHAFT.y, 0), geometry: arms() },
-    { name: 'blade', material: 'solid', parent: 'shaft', position: new Vector3(HELD.x - SHAFT.x, HELD.y - SHAFT.y, 0), geometry: join(...wing(1), ...wing(-1)) },
+    { name: 'blade', material: 'solid', parent: 'shaft', position: new Vector3(HELD.x - SHAFT.x, HELD.y - SHAFT.y, 0), geometry: join(...wing(1), ...wing(-1), ...outerWing()) },
     ...nutsAt(FACE, ...NUTS),
   ],
 });
