@@ -93,17 +93,17 @@ export class Fittings {
     return into.makeRotationZ(tilt).setPosition(0, up, 0);
   }
 
-  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this completes. `row` counts strips. */
-  add(machine: DeepReadonly<Machine>, row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook>): void {
+  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this completes. `row` counts strips, and `casts` is false where the sun does not reach. */
+  add(machine: DeepReadonly<Machine>, row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean): void {
     const worn = this.#worn.get(machine.id);
     if (!worn) return;
     if (worn.id !== null) {
       worn.move(machine, strip, bay.place, input, strikeAt, this.#moment, this.#land, this.#seconds, this.#comingIn);
       if (worn.id === 'feeler') this.#land.headroom.under(row, strip, bay, FEELER.x, FEELER.highest);
-      this.#draw(worn.id, machine.kind, bay, at, worn.since, input, look);
+      this.#draw(worn.id, machine.kind, bay, at, worn.since, input, look, casts);
     }
     if (worn.before !== null) {
-      this.#draw(worn.before, machine.kind, bay, at, backwards(worn.sinceTaken), input, look);
+      this.#draw(worn.before, machine.kind, bay, at, backwards(worn.sinceTaken), input, look, casts);
     }
   }
 
@@ -112,10 +112,10 @@ export class Fittings {
     this.#hooks.end();
   }
 
-  #draw(id: string, kind: string, bay: Bay, at: Matrix4, since: number, input: AnimationInput, look: Readonly<InstanceLook>): void {
+  #draw(id: string, kind: string, bay: Bay, at: Matrix4, since: number, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean): void {
     input.sinceFitted = since;
     if (since >= OVER) {
-      this.#batch.add(id, kind, at, input, look);
+      this.#batch.add(id, kind, at, input, look, casts);
       return;
     }
     // Everything hangs from the hook straight down, also where the machine is upside down.
@@ -124,8 +124,8 @@ export class Fittings {
     swung.makeTranslation(hung.x, hung.y, hung.z)
       .multiply(lifted.makeRotationZ(swings(since)))
       .multiply(lifted.makeTranslation(-hung.x, -hung.y, -hung.z));
-    this.#batch.add(id, kind, lifted.makeTranslation(0, hangs(since), 0).multiply(swung).multiply(at), input, look);
-    if (since < 1.1) this.#hooks.add(lifted.makeTranslation(hung.x, hung.y + hookHangs(since), hung.z), input);
+    this.#batch.add(id, kind, lifted.makeTranslation(0, hangs(since), 0).multiply(swung).multiply(at), input, look, casts);
+    if (since < 1.1) this.#hooks.add(lifted.makeTranslation(hung.x, hung.y + hookHangs(since), hung.z), input, look, casts);
   }
 }
 

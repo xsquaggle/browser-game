@@ -10,7 +10,7 @@ import type { MaterialKey } from '../techart/materials.ts';
 import { Arrivals, KINDS, SHEEP, touchOf } from './arrivals.ts';
 import { drop } from './falls.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, isHidden, onlyCastShadow } from './land.ts';
+import { addToStrip, isHidden, landHeight, onlyCastShadow, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment, Spot } from './motion.ts';
@@ -104,11 +104,8 @@ export class Things {
     if (!arrivals) return top;
     for (const [k, { field }] of KINDS.entries()) {
       if (strip.land[field][slot] === 0) continue;
-      arrivals.settle(strip, slot, k);
-      const i = slot * KINDS.length + k;
-      const pools = this.#poolsOf(field);
-      const { height } = pools[Math.floor(arrivals.traits[i * TRAITS + 4]! * pools.length)]!;
-      top = Math.max(top, arrivals.rises[i]! + height * arrivals.traits[i * TRAITS + 3]! * standOf(strip, slot, field).size);
+      const { rise, scale, variety } = arrivals.stand(strip, slot, k);
+      top = Math.max(top, rise + this.#poolOf(field, variety).height * scale);
     }
     return top;
   }

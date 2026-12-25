@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { HAMMER } from '../techart/animations/mallet.animation.ts';
 import { block, curve, ink, join, plate, turned } from './kit.ts';
-import { FACE, nutsAt } from './parts/fitting-parts.ts';
+import { FACE, nutsAt, smallBox } from './parts/fitting-parts.ts';
 import type { BuildModel } from './types.ts';
 
 /** The hinge, on the front sill. The line shaft passes in front of everything here, at z = 4.6. */
@@ -25,7 +25,7 @@ function bed(): BufferGeometry {
   return join(
     ink(plate(outline, FACE.thick, { bevel: 0.035 }).translate(0, 0, FACE.z + FACE.thick / 2), 'bottle', { tone: 0.12 }),
     ink(block(0.46, 0.68, 0.44, { bevel: 0.07 }).translate(x - PAD - 0.23, y - 0.34, HINGE.z), 'bottle', { tone: 0.05 }),
-    ink(turned([[0.23, 0], [0.23, PAD], [0, PAD]], 10).rotateZ(-Math.PI / 2).translate(x - PAD, y, HINGE.z), 'navy'),
+    ink(turned([[0.23, 0], [0.23, PAD], [0, PAD]], 8).rotateZ(-Math.PI / 2).translate(x - PAD, y, HINGE.z), 'navy'),
   );
 }
 
@@ -34,13 +34,15 @@ function hammer(): BufferGeometry {
   const { reach, long, thick } = HAMMER;
   const r = thick / 2;
   const half = long / 2;
+  // Comes out below the head.
+  const shaft = reach + r + 0.13;
   const barrel = [[0, -half], [r * 0.84, -half], [r, -half * 0.45], [r, half * 0.45], [r * 0.84, half], [0, half]] as const;
   const band = [[r * 0.9, -0.09], [r + 0.045, -0.07], [r + 0.02, 0.07], [r * 0.85, 0.09]] as const;
   const across = (geometry: BufferGeometry, side: 1 | -1) => geometry.rotateZ((-side * Math.PI) / 2);
   return join(
     ink(across(turned(barrel, 12), 1).translate(0, -reach, 0), 'brass'),
     ...([-1, 1] as const).map((side) => ink(across(turned(band, 12), side).translate(side * half * 0.62, -reach, 0), 'vermilion')),
-    ink(block(0.18, reach + r + 0.13, 0.18, { bevel: 0.045 }).translate(0, -reach - r - 0.13, 0), 'vermilion'),
+    ink(smallBox(0.18, shaft, 0.18).translate(0, -shaft / 2, 0), 'vermilion'),
     ink(turned([[0.23, -0.13], [0.23, 0.11], [0.15, 0.18], [0, 0.18]], 10).rotateX(Math.PI / 2), 'vermilion', { tone: -0.15 }),
   );
 }

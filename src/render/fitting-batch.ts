@@ -33,11 +33,11 @@ export class FittingBatch {
   }
 
   /** `at` is where the machine of this kind stands. */
-  add(id: string, kind: string, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK): void {
+  add(id: string, kind: string, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
     const { rig, pools, places } = this.#fittingOf(id);
     const place = places[kind];
     rig.pose(place ? world.multiplyMatrices(at, place) : at, input);
-    for (let i = 0; i < pools.length; i++) pools[i]!.add(rig.poses[i]!, look);
+    for (let i = 0; i < pools.length; i++) pools[i]!.add(rig.poses[i]!, look, casts);
   }
 
   end(): void {
@@ -67,6 +67,7 @@ export class FittingBatch {
     let pool = this.#pools.get(geometry);
     if (!pool) {
       pool = new InstancePool(this.#parent, geometry, materialFor(material).surface, castsShadow !== false);
+      pool.name = 'fittings';
       this.#pools.set(geometry, pool);
       pool.begin();
     }
