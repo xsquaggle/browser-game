@@ -55,7 +55,10 @@ export const endingLines = [
   },
 ] as const satisfies readonly EndingLine[];
 
-/** Lettering in the shed that the ending pays off. For the models. */
+/**
+ * Lettering in the shed that the ending pays off. Models cannot import it, so they repeat it: SHEARS_SIGN in
+ * src/models/parts/shears-measures.ts and STATION_NAME in station.ts beside it. Change both places.
+ */
 export const signs = {
   /** On the glass over the shears, in plain sight from the first pull-back on. */
   shearsCase: 'In case of arrival',
