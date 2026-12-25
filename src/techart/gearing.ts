@@ -84,10 +84,12 @@ const CHANGE = 2;
  */
 export function lineAt(cells: number, fast: boolean, changedAt: number | null, out: { turned: number; ring: number }): void {
   const gone = changedAt === null ? CHANGE : cells - changedAt;
-  const speed = fast ? 2 : 1;
+  // The strip is drawn a little behind the rules, so a change can be known before its section has begun.
+  const isFast = gone < 0 ? !fast : fast;
+  const speed = isFast ? 2 : 1;
   if (gone < 0 || gone >= CHANGE) {
     out.turned = cells * speed;
-    out.ring = fast ? 1 : 0;
+    out.ring = isFast ? 1 : 0;
     return;
   }
   // It lets go at one speed, and is caught at the other just where the pegs of that ring have come to.

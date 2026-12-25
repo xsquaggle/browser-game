@@ -121,6 +121,10 @@ describe('a line shaft that changes', () => {
     return out;
   };
 
+  it.each([true, false])('stays as it was until its section begins, although it is known before (fast: %s)', (fast) => {
+    for (const cells of [38, 39.5, 39.99]) expect(at(cells, fast, 40)).toEqual(at(cells, !fast, null));
+  });
+
   it.each([true, false])('never jumps, and always turns the same way (fast: %s)', (fast) => {
     // The turning counts from the section at which it changed, where slow and fast shafts stand alike.
     let before = at(40, !fast, null).turned - at(40, !fast, null).turned;
