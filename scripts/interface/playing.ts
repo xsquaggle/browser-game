@@ -121,8 +121,8 @@ export async function letters(page: Page, expect: Expect): Promise<void> {
     for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
     game.dispatch({ type: 'cut' });
   }, writeSave(stateWith({ phase: 'loop', sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3 }, machines: [{ kind: 'crimper', run: 'floor', bay: 0 }] })));
-  // The last scene may play first.
-  for (let i = 0; i < 100 && (await page.locator('.arrival').count()) === 0; i++) {
+  // The last scene plays first. It takes about 100 seconds.
+  for (let i = 0; i < 150 && (await page.locator('.arrival').count()) === 0; i++) {
     await page.evaluate(() => window.testInterface!.playSeconds(1));
     await wait(0.1);
   }
