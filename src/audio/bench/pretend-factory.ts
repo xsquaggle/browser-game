@@ -61,6 +61,8 @@ export class PretendFactory {
       strip.speed = i === 0 ? cellsPerSecond : cellsPerSecond / 4;
       strip.joined = spliced;
     });
+    // Nothing stops a loop but the station.
+    this.state.arrival = spliced && speed === 0 ? 'arrived' : 'running';
     this.state.machines = machines.map(({ kind, pegs }, i) => ({
       id: i + 1,
       kind,

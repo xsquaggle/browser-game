@@ -59,6 +59,26 @@ describe('reactions', () => {
     expect(sighs.length).toBeLessThan(6);
   });
 
+  it('is delighted each time the station has grown', () => {
+    const station = seen({ sight: 'station', because: 'fresh' });
+    expect(hear(0, station)).toEqual(['fare']);
+    expect(hear(1, { type: 'station-part-built', parts: 2 }, station)).toContain('delight');
+    expect(hear(40, station)).toEqual(['fare']);
+  });
+
+  it('says nothing about the arrival but the cut, and nobody sighs on the way in', () => {
+    state.arrival = 'braking';
+    expect(hear(0, { type: 'arrival', now: 'braking' }, seen({ because: 'repeat' }))).toEqual(['fare']);
+    expect(hear(20, { type: 'arrival', now: 'arrived' })).toEqual([]);
+    expect(hear(30, { type: 'arrival', now: 'cut' })).toEqual(['cut']);
+  });
+
+  it('does not measure the fares of a new run against those of the last', () => {
+    hear(0, seen({ paid: 5000 }));
+    hear(1, { type: 'run-began', run: 2 }, seen({ paid: 2 }));
+    expect(played[0]?.change.gain).toBe(1);
+  });
+
   it('does not let anyone sigh right after a new sight', () => {
     expect(hear(0, seen({ because: 'first' }))).toContain('delight');
     expect(hear(5, seen({ because: 'repeat' }))).toEqual(['fare']);

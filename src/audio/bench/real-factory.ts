@@ -1,13 +1,20 @@
 /** Works that follow the real rules, for hearing and measuring what a player hears. */
-import { Simulation, TICKS_PER_SECOND, createState, stateWith } from '../../sim/index.ts';
-import type { Command, Layout, ReadonlyState, SimEvent } from '../../sim/index.ts';
+import { Simulation, TICKS_PER_SECOND, createState, readSave } from '../../sim/index.ts';
+import type { Command, ReadonlyState, SimEvent } from '../../sim/index.ts';
 
 export class RealFactory {
   readonly #simulation: Simulation;
   #owed = 0;
 
-  constructor(from: Layout | 'new game') {
-    this.#simulation = new Simulation(from === 'new game' ? createState() : stateWith(from));
+  /** Starts from the text of a saved game. */
+  constructor(from: string) {
+    if (from === 'new game') {
+      this.#simulation = new Simulation(createState());
+      return;
+    }
+    const save = readSave(from);
+    if (!save.ok) throw new Error(`This is not a saved game: ${save.detail}`);
+    this.#simulation = new Simulation(save.state);
   }
 
   get state(): ReadonlyState {

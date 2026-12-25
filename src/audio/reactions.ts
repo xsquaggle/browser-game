@@ -4,7 +4,7 @@
  * because they play on the beat, see soundscape.ts. Knows no browser, so it can be tested.
  */
 import { tuning } from '../content/tuning.ts';
-import { MAIN, mainStrip, rollShare } from '../sim/index.ts';
+import { MAIN, STATION, mainStrip, rollShare } from '../sim/index.ts';
 import type { ReadonlyState, SectionSeen, SimEvent, ThingFell } from '../sim/index.ts';
 
 export interface CueChange {
@@ -53,6 +53,8 @@ export class Reactions {
   readonly #voices = new Map<string, number>();
   #anyVoice = -Infinity;
   #wonder = -Infinity;
+  /** The station has grown, and nobody has seen it yet. */
+  #grown = false;
   #ring = -Infinity;
   #bleat = -Infinity;
   /** What has fallen since the last thump. */
@@ -72,6 +74,9 @@ export class Reactions {
       if (event.type === 'thing-fell') falls.push(event);
       else if (event.type === 'section-seen') this.#seen(event, state, now);
       else {
+        if (event.type === 'station-part-built') this.#grown = true;
+        // Fares start small again, and should not sound poor for it.
+        if (event.type === 'run-began') this.#usual = 0;
         const name = plainCue(event);
         if (name) once.add(name);
       }
@@ -82,13 +87,17 @@ export class Reactions {
   }
 
   #seen({ strip, sight, because, paid }: SectionSeen, state: ReadonlyState, now: number): void {
-    if (because === 'first' && sight !== 'bare' && sight !== 'muddle') {
+    const newStation = sight === STATION && this.#grown;
+    if (newStation) this.#grown = false;
+    if (newStation || (because === 'first' && sight !== 'bare' && sight !== 'muddle')) {
       this.#wonder = now;
       this.#voice('delight', now, 0);
     }
     // The mountains pay nothing themselves, and nobody minds seeing the same peak for a while.
     if (strip !== MAIN) return;
 
+    // Nobody is bored on the way into the station.
+    if (state.arrival !== 'running' && state.arrival !== 'stopping') this.#wonder = now;
     if (because === 'repeat') this.#voice('yawn', now, SAME_AGAIN);
     else if (because === 'seen-last-lap') this.#voice('bored', now, SAME_AGAIN);
 
@@ -169,6 +178,8 @@ function plainCue(event: SimEvent): string | undefined {
       return 'warning';
     case 'spliced':
       return 'splice';
+    case 'arrival':
+      return event.now === 'cut' ? 'cut' : undefined;
     case 'time-away-paid':
       return 'fare';
     default:

@@ -545,7 +545,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'The tune starts again from its first note.' },
   },
   // Keepsakes. Each can be taken once, and they add up from run to run.
   {
@@ -558,7 +558,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue stamp when it is chosen.' },
   },
   {
     id: 'keepsake-roll',
@@ -570,7 +570,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue stamp when it is chosen.' },
   },
   {
     id: 'keepsake-shepherd',
@@ -582,7 +582,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue stamp when it is chosen.' },
   },
   {
     id: 'keepsake-passengers',
@@ -594,7 +594,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue stamp when it is chosen.' },
   },
   {
     id: 'keepsake-paste',
@@ -606,7 +606,7 @@ export const manifest: readonly ManifestEntry[] = [
     model: null,
     animation: null,
     icon: null,
-    sound: null,
+    sound: { notNeeded: 'Heard as the cue stamp when it is chosen.' },
   },
   {
     id: 'keepsake-boiler',

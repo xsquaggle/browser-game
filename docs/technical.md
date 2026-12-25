@@ -414,8 +414,9 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
-- **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays, unless the
-  strip is spliced. Then nothing at all is left, because the belt stops only once more, at the ending.
+- **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
+  the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
+  nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
 - **The first lap** after the splice is played a whole tone higher, with brass.
 - Browsers start no sound before the first click or key. The sounds load with the page, a little over
   1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
@@ -424,8 +425,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `fare`, `delight` (first sight of a scene), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `cut`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
