@@ -19,7 +19,7 @@ export interface Outlook {
   perMinute: number;
 }
 
-/** An outlook beside that of the works as they would be without the change. */
+/** An outlook beside that of the works as they are, without the change. */
 export interface Comparison extends Outlook {
   gain: number;
 }
@@ -29,8 +29,8 @@ export interface Option {
   commands: readonly Command[];
 }
 
-/** The id of the works without any of the options. */
-const BARE = '';
+/** The id of the works as they are. */
+const AS_IT_IS = '';
 /** Ticks between two looks at the clock. */
 const AT_ONCE = 40;
 /** After this many ticks of the game, the land that comes has changed enough to look again. */
@@ -114,7 +114,7 @@ export class Forecast {
   #machine = -1;
   #waiting: Option[] = [];
   #running: { id: string; trial: Trial } | null = null;
-  #bare: Outlook | null = null;
+  #asItIs: Outlook | null = null;
   /** Counts up with every result, so that a picture of one can be told to be old. */
   serial = 0;
 
@@ -123,31 +123,28 @@ export class Forecast {
     return this.#ready.get(id) ?? null;
   }
 
-  /** The works without any of the options. */
-  get bare(): Comparison | null {
-    return this.of(BARE);
+  /** The works if nothing is changed. */
+  get asItIs(): Comparison | null {
+    return this.of(AS_IT_IS);
   }
 
-  /**
-   * Call once per frame for as long as somebody looks. Spends about `milliseconds`, and starts with the option `first`.
-   * `bare` are the commands that take away what the machine has now.
-   */
-  update(state: ReadonlyState, machine: ReadonlyMachine, bare: readonly Command[], options: readonly Option[], first: string | null, milliseconds: number): void {
+  /** Call once per frame for as long as somebody looks. Spends about `milliseconds`, and starts with the option `first`. */
+  update(state: ReadonlyState, machine: ReadonlyMachine, options: readonly Option[], first: string | null, milliseconds: number): void {
     const key = keyOf(state, options);
     if (machine.id !== this.#machine) this.#ready.clear();
     if (machine.id !== this.#machine || key !== this.#key || state.tick < this.#start!.tick || state.tick > this.#start!.tick + FRESH_FOR) {
       this.#machine = machine.id;
       this.#key = key;
       this.#start = structuredClone(state) as ReadonlyState;
-      this.#waiting = [{ id: BARE, commands: bare }, ...options];
+      this.#waiting = [{ id: AS_IT_IS, commands: [] }, ...options];
       this.#running = null;
-      this.#bare = null;
+      this.#asItIs = null;
     }
     const end = performance.now() + milliseconds;
     while (this.#running || this.#waiting.length > 0) {
       if (!this.#running) {
-        // Everything is compared with the bare machine, so that comes before what was asked for.
-        const next = this.#bare ? Math.max(0, this.#waiting.findIndex(({ id }) => id === first)) : 0;
+        // Everything is compared with the works as they are, so that comes before what was asked for.
+        const next = this.#asItIs ? Math.max(0, this.#waiting.findIndex(({ id }) => id === first)) : 0;
         const [{ id, commands }] = this.#waiting.splice(next, 1) as [Option];
         this.#running = { id, trial: new Trial(this.#start!, commands, spanOf(this.#start!, machine)) };
       }
@@ -155,18 +152,18 @@ export class Forecast {
       if (!trial.run(() => performance.now() >= end)) return;
       this.#running = null;
       const { outlook } = trial;
-      this.#bare ??= outlook;
-      this.#ready.set(id, compare(outlook, this.#bare));
+      this.#asItIs ??= outlook;
+      this.#ready.set(id, compare(outlook, this.#asItIs));
       this.serial++;
     }
   }
 }
 
-function compare({ tickets, perMinute }: Outlook, bare: Outlook): Comparison {
+function compare({ tickets, perMinute }: Outlook, asItIs: Outlook): Comparison {
   return {
     perMinute,
-    gain: perMinute - bare.perMinute,
-    tickets: tickets.map((ticket, i) => ticket && { ...ticket, change: ticket.paid - (bare.tickets[i]?.paid ?? 0) }),
+    gain: perMinute - asItIs.perMinute,
+    tickets: tickets.map((ticket, i) => ticket && { ...ticket, change: ticket.paid - (asItIs.tickets[i]?.paid ?? 0) }),
   };
 }
 

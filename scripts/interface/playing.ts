@@ -46,5 +46,5 @@ export async function fittings(page: Page, expect: Expect): Promise<void> {
 }
 
 function isReckoned(page: Page): Promise<boolean> {
-  return page.evaluate(() => [...document.querySelectorAll('.choice-of-part .change')].every(({ textContent }) => textContent !== ''));
+  return page.evaluate(() => [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')].every(({ textContent }) => textContent !== ''));
 }

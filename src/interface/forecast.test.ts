@@ -73,7 +73,7 @@ describe('comparing fittings', () => {
     const { state } = worksAfter(130);
     const machine = machineOf(state, 'planter');
     const forecast = new Forecast();
-    forecast.update(state, machine, [], optionsFor(machine.id), null, Infinity);
+    forecast.update(state, machine, optionsFor(machine.id), null, Infinity);
     expect(forecast.of('waiting')!.gain).toBeLessThan(0);
     expect(forecast.of('nothing')!.gain).toBe(0);
     expect(forecast.of('nothing')!.tickets.every((ticket) => ticket!.change === 0)).toBe(true);
@@ -83,9 +83,9 @@ describe('comparing fittings', () => {
     const sim = worksAfter(130);
     const machine = machineOf(sim.state, 'planter');
     const forecast = new Forecast();
-    const look = (milliseconds: number) => forecast.update(sim.state, machine, [], optionsFor(machine.id), 'nothing', milliseconds);
+    const look = (milliseconds: number) => forecast.update(sim.state, machine, optionsFor(machine.id), 'nothing', milliseconds);
     look(0);
-    expect(forecast.bare).toBeNull();
+    expect(forecast.asItIs).toBeNull();
     look(Infinity);
     const known = forecast.of('waiting');
     expect(known).not.toBeNull();

@@ -373,10 +373,10 @@ function showMark(peg: HTMLElement, mark: Mark | null): void {
   const bitten = status === 'busy';
   setClass(peg, 'bitten', bitten);
   setClass(peg, 'hollow', status === 'noGrass' || status === 'lifted');
-  // What a feeler holds back is no loss, but it is worth seeing how much it was.
+  // What a feeler holds back is no loss. The hole that every one of its pegs has gets larger with it.
   const held = mark ? mark.held / Object.values(mark).reduce((sum, cells) => sum + cells, 0) : 0;
-  const done = bitten ? 1 - mark!.busy / (mark!.busy + mark!.struck + mark!.noGrass) : 1 - held;
-  setAttribute(peg, 'style', done < 1 ? `--done:${Math.round(done * 100)}%` : null);
+  const done = bitten ? 1 - mark!.busy / (mark!.busy + mark!.struck + mark!.noGrass) : 1;
+  setAttribute(peg, 'style', bitten || held > 0 ? `--done:${Math.round(done * 100)}%;--held:${held.toFixed(2)}` : null);
 }
 
 /** The fitting on a machine's row, or an outline where one could go. */

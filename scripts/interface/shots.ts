@@ -112,7 +112,7 @@ const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (p
   await page.locator('.rows .row', { hasText: name }).first().locator('.place').click();
   await page.waitForFunction(() => {
     window.testInterface!.advanceCamera(0.1);
-    return [...document.querySelectorAll('.choice-of-part .change')].every(({ textContent }) => textContent !== '');
+    return [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')].every(({ textContent }) => textContent !== '');
   });
   await then(page);
 };
@@ -142,6 +142,8 @@ const scenes: Record<string, Scene> = {
   },
   // The label turned over: what the machine carries, and what it could.
   fitting: { layout: late, change: (state) => { state.money = 3_100; }, seconds: 120, act: turnOver('Planter', (page) => page.locator('.feel').nth(2).hover()) },
+  unfitted: { layout: late, change: (state) => { state.money = 3_100; }, seconds: 120, act: turnOver('Shepherd', (page) => page.mouse.move(700, 600)) },
+  'fitting-poor': { layout: late, change: (state) => { state.money = 0; }, seconds: 3, act: turnOver('Shepherd', (page) => page.locator('.part').nth(1).hover()) },
   fitted: {
     layout: { ...late, machines: late.machines.map((machine) => (machine.kind === 'shepherd' ? { ...machine, fitting: 'feeler', feels: 'flat' } : machine)) },
     change: (state) => { state.money = 300; },

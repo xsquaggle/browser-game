@@ -122,15 +122,15 @@
 .row.chosen .stop { background: var(--sheet-shade); box-shadow: inset 0.3rem 0 0 var(--red); }
 
 .peg { background: var(--ink) !important; display: grid; place-items: center; position: relative; touch-action: none; }
-.peg i { width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
+.peg i { position: relative; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
 .peg[aria-checked='true'] i { background: var(--sheet); box-shadow: inset -0.2rem -0.2rem 0 #c9b8d0; }
 .peg.now::after { content: ''; position: absolute; inset: 0; margin: auto; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 0.16rem solid var(--brass); }
 /* It could not keep up: a slice of the peg is missing, as large as what it missed. A rim says that there is a peg at all. */
 .peg.bitten i { background: conic-gradient(var(--sheet) var(--done), #0a1536 0); box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
 /* It worked, and nothing took hold: all of it is missing. */
 .peg.hollow i { background: #0a1536; box-shadow: inset 0 0 0 0.13rem var(--sheet-lilac); }
-/* The feeler decides, so the peg only asks: a hole in the middle. What it held back is dark, and no loss. */
-.peg.asks[aria-checked='true']:not(.bitten, .hollow) i { background: radial-gradient(circle, #0a1536 0.24rem, transparent 0.29rem), conic-gradient(var(--sheet) var(--done, 100%), #0a1536 0); box-shadow: inset 0 0 0 0.13rem var(--sheet); }
+/* The feeler decides, so the peg only asks: it has a hole, which grows with what was held back. */
+.peg.asks[aria-checked='true'] i::after { content: ''; position: absolute; inset: 0; margin: auto; width: calc(0.46rem + 0.48rem * var(--held, 0)); height: calc(0.46rem + 0.48rem * var(--held, 0)); border-radius: 50%; background: #0a1536; }
 .peg:focus-visible { outline-offset: -0.18rem; }
 .peg.turned i { animation: peg 0.16s steps(4, end); }
 @keyframes peg { from { transform: translateY(-0.5rem) scale(1.25); } }
@@ -190,7 +190,7 @@
 .ticket.far { --bg: var(--sheet-lilac); }
 .ticket.far .price, .ticket.far small, .ticket.far kbd { color: var(--ink); }
 /* What cannot be had yet is printed in two inks only. */
-.ticket.far, .ticket.far .icon {
+:is(.ticket, .choice-of-part).far, :is(.ticket, .choice-of-part).far .icon {
   --bottle: var(--ink); --bottle-dark: var(--ink); --navy: var(--ink); --vermilion-dark: var(--ink); --plum: var(--ink); --timber: var(--ink);
   --vermilion: #57559b; --pine: #57559b; --brass-dark: #57559b; --meadow: #57559b;
   --brass: #d9cdf0; --wheat: #d9cdf0; --lilac: #d9cdf0; --lilac-light: #d9cdf0; --sky: #d9cdf0; --lime: #d9cdf0; --paper-dark: #d9cdf0;
@@ -291,54 +291,56 @@
 @keyframes turn-over { from { transform: scaleX(0.1); } }
 
 /* The back of the label: one place, and what could go there. */
-.carries { display: grid; grid-template-columns: 5.4rem 1fr; gap: 0.8rem; align-items: center; height: 6.1rem; margin-top: 0.5rem; }
-.carries p { margin: 0; display: grid; font-size: 0.94rem; line-height: 1.14; }
-.pictures { position: relative; width: 5.4rem; height: 5.4rem; background: var(--sheet-shade); }
-.pictures .machine { position: absolute; left: 1.05rem; top: 1.05rem; width: 3.6rem; height: 3.6rem; }
-/* Each part has the same place on every machine: ahead of it and low, over its tool, or at its side. */
-.pictures .place { position: absolute; width: 2.3rem; height: 2.3rem; padding: 0.12rem; box-sizing: border-box; left: 0.15rem; bottom: 0.15rem; }
-.pictures .place[data-id=''] { border: 0.12rem dashed var(--quiet); }
-.pictures .place[data-id='mallet'] { left: auto; right: 0.15rem; bottom: auto; top: 0.15rem; }
-.pictures .place[data-id='flywheel'] { left: auto; right: 0.15rem; }
-.pictures .place.only-thought { background: var(--sheet); outline: 0.12rem dashed var(--ink); }
-.pictures .place.bolted:not(.only-thought) { animation: bolted 0.24s steps(6, end); }
+.carries { display: grid; grid-template-columns: 5.9rem minmax(0, 1fr); gap: 0.7rem; align-items: center; height: 6.2rem; margin-top: 0.5rem; }
+.carries p { margin: 0; display: grid; font-size: 0.92rem; line-height: 1.1; }
+.pictures { position: relative; width: 5.9rem; height: 5.4rem; background: var(--sheet-shade); }
+.pictures .machine { position: absolute; left: 0.2rem; top: 0.2rem; width: 3.7rem; height: 3.7rem; }
+.pictures .place { position: absolute; right: 0.25rem; bottom: 0.25rem; width: 2.5rem; height: 2.5rem; padding: 0.12rem; box-sizing: border-box; background: var(--sheet); border: 0.12rem solid var(--ink); }
+.pictures .place:is([data-id=''], .only-thought) { border-style: dashed; }
+.pictures .place.bolted:not(.only-thought) .icon { animation: bolted 0.24s steps(6, end); }
 @keyframes bolted { from { transform: translateY(-1.6rem); } 60% { transform: translateY(0.2rem); } }
 .heads { display: flex; justify-content: space-between; align-items: baseline; margin-top: 0.5rem; }
 .choices, .proofs { border-top: 0.12rem solid var(--ink); }
 .choices { display: grid; }
-.label .choice-of-part { border-bottom: 1px solid var(--rule); position: relative; }
-.part { display: grid !important; grid-template-columns: 2.3rem 1fr auto; gap: 0.6rem; align-items: center; width: 100%; height: 3rem; padding: 0 0.4rem 0 0.3rem !important; }
-.part .picture { width: 2.3rem; height: 2.3rem; }
+.choice-of-part { border-bottom: 1px solid var(--rule); position: relative; padding: 0 0.4rem; }
+.part { display: grid !important; grid-template-columns: 2.2rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; width: 100%; height: 2.95rem; }
+.part .picture { width: 2.2rem; height: 2.2rem; }
 .part .text { display: grid; line-height: 1.15; white-space: nowrap; }
-.part .change, .feel .change { position: static; translate: none; background: none; color: var(--quiet); }
-.part .change { font-size: 1.05rem; line-height: 1.5rem; padding: 0 0.45rem; }
+.choice-of-part .change { position: static; translate: none; background: none; color: var(--quiet); }
+.part .change { font-size: 1.05rem; line-height: 1.5rem; padding: 0 0.4rem; }
 .choice-of-part .change.more { background: var(--ink); color: var(--sheet); }
 .choice-of-part .change.less { background: var(--plum); color: var(--sheet); }
-.part:hover, .part:focus-visible { background: var(--sheet-shade) !important; }
-.fitted { background: var(--ink); color: var(--sheet); margin: 0 -0.5rem; padding: 0 0.5rem; }
-.fitted .part:hover, .fitted .part:focus-visible { background: var(--navy) !important; }
-.fitted .part small { color: var(--sheet-lilac); }
+.choice-of-part:has(.part:is(:hover, :focus-visible)) { background: var(--sheet-shade); }
+.choice-of-part.far, .choice-of-part.far:has(.part:is(:hover, :focus-visible)) { background: var(--sheet-lilac); }
+.choice-of-part.far:has(.part:is(:hover, :focus-visible)) { box-shadow: inset 0.3rem 0 0 var(--ink); }
+.choice-of-part.far :is(small, .change:not(.more, .less)) { color: var(--ink); }
+.choice-of-part.fitted, .choice-of-part.fitted:has(.part:is(:hover, :focus-visible)) { background: var(--ink); color: var(--sheet); }
+.fitted .part small, .fitted .part .change { color: var(--sheet-lilac); }
+.fitted .part small { font-size: 0.8rem; }
 .fitted .part .picture { background: var(--sheet); }
-.fitted .change { color: var(--sheet-lilac); }
-.fitted .change.more { background: var(--sheet); color: var(--ink); }
-.choice-of-part.far { background: var(--sheet-lilac); margin: 0 -0.5rem; padding: 0 0.5rem; }
-.choice-of-part.far small { color: var(--ink); }
+.fitted .part .change.more { background: var(--sheet); color: var(--ink); }
+.fitted .part .change.less { background: var(--sheet); color: var(--plum); }
 .choice-of-part.refused { animation: refused 0.24s steps(6, end); }
-.feels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3rem; padding: 0 0 0.45rem; }
-.feel { display: grid !important; justify-items: center; background: var(--sheet) !important; box-shadow: inset 0 0 0 0.1rem var(--rule); padding: 0.2rem 0 0 !important; }
+.feels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; padding-bottom: 0.45rem; }
+/* Two pairs: what stands there, and how the ground lies. */
+.feel:nth-child(2) { margin-right: 0.25rem !important; }
+.feel:nth-child(3) { margin-left: 0.25rem !important; }
+.feel { display: grid !important; justify-items: center; background: var(--sheet) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 0.1rem var(--rule); padding: 0.2rem 0 0 !important; }
 .feel .icon { width: 2rem !important; height: 2rem !important; }
-.feel .change { justify-self: stretch; text-align: center; color: var(--quiet) !important; min-height: 1.15rem; }
-.feel .change.more { background: var(--navy); color: var(--sheet) !important; }
-.feel .change.less { color: var(--sheet) !important; }
-.feel[aria-checked='true'] { box-shadow: inset 0 0 0 0.18rem var(--ink); }
-.fitted .feel[aria-checked='true'] { box-shadow: 0 0 0 0.18rem var(--brass); }
-.feel:hover { background: var(--sheet-shade) !important; }
-.proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 1.05rem; height: 2.3rem; }
+.feel .change { justify-self: stretch; text-align: center; min-height: 1.15rem; }
+.feel:is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--ink); }
+.feel[aria-checked='true'] { box-shadow: 0 0 0 0.2rem var(--brass); }
+.fitted .feel:not([aria-checked='true']):is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--sheet-lilac); }
+.proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 1.1rem; height: 2.4rem; }
 .proofs.unknown { opacity: 0.4; }
-.proof .ticket-paper, .proof .no-ticket { width: 1.62rem; height: 1.85rem; }
-.proof .paid { display: none; }
-.proof .change { font-size: 0.72rem; line-height: 0.95rem; padding: 0 0.15rem; top: -0.9rem; }
-.proof .postmark { display: none; }
+.proof :is(.ticket-paper, .no-ticket) { width: 1.86rem; height: 2.05rem; }
+.proof .ticket-paper { filter: none; }
+.proof .face { box-shadow: none; background: none; }
+.proof .face svg { inset: 0; width: 100%; height: 100%; }
+.proof .face:empty { background: #fffaf0; box-shadow: inset 0 0 0 1px var(--rule); }
+.proof .punched { width: 0.5rem; height: 0.5rem; }
+.proof .change { padding: 0 0.15rem; top: -1.12rem; line-height: 1.05rem; }
+.proof :is(.paid, .postmark) { display: none; }
 .string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
 

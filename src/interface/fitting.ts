@@ -1,6 +1,7 @@
 /**
  * The back of a machine's label: the one fitting that it carries, the others that it could, and what each
- * would earn on this very land. Pointing at one shows the tickets that would come past the window with it.
+ * would add to the fares on this very land. Every figure says what a press would do, compared with the works as
+ * they are, and pointing at a part shows the tickets that would come past the window with it.
  */
 import { PEGS, fittingRefund, fittingsFor } from '../sim/index.ts';
 import type { Command, CommandResult, DeepReadonly, Feel, Machine, ReadonlyState } from '../sim/index.ts';
@@ -45,6 +46,8 @@ interface Choice {
   short: number;
 }
 
+/** The option of carrying nothing any more. */
+const TAKEN_OFF = 'off';
 /** One id for a fitting, or for a fitting with a setting. */
 const optionId = (id: string, feel?: Feel) => (feel ? `${id} ${feel}` : id);
 
@@ -92,55 +95,68 @@ export class FittingSide {
     }
 
     const pointed = this.#pointed;
-    const first = pointed && optionId(pointed.id, pointed.feel ?? (hasFeels(fittings, pointed.id) ? machine.feels : undefined));
-    const bare: Command[] = machine.fitting === null ? [] : [{ type: 'fit', machineId: machine.id, id: null }];
-    this.#forecast.update(state, machine, bare, optionsOf(machine, fittings), first, MILLISECONDS);
+    const optionFor = (id: string, feel?: Feel) => this.#optionFor(machine, id, feel);
+    const first = pointed ? optionFor(pointed.id, pointed.feel) : null;
+    this.#forecast.update(state, machine, optionsOf(machine, fittings), first, MILLISECONDS);
 
     const refund = fittingRefund(state, machine.fitting);
     for (const [i, choice] of this.#choices.entries()) {
-      const { id, price, feels } = fittings[i]!;
+      const { id, price } = fittings[i]!;
       const isOn = machine.fitting === id;
       const cost = price - refund;
-      setClass(choice.root, 'fitted', isOn);
       choice.short = cost - state.money;
+      setClass(choice.root, 'fitted', isOn);
       setClass(choice.root, 'far', !isOn && choice.short > 0);
       setText(choice.price, isOn ? fill(text.takeOff, { n: coins(refund) })
         : cost < 0 ? fill(text.swap, { n: `−${coins(-cost)}` })
         : fill(machine.fitting ? text.swap : text.fit, { n: coins(cost) }));
-      this.#showGain(choice.gain, optionId(id, feels.length > 0 ? machine.feels : undefined));
+      this.#showGain(choice.gain, optionFor(id));
       for (const { feel, button, gain } of choice.feels) {
-        setAttribute(button, 'aria-checked', String(machine.feels === feel));
-        this.#showGain(gain, optionId(id, feel));
+        const isSet = isOn && machine.feels === feel;
+        setAttribute(button, 'aria-checked', String(isSet));
+        this.#showGain(gain, isSet ? null : optionFor(id, feel));
       }
     }
     this.#showCarried(machine);
-    this.#showProofs(first ?? (machine.fitting && optionId(machine.fitting, hasFeels(fittings, machine.fitting) ? machine.feels : undefined)) ?? '');
+    this.#showProofs(machine, first ?? '');
+  }
+
+  /** What a press would do: fit a part, with a setting if it has any, or take off the one that is on. */
+  #optionFor(machine: ReadonlyMachine, id: string, feel?: Feel): string {
+    if (feel) return machine.fitting === id && machine.feels === feel ? '' : optionId(id, feel);
+    if (machine.fitting === id) return TAKEN_OFF;
+    return optionId(id, this.#choices.find((choice) => choice.id === id)!.feels.length > 0 ? machine.feels : undefined);
   }
 
   /** A part has just been bolted on, or taken off. */
-  #showCarried({ kind, fitting, feels }: ReadonlyMachine): void {
+  #showCarried({ fitting, feels }: ReadonlyMachine): void {
     if (fitting !== this.#carried) {
       this.#carried = fitting;
       replay(this.#place, 'bolted');
     }
     const shown = this.#pointed?.id ?? fitting;
-    if (setAttributeChanged(this.#place, 'data-id', shown ?? '')) this.#place.replaceChildren(...(shown ? [drawIcon(shown)] : []));
-    setClass(this.#place, 'only-thought', shown !== null && shown !== fitting);
+    if (this.#place.dataset['id'] !== (shown ?? '')) {
+      this.#place.dataset['id'] = shown ?? '';
+      this.#place.replaceChildren(...(shown ? [drawIcon(shown)] : []));
+    }
+    setClass(this.#place, 'only-thought', shown !== fitting);
     setText(this.#name, shown ? nameOf(shown) : text.none);
-    const feel = this.#pointed?.feel ?? (shown === fitting && this.#choices.find(({ id }) => id === shown)?.feels.length ? feels : undefined);
-    setText(this.#about, feel ? `${text.feels}: ${asEnding(text.settings[feel])}.` : descriptionOf(shown ?? kind));
+    const isSet = shown === fitting && this.#choices.some(({ id, feels }) => id === shown && feels.length > 0);
+    const feel = this.#pointed?.feel ?? (isSet ? feels : undefined);
+    setText(this.#about, feel ? `${text.feels} ${asEnding(text.settings[feel])}.` : shown ? descriptionOf(shown) : '');
   }
 
-  #showGain(badge: HTMLElement, id: string): void {
-    const found = this.#forecast.of(id);
+  /** Null if there is nothing that a press would change. */
+  #showGain(badge: HTMLElement, id: string | null): void {
+    const found = id === null ? null : this.#forecast.of(id);
     const much = found !== null && Math.abs(found.gain) > NOTICED * Math.max(1, found.perMinute);
     setText(badge, found === null ? '' : much ? signed(found.gain) : '0');
     setClass(badge, 'more', much && found.gain > 0);
     setClass(badge, 'less', much && found.gain < 0);
   }
 
-  #showProofs(id: string): void {
-    const drawn = `${this.#machine!.id} ${id} ${this.#forecast.serial}`;
+  #showProofs({ id: machine }: ReadonlyMachine, id: string): void {
+    const drawn = `${machine} ${id} ${this.#forecast.serial}`;
     if (drawn === this.#drawn) return;
     const found = this.#forecast.of(id);
     setClass(this.#proofs, 'unknown', found === null);
@@ -204,26 +220,17 @@ export class FittingSide {
 
 type Fittings = ReturnType<typeof fittingsFor>;
 
-function hasFeels(fittings: Fittings, id: string): boolean {
-  return fittings.find((fitting) => fitting.id === id)!.feels.length > 0;
-}
-
-/** Everything that the machine could carry, each with every setting it has. */
-function optionsOf({ id: machineId }: ReadonlyMachine, fittings: Fittings): Option[] {
-  return fittings.flatMap(({ id, feels }): Option[] => {
+/** Everything that can be done about it: each part with every setting it has, or none. */
+function optionsOf({ id: machineId, fitting }: ReadonlyMachine, fittings: Fittings): Option[] {
+  const off: Option[] = fitting === null ? [] : [{ id: TAKEN_OFF, commands: [{ type: 'fit', machineId, id: null }] }];
+  return [...off, ...fittings.flatMap(({ id, feels }): Option[] => {
     const fit: Command = { type: 'fit', machineId, id };
     if (feels.length === 0) return [{ id: optionId(id), commands: [fit] }];
     return feels.map((feel) => ({ id: optionId(id, feel), commands: [fit, { type: 'set-feeler', machineId, feels: feel }] }));
-  });
+  })];
 }
 
 /** A setting as the end of a sentence that its heading has begun. */
 function asEnding(words: string): string {
   return words.charAt(0).toLowerCase() + words.slice(1);
-}
-
-function setAttributeChanged(element: Element, name: string, value: string): boolean {
-  if (element.getAttribute(name) === value) return false;
-  element.setAttribute(name, value);
-  return true;
 }
