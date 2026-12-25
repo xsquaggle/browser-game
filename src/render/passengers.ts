@@ -1,4 +1,4 @@
-import { Matrix4 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { FACES } from '../models/parts/cast.ts';
 import { CARRIAGE_SIZE, STOREY } from '../models/parts/train-parts.ts';
@@ -18,6 +18,9 @@ import { Rig } from './rig.ts';
 import { CARRIAGE } from './works.ts';
 import type { Works } from './works.ts';
 
+/** From the seat to just above a hat, and how much further that is for the tall one. */
+const OVER_HEAD = 1.15;
+const TOPPER = 0.25;
 /** The two in the middle have the crank between them, and never fall asleep over it. */
 const BESIDE_CRANK = [CARRIAGE_SIZE.seat.count / 2 - 1, CARRIAGE_SIZE.seat.count / 2];
 
@@ -70,6 +73,14 @@ export class Passengers {
   /** The passenger with this hat does something, such as saying a line. */
   act(hat: string, mood: Mood): void {
     this.#feelings.act(hat, mood);
+  }
+
+  /** A spot above the head of whoever wears this hat, or null. */
+  overHead(hat: string, works: Works, eye: Eye): Vector3 | null {
+    const person = this.#feelings.people.find((one) => one.hat === hat);
+    if (!person) return null;
+    sit(person, works, STACKED[person.floor]!, eye);
+    return new Vector3(0, OVER_HEAD + (hat === 'topper' ? TOPPER : 0), 0).applyMatrix4(place);
   }
 
   /**

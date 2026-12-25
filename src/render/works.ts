@@ -64,7 +64,6 @@ export interface Works {
   /** What the camera shows from its furthest. While the Undercroft is shut, that is the works on the yard and not the wall. */
   view: Box;
   /** True until the Undercroft opens. */
-  /** True until the Undercroft opens. */
   shut: boolean;
   /** The room taken by the strips alone. */
   strips: Box;
