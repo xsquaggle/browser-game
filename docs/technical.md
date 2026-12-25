@@ -318,7 +318,7 @@ follow from the path. A new one needs a line here first.
 | Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
-| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
+| Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | the sling's: `strapsFor(kind)` from `sling.animation.ts`, which ends its straps on the frame of the machine, or lets them hang for `null` |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
