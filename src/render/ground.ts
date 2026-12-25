@@ -189,10 +189,11 @@ interface SheetVertex {
 }
 
 const ACROSS = 8;
-const FURROW = [0.1, -0.42, 0.1];
+const FURROW = [0.1, -0.42, -0.42, 0.1];
+const INTO = [0, 0.5, 0.5, 1];
 /** Blank paper has a fold across it every so many cells. Without it nobody sees empty land move. */
 const FOLD_EVERY = 4;
-const FOLD = [0, -1, 0];
+const FOLD = [0, 0, -0.9, 0];
 
 /** One cell of the sheet: its top, and the edge where the soil shows. */
 const { vertices: CELL, index: CELL_INDEX } = sheetCell();
@@ -210,8 +211,8 @@ function sheetCell(): { vertices: SheetVertex[]; index: number[] } {
       }
     }
   };
-  grid(2, ACROSS, (column, row) => ({
-    into: column / 2,
+  grid(3, ACROSS, (column, row) => ({
+    into: INTO[column]!,
     height: 0,
     across: (row / ACROSS) * STRIP_WIDTH - HALF,
     normal: [0, 1, 0],
