@@ -11,6 +11,16 @@ import { Tag } from './tag.ts';
 
 const text = labels.night;
 
+/** The night carriage can be chosen, picked up and found on the page like a machine, under a name in place of a number. */
+export interface NightView {
+  readonly builder: {
+    readonly status: { readonly selected: number | 'night' | null };
+    select(what: number | 'night' | null): void;
+    pickUp(state: ReadonlyState, what: number | 'night'): void;
+  };
+  machineOnScreen(what: number | 'night'): Spot | null;
+}
+
 export interface NightLink {
   /** Where the night carriage is on the page, or null if that is not known. */
   onScreen(): Spot | null;

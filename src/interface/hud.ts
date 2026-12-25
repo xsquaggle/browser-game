@@ -12,6 +12,7 @@ import { Journal } from './journal.ts';
 import type { Kept } from './kept.ts';
 import { MachineLabel } from './label.ts';
 import { NightLabel } from './night-label.ts';
+import type { NightView } from './night-label.ts';
 import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
 import { Offers } from './offers.ts';
@@ -29,6 +30,7 @@ const WORKS_SHAPE = 1.7;
 export class Hud {
   readonly root: HTMLElement;
   readonly #link: InterfaceLink;
+  readonly #nightView: NightView;
   readonly #journal = new Journal();
   readonly #passengers = new Passengers();
   readonly #board = new Board();
@@ -55,6 +57,7 @@ export class Hud {
 
   constructor(parent: HTMLElement, link: InterfaceLink, kept: Kept, save: () => void, openMenu: () => void) {
     this.#link = link;
+    this.#nightView = link.view;
     const { builder } = link.view;
     const playCue = link.playCue.bind(link);
     const tell = (text: string) => this.#hint.tell(text);
@@ -70,7 +73,10 @@ export class Hud {
       check: (command) => link.check(command),
       playCue,
       select: (id) => builder.select(builder.status.selected === id ? null : id),
-      selectNight: () => builder.select(builder.status.selected === 'night' ? null : 'night'),
+      selectNight: () => {
+        const { builder } = this.#nightView;
+        builder.select(builder.status.selected === 'night' ? null : 'night');
+      },
       openPlace: (id) => {
         builder.select(id);
         this.#label.turn(true);
@@ -97,8 +103,8 @@ export class Hud {
       freeOnLeft,
     });
     this.#nightLabel = new NightLabel({
-      onScreen: () => link.view.machineOnScreen('night'),
-      move: () => this.#state && builder.pickUp(this.#state, 'night'),
+      onScreen: () => this.#nightView.machineOnScreen('night'),
+      move: () => this.#state && this.#nightView.builder.pickUp(this.#state, 'night'),
       freeOnLeft,
     });
     this.#seat = press('pass', () => this.#changePlace(),
@@ -202,7 +208,8 @@ export class Hud {
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
-    this.#timetable.update(state, this.#journal, status.selected, lit);
+    const { selected } = this.#nightView.builder.status;
+    this.#timetable.update(state, this.#journal, selected, lit);
     // Once the timetable has the rows of this game, because the camera is told how much of the page it covers.
     const stageOnly = !state.unlocked.includes('undercroft');
     if (stageOnly !== this.#stageOnly) {
@@ -212,7 +219,7 @@ export class Hud {
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
     const urgent = this.#offers.update(state, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
-    const chosen = status.tool === 'hand' ? status.selected : null;
+    const chosen = status.tool === 'hand' ? selected : null;
     this.#label.update(state, this.#journal, chosen === 'night' ? null : chosen);
     this.#nightLabel.update(state, this.#journal, chosen === 'night', this.#timetable.pointedAt('night'));
     const isStaged = this.#link.view.bare === true;
