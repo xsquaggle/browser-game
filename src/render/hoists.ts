@@ -3,7 +3,7 @@
  * everything here is for show: a cart comes a few seconds late and holds nothing up. If more falls than it can fetch, the
  * rest goes from the nets without it. After a jump in time all carts are at rest, and nothing is owed.
  */
-import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
 import { CART, HOIST_ARM, HOIST_RAIL, UP } from '../models/parts/hoist-measures.ts';
 import { getModel, hasModel } from '../models/registry.ts';
@@ -13,14 +13,14 @@ import { materialFor } from '../techart/materials.ts';
 import { KINDS } from './arrivals.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
+import { seatFor, seatsFor } from './hoist-seats.ts';
 import { InstancePool } from './instance-pool.ts';
 import { JUMP } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { netFloor } from './net-loads.ts';
 import type { Lying, Net, NetLoads } from './net-loads.ts';
 
-/** Things in one cart, and how many may wait for the next trip. */
-const LOAD = 4;
+/** Things that may wait for a hoist's next trips. */
 const MOST_WAITING = 8;
 /** Seconds to get going and to stop, and metres per second between, on the rope and on the rail. */
 const ROPE = { starts: 0.7, speed: 9.5 }, RAIL = { starts: 0.35, speed: 10 };
@@ -38,48 +38,10 @@ const GATHERS = 1.4;
 const ROOM = CART.long + 0.15;
 /** Where things go in a machine: this far over the strip, or under it, and this far behind its middle. */
 const INTO = { standing: 1.7, hanging: 1.8, z: -2.4 };
+/** How many times as thick as the rope its knot is, and how tall in metres. */
+const KNOT = { wide: 2.4, tall: 0.17 };
 /** An arm this far down is hidden behind its machine. */
 const ARM_HIDES = 3.6;
-interface Seat {
-  /** Along the rail, above the rail, and to the front. */
-  at: readonly [x: number, y: number, z: number];
-  turn: number;
-  lean: number;
-}
-
-/** How large things are in the cart, and how four of them sit in it. Nothing may stick out through its side. */
-const SEATS: Readonly<Record<Thing, { size: number; seats: readonly Seat[] }>> = {
-  // Trunks in the tub, crowns to all sides.
-  tree: {
-    size: 0.8,
-    seats: [
-      { at: [-0.18, CART.floor + 0.12, -0.03], turn: 0.5, lean: 0.26 },
-      { at: [0.2, CART.floor + 0.12, 0.03], turn: -0.4, lean: -0.32 },
-      { at: [-0.04, CART.floor + 0.3, 0.08], turn: 1.4, lean: 0.1 },
-      { at: [0.05, CART.floor + 0.5, -0.1], turn: 2.6, lean: -0.5 },
-    ],
-  },
-  // Legs in the tub, two side by side, and two on their backs.
-  sheep: {
-    size: 0.72,
-    seats: [
-      { at: [0.02, CART.rim - 0.16, 0.17], turn: 0.08, lean: 0.06 },
-      { at: [-0.02, CART.rim - 0.16, -0.17], turn: Math.PI - 0.1, lean: 0 },
-      { at: [-0.05, CART.rim + 0.2, 0.14], turn: Math.PI + 0.25, lean: 0.12 },
-      { at: [0.06, CART.rim + 0.2, -0.16], turn: 0.2, lean: 0.1 },
-    ],
-  },
-  // One fits under the handle, and the others lie on top of it.
-  house: {
-    size: 0.5,
-    seats: [
-      { at: [0, CART.rim - 0.12, 0], turn: 0.06, lean: 0.05 },
-      { at: [-0.24, CART.rim + 0.34, 0.08], turn: 0.5, lean: 0.35 },
-      { at: [0.26, CART.rim + 0.32, -0.02], turn: -0.4, lean: -0.4 },
-      { at: [0.02, CART.rim + 0.72, 0.06], turn: 0.2, lean: 0.16 },
-    ],
-  },
-};
 
 /** What a cart does, one after the other. It may roll and take several times. */
 type Leg = 'waits' | 'lower' | 'roll' | 'take' | 'home' | 'lift' | 'empty';
@@ -125,7 +87,7 @@ interface Hoist {
 
 const rope = new Matrix4(), cart = new Matrix4(), seat = new Matrix4(), arm = new Matrix4();
 const from = new Vector3(), to = new Vector3(), over = new Vector3(), before = new Vector3();
-const size = new Vector3(), other = new Vector3(), start = new Quaternion(), end = new Quaternion(), lean = new Euler();
+const size = new Vector3(), other = new Vector3(), start = new Quaternion(), end = new Quaternion();
 const ease = (t: number) => MathUtils.smootherstep(t, 0, 1);
 /** Seconds for a way of so many metres. */
 const lastsFor = ({ starts, speed }: typeof ROPE, way: number) => (Math.abs(way) < 1e-3 ? 0 : starts + Math.abs(way) / speed);
@@ -192,7 +154,7 @@ export class Hoists {
       this.#remove(machine.id);
       const { elements } = bay.matrix;
       const lane = elements[12]! + place.lane;
-      const up = elements[13]! + place.pulley - UP - CART.ring;
+      const up = elements[13]! + place.wheel - UP - CART.ring;
       this.#hoists.set(machine.id, {
         bay, lane, up, rail: netFloor(mainStrip(state)) + HOIST_RAIL.top, age,
         leg: 'waits', seconds: 0, lasts: 0, fromX: lane, x: lane, y: up, wanted: [], stops: [], span: null, carried: [],
@@ -230,7 +192,7 @@ export class Hoists {
     switch (hoist.leg) {
       case 'waits':
         if (hoist.wanted.length === 0 || hoist.age < RISES.after + RISES.lasts) hoist.seconds = 0;
-        else if (hoist.wanted.length >= LOAD || hoist.seconds >= GATHERS) this.#setOut(hoist);
+        else if (hoist.wanted.length >= seatsFor(hoist.wanted[0]!.thing) || hoist.seconds >= GATHERS) this.#setOut(hoist);
         return;
       case 'lower':
         hoist.y = MathUtils.lerp(hoist.up, hoist.rail, ease(done));
@@ -259,7 +221,7 @@ export class Hoists {
 
   /** Goes down for the next things, if the rail is free. */
   #setOut(hoist: Hoist): void {
-    const stops = hoist.wanted.slice(0, LOAD).sort((a, b) => a.x - b.x);
+    const stops = hoist.wanted.slice(0, seatsFor(hoist.wanted[0]!.thing)).sort((a, b) => a.x - b.x);
     const [least, most] = [stops[0]!.x, stops.at(-1)!.x];
     const span = [Math.min(least, hoist.lane) - ROOM, Math.max(most, hoist.lane) + ROOM] as const;
     for (const { span: taken } of this.#hoists.values()) if (taken && span[0] < taken[1] && span[1] > taken[0]) return;
@@ -296,21 +258,21 @@ export class Hoists {
     const z = bay.matrix.elements[14]! + HOIST_RAIL.z;
     // It comes up from behind its machine.
     const rise = (1 - ease(there)) * -ARM_HIDES;
-    const pulley = up + CART.ring + UP + rise;
-    this.#parts.arm.add(arm.makeTranslation(lane, pulley, z));
+    const wheel = up + CART.ring + UP + rise;
+    this.#parts.arm.add(arm.makeTranslation(lane, wheel, z));
     const onRope = leg !== 'roll' && leg !== 'take' && leg !== 'home';
-    this.#parts.rope.add(rope.makeScale(1, pulley - (onRope ? y + rise : rail) - CART.ring, 1).setPosition(lane, pulley, z));
+    const hangs = (onRope ? y + rise : rail) + CART.ring;
+    this.#parts.rope.add(rope.makeScale(1, wheel - hangs, 1).setPosition(lane, wheel, z));
+    // The same piece, short and thick, is the knot at its end.
+    this.#parts.rope.add(rope.makeScale(KNOT.wide, KNOT.tall, KNOT.wide).setPosition(lane, hangs + KNOT.tall, z));
     // It has been standing on wheels, and now it hangs.
     const sway = leg === 'lift' ? 0.09 * Math.exp(-0.9 * seconds) * Math.sin(4.6 * seconds) : 0;
     cart.makeRotationZ(sway).setPosition(x + Math.sin(sway) * CART.ring, y + rise + CART.ring * (1 - Math.cos(sway)), z);
     this.#parts.cart.add(cart);
 
     for (const thing of carried) {
-      const { size: share, seats } = SEATS[thing.thing];
-      const sits = seats[thing.seat]!;
       thing.at.decompose(from, start, size);
-      seat.compose(to.set(...sits.at), end.setFromEuler(lean.set(0, sits.turn, sits.lean)), other.copy(size).multiplyScalar(share)).premultiply(cart);
-      seat.decompose(to, end, other);
+      seatFor(thing.thing, thing.seat, size.x, seat).premultiply(cart).decompose(to, end, other);
       if (thing.given === null) {
         const t = Math.min(1, thing.taken / HOP);
         // Along the net to its wall, and over the rim.

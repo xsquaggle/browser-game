@@ -2,7 +2,7 @@ import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { boundsOf } from './bounds.ts';
 import { BAY } from './measures.ts';
-import { CART, HOIST_ARM, HOIST_RAIL, PULLEY, UP } from './parts/hoist-measures.ts';
+import { CART, HOIST_ARM, HOIST_RAIL, WHEEL, UP } from './parts/hoist-measures.ts';
 import { MOUNTAINS_Z, NET } from './parts/shed-measures.ts';
 import { POST_Z } from './parts/runs.ts';
 import { getModel, modelIds } from './registry.ts';
@@ -46,9 +46,9 @@ describe('the hoist', () => {
     }
   });
 
-  it('has its rope on the right side of the pulley', () => {
+  it('has its rope on the right side of the wheel', () => {
     expect(arm.max.x).toBeLessThan(0.1);
-    expect(arm.min.x).toBeLessThan(-2 * PULLEY);
+    expect(arm.min.x).toBeLessThan(-2 * WHEEL);
   });
 
   it('rolls over the posts of the nets', () => {

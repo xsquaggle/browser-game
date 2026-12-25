@@ -1,28 +1,27 @@
 /**
- * Fetches what lies in the nets and brings it up to a machine: an arm with a pulley behind the machine, a rope, and a cart
+ * Fetches what lies in the nets and brings it up to a machine: an arm with a wheel behind the machine, a rope, and a cart
  * that the rope sets down on the rail behind the nets. See parts/hoist-measures.ts.
  *
- * The origin is the middle of the pulley's right side, where the rope begins to hang. The renderer places the three parts
+ * The origin is the middle of the wheel's right side, where the rope begins to hang. The renderer places the three parts
  * by themselves. The rope is one metre long and is stretched. The cart's own origin is on the rail, under its middle.
  */
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate, rod, turned } from './kit.ts';
-import { bolts } from './parts/machine-parts.ts';
-import { CART, HOIST_RAIL, PULLEY, UP } from './parts/hoist-measures.ts';
+import { CART, HOIST_RAIL, WHEEL, UP } from './parts/hoist-measures.ts';
 import { RAIL } from './measures.ts';
 import type { BuildModel } from './types.ts';
 
 /** The mast is bolted to the back of the machines' rail. */
 const MAST = { z: -(RAIL.z + 0.53), foot: -3.9, half: 0.1 } as const;
-/** Where that is under the pulley, for a machine that stands and for one that hangs. */
+/** Where that is under the wheel, for a machine that stands and for one that hangs. */
 const CLAMPS = [-3.78, -0.62] as const;
 
 function arm(): BufferGeometry {
   // The mast's own z, seen from the rope.
   const back = MAST.z - HOIST_RAIL.z;
-  const x = -PULLEY;
-  // Seen from the side: up the mast, and over in a bow to the pulley.
+  const x = -WHEEL;
+  // Seen from the side: up the mast, and over in a bow to the wheel.
   const neck = [
     [-MAST.half, MAST.foot], [MAST.half, MAST.foot], [MAST.half, -0.5],
     ...curve([[MAST.half, -0.2], [-0.02, 0.22], [-0.42, 0.44], [-back - 0.12, 0.4]], 5),
@@ -31,18 +30,14 @@ function arm(): BufferGeometry {
   ].map(([z, y]) => [-z!, y!] as [number, number]);
   return join(
     ink(plate(neck.reverse(), 0.17, { bevel: 0.035 }).rotateY(Math.PI / 2).translate(x, 0, back), 'bottle', { tone: 0.12 }),
-    ...CLAMPS.flatMap((y) => [
-      ink(block(0.5, 0.3, 0.16, { bevel: 0.04 }).translate(x, y - 0.15, back + MAST.half + 0.02), 'bottle', { tone: 0.25 }),
-      bolts(2, 0.17, 0.05, 0).rotateY(Math.PI).translate(x, y, back - MAST.half - 0.01),
-    ]),
-    // The cheeks that hold the pulley hang from the end of the bow.
+    ...CLAMPS.map((y) => ink(block(0.5, 0.3, 0.16, { bevel: 0.04 }).translate(x, y - 0.15, back + MAST.half + 0.02), 'bottle', { tone: 0.25 })),
+    // The cheeks that hold the wheel hang from the end of the bow.
     ink(plate([[-0.09, 0.3], [0.09, 0.3], [0.09, -0.08], [-0.09, -0.08]].reverse() as [number, number][], 0.05, { bevel: 0.015 }).translate(x, 0, 0.12), 'bottle', { tone: 0.2 }),
-    // A pulley without spokes, so that nobody misses its turning.
-    ink(turned([[0, -0.075], [PULLEY + 0.06, -0.075], [PULLEY - 0.01, -0.02], [PULLEY - 0.01, 0.02], [PULLEY + 0.06, 0.075], [0.2, 0.075], [0.18, 0.05], [0, 0.05]], 24).rotateX(Math.PI / 2).translate(x, 0, 0), 'vermilion'),
+    // The rope is wound on this wheel. The wheel is one with the arm, so it wears no red and shows nothing that ought to turn.
+    ink(turned([[0, -0.1], [WHEEL + 0.055, -0.1], [WHEEL + 0.055, -0.07], [WHEEL - 0.02, -0.05]], 24).rotateX(Math.PI / 2).translate(x, 0, 0), 'plum', { tone: 0.1 }),
+    ink(turned([[WHEEL - 0.02, 0.05], [WHEEL + 0.055, 0.07], [WHEEL + 0.055, 0.1], [WHEEL - 0.08, 0.1], [WHEEL - 0.1, 0.075], [0, 0.075]], 24).rotateX(Math.PI / 2).translate(x, 0, 0), 'plum', { tone: 0.2 }),
+    ink(turned([[WHEEL - 0.02, -0.06], [WHEEL + 0.02, -0.04], [WHEEL + 0.02, 0.04], [WHEEL - 0.02, 0.06]], 24).rotateX(Math.PI / 2).translate(x, 0, 0), 'paper', { tone: -0.1 }),
     ink(turned([[0.08, 0], [0.08, 0.12], [0.05, 0.15], [0, 0.15]], 12).rotateX(Math.PI / 2).translate(x, 0, 0.03), 'brass', { tone: 0.12 }),
-    // The other end of the rope runs down to a drum on the mast.
-    ink(rod([[x - PULLEY, 0, 0], [x - PULLEY + 0.12, -2.55, back - 0.3]], 0.035, { sides: 5 }), 'paper', { tone: -0.1 }),
-    ink(turned([[0, -0.26], [0.19, -0.26], [0.19, -0.2], [0.12, -0.18], [0.12, 0.18], [0.19, 0.2], [0.19, 0.26], [0, 0.26]], 18).rotateZ(Math.PI / 2).translate(x, -2.65, back - MAST.half - 0.18), 'vermilion', { tone: -0.05 }),
   );
 }
 

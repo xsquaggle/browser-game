@@ -14,14 +14,14 @@ export const CART = { long: 0.56, wide: 0.37, floor: 0.3, rim: 0.8, ring: 1.62 }
  * The arm at a machine, measured from the middle of its bay on the strip's surface. `lane` is how far along the bay the rope
  * hangs. It differs from run to run, so that a cart on its way up passes the arms of the runs below.
  */
-export const HOIST_ARM: Readonly<Record<string, { lane: number; pulley: number }>> = {
-  stage: { lane: 0.7, pulley: 2.95 },
-  ceiling: { lane: 0.05, pulley: 1.3 },
-  floor: { lane: -0.6, pulley: 2.95 },
-  return: { lane: -1.25, pulley: 1.3 },
+export const HOIST_ARM: Readonly<Record<string, { lane: number; wheel: number }>> = {
+  stage: { lane: 0.7, wheel: 2.95 },
+  ceiling: { lane: 0.05, wheel: 1.3 },
+  floor: { lane: -0.6, wheel: 2.95 },
+  return: { lane: -1.25, wheel: 1.3 },
 };
 
-/** The pulley's radius to the rope. The rope hangs from its right side. */
-export const PULLEY = 0.3;
-/** How far under the pulley the ring stops, when the cart is up. */
+/** The wheel's radius to the rope. The rope hangs from its right side. */
+export const WHEEL = 0.3;
+/** How far under the wheel the ring stops, when the cart is up. */
 export const UP = 0.75;
