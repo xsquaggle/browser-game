@@ -59,8 +59,9 @@ export class Passengers {
   readonly #feelings = new Feelings();
   readonly #companies: Company[] = [];
   readonly #input = idleInput();
-  /** The lever that somebody has a hand on, or had last. It stays, because heads still turn away from it. */
-  readonly #lever = { x: 0, z: 0, held: false };
+  /** Where the knob of the lever was when somebody last had a hand on it, and whether somebody has. */
+  #knob: { x: number; z: number } | null = null;
+  #held = false;
 
   constructor(parent: Object3D) {
     this.#parent = parent;
@@ -76,8 +77,8 @@ export class Passengers {
    * the lever, with where its knob is, and with null once they let go.
    */
   watch(knob: { x: number; z: number } | null): void {
-    this.#lever.held = knob !== null;
-    if (knob) Object.assign(this.#lever, { x: knob.x, z: knob.z });
+    this.#held = knob !== null;
+    if (knob) this.#knob = { x: knob.x, z: knob.z };
   }
 
   /** One of the carriages lands on its springs, and every hat in it hops. The first is 0. */
@@ -94,7 +95,8 @@ export class Passengers {
     eye: Eye, carriages: Carriages = STACKED,
   ): void {
     this.#feelings.sync(state, events, moment.now);
-    this.#feelings.watch(this.#lever.held ? beside(works, this.#lever.x) : null);
+    const lever = this.#knob ?? { x: (works.carriage.min.x + works.carriage.max.x) / 2, z: CARRIAGE.crank.z };
+    this.#feelings.watch(this.#held ? beside(works, lever.x) : null);
     const input = this.#input;
     input.time = moment.now / TICKS_PER_SECOND;
     input.travel = travel;
@@ -111,7 +113,7 @@ export class Passengers {
         const person = people[floor * seat.count + i]!;
         feel(input, person);
         sit(person, works, carriages[floor]!, eye);
-        input.toLever = Math.atan2(this.#lever.x - place.elements[12]!, place.elements[14]! - this.#lever.z);
+        input.toLever = Math.atan2(lever.x - place.elements[12]!, place.elements[14]! - lever.z);
         const rig = company.rigs[i]!;
         rig.pose(place, input);
         for (const pose of rig.poses) company.crowd.add(pose);
