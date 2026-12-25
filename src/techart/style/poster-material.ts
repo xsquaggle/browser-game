@@ -80,9 +80,9 @@ export const look = {
   uLampLevels: { value: new Vector3(-1e6, -1e6, -1e6) },
   uMoon: { value: new Vector3(0, 1, 0) },
   uMoonAcross: { value: new Vector4(0, 0, 0, 0) },
-  /** So far below every window that no moon shines. */
-  uMoonUp: { value: new Vector4(0, 0, 0, -1e6) },
-  uMoonWindow: { value: new Vector4(1, 1, 1, 0) },
+  uMoonUp: { value: new Vector4(0, 0, 0, 0) },
+  /** A window narrower than nothing: no moon shines. */
+  uMoonWindow: { value: new Vector4(-1, 0, 1, 0) },
   uMoonRows: { value: new Vector2(0, 1e6) },
   uDarkMin: { value: new Vector3(1e6, 1e6, 1e6) },
   uDarkMax: { value: new Vector3(1e6, 1e6, 1e6) },

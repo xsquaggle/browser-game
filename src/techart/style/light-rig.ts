@@ -75,6 +75,8 @@ const BEAM_DEPTH = 1;
 
 const NOWHERE = new Vector3(1e6, 1e6, 1e6);
 const EVERYWHERE = new Vector3(-1e6, -1e6, -1e6);
+/** A window narrower than nothing, which lets no moon in. */
+const NO_WINDOW = new Vector4(-1, 0, 1, 0);
 
 /** From the calling lamp to the land. Hang it over the middle of the bay, with this much power. */
 export const CALL_HEIGHT = 6;
@@ -118,8 +120,8 @@ export class LightRig {
   readonly #moon = {
     towards: new Vector3(0, 1, 0),
     across: new Vector4(),
-    up: new Vector4(0, 0, 0, -1e6),
-    window: new Vector4(1, 1, 1, 0),
+    up: new Vector4(),
+    window: NO_WINDOW.clone(),
     rows: new Vector2(0, 1e6),
     darkMin: NOWHERE.clone(),
     darkMax: NOWHERE.clone(),
@@ -203,7 +205,7 @@ export class LightRig {
 
   /** No moon. */
   clearMoonlight(): void {
-    this.#moon.up.set(0, 0, 0, -1e6);
+    this.#moon.window.copy(NO_WINDOW);
   }
 
   /** The inside of the carriage, where faces toward the window catch the light of the view. */
