@@ -34,6 +34,8 @@ export interface TurntablePose {
 
 const NOTHING: Margins = { top: 0, right: 0, bottom: 0, left: 0 };
 const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
+/** The model that shows what snow does. */
+const SNOWED = 'snow';
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
 export class Turntable {
@@ -43,6 +45,7 @@ export class Turntable {
   readonly #far: InstancePool | null = null;
   readonly #bounds: Sphere;
   readonly #strip: Mesh | null = null;
+  readonly #snowed: boolean;
   /** How far the model is raised, so that what a machine has below the strip clears the floor. */
   readonly #lift: number;
   /** The upright axis that the model turns around, in its own space. */
@@ -50,6 +53,7 @@ export class Turntable {
 
   constructor(modelId: string) {
     const model = getModel(modelId);
+    this.#snowed = modelId === SNOWED;
     const { animation } = lookForModel(modelId);
     this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
     this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
@@ -82,7 +86,8 @@ export class Turntable {
     this.#batch.begin();
     this.#far?.begin();
     if (far && this.#far) this.#far.add(place, LOOK);
-    else this.#batch.add(place, demoInput(seconds), LOOK);
+    // Snow slides off whatever is turned over.
+    else this.#batch.add(place, demoInput(seconds), { ...LOOK, snow: this.#snowed && !hanging ? 1 : 0 });
     this.#batch.end();
     this.#far?.end();
 
@@ -142,7 +147,9 @@ function axisOf(model: Model): Vector3 {
 /** A sphere around the model at rest, centred on the axis it turns around. */
 function sphereAround(model: Model, axis: Vector3): Sphere {
   const { min, max } = boundsOf(model).translate(axis.clone().negate());
-  const reach = Math.max(-min.x, max.x, -min.z, max.z);
+  const [x, z] = [Math.max(-min.x, max.x), Math.max(-min.z, max.z)];
+  // The corners of a square piece reach further than its sides. The margin in pose() covers most of that, but not all.
+  const reach = Math.max(x, z, Math.hypot(x, z) / 1.15);
   const center = new Vector3(0, (min.y + max.y) / 2, 0);
   return new Sphere(center, Math.hypot(reach, (max.y - min.y) / 2));
 }

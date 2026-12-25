@@ -17,6 +17,7 @@ export type Exceptions = Readonly<Partial<Record<EntryId | `${string}-*`, string
 export const models: Exceptions = {
   // One thing on the ledge: the crank folds up into the lever.
   crank: 'regulator',
+  'scene-*': { notNeeded: 'A scene is what the land shows. Its hills, trees, houses and sheep have models of their own, and the album has its postcard.' },
 };
 
 /** Technical art owns these. */

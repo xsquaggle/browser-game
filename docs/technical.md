@@ -209,7 +209,7 @@ The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
 far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
-(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`slat` in `ground.ts`):
+(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`src/models/parts/slats.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
 **Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
@@ -222,6 +222,10 @@ A model is a file `src/models/<id>.model.ts`. Its default export builds a list o
 part is one draw call for all its copies, plus one for its shadow. Merge everything that moves together.
 The gallery, the renderer and the screenshot script find it by its file name. `types.ts` has the exact
 shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks the limits.
+
+The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
+`blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
+They are fixtures that the game never places.
 
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of three classes.
