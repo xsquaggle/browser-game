@@ -10,11 +10,15 @@ import type { ReadonlyState, SectionSeen, SimEvent, ThingFell } from '../sim/ind
 export interface CueChange {
   /** Seconds to wait. */
   after?: number;
+  /** The cell of the main strip with which it is due, in place of now. */
+  cell?: number;
   /** Times as loud, and times as fast and high. */
   gain?: number;
   rate?: number;
   /** -1 left to 1 right. */
   pan?: number;
+  /** Raises its notes by so many steps of the scale. */
+  steps?: number;
 }
 
 export interface Ears {
@@ -34,6 +38,11 @@ const BLEAT = 12;
 /** In a late factory something falls all the time. Seconds between two thumps, and until a fall is news again. */
 const THUMP = 0.7;
 const NEWS = 15;
+/** Cells for which a shaft stands between two gears, as long as its movement shows. */
+const BETWEEN_GEARS = 2;
+/** Seconds from buying a boiler to its pipe landing on the organ, and how high each pipe speaks: up the home chord. */
+const PIPE_LANDS = 0.9;
+const PIPES = [0, 2, 4, 7, 9];
 
 /** How it sounds where a thing lands. */
 const LANDING: Readonly<Record<ThingFell['onto'], { gain: number; rate: number }>> = {
@@ -70,6 +79,7 @@ export class Reactions {
     /** Swapping two machines, or paying for two things at once, is one sound. */
     const once = new Set<string>();
     const falls: ThingFell[] = [];
+    let shifted: { fast: boolean } | undefined;
     for (const event of events) {
       if (event.type === 'thing-fell') falls.push(event);
       else if (event.type === 'section-seen') this.#seen(event, state, now);
@@ -77,11 +87,18 @@ export class Reactions {
         if (event.type === 'station-part-built') this.#grown = true;
         // Fares start small again, and should not sound poor for it.
         if (event.type === 'run-began') this.#usual = 0;
+        if (event.type === 'shaft-changed') shifted = event;
+        if (event.type === 'upgraded' && event.id === 'boiler') this.#ears.playCue('pipe', { after: PIPE_LANDS, steps: PIPES[event.level - 1] ?? 0 });
         const name = plainCue(event);
         if (name) once.add(name);
       }
     }
     for (const name of once) this.#ears.playCue(name);
+    if (shifted) {
+      const { steps } = mainStrip(state);
+      this.#ears.playCue('gear-out', { cell: steps });
+      this.#ears.playCue('gear-in', { cell: steps + BETWEEN_GEARS, rate: shifted.fast ? 1.12 : 0.92 });
+    }
     this.#fall(falls, now);
     this.#bell(state, now, once.has('warning'));
   }
