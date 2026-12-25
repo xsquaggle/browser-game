@@ -49,6 +49,8 @@ export const WHEEL_RADIUS = {
 export const MODEL_LIMITS = {
   machine: { triangles: 9_000, drawCalls: 12 },
   scenery: { triangles: 900, drawCalls: 2 },
+  /** One on every machine, and all kinds together take at most 12 draw calls. */
+  fitting: { triangles: 600, drawCalls: 6 },
   /** All fixtures share 400,000 triangles. A bigger one than this needs agreeing first. */
   fixture: { triangles: 20_000, drawCalls: 16 },
   /** The far shape of a scenery model. */

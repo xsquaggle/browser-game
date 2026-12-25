@@ -36,6 +36,8 @@ const paper = sheet.getContext('2d')!;
 
 interface Copy {
   id: string;
+  /** What a machine wears. */
+  fitting?: string | undefined;
   x?: number;
   z?: number;
   /** Degrees around the upright axis. */
@@ -75,7 +77,7 @@ function draw(picture: Picture, width: number, height: number): HTMLCanvasElemen
   if (light === 'outline') { stage.backdrop.visible = false; stage.scene.add(new AmbientLight()); }
 
   const lamps: Lamp[] = [];
-  for (const { id, x = 0, z = 0, turn = 0, hanging = false, far = false, input = idle, look = {} } of copies) {
+  for (const { id, fitting: worn, x = 0, z = 0, turn = 0, hanging = false, far = false, input = idle, look = {} } of copies) {
     const model = getModel(id);
     const place = new Matrix4().makeTranslation(x, 0, z).multiply(new Matrix4().makeRotationY((turn * Math.PI) / 180));
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
@@ -86,11 +88,13 @@ function draw(picture: Picture, width: number, height: number): HTMLCanvasElemen
       continue;
     }
     const { animation } = lookForModel(id);
-    const put = (model_: string, moves: string | null, where: Matrix4) => {
-      const batch = new ModelBatch(stage.content, model_, moves === null ? null : getAnimation(moves));
+    const put = (model_: string, moves: string | null, where: Matrix4, carrier?: ModelBatch) => {
+      const batch = new ModelBatch(stage.content, model_, moves === null ? null : getAnimation(moves), carrier && { carrier });
       batch.begin(); batch.add(where, input, full); batch.end();
+      return batch;
     };
-    put(id, animation, place);
+    const body = put(id, animation, place);
+    if (worn) put(worn, worn, place, body);
     if (model.class !== 'machine') continue;
     const fitting = (name: keyof typeof FITTINGS) => {
       const { x: fx, y: fy, z: fz } = FITTINGS[name];
@@ -233,12 +237,37 @@ function fixture(id: string): void {
   ]);
 }
 
+/** Every machine bare and with each of its fittings: in black, by day, by night, and as large as in the shed. */
+const WORN = ['feeler', 'mallet', 'flywheel'];
+function fittings(machines: string[]): void {
+  const full: Partial<AnimationInput> = { stored: 1, spun: 0.5, under: 1.1, found: 1, seeks: 2 };
+  for (const id of machines) {
+    const hanging = id === 'shaker';
+    const works = { at: hanging ? -1.3 : 1.45, tall: 7.2 };
+    const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>): Picture[] =>
+      [undefined, ...WORN].map((fitting) => ({ ...works, ...picture, copies: [{ id, fitting, hanging, input: { ...input, ...full } }] }));
+    const up = hanging ? -6 : 8;
+    row(`${id}: bare, ${WORN.join(', ')}`, 380, each(idle, { around: 0, up: up / 2, light: 'outline' }));
+    row('At rest, from the right', 380, each({ ...idle, working: 1 }, { around: 28, up, light: 'day' }));
+    row('At contact, from the left', 380, each(contact, { around: -24, up, light: 'night' }));
+    const crowd: Copy[] = [undefined, ...WORN].flatMap((fitting, i) => [{ id, fitting, hanging, x: i * 4 - 6, input: { ...contact, ...full } }]);
+    row('As large as in the shed, bay by bay', 130, (['outline', 'day', 'night'] as const).map((light) => ({ copies: crowd, at: works.at, tall: 130 / FAR_AWAY, around: 8, up, light })));
+  }
+}
+
 const shoot = (id: string) => {
   y = 0;
+  if (id.startsWith('fittings')) {
+    const machines = id.split('+').slice(1);
+    sheet.width = WIDTH;
+    sheet.height = machines.length * (380 * 3 + 130 + 4 * 30);
+    fittings(machines);
+    return { machines };
+  }
   const kind = getModel(id).class;
   sheet.width = WIDTH;
   sheet.height = 4 * 30 + 290 + 520 + 230 + (kind === 'scenery' ? 120 : 190);
-  ({ machine, scenery, fixture })[kind](id);
+  ({ machine, scenery, fixture, fitting: fixture })[kind](id);
   const { triangles } = renderer.info.render;
   return { class: kind, lastPictureTriangles: triangles };
 };
