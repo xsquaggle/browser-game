@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { writeSave } from '../src/sim/index.ts';
-import { firstView, fittings, letters, shafts } from './interface/playing.ts';
+import { firstView, fittings, letters, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
@@ -32,7 +32,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, cutting, (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -55,6 +55,9 @@ async function start(page: Page): Promise<void> {
     game.load(save);
     game.advanceSeconds(1);
   }, writeSave(start));
+  // The papers are measured when the browser shows a frame, and the camera then makes room for them.
+  // Until that is over, the view moves by itself.
+  await page.evaluate(() => new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown))));
   await wait(page, 2);
 }
 
@@ -69,6 +72,15 @@ async function drawOne(page: Page): Promise<void> {
 /** Lets real time pass for the camera, in a game that stands still. */
 function wait(page: Page, seconds: number): Promise<void> {
   return page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
+}
+
+/**
+ * Waits for a frame that is really drawn. With it the browser reports how large the papers have become,
+ * and only then does the camera make room for them. A slow Firefox takes its time over that.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done))));
+  await wait(page, 2);
 }
 
 /** Plays on as the running game does, frame by frame. */
@@ -143,6 +155,7 @@ async function building(page: Page): Promise<void> {
 
   // Dragging a machine carries it to another bay.
   const [carried] = placed;
+  await settle(page);
   await moveTo(page, await at(page, 'floor', 0));
   expect('the pointer finds the machine', (await tools(page)).hovered === carried?.id, await tools(page));
   const eye = (await camera(page)).eye;

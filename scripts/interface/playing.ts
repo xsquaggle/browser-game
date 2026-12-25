@@ -142,3 +142,21 @@ export async function letters(page: Page, expect: Expect): Promise<void> {
   const { arrival, keepsakes, countries } = await page.evaluate(() => window.testInterface!.state());
   expect('a click starts the next run with it', arrival === 'running' && keepsakes.includes(offered[1]!) && countries.length === 1, { arrival, keepsakes });
 }
+
+/** What passengers say in the carriage hangs above whoever says it, and leaves the crank free. */
+export async function speech(page: Page, expect: Expect): Promise<void> {
+  const said = await page.evaluate(() => {
+    const game = window.testInterface!;
+    game.reset(1);
+    const slip = document.querySelector<HTMLElement>('.says')!;
+    for (let i = 0; i < 100 && slip.hidden; i++) {
+      game.dispatch({ type: 'crank' });
+      game.advanceTicks(1);
+    }
+    const { left, right, top, bottom } = slip.getBoundingClientRect();
+    const { x, y } = game.lever();
+    return { words: slip.innerText, tail: slip.dataset['tail'], coversCrank: left < x && x < right && top < y && y < bottom, page: left > 0 && top > 0 && right < innerWidth };
+  });
+  expect('the first words hang above whoever says them', said.words !== '' && said.tail !== undefined && said.page, said);
+  expect('and leave the crank free', !said.coversCrank, said);
+}

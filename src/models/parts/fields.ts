@@ -2,7 +2,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { InkName } from '../../techart/style/inks.ts';
 import { ink } from '../kit.ts';
-import { STRIP_WIDTH } from '../measures.ts';
+import { CELL, STRIP_WIDTH } from '../measures.ts';
 import type { Detail } from './relief.ts';
 
 export interface Field {
@@ -33,7 +33,7 @@ const RINGS = {
 const LONGER = 0.45;
 
 /** Round bushes in a row along a line. No two are the same size, and some touch while others leave a gap. */
-export function hedgeAlong(at: (t: number) => Vector3, { bushes, size, sides }: { bushes: number; size: number; sides: number }, detail: Detail): BufferGeometry {
+export function hedgeAlong(at: (t: number) => Vector3, { bushes, size, sides, tone = 0.1 }: { bushes: number; size: number; sides: number; tone?: number }, detail: Detail): BufferGeometry {
   const rings = RINGS[detail === 'near' && size > 0.15 ? 'large' : detail];
   if (detail === 'far') sides = 4;
   const positions: number[] = [];
@@ -69,7 +69,7 @@ export function hedgeAlong(at: (t: number) => Vector3, { bushes, size, sides }: 
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3));
   geometry.setIndex(index);
-  return ink(geometry, 'pine', { tone: 0.1 });
+  return ink(geometry, 'pine', { tone });
 }
 
 /** The hedge between two flat fields, from one edge of the strip to the other. */
@@ -80,3 +80,11 @@ export function hedgerow(detail: Detail): BufferGeometry {
     return new Vector3(fieldLine(across), 0, across);
   }, { bushes: 13, size: 0.21, sides: 14 }, detail);
 }
+
+/**
+ * What one cell adds to the low hedge along the front of the mountain strip. It hangs over the edge,
+ * so that a passenger sees no boards behind the fields. A step darker than other hedges, because it
+ * is further away.
+ */
+export const verge = (): BufferGeometry =>
+  hedgeAlong((t) => new Vector3((t - 0.5) * CELL, -0.16, 0.04 * Math.sin(t * 9)), { bushes: 2, size: 0.19, sides: 8, tone: -0.3 }, 'near');

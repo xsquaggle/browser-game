@@ -8,6 +8,8 @@ import type { InkName } from '../../techart/style/inks.ts';
 import { ink, join } from '../kit.ts';
 import { hillOf } from './hills.ts';
 import type { HillShape } from './hills.ts';
+import { printOn, stamp, string } from './parcel.ts';
+import type { Mark } from './parcel.ts';
 import type { Landform, Relief } from './relief.ts';
 
 /**
@@ -23,6 +25,8 @@ interface Range {
   crest: readonly Corner[];
   /** Hollow slopes above 1, full ones below. */
   hollow: number;
+  /** What is left of the parcel on the bare paper. Two ranges have some, three sections apart, so that one sees one at a time. */
+  parcel?: readonly Mark[];
 }
 
 const SUNK = 0.06;
@@ -35,7 +39,7 @@ const SPUR = 1.2;
 /** Tall and low ones in turn, and as many as go evenly into the 36 sections of the strip. */
 const RANGES: readonly Range[] = [
   // The Horn, which leans back and hooks.
-  { hollow: 1.2, crest: [
+  { hollow: 1.2, parcel: stamp([0.28, 1.8], 0.12), crest: [
     [-2.15, 0.9, -2.45, 1.0], [-1.15, 1.5, -1.7, 0.95], [-1.15, 1.5, -1.1, 1.5], [-0.15, 2.3, -0.55, 1.0],
     [0.6, 3.35, 0.0, 1.6], [0.6, 3.35, 0.75, 1.0], [0.68, 2.45, 1.35, 1.45], [1.15, 1.5, 1.75, 1.0], [2.15, 0.95, 2.45, 1.1],
   ] },
@@ -50,7 +54,7 @@ const RANGES: readonly Range[] = [
     [0.95, 2.25, 0.85, 1.5], [0.95, 2.25, 1.35, 1.0], [0.95, 2.25, 1.85, 1.4], [2.15, 0.95, 2.45, 1.0],
   ] },
   // The Loaf, broad, round and full.
-  { hollow: 0.9, crest: [
+  { hollow: 0.9, parcel: string([0.05, 1.6]), crest: [
     [-2.15, 0.9, -2.45, 1.1], [-1.15, 1.95, -1.6, 0.95], [-0.55, 2.55, -1.1, 1.5],
     [0.0, 2.7, -0.4, 0.95], [0.0, 2.7, 0.15, 1.6], [0.0, 2.7, 0.7, 0.95], [0.65, 2.45, 1.2, 1.5], [1.25, 1.7, 1.75, 0.95], [2.15, 1.0, 2.45, 1.1],
   ] },
@@ -74,11 +78,16 @@ const FOOTHILLS: readonly HillShape[] = [
 
 /** Tones of the two sides of a fold in blank paper. One step darker than the hills, which stand in front. */
 const FOLD = { left: -0.25, right: -0.95 };
+/**
+ * Old paper is rubbed white where a fold stands out: along the spurs, on both sides of each. Metres from
+ * the fold, from the foot of a mountain to its top, uneven as such wear is.
+ */
+const WEAR = [0, 0.02, 0.05, 0.03, 0.075, 0.11];
 
 type Band = 'woods' | 'rock' | 'snow';
 const INKS: Record<Band, 'liveryA' | 'liveryB' | InkName> = { woods: 'liveryB', rock: 'liveryA', snow: 'paper' };
 
-function range({ crest, hollow }: Range, blank: boolean): BufferGeometry {
+function range({ crest, hollow, parcel = [] }: Range, blank: boolean): BufferGeometry {
   // All around: along the front from left to right, and back again behind.
   const lines = [...crest, ...crest.map(([x, height, foot, reach]): Corner => [x, height, foot, -reach]).reverse()];
   const at = ([x, height, foot, reach]: Corner, y: number): Vector3 => {
@@ -87,6 +96,8 @@ function range({ crest, hollow }: Range, blank: boolean): BufferGeometry {
     return new Vector3(x + (foot - x) * out, y - SUNK * (1 - up), reach * out);
   };
   const pieces: BufferGeometry[] = [];
+  /** All faces, before anything is rubbed off. */
+  const corners: number[] = [];
   for (const [i, a] of lines.entries()) {
     const b = lines[(i + 1) % lines.length]!;
     const level = (line: Corner, band: Band | 'top') => {
@@ -97,28 +108,52 @@ function range({ crest, hollow }: Range, blank: boolean): BufferGeometry {
     const facing = at(b, 0).sub(at(a, 0)).cross(at(a, a[1] * 0.8).sub(at(a, 0))).normalize();
     const band = (name: Band, end: Band | 'top', steps: number) => {
       const positions: number[] = [];
+      const rubbed: number[] = [];
       const on = (line: Corner, step: number) => at(line, level(line, name) + ((level(line, end) - level(line, name)) * step) / steps);
       for (let step = 0; step < steps; step++) {
         const [p, q, r, s] = [on(a, step), on(b, step), on(b, step + 1), on(a, step + 1)];
-        // Where lines meet in one corner of the crest, a face ends in a point.
-        for (const [a, b, c] of [[p, r, s], [p, q, r]] as const) {
-          if (b.clone().sub(a).cross(c.clone().sub(a)).length() > 1e-6) positions.push(...a.toArray(), ...b.toArray(), ...c.toArray());
-        }
+        const wear = (line: Corner, from: Vector3, to: Vector3, up: number) => {
+          const wide = blank && Math.abs(line[3]) > SPUR ? WEAR[done + up]! : 0;
+          return from.clone().lerp(to, Math.min(0.5, wide / Math.max(from.distanceTo(to), 1e-6)));
+        };
+        const [p2, s2] = [wear(a, p, q, step), wear(a, s, r, step + 1)];
+        const [q2, r2] = [wear(b, q, p, step), wear(b, r, s, step + 1)];
+        addQuad(corners, p, q, r, s);
+        addQuad(positions, p2, q2, r2, s2);
+        addQuad(rubbed, p, p2, s2, s);
+        addQuad(rubbed, q2, q, r, r2);
       }
-      if (positions.length === 0) return;
-      const geometry = new BufferGeometry();
-      geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+      done += steps;
       // One tone to a face. In blank paper it only depends on the side to which the face leans.
-      const normal = blank ? new Vector3(0, 1, 0) : facing;
-      geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => normal.getComponent(k % 3))), 3));
+      const normal = blank ? UP : facing;
       const fold = facing.x < 0 ? FOLD.left : FOLD.right;
-      pieces.push(ink(geometry, blank ? 'paper' : INKS[name], { tone: blank ? fold : name === 'snow' ? 0.12 : 0 }));
+      if (positions.length > 0) pieces.push(ink(flatPiece(positions, normal), blank ? 'liveryA' : INKS[name], { tone: blank ? fold : name === 'snow' ? 0.12 : 0 }));
+      if (rubbed.length > 0) pieces.push(ink(flatPiece(rubbed, normal), 'liveryB'));
     };
+    let done = 0;
     band('woods', 'rock', 1);
     band('rock', 'snow', 2);
     band('snow', 'top', 2);
   }
+  if (blank) pieces.push(...printOn(Array.from({ length: corners.length / 3 }, (_, i) => new Vector3().fromArray(corners, i * 3)), parcel));
   return join(...pieces);
+}
+
+const UP = new Vector3(0, 1, 0);
+
+/** Where lines meet in one corner of the crest, a face ends in a point. */
+function addQuad(positions: number[], p: Vector3, q: Vector3, r: Vector3, s: Vector3): void {
+  for (const [a, b, c] of [[p, r, s], [p, q, r]] as const) {
+    if (b.clone().sub(a).cross(c.clone().sub(a)).length() > 1e-6) positions.push(...a.toArray(), ...b.toArray(), ...c.toArray());
+  }
+}
+
+/** Triangles that all have the same normal. */
+function flatPiece(positions: readonly number[], normal: Vector3): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => normal.getComponent(k % 3))), 3));
+  return geometry;
 }
 
 /** Looks up how high a geometry is over a spot on the ground, or 0 beside it. */
@@ -156,6 +191,8 @@ function landform(shape: Range): Landform {
 
 /** One range to a section and two foothills in front of it, all inside the section. */
 export const mountains: Relief = {
+  // Second-hand, and it shows.
+  paper: ['kraft', 'paper'],
   landforms: [...RANGES.map(landform), ...FOOTHILLS.map(hillOf)],
   // Small, or the peaks would look small.
   stands: {

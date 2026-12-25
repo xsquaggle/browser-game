@@ -30,8 +30,6 @@ const FRONT = 0.018;
 /** So much of the wall at the back is wood, for those who see nothing else of the boards. */
 const WOOD = 0.045;
 const GAP = 0.06;
-/** The rim goes this far into the ground, so that no light comes in under it where the ground is not flat. */
-const SUNK = 0.12;
 /** Where the shadow of the rim falls, for each metre of the hole. Sun and moon both stand to the left. */
 const SHADOW = new Vector3(0.09, 0, -0.03);
 /** A rim lower than this has no wood, and is nothing but its flaps from far away. */
@@ -99,7 +97,6 @@ export function tear({ outline, gaps, flaps, rim }: Tear, detail: Detail): Buffe
     folded.push(...fan(flap));
     if (!near) continue;
     back.push(...fan(flap.toReversed()), ...fan([a, b, d, c]));
-    dark.push(...fan([...flat([a, b], -SUNK), b, a]));
     // Only edges that stand between the light and the boards.
     if (outwards(a.clone().add(b).multiplyScalar(0.5)).dot(shade) < 0) {
       shadow.push(...fan(flat([a, b, b.clone().add(shade), a.clone().add(shade)], BOARDS + 0.004)));
@@ -107,9 +104,10 @@ export function tear({ outline, gaps, flaps, rim }: Tear, detail: Detail): Buffe
   }
 
   return join(
-    ...paint(boards, 'timber', 0.2),
-    ...paint(dark, 'plum', -0.6),
-    ...paint(shadow, 'timber', -0.95),
+    // In a hole it is dark. Boards in full light would be the lid of a crate.
+    ...paint(boards, 'timber', -0.8),
+    ...paint(dark, 'plum', -0.95),
+    ...paint(shadow, 'plum', -0.95),
     ...paint(wood, 'timber', -0.3),
     ...paint(upright, 'paper', -0.25),
     ...paint(folded, 'paper', 0.2),

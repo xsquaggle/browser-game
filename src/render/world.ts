@@ -11,6 +11,8 @@ import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import { Crane } from './crane.ts';
+import { Drive } from './drive.ts';
+import type { Note } from './drive.ts';
 import { Fittings } from './fittings.ts';
 import { Fixtures } from './fixtures.ts';
 import { Happenings } from './happenings.ts';
@@ -70,6 +72,8 @@ export class World {
   markedPeg: MarkedPeg | null = null;
   /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
+  /** The note of the melody that sounded last, for whatever moves with it. */
+  note: Note = null;
   /** Whether the player looks at the works, and not out of the carriage or along with a moving camera. */
   watched = true;
   readonly #happenings = new Happenings(this.stage.content);
@@ -80,6 +84,7 @@ export class World {
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
+  readonly #drive = new Drive(this.stage.content);
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
@@ -143,7 +148,10 @@ export class World {
     if (this.#staged && !staging.light) this.#light.restore();
     this.#happenings.begin(state);
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
+    this.#drive.note = this.note;
+    this.#drive.begin(state, worksOf(state), alpha, this.#moment, seconds, staging);
     this.#syncMachines(state, alpha, builder, seconds, staging);
+    this.#drive.end(state);
     this.#fixtures.coin = this.#happenings.coinAt(now);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, events, staging);
@@ -255,6 +263,7 @@ export class World {
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);
+      if (!hanging) this.#drive.machine(machine, bay, input.working);
       if (bay !== marked && !hanging) lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
     }
     if (marked && !outside) lamps.push(callingLight(marked));

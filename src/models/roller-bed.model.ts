@@ -9,7 +9,10 @@ import { CircleGeometry, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { ROLLER } from '../techart/drive.ts';
 import { around, block, crease, ink, join, plate, turned } from './kit.ts';
+import { LAY } from './parts/drive-measures.ts';
+import { bevelGear } from './parts/gears.ts';
 import { LOCOMOTIVE } from './parts/locomotive-body.ts';
+import { TRACK } from './parts/shed-measures.ts';
 import { TRAIN } from './parts/train-parts.ts';
 import type { BuildModel } from './types.ts';
 
@@ -18,7 +21,7 @@ const { radius: r } = ROLLER;
 /** Where the rollers' shafts run. The wheels stand on y = 0. */
 const SHAFT = -r;
 
-/** Two rollers on one shaft. */
+/** Two rollers on one shaft, with the bevel gear in front that turns the works' long shaft. Its partner is in main-drive.model.ts. */
 function roller(): BufferGeometry {
   const along = (piece: BufferGeometry, z: number) => piece.rotateX(Math.PI / 2).translate(0, 0, z);
   return join(
@@ -26,6 +29,7 @@ function roller(): BufferGeometry {
     ...SIDES.map((z) => ink(along(turned([[0, -0.24], [r - 0.1, -0.24], [r, -0.19], [r, 0.19], [r - 0.1, 0.24], [0, 0.24]], 30), z * TRAIN.gauge), 'vermilion')),
     // Dark holes on the face towards the player, so that it is seen to turn.
     ...around(3, () => new CircleGeometry(0.075, 12).rotateX(-Math.PI / 2).translate(0, 0, 0.25), 'y').map((hole) => ink(along(crease(hole), TRAIN.gauge + 0.245), 'navy')),
+    ...bevelGear().map((piece) => piece.translate(0, 0, LAY.z - TRACK.z)),
   );
 }
 

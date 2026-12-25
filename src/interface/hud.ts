@@ -47,6 +47,7 @@ export class Hud {
   #state: ReadonlyState | null = null;
   /** What somebody said while a scene played. */
   #unsaid: Remark | null = null;
+  #speaker: string | null = null;
   /** Everything stands on the stage, above the timetable, until there is a cellar. */
   #stageOnly = true;
 
@@ -175,11 +176,6 @@ export class Hud {
     }
     this.#state = state;
     this.#journal.update(state, events);
-    const stageOnly = !state.unlocked.includes('undercroft');
-    if (stageOnly !== this.#stageOnly) {
-      this.#stageOnly = stageOnly;
-      this.makeRoom();
-    }
     const { builder, director } = this.#link.view;
     const { status, peg } = builder;
     const seated = director.inside > 0.5;
@@ -197,6 +193,12 @@ export class Hud {
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
     this.#timetable.update(state, this.#journal, status.selected, lit);
+    // Once the timetable has the rows of this game, because the camera is told how much of the page it covers.
+    const stageOnly = !state.unlocked.includes('undercroft');
+    if (stageOnly !== this.#stageOnly) {
+      this.#stageOnly = stageOnly;
+      this.makeRoom();
+    }
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
     const urgent = this.#offers.update(state, events, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
@@ -208,13 +210,22 @@ export class Hud {
     if (isStaged) this.#speech.hush();
     else if (this.#unsaid) {
       this.#speech.say(this.#unsaid);
+      this.#link.view.act(this.#unsaid.voice, this.#unsaid.mood);
+      this.#speaker = this.#unsaid.voice;
       this.#unsaid = null;
     }
-    // In the shed they are heard through the window. Among them, there is nobody to point at.
-    this.#speech.update(seconds, seated ? null : this.#link.view.windowOnScreen());
+    // The last scene has its own lines, which hang where the picture leaves room for them.
+    const speaker = this.#speaker !== null && !hasArrived(state) ? this.#link.view.speakerOnScreen(this.#speaker) : null;
+    this.#speech.update(seconds, speaker, () => this.#papers());
     // Before the locomotive has started nothing is explained. What does not fit is seen in the picture.
     const { spot, kind } = status;
     this.#hint.update(seconds, state.locomotive && spot && !spot.fits && spot.reason ? refusalText(spot.reason, { ...(kind && { kind }), short: this.#rack.short(kind) }) : null);
+  }
+
+  /** Everything that lies on the picture and stays there for a while. */
+  #papers(): DOMRect[] {
+    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#seat, this.#menu, this.#label.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
+    return roots.map((root) => root.getBoundingClientRect()).filter(({ width }) => width > 0);
   }
 
   /**
