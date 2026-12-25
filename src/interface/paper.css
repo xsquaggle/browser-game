@@ -180,7 +180,8 @@
 /* The other half of the same tickets, on night paper: what the night carriage sees of the land on its way home. */
 .has-night .slot { box-sizing: border-box; height: 5.55rem; }
 .tickets.night { background: var(--night); color: var(--sheet); border-top: 0.16rem dotted var(--sheet); }
-.has-night .night .slot { height: 4.75rem; padding-top: 0.95rem; }
+.has-night .night .slot { height: 5.2rem; padding-top: 1.35rem; }
+.night .change { top: -1.2rem; }
 .night :is(.ticket-paper, .no-ticket) { height: 2.25rem; }
 .night .ticket-paper { filter: drop-shadow(0.12rem 0.14rem 0 #18235a); }
 .night .no-ticket { border-color: #5b69ad; }
@@ -215,7 +216,8 @@
 .by-night.used .face { background: #6b79b8; }
 .by-night .face.muddle { background: #8d9ad0; }
 /* Land that was cleared too soon is new by night, and nothing to be proud of. */
-.by-night.bare .face { background: #44549a; box-shadow: inset 0 0 0 0.1rem #6b79b8; }
+.by-night.bare { --sky: #44549a; --wheat: #98a4d6; --paper: #98a4d6; --paper-dark: #7d8bc6; }
+.by-night.bare .face { background: #6b79b8; }
 .punched { position: absolute; left: 50%; top: 54%; width: 0.92rem; height: 0.92rem; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
 .punched.aside { left: 27%; }
 .face.muddle svg { mix-blend-mode: multiply; }
@@ -394,19 +396,19 @@
 .feel:is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--ink); }
 .feel[aria-checked='true'] { box-shadow: 0 0 0 0.2rem var(--brass); }
 .fitted .feel:not([aria-checked='true']):is(:hover, :focus-visible) { box-shadow: 0 0 0 0.18rem var(--sheet-lilac); }
-/* As wide as the label allows, so that eight figures of three digits lie side by side, under a line as long as the others. */
-.proofs { display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 -1rem; padding-top: 1.42rem; height: 2.4rem; background: linear-gradient(var(--ink) 0 0) center top / calc(100% - 2rem) 0.12rem no-repeat; }
+/* Eight small pictures under a line, and over each what it would pay more, or less. */
+.proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 0.12rem; background: linear-gradient(var(--ink) 0 0) top / 100% 0.12rem no-repeat; }
 .proofs.unknown { opacity: 0.4; }
-.proof :is(.ticket-paper, .no-ticket) { width: 1.86rem; height: 2.05rem; }
+.proof { display: grid; justify-items: center; align-content: start; gap: 2px; }
+.figure { height: 1.25rem; line-height: 1.35rem; font-weight: 700; font-size: 0.88rem; letter-spacing: -0.05em; color: var(--navy); }
+.figure.less { color: var(--plum); }
+.proof :is(.ticket-paper, .no-ticket) { width: 1.8rem; height: 2rem; }
 .proof .ticket-paper { filter: none; }
 .proof .face { box-shadow: none; background: none; }
 .proof .face svg { inset: 0; width: 100%; height: 100%; }
 .proof .face:empty { background: #fffaf0; box-shadow: inset 0 0 0 1px var(--rule); }
-.proof .punched { width: 0.5rem; height: 0.5rem; }
-.proof .change { box-shadow: 0 0 0 1px var(--sheet); padding: 0 0.08rem; letter-spacing: -0.03em; top: -1.12rem; line-height: 1.05rem; }
 .proof :is(.paid, .postmark) { display: none; }
 /* Day over night. */
-.proofs.return { height: 3.35rem; }
 .return .proof :is(.ticket-paper, .no-ticket) { height: 1.6rem; }
 .return .proof .face svg { height: 2.05rem; top: -0.3rem; }
 .proof .by-night .face:not(.muddle) { background: var(--night); }

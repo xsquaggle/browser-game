@@ -82,9 +82,9 @@ export const losses = {
   'thin-sheep': 'Gaps in the flock cost £{n} a minute',
   'thin-houses': 'Gaps in the houses cost £{n} a minute',
   /** At the window, for land that looks as it did by night. */
-  'seen-by-night': 'Views seen by night cost £{n} a minute',
+  'seen-by-night': 'Seen by night already: £{n} a minute less',
   /** In the night carriage, for land that looks as it did by day. */
-  'seen-by-day': 'Nights like the day cost £{n} a minute',
+  'seen-by-day': 'Seen by day already: £{n} a minute less',
   muddle: 'Muddled land costs £{n} a minute',
   bare: 'Bare ground costs £{n} a minute',
   none: 'Passengers have no complaints',

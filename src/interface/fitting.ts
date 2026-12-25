@@ -12,6 +12,7 @@ import { Forecast, MILLISECONDS, isWorthSaying } from './forecast.ts';
 import type { Option } from './forecast.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { feelPictures } from './icons/feels.ts';
+import type { Ticket } from './journal.ts';
 import { descriptionOf, nameOf } from './names.ts';
 import { refusalText } from './refusals.ts';
 import { drawTicket } from './ticket.ts';
@@ -163,8 +164,12 @@ export class FittingSide {
     for (const [i, proof] of [...this.#proofs.children].entries()) {
       const [day, night] = [tickets[i], nights[i]];
       // One figure for both halves, because one machine changes both.
-      const whole = day && night ? { ...day, change: (day.change ?? 0) + (night.change ?? 0) } : day;
-      proof.replaceChildren(whole ? drawTicket(whole) : h('i', 'no-ticket'), ...(night ? [drawTicket({ ...night, change: null })] : []));
+      const change = (day?.change ?? 0) + (night?.change ?? 0);
+      const isWorth = Math.abs(change) > 0.1 * Math.max(0.5, (day?.paid ?? 0) + (night?.paid ?? 0));
+      proof.replaceChildren(
+        h('span', `figure n ${change > 0 ? 'more' : 'less'}`, isWorth && signed(change, true)),
+        ...[day, night].flatMap((ticket) => (ticket ? [drawTicket(plain(ticket))] : [])),
+      );
     }
   }
 
@@ -217,6 +222,9 @@ export class FittingSide {
     this.#link.dispatch({ type: 'set-feeler', machineId: machine.id, feels: feel });
   }
 }
+
+/** Only what is to be seen. What it pays is said by the figure over it. */
+const plain = (ticket: Ticket): Ticket => ({ ...ticket, seen: false, repeated: false, change: null });
 
 type Fittings = ReturnType<typeof fittingsFor>;
 

@@ -22,7 +22,7 @@ export function drawReturn(ticket: Ticket): HTMLElement {
   const heads = before === ticket.time ? [lastLap, thisLap] as const : [times[before], times[ticket.time]] as const;
   const half = (time: Time, head: string, picture: HTMLElement) => h('div', `half ${time}`, h('small', '', head), picture);
   // Nobody remembers gaps or minds snow, so neither half shows them, and what is alike looks alike.
-  const now = drawTicket({ ...ticket, cover: null, change: null, snowy: ticket.snowy && !ticket.seen });
+  const now = drawTicket({ ...ticket, cover: null, change: null, snowy: ticket.snowy && !ticket.seen }, true);
   return h('div', `return-ticket${ticket.seen ? ' alike' : ''}`,
     half(before, heads[0], h('div', 'printed-ticket', drawBefore(ticket) ?? h('i', 'no-ticket'))), half(ticket.time, heads[1], now));
 }
