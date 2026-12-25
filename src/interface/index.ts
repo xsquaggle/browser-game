@@ -28,8 +28,10 @@ export interface InterfaceLink {
     | 'builder' | 'director' | 'controls' | 'machineOnScreen' | 'windowOnScreen'
     | 'setMargins' | 'setDetail' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
   > & {
-    /** How far the last scene has got, or null outside of it. */
+    /** What is on in the last scene, or null outside of it. */
     readonly ending?: EndingStage | null;
+    /** Jumps to the end of the last scene. False while it is too early for that. */
+    skipEnding?(): boolean;
   };
   playCue(name: string): void;
   /** `volume` from 0 to 1. */

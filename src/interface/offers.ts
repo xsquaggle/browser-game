@@ -3,7 +3,7 @@ import type { Command, CommandResult, ReadonlyState, SimEvent, Upgrade } from '.
 import { tuning } from '../content/tuning.ts';
 import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setClass, setText, show } from './dom.ts';
-import { pounds } from './figures.ts';
+import { price as priceOf } from './figures.ts';
 import { drawIcon } from './icon.ts';
 import type { Journal } from './journal.ts';
 import { nameOf } from './names.ts';
@@ -15,7 +15,7 @@ export interface OffersLink {
   tell(text: string): void;
 }
 
-type OfferId = Exclude<Upgrade, 'gearing'> | 'splice' | 'station';
+type OfferId = Exclude<Upgrade, 'gearing' | 'shafts'> | 'splice' | 'station';
 interface Offer {
   text: string;
   price: number;
@@ -88,7 +88,7 @@ export class Offers {
       if (!offer) continue;
       ticket.short = offer.price - state.money;
       setText(ticket.text, offer.text);
-      setText(ticket.price, offer.price > 0 ? pounds(offer.price) : '');
+      setText(ticket.price, priceOf(offer.price));
       setClass(ticket.root, 'far', ticket.short > 0);
       setClass(ticket.root, 'go', id === 'splice' || (id === 'boiler' && ticket.short <= 0 && isOutOfSteam(state)));
     }

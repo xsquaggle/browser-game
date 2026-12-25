@@ -13,7 +13,7 @@ import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
 import type {} from '../../src/dev/test-interface.ts';
 import type { PageName } from '../../src/interface/index.ts';
-import { stateWith, writeSave } from '../../src/sim/index.ts';
+import { createState, stateWith, writeSave } from '../../src/sim/index.ts';
 import type { Layout, SimState } from '../../src/sim/index.ts';
 import { collectProblems, launchBrowser } from '../lib/browser.ts';
 import { ROOT } from '../lib/paths.ts';
@@ -24,14 +24,19 @@ const { values: options, positionals } = parseArgs({
 });
 
 /** Pages drawn at the same time. Every one of them renders on the processor. */
-const AT_ONCE = 3;
+const AT_ONCE = 2;
+/** Milliseconds. One page that draws holds up the start of the other. */
+const PATIENCE = 120_000;
 
 interface Scene {
-  layout: Layout;
+  /** Null for a new game. */
+  layout: Layout | null;
   change?: (state: SimState) => void;
   seconds: number;
   /** A named viewpoint. Without one, the player's own camera shows the whole works. */
   view?: string;
+  /** The player sits in the carriage, and can leave it. */
+  sit?: boolean;
   /** A page of the menu to turn to. */
   page?: PageName;
   act?: (page: Page) => Promise<void>;
@@ -81,7 +86,33 @@ function country(run: number): SimState['countries'][number] {
   return { land, cells: 9000 * run };
 }
 
+/** Cranks for a while, and drops what the crane holds out into the bay that glows. */
+const cranking = (seconds: number, bays: number) => async (page: Page) => {
+  for (let passed = 0; passed < seconds; passed += 2) {
+    const target = await page.evaluate(() => {
+      const game = window.testInterface!;
+      for (let i = 0; i < 10; i++) {
+        if (!game.state().locomotive) game.dispatch({ type: 'crank' });
+        game.playSeconds(0.2);
+      }
+      game.advanceCamera(2);
+      const next = game.state().machines.length;
+      return game.building().tool === 'place' ? game.bays().find(({ run, bay }) => run === 'stage' && bay === next)! : null;
+    });
+    if (!target || target.bay >= bays) continue;
+    await page.mouse.move(target.x, target.y);
+    await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+    await page.mouse.click(target.x, target.y);
+    await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  }
+};
+
 const scenes: Record<string, Scene> = {
+  // The first minute, from a new game on.
+  'minute-0': { layout: null, seconds: 0, sit: true },
+  'minute-1': { layout: null, seconds: 0, sit: true, act: cranking(12, 0) },
+  'minute-2': { layout: null, seconds: 0, sit: true, act: cranking(40, 1) },
+  'minute-3': { layout: null, seconds: 0, sit: true, act: cranking(75, 2) },
   early: { layout: early, change: (state) => { lock('crimper', 'flocker')(state); state.money = 31; }, seconds: 90 },
   // Four machines hold all the steam there is, and the next boiler can be paid for.
   steam: {
@@ -98,6 +129,36 @@ const scenes: Record<string, Scene> = {
       await page.locator('.rows .stop').nth(2).click();
       await page.locator('.rows .row').nth(2).locator('.peg').nth(4).hover();
     },
+  },
+  // The mountains have rows of their own, over the others.
+  mountains: {
+    layout: {
+      phase: 'undercroft', sectionsPerMinute: 24, levels: { gearing: 1, boiler: 4, carriage: 1 },
+      machines: [
+        { kind: 'crimper', run: 'floor', bay: 0, pegs: '11001100' }, { kind: 'flocker', run: 'floor', bay: 1 }, { kind: 'flocker', run: 'floor', bay: 2 },
+        { kind: 'planter', run: 'floor', bay: 6, pegs: '11011101' }, { kind: 'shepherd', run: 'stage', bay: 1, pegs: '10010000' },
+      ],
+      mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
+    },
+    change: (state) => { state.money = 6_400; },
+    seconds: 120,
+    act: (page) => page.locator('.row.far .peg').nth(2).hover(),
+  },
+  // More machines than the timetable has room for.
+  many: {
+    layout: {
+      phase: 'loop', sectionsPerMinute: 30, levels: { gearing: 2, boiler: 5, carriage: 2, oil: 1 },
+      machines: [
+        { kind: 'flocker', run: 'stage', bay: 1 }, { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110' }, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
+        { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' }, { kind: 'flocker', run: 'floor', bay: 2 }, { kind: 'flocker', run: 'floor', bay: 3 },
+        { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101' }, { kind: 'village-press', run: 'floor', bay: 6, pegs: '01000010' },
+        { kind: 'shaker', run: 'return', bay: 2, pegs: '10010001' },
+      ],
+      mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
+    },
+    change: (state) => { state.money = 90_000; },
+    seconds: 60,
+    act: (page) => page.evaluate(() => document.querySelector('.rows')!.scrollTo(0, 60)),
   },
   late: { layout: late, change: (state) => { state.money = 48_210; }, seconds: 120 },
   // People wait on the platform, and the Company says so.
@@ -134,7 +195,7 @@ const scenes: Record<string, Scene> = {
         game.dispatch({ type: 'stop' });
         for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
         game.dispatch({ type: 'cut' });
-        game.playSeconds(13);
+        game.playSeconds(1);
       });
       await page.evaluate(() => document.querySelectorAll<HTMLElement>('.keepsake')[1]!.click());
     },
@@ -165,28 +226,32 @@ const failures: string[] = [];
 async function shoot(name: string): Promise<void> {
   const scene = scenes[name];
   if (!scene) throw new Error(`No state "${name}". There are: ${Object.keys(scenes).join(', ')}`);
-  const page = await browser.newPage({ viewport: { width, height } });
+  // Until the game stands still it draws as fast as it can, so it starts out small.
+  const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
   const problems = collectProblems(page);
-  await page.goto(server.resolvedUrls!.local[0]!);
+  await page.goto(server.resolvedUrls!.local[0]!, { timeout: PATIENCE });
   // A page that cannot start says why at once.
   await Promise.race([
-    page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 }),
+    page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: PATIENCE }),
     page.waitForEvent('pageerror', { timeout: 0 }).then((error) => { throw error; }),
   ]);
-  const state = stateWith(scene.layout);
+  await page.evaluate(() => window.testInterface!.pause());
+  await page.setViewportSize({ width, height });
+  const state = scene.layout ? stateWith(scene.layout) : createState(5);
   scene.change?.(state);
-  await page.evaluate(({ save, seconds, view, menu }) => {
+  await page.evaluate(({ save, seconds, view, sit, menu }) => {
     const game = window.testInterface!;
-    game.pause();
     const loaded = game.load(save);
     if (!loaded.ok) throw new Error(`${loaded.reason}: ${loaded.detail}`);
     if (view) game.lookFrom(view);
+    if (sit) game.moveCamera('sit');
     game.playSeconds(seconds);
     game.advanceCamera(2);
     if (menu) game.openMenu(menu);
-  }, { save: writeSave(state), seconds: scene.seconds, view: scene.view ?? null, menu: scene.page ?? null });
+  }, { save: writeSave(state), seconds: scene.seconds, view: scene.view ?? null, sit: scene.sit ?? false, menu: scene.page ?? null });
   await scene.act?.(page);
-  await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  // The interface follows the picture, so what it changes in the picture shows one frame later.
+  for (let i = 0; i < 2; i++) await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
   // Paper lies still in a picture.
   await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
   const file = join(out, `interface-${name}-${options.size}.png`);
