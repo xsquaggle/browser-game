@@ -70,6 +70,8 @@ export const look = {
   uSun: { value: new Vector3(-0.45, 0.78, 0.44).normalize() },
   uStageMin: { value: new Vector3(-1e6, -1e6, -1e6) },
   uStageMax: { value: new Vector3(1e6, 1e6, 1e6) },
+  uDoor: { value: new Vector3(-1e6, -1e6, 0) },
+  uArch: { value: new Vector4(0, 1, 0, 1) },
   uCabinMin: { value: new Vector3(1e6, 1e6, 1e6) },
   uCabinMax: { value: new Vector3(1e6, 1e6, 1e6) },
   uStageFade: { value: 1.2 },

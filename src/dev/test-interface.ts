@@ -3,6 +3,7 @@ import type { Group } from 'three';
 import type { Game } from '../app/game.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import type { Model } from '../models/types.ts';
+import type { PageName } from '../interface/index.ts';
 import { baysOf } from '../render/bays.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
 import type { BuildStatus, Builder, CameraMode, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
@@ -36,6 +37,8 @@ export interface TestInterface {
   /** Runs game time at full speed, then draws. Works paused or running. */
   advanceTicks(ticks: number): void;
   advanceSeconds(seconds: number): void;
+  /** The same, but slower: the interface hears of everything that happens, so its records are filled. */
+  playSeconds(seconds: number): void;
 
   /** Starts an empty factory. */
   reset(seed?: number): void;
@@ -75,6 +78,9 @@ export interface TestInterface {
 
   /** Shows or hides the outlines of the carriage and of what the camera keeps out of. */
   showGuides(shown: boolean): void;
+
+  /** Turns to a page of the menu, or null to put it away. load() and reset() put it away too. */
+  openMenu(page: PageName | null): void;
 
   viewpoints(): string[];
   lookFrom(name: string): void;
@@ -125,9 +131,14 @@ export function installTestInterface(game: Game): void {
       game.draw(ticks / TICKS_PER_SECOND);
     },
     advanceSeconds: (seconds) => api.advanceTicks(Math.round(seconds * TICKS_PER_SECOND)),
+    playSeconds: (seconds) => {
+      game.play(Math.round(seconds * TICKS_PER_SECOND));
+      game.draw();
+    },
 
     reset: (seed) => {
       game.load(createState(seed));
+      game.interface.openMenu(null);
       game.draw();
     },
     save: () => writeSave(game.simulation.state),
@@ -135,6 +146,7 @@ export function installTestInterface(game: Game): void {
       const result = readSave(text);
       if (result.ok) {
         game.load(result.state);
+        game.interface.openMenu(null);
         game.draw();
       }
       return result;
@@ -192,6 +204,11 @@ export function installTestInterface(game: Game): void {
       guides?.removeFromParent();
       guides = shown ? createGuides(worksOf(game.simulation.state)) : null;
       if (guides) game.view.stage.scene.add(guides);
+      game.draw();
+    },
+
+    openMenu: (page) => {
+      game.interface.openMenu(page);
       game.draw();
     },
 
