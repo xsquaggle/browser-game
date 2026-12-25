@@ -15,9 +15,9 @@ import type { BuildModel } from './types.ts';
 function bow(side: number): BufferGeometry[] {
   const z = side * 1.24;
   return [
-    ink(rod([[-2.9, -0.3, z], [-1.5, -0.5, z], [1.5, -0.5, z], [2.9, -0.3, z]], 0.045, { sides: 7 }), 'brass'),
-    ...[-2.9, 2.9].map((x) => ink(block(0.18, 0.18, 0.3, { bevel: 0.04 }).translate(x, -0.39, side * 1.17), 'bottle')),
-    ...[-1.5, 1.5].map((x) => ink(block(0.16, 0.32, 0.3, { bevel: 0.03 }).translate(x, -0.53, side * 1.17), 'bottle')),
+    ink(rod([[-2.9, -0.24, z], [-1.5, -0.5, z], [1.5, -0.5, z], [2.9, -0.24, z]], 0.085, { sides: 8 }), 'brass'),
+    ...[-2.9, 2.9].map((x) => ink(block(0.26, 0.26, 0.3, { bevel: 0.05 }).translate(x, -0.37, side * 1.17), 'bottle')),
+    ...[-1.5, 1.5].map((x) => ink(block(0.26, 0.36, 0.32, { bevel: 0.05 }).translate(x, -0.6, side * 1.17), 'bottle')),
   ];
 }
 

@@ -26,6 +26,8 @@ const NEAR = 9;
 const BESIDE_CRANK = [CARRIAGE_SIZE.seat.count / 2 - 1, CARRIAGE_SIZE.seat.count / 2];
 
 const { seat } = CARRIAGE_SIZE;
+/** From the shed one looks up at the storeys, where the sills would hide everybody. So they sit higher there. */
+const RAISED = [0, 0.35, 0.5];
 /** Everyone leans and hops alike, as far as one can tell from across the shed. */
 const FROM_AFAR = getAnimation('passenger');
 
@@ -114,7 +116,7 @@ function sit({ floor, seat: number }: Passenger, works: Works): void {
   const { min, max } = works.carriage;
   place.makeRotationY(Math.PI / 2).setPosition(
     (min.x + max.x) / 2 + (number - (seat.count - 1) / 2) * seat.apart,
-    works.stage.y + CARRIAGE.floor + floor * STOREY + seat.height,
+    works.stage.y + CARRIAGE.floor + floor * STOREY + RAISED[floor]! + seat.height,
     CARRIAGE.z + seat.z,
   );
 }
