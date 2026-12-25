@@ -12,6 +12,7 @@ import {
   ShaderMaterial,
   UniformsLib,
   UniformsUtils,
+  Vector2,
   Vector3,
   Vector4,
 } from 'three';
@@ -77,6 +78,19 @@ export const look = {
   uStageFade: { value: 1.2 },
   uLampRows: { value: new Vector4(-50, 100, 0.42, 7) },
   uLampLevels: { value: new Vector3(-1e6, -1e6, -1e6) },
+  uMoon: { value: new Vector3(0, 1, 0) },
+  uMoonAcross: { value: new Vector4(0, 0, 0, 0) },
+  uMoonAcrossLow: { value: new Vector4(0, 0, 0, 0) },
+  uMoonUp: { value: new Vector4(0, 0, 0, 0) },
+  /** A window narrower than nothing: no moon shines. */
+  uMoonWindow: { value: new Vector4(-1, 0, 1, 0) },
+  uMoonWindowLow: { value: new Vector4(-1, 0, 1, 0) },
+  uMoonRows: { value: new Vector4(0, 1e6, -1e6, 0) },
+  uMoonCross: { value: new Vector2(-1e6, -1e6) },
+  uMoonMin: { value: new Vector3(-1e6, -1e6, -1e6) },
+  uMoonMax: { value: new Vector3(1e6, 1e6, 1e6) },
+  uDarkMin: { value: new Vector3(1e6, 1e6, 1e6) },
+  uDarkMax: { value: new Vector3(1e6, 1e6, 1e6) },
 };
 
 /** The one surface material. Everything solid uses it, so that everything belongs together. */
@@ -95,6 +109,17 @@ export function createPosterMaterial(placement?: Placement): ShaderMaterial {
   Object.assign(material.uniforms, look, placement?.uniforms);
   // For meshes that say nothing about their copies: no livery, lamps lit, nothing special.
   Object.assign(material.defaultAttributeValues, { livery: [0, 0], instanceLook: [1, 0, 0, 0.5] });
+  return material;
+}
+
+/**
+ * The building itself. It is printed like everything else, and moonlight falls on it through
+ * the windows, which finds nothing of the works.
+ */
+export function createHallMaterial(placement?: Placement): ShaderMaterial {
+  const material = createPosterMaterial(placement);
+  material.name = 'poster hall';
+  material.defines['MOONLIT'] = '';
   return material;
 }
 

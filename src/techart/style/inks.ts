@@ -48,7 +48,7 @@ export const inks = {
   /** Marks the player must read at any distance, such as pegs. Nearly the same everywhere. */
   signal: { day: ['#fff8e6', '#ffeecb', '#c9b8d0'], night: ['#fff8e6', '#ffeac4', '#a79ac8', '#fff1d6'] },
   /** The shed itself. Quiet and dark, so that everything in it stands out. */
-  dusk: { day: ['#4a72b0', '#34589a', '#1f3a78'], night: ['#4a6cae', '#1f3c7e', '#152b64', '#2a4c92'] },
+  dusk: { day: ['#4a72b0', '#34589a', '#1f3a78'], night: ['#4a6cae', '#1f3c7e', '#152b64', '#33559c'] },
   // The painted sky.
   skyHigh: flat('#4fa9c9'),
   skyMid: flat('#8ccbcb'),
