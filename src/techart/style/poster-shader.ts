@@ -13,7 +13,8 @@ const TO_WORLD = /* glsl */ `
       model = modelMatrix * instanceMatrix;
     #endif
     #ifdef SWINGS
-      if (sway.w > 0.0) swing(at, facing, model[3].xyz);
+      // Only what hangs down. On a machine that hangs from its run, the lamp stands on its collar.
+      if (sway.w > 0.0 && model[1].y > 0.0) swing(at, facing, model[3].xyz);
     #endif
     vec3 scale = vec3(dot(model[0].xyz, model[0].xyz), dot(model[1].xyz, model[1].xyz), dot(model[2].xyz, model[2].xyz));
     size = sqrt(scale.x);
@@ -58,7 +59,8 @@ export const vertexShader = (placement: string) => /* glsl */ `
     void swing(inout vec3 at, inout vec3 facing, vec3 where) {
       // The pace is rounded to tenths, so that the seconds can begin again after 20 pi without a jump.
       float pace = max(0.1, floor(31.3 / sqrt(sway.w) + 0.5) * 0.1);
-      float turn = uSway.y * pace + fract(dot(where + sway.xyz, vec3(0.37, 0.23, 0.11))) * 6.2832;
+      // Each thing has its own moment, by where it hangs. Lamps stand a bay apart, and no two bays may agree.
+      float turn = uSway.y * pace + fract(sin(dot(where + sway.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 6.2832;
       // Mostly along the hall, and a little towards the audience, so that the weight goes round and not to and fro.
       vec2 angle = uSway.x * SWING * vec2(sin(turn), 0.35 * cos(turn + 0.9));
       vec2 c = cos(angle);
