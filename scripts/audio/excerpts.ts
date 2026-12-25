@@ -2,10 +2,11 @@
  * Parts of the game for people to listen to, and to measure. Most follow the real rules: the
  * game is played here first, so that everything happens when it would, whatever the numbers are today.
  */
-import { crew } from '../../src/audio/bench/pretend-factory.ts';
+import { ALL_PEGS, crew } from '../../src/audio/bench/pretend-factory.ts';
+import type { PretendMachine } from '../../src/audio/bench/pretend-factory.ts';
 import type { Moment, Ride } from '../../src/audio/bench/render.ts';
 import { manifest } from '../../src/content/manifest.ts';
-import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, mainStrip, rollCells, writeSave } from '../../src/sim/index.ts';
+import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, fittingsFor, mainStrip, rollCells, writeSave } from '../../src/sim/index.ts';
 import type { Command, ReadonlyState, SimState } from '../../src/sim/index.ts';
 import { scenarios } from '../lib/scenarios.ts';
 
@@ -24,7 +25,21 @@ export function lateFactory(sectionsPerMinute: number): Moment {
   return { at: 0, rules: writeSave(scenarios['whole']!.start), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
 
-/** The same, on its way to the station. The brake takes hold after `lead` seconds, and `near` is when the player may let go. */
+/** The same, where every machine carries a fitting. */
+export function fittedFactory(sectionsPerMinute: number): Moment {
+  const { start } = scenarios['whole']!;
+  const asked: Command[] = start.machines.flatMap(({ id, kind }, i): Command[] => {
+    const possible = fittingsFor(start, kind);
+    const fitting = possible[i % possible.length];
+    return fitting ? [{ type: 'fit', machineId: id, id: fitting.id }] : [];
+  });
+  const game = play(start, asked);
+  // Long enough for the flywheels to fill up.
+  for (let tick = 0; tick < 60 * TICKS_PER_SECOND; tick++) game.step();
+  return { at: 0, rules: writeSave(game.state as SimState), commands: [{ type: 'set-speed', sectionsPerMinute }] };
+}
+
+/** The same without parts, on its way to the station. The brake takes hold after `lead` seconds, and `near` is when the player may let go. */
 export function approach(lead: number): { from: Moment; near: number } {
   const commands: Command[] = [
     { type: 'set-speed', sectionsPerMinute: TOP_SPEED },
@@ -135,6 +150,26 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     seconds: 78,
     moments: [{ at: 0.5, cue: 'lowered' }, { at: 3, cue: 'whistle' }, ...lastJourney(5), { at: 67, cue: 'arrival' }],
   }),
+  /** One Planter with one fitting after the other. Seconds 4 to 12 feeler, 14 to 22 mallet, 24 to 34 a flywheel that fills up. */
+  fittings: () => {
+    const planter: PretendMachine = { kind: 'planter', pace: 2, pegs: ALL_PEGS.map((_, i) => i < 4) };
+    const carrying = (fitting: string, charge = 1) => ({ machines: [{ ...planter, fitting, charge }] });
+    return {
+      seconds: 36,
+      moments: [
+        { at: 0, speed: SPEEDS[1]!, machines: [planter], volumes: { music: 0.4 } },
+        { at: 2.6, cue: 'fit' },
+        { at: 4, ...carrying('feeler') },
+        { at: 8, cue: 'plate' },
+        { at: 12.6, cue: 'fit' },
+        { at: 14, ...carrying('mallet') },
+        { at: 22.6, cue: 'fit' },
+        ...Array.from({ length: 48 }, (_, i): Moment => ({ at: 24 + i * 0.17, ...carrying('flywheel', i + 1) })),
+        { at: 34, cue: 'unfit' },
+        { at: 34.5, machines: [planter] },
+      ],
+    };
+  },
   'speeding-up': () => ({
     seconds: SPEEDS.length * 9,
     moments: SPEEDS.map((speed, i) => ({ at: i * 9, speed, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),

@@ -8,7 +8,7 @@
 import type { InstrumentName } from './instruments/index.ts';
 import { chords, figure, part, strokes } from './parts.ts';
 import type { Manner, PlannedNote } from './parts.ts';
-import { BARS_PER_BLOCK, BLOCKS, FORM, blockAt, chordAt, inBar, roundInBar, underInBar } from './score.ts';
+import { BARS_PER_BLOCK, BLOCKS, FORM, blockAt, chordAt, heightOf, inBar, roundInBar, underInBar } from './score.ts';
 import type { Note } from './score.ts';
 
 /** What the factory looks like to the band. */
@@ -70,7 +70,8 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
   const melody = inBar(block.melody, within);
 
   // The music box sits in the carriage and is worked by the belt itself. It is there from the first crank.
-  add('musicBox', melody, { octave: 1, place: 'carriage', pan: 0.1 });
+  // It plays nothing but the melody here, so what follows the tune by eye can follow these notes.
+  notes.push(...part('musicBox', melody, { octave: 1, place: 'carriage', pan: 0.1, lift }).map((note, i) => ({ ...note, height: heightOf(melody[i]!.step) })));
   if (!has('crimper') && !solo) {
     // Alone, it plays its own accompaniment.
     add('musicBox', figure(chord, 4, [0, null, 2, null, 1, null, 2, null], 0.5, 0.36), { place: 'carriage', pan: -0.1 });
