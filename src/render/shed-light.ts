@@ -55,6 +55,9 @@ const LAMP = FITTINGS['work-lamp'];
 /** The light stops just under the machine's feet. The rail that they stand on stays in the night. */
 const STOP = POOL.y - RAIL.foot + 0.04;
 
+/** How high over the strip the middle of a pool lies, so that its light stops at the rail. */
+export const POOL_OVER_LAND = POOL.y;
+
 /** Lights the shed: day on the stage, and a pool of light under every machine at work. */
 export class ShedLight {
   readonly #rig: LightRig;
@@ -127,9 +130,12 @@ export class ShedLight {
   }
 }
 
-/** A lamp hangs over the far edge of its bay. Its pool lies around the work, also where everything hangs upside down. */
+/**
+ * A lamp hangs over the far edge of its bay. Its pool lies around the work, also where everything hangs upside down.
+ * A lamp of a scene brings its own.
+ */
 function withPool(lamp: Lamp): Lamp {
-  if (lamp.calls) return lamp;
+  if (lamp.calls || lamp.pool) return lamp;
   const way = lamp.up ? -1 : 1;
   return { ...lamp, pool: { x: lamp.x + way * (POOL.x - LAMP.x), y: lamp.y + way * (POOL.y - LAMP.y), z: lamp.z + POOL.z - LAMP.z, radius: POOL.radius } };
 }
