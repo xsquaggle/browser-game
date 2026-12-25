@@ -12,9 +12,10 @@ import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
 import { inkNumber } from '../techart/style/inks.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth } from './land.ts';
+import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth, onlyCastShadow } from './land.ts';
 import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
+import type { Routes } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -26,7 +27,7 @@ export class Ground {
   readonly #sheet: Sheet;
   /** By the width of the strip. */
   readonly #slats: ReadonlyMap<number, LandPool>;
-  readonly #hills = new Map<Landform, { bare: ByDetail; grassed: ByDetail }>();
+  readonly #hills = new Map<Landform, { bare: ByDetail; grassed: ByDetail; shadow: LandPool | null }>();
   readonly #hedges: ByDetail;
   readonly #near = new NearSections();
   /** True once land has changed since the hills were last put in place. */
@@ -34,19 +35,26 @@ export class Ground {
 
   constructor(parent: Object3D, placement: StripPlacement) {
     this.#sheet = new Sheet(parent, materialFor('solid', placement.bent));
-    const slats = (width: number) => new LandPool(parent, slat(width), materialFor('solid', placement), false);
+    // The sheet on top of them casts the shadow for both.
+    const slats = (width: number) => new LandPool(parent, 'slats', slat(width), materialFor('solid', placement), 'none');
     this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
-    const land = (shape: (detail: Detail) => BufferGeometry, castsShadow?: boolean): ByDetail => {
-      const pool = (geometry: BufferGeometry) => new LandPool(parent, geometry, materialFor('solid', placement.bent), castsShadow);
+    const land = (name: string, shape: (detail: Detail) => BufferGeometry, shadow: Shadow = 'none'): ByDetail => {
+      const pool = (geometry: BufferGeometry) => new LandPool(parent, name, geometry, materialFor('solid', placement.bent), shadow);
       const geometries = { near: shape('near'), far: shape('far') };
       const near = pool(geometries.near);
       return { near, far: geometries.far === geometries.near ? near : pool(geometries.far) };
     };
-    for (const landform of [...hills.landforms, ...mountains.landforms]) {
-      const { bare, grassed, castsShadow } = landform;
-      this.#hills.set(landform, { bare: land(bare, castsShadow), grassed: land(grassed, castsShadow) });
+    for (const [name, { landforms }] of Object.entries({ hills, mountains })) {
+      for (const landform of landforms) {
+        const { grassed, castsShadow } = landform;
+        // So simple that a second shape for afar would cost more in draw calls than it saves in triangles.
+        const bare = landform.bare('near');
+        // With or without grass, near or far, the outline is the same. So one shape casts the shadow of all.
+        const shadow = castsShadow === false ? null : new LandPool(parent, name, bare, materialFor('solid', placement.bent), 'only');
+        this.#hills.set(landform, { bare: land(name, () => bare), grassed: land(name, grassed), shadow });
+      }
     }
-    this.#hedges = land(hedgerow);
+    this.#hedges = land('hedges', hedgerow, 'also');
   }
 
   /** After a strip was added, spliced into another path or loaded. */
@@ -84,11 +92,13 @@ export class Ground {
   }
 
   /** Puts the hills in place again if land has changed, or if some came near to `eye` or went. */
-  raise(strips: readonly ReadonlyStrip[], eye: { x: number; y: number; z: number }): void {
-    if (!this.#near.update(strips, eye) && !this.#stirred) return;
+  raise(strips: readonly ReadonlyStrip[], eye: { x: number; y: number; z: number }, routes?: Routes): void {
+    if (!this.#near.update(strips, eye, routes) && !this.#stirred) return;
     this.#stirred = false;
     this.#near.beginCount(strips);
-    const pools = new Set([this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])].flatMap(({ near, far }) => [near, far]));
+    const looks = [this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])];
+    const pools = new Set(looks.flatMap(({ near, far }) => [near, far]));
+    for (const { shadow } of this.#hills.values()) if (shadow) pools.add(shadow);
     for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) {
       const { landforms } = reliefOf(strip.id);
@@ -97,9 +107,12 @@ export class Ground {
       for (let slot = 0; slot < cells; slot++) {
         if (isHidden(strip, slot)) continue;
         const detail = this.#near.isNear(index, slot) ? 'near' : 'far';
+        const sunny = this.#near.isSunny(index, slot);
         for (const { shape, across, size, turned, inks: [a, b] } of hillsOn(strip, slot)) {
-          const pool = this.#hills.get(landforms[shape]!)![grass[slot]! > 0 ? 'grassed' : 'bare'][detail];
-          pool.add(index, slot - 0.5, strip.path.z + across, { size, turn: turned ? Math.PI : 0, inkA: inkNumber(a), inkB: inkNumber(b), snow: snow[slot]! > 0 });
+          const { bare, grassed, shadow } = this.#hills.get(landforms[shape]!)!;
+          const copy = { size, turn: turned ? Math.PI : 0, inkA: inkNumber(a), inkB: inkNumber(b), snow: snow[slot]! > 0 };
+          (grass[slot]! > 0 ? grassed : bare)[detail].add(index, slot - 0.5, strip.path.z + across, copy);
+          if (sunny) shadow?.add(index, slot - 0.5, strip.path.z + across, copy);
           this.#near.count(index, slot);
         }
         // A hedge stands where two flat fields meet.
@@ -113,6 +126,8 @@ export class Ground {
 }
 
 type ByDetail = Record<Detail, LandPool>;
+/** Whether copies cast a shadow, or are nothing but a shadow. */
+type Shadow = 'also' | 'none' | 'only';
 
 interface LandCopy {
   size?: number;
@@ -122,7 +137,7 @@ interface LandCopy {
   snow?: boolean;
 }
 
-/** Every copy of one thing that belongs to the land itself. One draw call. */
+/** Every copy of one thing that belongs to the land itself. One draw call, or two if it casts a shadow as well. */
 class LandPool {
   readonly #onStrip = new GrowingAttribute('onStrip', 4);
   readonly #stripBase = new GrowingAttribute('stripBase', 2);
@@ -130,11 +145,14 @@ class LandPool {
   readonly #look = new GrowingAttribute('instanceLook', 4);
   readonly #geometry = new InstancedBufferGeometry();
   readonly #mesh: Mesh;
+  readonly #onlyShadow: boolean;
 
-  constructor(parent: Object3D, geometry: BufferGeometry, materials: DrawMaterials, castsShadow = true) {
+  constructor(parent: Object3D, name: string, geometry: BufferGeometry, materials: DrawMaterials, shadow: Shadow) {
     this.#geometry.setIndex(geometry.index);
     for (const [name, attribute] of Object.entries(geometry.attributes)) this.#geometry.setAttribute(name, attribute);
-    this.#mesh = addToStrip(parent, this.#geometry, materials, castsShadow);
+    this.#mesh = addToStrip(parent, name, this.#geometry, materials, shadow !== 'none');
+    this.#onlyShadow = shadow === 'only';
+    if (this.#onlyShadow) onlyCastShadow(this.#mesh, this.#geometry, () => this.#onStrip.count);
   }
 
   begin(): void {
@@ -150,7 +168,7 @@ class LandPool {
 
   end(): void {
     for (const attribute of this.#attributes()) attribute.end(this.#geometry);
-    this.#geometry.instanceCount = this.#onStrip.count;
+    if (!this.#onlyShadow) this.#geometry.instanceCount = this.#onStrip.count;
     this.#mesh.visible = this.#onStrip.count > 0;
   }
 
@@ -216,7 +234,7 @@ class Sheet {
   #starts: number[] = [];
 
   constructor(parent: Object3D, materials: DrawMaterials) {
-    addToStrip(parent, this.#geometry, materials);
+    addToStrip(parent, 'ground', this.#geometry, materials);
   }
 
   rebuild(strips: readonly ReadonlyStrip[]): void {

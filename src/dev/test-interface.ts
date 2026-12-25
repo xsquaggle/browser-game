@@ -82,6 +82,7 @@ export interface TestInterface {
   /** Turns to a page of the menu, or null to put it away. load() and reset() put it away too. */
   openMenu(page: PageName | null): void;
 
+  /** Those from which there is something to see in this factory. */
   viewpoints(): string[];
   lookFrom(name: string): void;
   models(): { id: string; class: Model['class'] }[];
@@ -95,6 +96,8 @@ export interface TestInterface {
 
   /** What the last frame drew, and what the graphics card is holding. Quick, unlike inspectFrame(). */
   cost(): { drawCalls: number; triangles: number; geometries: number; textures: number; programs: number };
+  /** Draws once more, and says what each model costs, its shadow included. The dearest comes first. */
+  bill(): { name: string; drawCalls: number; triangles: number }[];
   /**
    * Plays on at 60 frames a second without drawing, and times what our own code does for each
    * frame, in milliseconds: the simulation's tick, if one is due, and the preparing.
@@ -107,6 +110,9 @@ declare global {
     testInterface?: TestInterface;
   }
 }
+
+/** Up to this many ticks, time moves on as in the running game, with events. Beyond that it only skips. */
+const PLAYED = 20;
 
 export function installTestInterface(game: Game): void {
   let shown: { id: string; pose: (pose: TurntablePose) => void } | null = null;
@@ -127,7 +133,8 @@ export function installTestInterface(game: Game): void {
       game.speed = speed;
     },
     advanceTicks: (ticks) => {
-      game.simulation.fastForward(ticks);
+      if (ticks > PLAYED) game.simulation.fastForward(ticks);
+      else for (let i = 0; i < ticks; i++) game.simulation.step();
       game.draw(ticks / TICKS_PER_SECOND);
     },
     advanceSeconds: (seconds) => api.advanceTicks(Math.round(seconds * TICKS_PER_SECOND)),
@@ -212,7 +219,7 @@ export function installTestInterface(game: Game): void {
       game.draw();
     },
 
-    viewpoints: () => Object.keys(viewpoints),
+    viewpoints: () => game.view.viewpoints(game.simulation.state),
     lookFrom: (name) => {
       if (!Object.hasOwn(viewpoints, name)) throw new Error(`No viewpoint "${name}"`);
       shown = null;
@@ -244,6 +251,7 @@ export function installTestInterface(game: Game): void {
         programs: programs?.length ?? 0,
       };
     },
+    bill: () => billOf(game.view),
     timeFrames: (frames) => {
       game.stop();
       const times = { tick: [] as number[], prepare: [] as number[] };
@@ -251,15 +259,38 @@ export function installTestInterface(game: Game): void {
       for (let i = 0; i < frames; i++) {
         const start = performance.now();
         if (i % each === 0) game.simulation.step();
+        const events = game.simulation.takeEvents();
         const ticked = performance.now();
-        game.view.prepare(game.simulation.state, (i % each) / each, 1 / 60);
+        game.view.prepare(game.simulation.state, (i % each) / each, 1 / 60, events);
         if (i % each === 0) times.tick.push(ticked - start);
         times.prepare.push(performance.now() - ticked);
-        game.simulation.takeEvents();
       }
       game.draw();
       return times;
     },
   };
   window.testInterface = api;
+}
+
+/** Everything goes through renderBufferDirect(), so the difference before and after is what one object costs. */
+function billOf(view: View): ReturnType<TestInterface['bill']> {
+  const { renderer } = view;
+  const { render } = renderer.info;
+  const draw = renderer.renderBufferDirect;
+  const rows = new Map<string, { name: string; drawCalls: number; triangles: number }>();
+  renderer.renderBufferDirect = (...args) => {
+    const { calls, triangles } = render;
+    draw(...args);
+    const name = args[4].name || 'other';
+    let row = rows.get(name);
+    if (!row) rows.set(name, (row = { name, drawCalls: 0, triangles: 0 }));
+    row.drawCalls += render.calls - calls;
+    row.triangles += render.triangles - triangles;
+  };
+  try {
+    view.redraw();
+  } finally {
+    renderer.renderBufferDirect = draw;
+  }
+  return [...rows.values()].sort((a, b) => b.triangles - a.triangles);
 }

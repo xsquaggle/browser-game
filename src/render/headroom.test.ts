@@ -54,4 +54,18 @@ describe('what hangs over the strip in a machine', () => {
       }
     }
   });
+
+  it('goes with a strip that a scene has laid elsewhere', () => {
+    const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
+    const [strip] = state.strips;
+    const [bay] = baysOf(strip!);
+    const poses = PARTS.map(({ position }) => new Matrix4().setPosition(position!).premultiply(bay!.matrix));
+    const points = Array.from({ length: 600 }, (_, i) => ({ x: i / 2, y: 0, angle: 0 }));
+    const headroom = new Headroom();
+    const data = headroom.texture.image.data as Float32Array;
+    headroom.begin();
+    headroom.add(0, strip!, bay!, underside, poses, { points, start: bay!.place - 20, shift: 300 });
+    expect(data[320 * 4]).toBeCloseTo(2);
+    expect(data[bay!.place * 4]).toBeGreaterThan(100);
+  });
 });

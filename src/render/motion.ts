@@ -14,6 +14,9 @@ export interface Moment {
   passed: number;
 }
 
+/** More ticks than this between two frames is a jump in time, and nothing plays its entrance. */
+export const JUMP = 5;
+
 /** Where a tool has to reach: metres from the middle of the strip to the front, and the height of the land. */
 export interface Spot {
   across: number;
