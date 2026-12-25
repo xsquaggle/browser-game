@@ -50,7 +50,7 @@ export class ModelRoom implements Page {
   #pose: ((pose: TurntablePose) => void) | null = null;
   #at = 0;
   #variety = 0;
-  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, atWork: true };
+  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, byDay: false, atWork: true };
   /** What the player asked for with the switches. It holds for every exhibit, and wins over how a piece would start. */
   #wish: { night: boolean | null; hanging: boolean } = { night: null, hanging: false };
   #turning = true;
@@ -109,15 +109,16 @@ export class ModelRoom implements Page {
 
   update(_state: ReadonlyState, seconds: number): void {
     const view = this.#view;
-    if (view.atWork) view.seconds += seconds;
+    // Only machines have the switch.
+    if (view.atWork || !this.#exhibits[this.#at]!.machine) view.seconds += seconds;
     if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += TURNING * seconds;
     const { turn, tilt, hanging } = view;
     this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, light: this.#night ? 'night' : 'day' });
   }
 
-  /** Land hangs below, where only the moon shines, so what is turned over is seen by night unless the player says otherwise. */
+  /** Land hangs below, where only the moon shines, so what hangs is seen by night unless the player says otherwise. */
   get #night(): boolean {
-    return this.#wish.night ?? this.#view.hanging;
+    return this.#wish.night ?? (this.#view.hanging && !this.#view.byDay);
   }
 
   /** Turns the piece over and the view with it, so that whatever the player was looking at stays in sight. */
@@ -136,7 +137,7 @@ export class ModelRoom implements Page {
     const exhibit = this.#exhibits[at];
     if (!exhibit) return;
     if (at !== this.#at || !this.#pose) {
-      Object.assign(this.#view, firstLookOf(exhibit.models[0]!));
+      Object.assign(this.#view, firstLookOf(exhibit.models[0]!), { seconds: 0 });
       if (this.#wish.hanging && !this.#view.hanging) this.#turnOver();
     }
     this.#turning = true;

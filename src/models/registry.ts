@@ -47,10 +47,10 @@ export function getModel(id: string): Model {
 const TILT = 14;
 
 /** Where the turntable of the model room starts: with what the model asks for, or else with what suits its class. */
-export function firstLookOf(id: string): { turn: number; tilt: number; hanging: boolean } {
+export function firstLookOf(id: string): { turn: number; tilt: number; hanging: boolean; byDay: boolean } {
   const { class: kind, firstLook } = getModel(id);
-  const hanging = firstLook?.hanging ?? false;
-  return { turn: firstLook?.turn ?? (kind === 'machine' ? -24 : 44), tilt: firstLook?.tilt ?? (hanging ? -TILT : TILT), hanging };
+  const { hanging = false, byDay = false } = firstLook ?? {};
+  return { turn: firstLook?.turn ?? (kind === 'machine' ? -24 : 44), tilt: firstLook?.tilt ?? (hanging ? -TILT : TILT), hanging, byDay };
 }
 
 /** Catches the mistakes that would otherwise show up as a black or missing part. */

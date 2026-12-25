@@ -39,6 +39,8 @@ export interface FirstLook {
   tilt?: number;
   /** For what is only ever used hanging. `turn` and `tilt` are then those of the hanging model. */
   hanging?: true;
+  /** Too dark for the moon, so it is turned over in daylight. */
+  byDay?: true;
 }
 
 interface Shown {
