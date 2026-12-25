@@ -182,7 +182,8 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 - What a cell looks like follows from its contents and its `seed`, so it survives saving. Things stand in
   five lanes, picked by the cell's number within its section, so that neighbours never touch.
 - What stands on the land ducks under the tools of the machines, as they are posed in that frame, and springs
-  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts.
+  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts. A
+  moving part that is narrower than half the strip, such as the Planter's star, leaves alone what stands beside it.
 - The renderer remembers only what is in motion: what has just come up or gone, and where each machine
   is in its stroke. A loaded save starts without that, at rest.
 - What happens at one moment comes in with the events: `view.render(state, alpha, seconds, events)`. Hand over every event
@@ -368,7 +369,7 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   in 0.2 s, falls in 0.4 s and changes direction once a second at most, at any belt speed. When a section passes in
   less than a second it stays on, and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
-  land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
+  land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
 - **What a fitting shows:** `under` is how high the land under the feeler's roller reaches, `found` whether the coming blow may
   land, and `seeks` what it feels for. The
