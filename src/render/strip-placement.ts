@@ -211,6 +211,7 @@ export class StripPlacement implements Placement {
     this.uniforms.stripShift.value[index] = route?.shift ?? 0;
 
     if (this.#points[index] === points) return;
+    if (points.length > MAX_POINTS) throw new Error(`Strip "${strip.id}" is laid on ${points.length} points, and there is room for ${MAX_POINTS}`);
     this.#points[index] = points;
     const data = this.#texture.image.data as Float32Array;
     for (const [i, { x, y, angle }] of points.entries()) {

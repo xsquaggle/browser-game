@@ -8,11 +8,11 @@ import type { DeepReadonly, PathPoint, StripPath } from '../sim/index.ts';
  * also if it was a loop, and nothing of it is changed.
  */
 export interface Route {
-  /** One for every cell. A shape that changes is a new list. */
+  /** One for every cell, and enough to reach the strip's far end from `shift` on. A shape that changes is a new list. */
   points: readonly PathPoint[];
   /** The place on the strip's own path that has become its first end. */
   start: number;
-  /** Cells from the first point to that end. */
+  /** Cells from the first point to that end. Never below 0. */
   shift: number;
 }
 
