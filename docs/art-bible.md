@@ -143,6 +143,7 @@ A machine carries one fitting at a time, and the player sees which before readin
 - **Each kind is one thing with one place, on every machine:** the feeler is a signal post ahead of the machine, and the mallet
   swings under the left half of the sill. So a player who knows one knows them all. What fits only one machine belongs to its
   tool: the Crimper gets a snow plough of brass ahead of its rollers, and the Shaker's beaters get woollen mittens.
+  Two lobes of the same size make a heart, so a mitten has one high palm and a small thumb far below its top.
 - **Its movement says what it does, and the land answers.** The feeler's roller strokes the land and its arm drops for go. The
   mallet knocks half a cell after the machine, and what has just been set gives a small start and sits. What the plough shoves
   off falls towards the player, never out of sight.
@@ -202,6 +203,10 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
 ![The first view: a new game, and four machines later](art/first-view.jpg)
 
 - **The stage** is by day, with a sky cloth 15.5 m high behind the train. The works below are by night.
+- **The sky cloth changes with the run,** let down on its ropes like any backdrop: morning at the start, noon when the
+  Undercroft opens, evening after the splice. A new run starts in the morning. It is only changed while the player is in the
+  shed. The new colours stay on the cloth, the light on stage and land does not follow. Its lowest band is pale up to the
+  locomotive's bowler hat, because an orange boiler is lost before an orange sky. From the seat no painted cloud is cut off.
 - **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
 - **The first view goes close.** While only the stage exists, the whole roll, the machines, the face of the locomotive and the
