@@ -1,4 +1,4 @@
-import { machinePrice, machineRefund, upgradeLevel } from '../sim/index.ts';
+import { machinePace, machinePrice, machineRefund, machineSteam } from '../sim/index.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { coins, percent } from './figures.ts';
@@ -6,7 +6,6 @@ import { FittingSide, canCarry } from './fitting.ts';
 import type { FittingLink } from './fitting.ts';
 import { drawIcon } from './icon.ts';
 import type { Journal } from './journal.ts';
-import { placeable } from './machines.ts';
 import { fill, labels } from '../words/index.ts';
 import { bayName, nameOf } from './names.ts';
 
@@ -109,11 +108,10 @@ export class MachineLabel {
     setAttribute(this.string, 'hidden', machine ? null : '');
     if (!machine) return;
 
-    const facts = placeable.find(({ id }) => id === machine.kind)!;
     setText(this.#title, nameOf(machine.kind));
     setText(this.#where, bayName(machine));
-    setText(this.#pace, fill(labels.units.sections, { n: Math.round(facts.pace * upgradeLevel(state, 'oil')) }));
-    setText(this.#steam, String(facts.steam));
+    setText(this.#pace, fill(labels.units.sections, { n: Math.round(machinePace(state, machine.kind, machine)) }));
+    setText(this.#steam, String(machineSteam(state, machine.kind, machine)));
     let [missed, all] = [0, 0];
     for (const mark of journal.marksOf(machine.id)) {
       if (!mark) continue;

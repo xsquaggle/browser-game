@@ -110,10 +110,13 @@ const cranking = (seconds: number, bays: number) => async (page: Page) => {
 /** Opens a machine at the place of its fitting, waits until every part has been reckoned, and does something. */
 const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (page: Page) => {
   await page.locator('.rows .row', { hasText: name }).first().locator('.place').click();
+  // Each look gives the reckoning a few milliseconds, so looks have to be quick.
+  await page.evaluate(() => window.testInterface!.setDrawing(false));
   await page.waitForFunction(() => {
     window.testInterface!.advanceCamera(0.1);
     return [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')].every(({ textContent }) => textContent !== '');
   });
+  await page.evaluate(() => window.testInterface!.setDrawing(true));
   await then(page);
 };
 
