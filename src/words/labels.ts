@@ -64,6 +64,9 @@ export const ticketReasons = {
   /** The same for a ticket of the night carriage. */
   'seen-by-day': 'Just as it was by day. Half fare.',
   'seen-by-day-and-repeated': 'As it was by day, and just before. Quarter fare.',
+  /** In place of `fresh`, for a place that looked different to whoever saw it last. */
+  'new-by-day': 'Different by night, so it is new again. Full fare.',
+  'new-by-night': 'It has changed since the day. Full fare.',
 } as const;
 
 /** The one line that says what costs the most just now. It names the cause and leaves the cure to the player. */

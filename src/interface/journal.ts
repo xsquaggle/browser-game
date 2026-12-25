@@ -98,7 +98,11 @@ export function reasonFor(ticket: Ticket): keyof typeof labels.ticketReasons {
   }, null);
   const seen = seenAs(ticket);
   if (ticket.seen && ticket.repeated && (dearest === 'repeat' || dearest === seen)) return BOTH[seen];
-  return dearest ?? (ticket.scene === BARE ? 'bare' : ticket.because === 'seen-last-lap' ? seen : ticket.because);
+  if (dearest) return dearest;
+  if (ticket.scene === BARE) return 'bare';
+  if (ticket.because === 'seen-last-lap') return seen;
+  const isNew = ticket.because === 'fresh' && ticket.last !== null && ticket.last.time !== ticket.time && ticket.last.sight !== ticket.sight;
+  return isNew ? (ticket.time === 'day' ? 'new-by-day' : 'new-by-night') : ticket.because;
 }
 
 export class Journal {

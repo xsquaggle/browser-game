@@ -214,6 +214,9 @@
 .used .face { background: #f3ebee; box-shadow: none; }
 .by-night.used { --blank: #8d9ad0; --sky: #5a69ab; --paper: #5a69ab; --paper-dark: #5a69ab; --lilac-light: #5a69ab; --wheat: #7887c2; --lime: #7887c2; --meadow: #7887c2; --pine: #435196; --vermilion: #435196; --navy: #435196; --bottle: #435196; --brass: #435196; }
 .by-night.used .face { background: #6b79b8; }
+.by-night .face.muddle { background: #8d9ad0; }
+/* Land that was cleared too soon is new by night, and nothing to be proud of. */
+.by-night.bare .face { background: #44549a; box-shadow: inset 0 0 0 0.1rem #6b79b8; }
 .punched { position: absolute; left: 50%; top: 54%; width: 0.92rem; height: 0.92rem; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
 .punched.aside { left: 27%; }
 .face.muddle svg { mix-blend-mode: multiply; }

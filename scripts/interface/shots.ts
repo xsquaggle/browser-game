@@ -287,6 +287,20 @@ const scenes: Record<string, Scene> = {
     seconds: 130,
     act: (page) => page.locator('.tickets.night .slot').nth(2).hover(),
   },
+  // It changed on its way home, and again before it came back to the window.
+  'new-again': {
+    layout: { ...loop, night: 2, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 8, pegs: '10101010' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 400,
+    act: (page) => page.evaluate(() => {
+      const isNew = () => document.querySelector('.line')!.textContent!.includes('new again');
+      for (const slot of document.querySelectorAll('.tickets.day .slot')) {
+        slot.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        window.testInterface!.advanceCamera(0.1);
+        if (isNew()) return;
+      }
+    }),
+  },
   // What a part would do for both halves of a ticket.
   'night-fitting': {
     layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },

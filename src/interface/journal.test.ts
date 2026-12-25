@@ -90,6 +90,9 @@ describe('Journal', () => {
         expect(last!.sight).not.toBe(sight);
         expect(lost['seen-by-day']).toBeUndefined();
       }
+      const again = journal.tickets.filter((ticket) => !ticket!.seen && !ticket!.repeated) as Ticket[];
+      expect(again.length).toBeGreaterThan(0);
+      for (const ticket of again) expect([ticket.last!.time, reasonFor(ticket)]).toEqual(['night', 'new-by-day']);
     });
 
     it('remembers the last lap as such until the carriage has seen it', () => {

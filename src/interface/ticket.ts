@@ -28,7 +28,7 @@ export function drawTicket(ticket: Ticket): HTMLElement {
   if (scene === MUDDLE) misprint(face, showing(ticket));
   else if (scene !== BARE) face.append(print(ticket));
 
-  const paper = h('div', `ticket-paper by-${ticket.time}`, face);
+  const paper = h('div', `ticket-paper by-${ticket.time}${scene === BARE ? ' bare' : ''}`, face);
   if (repeated) {
     // The paper tears a little beyond the picture, so that the tear has an edge.
     face.style.clipPath = tear(5);
@@ -62,7 +62,7 @@ export function drawBefore({ last, station }: Ticket): HTMLElement | null {
   const parts = showing({ scene, snowy: last.sight.endsWith(SNOW), cover: null, station: scene === STATION ? Math.max(1, station) : 0 });
   if (scene === MUDDLE) misprint(face, parts);
   else if (scene !== BARE) face.append(drawShapes(scenePicture(parts), '', VIEW));
-  return h('div', `ticket-paper by-${last.time}`, face);
+  return h('div', `ticket-paper by-${last.time}${scene === BARE ? ' bare' : ''}`, face);
 }
 
 function showing({ scene, snowy, cover, station }: Pick<Ticket, 'scene' | 'snowy' | 'cover' | 'station'>): SceneParts {
