@@ -100,6 +100,7 @@ export function createPosterMaterial(placement?: Placement): ShaderMaterial {
     vertexShader: vertexShader(placement?.glsl ?? ''),
     fragmentShader: fragmentShader(inkNumber('paper'), [
       [inkNumber('bulb'), inkNumber('glow')],
+      [inkNumber('globe'), inkNumber('glow')],
       [inkNumber('pane'), inkNumber('litPane')],
     ]),
     uniforms: UniformsUtils.clone(UniformsLib.lights),

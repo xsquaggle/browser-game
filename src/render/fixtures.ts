@@ -8,12 +8,13 @@ import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { WHEEL_RADIUS } from '../models/measures.ts';
 import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
-import { CARRIAGE_SIZE, TRAIN } from '../models/parts/train-parts.ts';
+import { CARRIAGE_SIZE, TILL, TRAIN } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
+import { CHAIN } from '../techart/drive.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import { hasMoved, storeysOf } from './feelings.ts';
@@ -270,14 +271,17 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const engine = hook - LOCOMOTIVE.reach;
   const sleepers = y - TRAIN.lift - TRAIN.rail;
   const { along, aside } = CARRIAGE_SIZE.jacks;
+  const { pin } = LOCOMOTIVE;
   return [
     { model: 'locomotive', at: at(engine, y, z), car: 0 },
     { model: 'roller-bed', at: at(engine, y, z) },
+    { model: 'chain', at: at(engine + pin.x + CHAIN.reach, y + pin.y - CHAIN.rise - CHAIN.ring, z) },
     { model: 'coupling', at: at(hook, y + TRAIN.buffer, z), car: 0 },
     ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z), car: 0 })),
     ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),
     { model: 'clack-wheel', at: at(x, sleepers, z + CLACK_WHEEL) },
     { model: 'regulator', at: at(x, stage.y + crank.y, crank.z), car: 0 },
+    { model: 'till', at: at(x + TILL.x, y + TRAIN.floor + TILL.y, z + TILL.z), car: 0 },
     ...Array.from({ length: carriages }, (_, i) => at(x, y + i * storey, z)).flatMap((place, i) => [
       { model: 'carriage', at: place, car: i },
       { model: 'carriage-inside', at: place, far: i > 0, car: i },
