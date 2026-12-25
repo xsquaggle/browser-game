@@ -42,8 +42,11 @@ const { values: options, positionals } = parseArgs({
 
 const TURNS = [0, 90, 180, 270];
 const TILTS = { side: 12, high: 50 };
-/** Below this share of the frame, whatever is there is too small to be the subject. */
-const MIN_COVERAGE = { world: 0.01, model: 0.04 };
+/**
+ * Below this share of the frame, whatever is there is too small to be the subject. A fixture may be a ring or a
+ * trestle, which fills its frame from edge to edge and is still mostly air.
+ */
+const MIN_COVERAGE = { world: 0.01, model: 0.04, fixture: 0.01 };
 
 const failures: string[] = [];
 
@@ -112,7 +115,7 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     const sheet: string[] = [];
     for (const [name, pose] of modelPoses(classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), MIN_COVERAGE.model, true));
+      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), classes[id] === 'fixture' ? MIN_COVERAGE.fixture : MIN_COVERAGE.model, true));
     }
     const file = join(out, `model-${id}.png`);
     await writeFile(file, Buffer.from(await contactSheet(page, sheet), 'base64'));

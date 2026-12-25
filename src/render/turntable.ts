@@ -3,6 +3,7 @@ import { boundsOf } from '../models/bounds.ts';
 import { block, ink } from '../models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
+import type { Model } from '../models/types.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import { inks } from '../techart/style/inks.ts';
@@ -40,13 +41,16 @@ export class Turntable {
   readonly #strip: Mesh | null = null;
   /** How far the model is raised, so that what a machine has below the strip clears the floor. */
   readonly #lift: number;
+  /** The upright axis that the model turns around, in its own space. */
+  readonly #axis: Vector3;
 
   constructor(modelId: string) {
     const model = getModel(modelId);
     const { animation } = lookForModel(modelId);
     this.#batch = new ModelBatch(this.stage.content, modelId, animation === null ? null : getAnimation(animation));
     this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
-    this.#bounds = sphereAround(modelId);
+    this.#axis = axisOf(model);
+    this.#bounds = sphereAround(model, this.#axis);
     this.#bounds.center.y += this.#lift;
     this.stage.light.aimSun(this.#bounds.center, this.#bounds.radius * 1.5);
 
@@ -65,7 +69,8 @@ export class Turntable {
 
   pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number): void {
     const { center, radius } = this.#bounds;
-    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0);
+    const place = new Matrix4().makeRotationY((turn * Math.PI) / 180).setPosition(0, this.#lift, 0)
+      .multiply(new Matrix4().makeTranslation(-this.#axis.x, 0, -this.#axis.z));
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI)).setPosition(0, center.y * 2 - this.#lift, 0);
     this.#strip?.matrix.copy(place);
     this.#switchTo(light, place);
@@ -120,9 +125,18 @@ export class Turntable {
   }
 }
 
+/**
+ * Machines and scenery turn around the spot they stand on. The pieces of the house share one origin, at the left end
+ * of the stage, and most of them are far from it, so a fixture turns around its own middle.
+ */
+function axisOf(model: Model): Vector3 {
+  if (model.class !== 'fixture') return new Vector3();
+  return boundsOf(model).getCenter(new Vector3()).setY(0);
+}
+
 /** A sphere around the model at rest, centred on the axis it turns around. */
-function sphereAround(modelId: string): Sphere {
-  const { min, max } = boundsOf(getModel(modelId));
+function sphereAround(model: Model, axis: Vector3): Sphere {
+  const { min, max } = boundsOf(model).translate(axis.clone().negate());
   const reach = Math.max(-min.x, max.x, -min.z, max.z);
   const center = new Vector3(0, (min.y + max.y) / 2, 0);
   return new Sphere(center, Math.hypot(reach, (max.y - min.y) / 2));

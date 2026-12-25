@@ -17,6 +17,9 @@ const HALF = WIDTH / 2;
 /** Radius of a fold, which is half the distance between two layers. */
 const FOLD = 0.3;
 const LAYERS = 17;
+/** The heap comes in this many pieces, so that what is still deep under the floor can stay hidden. */
+const PIECES = 4;
+const POINTS_PER_LAYER = 15;
 
 interface Fold { x: number; y: number; angle: number }
 
@@ -48,11 +51,12 @@ function line(): Fold[] {
   return points;
 }
 
-/** The strip along that line. Alternate layers show its land and the slats under it. */
-function heap(): BufferGeometry {
+/** The strip along that line, in pieces from the floor up. Alternate layers show its land and the slats under it. */
+function heap(): BufferGeometry[] {
   const folds = line();
   const last = folds.length - 1;
-  const pieces: BufferGeometry[] = [];
+  const heaps: BufferGeometry[][] = Array.from({ length: PIECES }, () => []);
+  const pieceOf = (point: number) => Math.min(PIECES - 1, Math.floor((point / folds.length) * PIECES));
   // Always a little towards the audience, so that the strip goes in behind the front edge.
   const wander = (i: number) => 0.35 + Math.sin(i * 0.13) * 0.14 + Math.sin(i * 0.047 + 2) * 0.14;
   const at = (i: number, off: number, z: number): [number, number, number] => {
@@ -62,22 +66,33 @@ function heap(): BufferGeometry {
   const inksOf: InkName[] = ['meadow', 'paper', 'lime', 'wheat', 'meadow', 'paper', 'lime'];
   // Lengths of different country, one after another.
   for (let start = 0, n = 0; start < last; n++) {
-    const end = Math.min(last, start + 5 + ((n * 5) % 7));
+    const piece = pieceOf(start);
+    let end = Math.min(last, start + 5 + ((n * 5) % 7));
+    while (end - 1 > start && pieceOf(end - 1) !== piece) end--;
     // What fell last is on top, and in the first minutes that is bare paper.
     const name = start > last - 34 ? 'paper' : inksOf[n % inksOf.length]!;
     const band = (off: number, up: boolean) => surface(end - start, 1, (u, v) => at(start + Math.round(u * (end - start)), off, up ? HALF - v * WIDTH : -HALF + v * WIDTH));
     const edge = (z: number, front: boolean) => surface(end - start, 1, (u, v) => at(start + Math.round(u * (end - start)), (front ? v : 1 - v) * 0.2 - 0.1, z));
-    pieces.push(ink(band(0.1, true), name), ink(band(-0.1, false), 'timber', { tone: -0.1 }), ink(edge(HALF, true), 'plum', { tone: 0.3 }), ink(edge(-HALF, false), 'plum'));
+    heaps[piece]!.push(ink(band(0.1, true), name), ink(band(-0.1, false), 'timber', { tone: -0.1 }), ink(edge(HALF, true), 'plum', { tone: 0.3 }), ink(edge(-HALF, false), 'plum'));
     start = end;
   }
   // Dark between the folds, so that the strip inside does not show.
   const core = Array.from({ length: LAYERS }, (_, layer) => {
-    const own = folds.slice(layer * 15, layer * 15 + 10).map(({ x }) => x);
+    const own = folds.slice(layer * POINTS_PER_LAYER, layer * POINTS_PER_LAYER + 10).map(({ x }) => x);
     return [Math.min(...own) + 0.3, Math.max(...own) - 0.3, layer * FOLD * 2] as const;
   });
-  const outline = [...core.map(([, right, y]) => [right, y] as [number, number]), ...core.map(([left, , y]) => [left, y] as [number, number]).reverse()];
-  pieces.push(ink(plate(outline, STRIP_WIDTH + 0.36, { bevel: 0 }).translate(0, 0, 0.05), 'plum', { tone: -0.4 }));
-  return join(...pieces);
+  for (let piece = 0; piece < PIECES; piece++) {
+    const own = core.filter((_, layer) => pieceOf(layer * POINTS_PER_LAYER) === piece);
+    // Up to the first layer of the next piece, so that no gap opens between them.
+    const next = core[core.indexOf(own.at(-1)!) + 1];
+    if (next) own.push(next);
+    const outline = [
+      ...own.map(([, right, y]) => [right, y] as [number, number]),
+      ...own.map(([left, , y]) => [left, y] as [number, number]).reverse(),
+    ];
+    heaps[piece]!.push(ink(plate(outline, STRIP_WIDTH + 0.36, { bevel: 0 }).translate(0, 0, 0.05), 'plum', { tone: -0.4 }));
+  }
+  return heaps.map((pieces) => join(...pieces));
 }
 
 function kerb(): BufferGeometry[] {
@@ -109,7 +124,7 @@ const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
     { name: 'kerb', material: 'solid', geometry: join(...kerb()).translate(PIT.aside, 0, 0) },
-    { name: 'heap', material: 'solid', geometry: heap().translate(PIT.aside, 0, 0) },
+    ...heap().map((geometry, i) => ({ name: `heap-${i + 1}`, material: 'solid' as const, geometry: geometry.translate(PIT.aside, 0, 0) })),
   ],
 });
 
