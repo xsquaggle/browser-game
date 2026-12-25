@@ -7,6 +7,7 @@ import { CELLS_PER_SECTION, CELL_LENGTH, FEELS, TICKS_PER_SECOND, cellCount, out
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { FEELER } from '../techart/animations/feeler.animation.ts';
+import { startOf } from '../techart/animations/mallet.animation.ts';
 import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, swings, takesIt } from '../techart/fitting-moment.ts';
 import type { Bay } from './bays.ts';
 import { FittingBatch } from './fitting-batch.ts';
@@ -14,11 +15,12 @@ import type { Headroom } from './headroom.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { ModelBatch } from './model-batch.ts';
 import type { Moment } from './motion.ts';
+import type { Route } from './route.ts';
 
-/** What a feeler has to do with the land. */
+/** What fittings have to do with the land. */
 export interface Tops {
-  /** What stands there ducks under whatever is told of here. */
-  readonly headroom: Pick<Headroom, 'under'>;
+  /** What stands there ducks or gives a start as it is told here. */
+  readonly headroom: Pick<Headroom, 'under' | 'start'>;
   /** How high the land on a cell reaches, with whatever stands there. In metres over the bare strip. */
   topOf(strip: DeepReadonly<Strip>, slot: number): number;
 }
@@ -93,13 +95,14 @@ export class Fittings {
     return into.makeRotationZ(tilt).setPosition(0, up, 0);
   }
 
-  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this completes. `row` counts strips, and `casts` is false where the sun does not reach. */
-  add(machine: DeepReadonly<Machine>, row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean): void {
+  /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this completes. `row` counts strips, `casts` is false where the sun does not reach, and `route` is where a scene has laid the strip. */
+  add(machine: DeepReadonly<Machine>, row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, at: Matrix4, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean, route: Route | null = null): void {
     const worn = this.#worn.get(machine.id);
     if (!worn) return;
     if (worn.id !== null) {
       worn.move(machine, strip, bay.place, input, strikeAt, this.#moment, this.#land, this.#seconds, this.#comingIn);
-      if (worn.id === 'feeler') this.#land.headroom.under(row, strip, bay, FEELER.x, FEELER.highest);
+      if (worn.id === 'feeler') this.#land.headroom.under(row, strip, bay, FEELER.x, FEELER.highest, route);
+      if (worn.id === 'mallet') this.#startle(row, strip, bay, strikeAt, input, route);
       this.#draw(worn.id, machine.kind, bay, at, worn.since, input, look, casts);
     }
     if (worn.before !== null) {
@@ -110,6 +113,15 @@ export class Fittings {
   end(): void {
     this.#batch.end();
     this.#hooks.end();
+  }
+
+  /** The mallet has just landed, and what the machine has set jumps. */
+  #startle(row: number, strip: DeepReadonly<Strip>, bay: Bay, strikeAt: number, input: AnimationInput, route: Route | null): void {
+    const height = startOf(input);
+    if (height === 0) return;
+    // How many steps of the strip ago the blow was. Its cell has been under the tool then.
+    const cells = strip.steps - Math.round(input.travel - input.cellsSinceStrike - strikeAt);
+    this.#land.headroom.start(row, strip, bay, slotAt(strip, bay.place + cells), input.cellsSinceStrike, height, route);
   }
 
   #draw(id: string, kind: string, bay: Bay, at: Matrix4, since: number, input: AnimationInput, look: Readonly<InstanceLook>, casts: boolean): void {

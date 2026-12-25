@@ -165,7 +165,7 @@ export class World {
       batch.add(matrix, input, look, casts);
       this.#happenings.noticeMachine(machine.id, machine.kind, bay.matrix, input, seconds);
       this.#strips.headroom.add(row, strip, bay, underside, batch.poses, routes?.[row]);
-      this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look, casts);
+      this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look, casts, routes?.[row]);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed, casts);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look, casts);

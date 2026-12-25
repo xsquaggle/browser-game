@@ -1,5 +1,5 @@
 /** Half a cell after contact the mallet swings down on its anvil, bounces, and is wound up again before the next blow. */
-import type { Animation } from '../animation.ts';
+import type { Animation, AnimationInput } from '../animation.ts';
 import { nuts } from '../fitting-moment.ts';
 
 /** The model is built from the same numbers. In metres: from the hinge to the middle of the head, and its size. */
@@ -13,15 +13,29 @@ export const LANDS = 0.5;
 const FALLS = 0.36;
 const RISES = 0.45;
 
+/** What the machine has set last gives a start when the mallet lands: how high in metres, and for how many seconds. */
+const START = { height: 0.05, seconds: 0.15 };
+
 const clamp = (t: number): number => Math.max(0, Math.min(1, t));
 const smooth = (t: number): number => {
   const x = clamp(t);
   return x * x * (3 - 2 * x);
 };
 
+/** Seconds since the mallet came down after the last blow. Negative while it is still to come. */
+const sinceLanded = ({ sinceStrike, cellsSinceStrike }: AnimationInput): number =>
+  (cellsSinceStrike < LANDS ? -1 : sinceStrike * (1 - LANDS / cellsSinceStrike));
+
+/** How far what was set last is off the ground, in metres. */
+export function startOf(input: AnimationInput): number {
+  const t = sinceLanded(input) / START.seconds;
+  return t <= 0 || t >= 1 ? 0 : START.height * 4 * t * (1 - t);
+}
+
 const animation: Animation = {
   ...nuts,
-  hammer(pose, { sinceStrike, cellsSinceStrike, speed }) {
+  hammer(pose, input) {
+    const { cellsSinceStrike, speed } = input;
     if (cellsSinceStrike < LANDS) {
       const left = (LANDS - cellsSinceStrike) / Math.max(speed, 1e-3);
       const t = clamp(1 - left / Math.min(FALLS, LANDS / Math.max(speed, 1e-3)));
@@ -30,8 +44,8 @@ const animation: Animation = {
       pose.rotation.z = (COCKED + BACK * back) * (1 - fall);
       return;
     }
-    // Seconds since it landed. It is up again after half a cell at the latest.
-    const since = sinceStrike * (1 - LANDS / cellsSinceStrike);
+    // It is up again after half a cell at the latest.
+    const since = sinceLanded(input);
     const up = Math.max(smooth((since - 0.1) / RISES), smooth((cellsSinceStrike - LANDS) / LANDS));
     const bounce = 0.22 * Math.abs(Math.sin(since * 20)) * Math.exp(-since * 12);
     pose.rotation.z = COCKED * up + bounce * (1 - up);
