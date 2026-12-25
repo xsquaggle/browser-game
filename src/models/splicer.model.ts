@@ -13,13 +13,11 @@ import { bolts } from './parts/machine-parts.ts';
 import { SPLICER } from './parts/splicer-measures.ts';
 import type { BuildModel } from './types.ts';
 
-const { floor, axle, gauge, needle, wheel, axles, hand } = SPLICER;
+const { floor, axle, gauge, needle, wheel, axles, hand, lever: LEVER } = SPLICER;
 const DECK = -1.15;
 /** Thickness of the machine's body, seen from its end. */
 const THICK = 1.5;
 const FACE = THICK / 2;
-/** On the front end of the trolley, where the player can see it while the splicer waits. */
-const LEVER = { x: -1.75, y: floor + wheel * 2 + 0.95 } as const;
 
 /** One side of the trolley: a beam on two wheels, a tower for the machine and a stand for the last wheel. */
 function side(at: 1 | -1): BufferGeometry[] {
@@ -166,7 +164,7 @@ const build: BuildModel = () => ({
     { name: 'hand-wheel', material: 'solid', parent: 'body', position: new Vector3(hand.x, hand.y, FACE + 0.32), geometry: handWheel() },
     { name: 'rod', material: 'solid', parent: 'body', position: new Vector3(hand.x, hand.y, FACE + 0.62), geometry: couplingRod() },
     { name: 'needle', material: 'solid', parent: 'body', position: new Vector3(needle, 0, 0), geometry: bar() },
-    { name: 'lever', material: 'solid', parent: 'trolley', position: new Vector3(LEVER.x, LEVER.y, gauge + 0.92), geometry: lever() },
+    { name: 'lever', material: 'solid', parent: 'trolley', position: new Vector3(LEVER.x, LEVER.y, LEVER.z), geometry: lever() },
   ],
 });
 

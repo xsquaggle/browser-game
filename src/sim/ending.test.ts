@@ -304,7 +304,7 @@ describe('the next run', () => {
       expect(cellsTravelled(main(sim)) + main(sim).phase).toBeCloseTo(moved, 5);
     };
     roll(20);
-    while (nextUnlock(sim.state)?.needs === null) order(sim, { type: 'unlock', id: nextUnlock(sim.state)!.id });
+    while (nextUnlock(sim.state)?.delivered) order(sim, { type: 'unlock', id: nextUnlock(sim.state)!.id });
     expect(sim.state.unlocked).toContain('undercroft');
     roll(20);
     order(sim, { type: 'splice' });

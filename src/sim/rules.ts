@@ -170,7 +170,7 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
     case 'unlock': {
       if (state.unlocked.includes(command.id)) return 'done';
       const next = nextUnlock(state);
-      if (next?.id !== command.id || next.needs) return 'locked';
+      if (next?.id !== command.id || !next.delivered) return 'locked';
       return next.price > state.money ? 'money' : null;
     }
     case 'upgrade': {

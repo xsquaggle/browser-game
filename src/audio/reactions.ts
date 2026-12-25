@@ -171,14 +171,12 @@ function plainCue(event: SimEvent): string | undefined {
     case 'locomotive-started':
       return 'engine';
     case 'unlocked':
-      // The splice has its own event.
+      // The splice has a scene, with its own sounds.
       return event.id === SPLICE ? undefined : event.id === 'undercroft' ? 'undercroft' : 'unlock';
     case 'upgraded':
       return 'buy';
     case 'station-part-built':
       return 'unlock';
-    case 'spliced':
-      return 'splice';
     case 'arrival':
       return event.now === 'cut' ? 'cut' : undefined;
     case 'time-away-paid':
