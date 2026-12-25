@@ -32,15 +32,17 @@ export class Strips {
   }
 
   /**
-   * `eye` is where the camera is. Things near it are drawn in full. The land that `marked`
-   * stands for lights up.
+   * `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. The
+   * land that `marked` stands for lights up.
    */
   sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null): void {
     const { strips } = state;
     for (const [index, strip] of strips.entries()) {
       this.#placement.sync(index, strip, alpha, marked?.strip === strip.id ? marked.peg : null);
     }
-    this.#things.sync(strips, eye, moment, this.#syncGround(state));
+    const stirred = this.#syncGround(state);
+    this.#ground.raise(strips, eye);
+    this.#things.sync(strips, eye, moment, stirred);
   }
 
   /** Returns true if any land has changed since the last frame. */

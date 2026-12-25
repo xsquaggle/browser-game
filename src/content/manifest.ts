@@ -79,7 +79,7 @@ export const manifest: readonly ManifestEntry[] = [
     description: 'Slow to take root. They want a good run the right way up before the land turns over.',
     design: { layer: 'standing', setSeconds: 10 },
     introducedBy: 'The Planter stabs the first one in at about minute 4.',
-    model: null,
+    model: 'tree',
     animation: null,
     icon: null,
     sound: { notNeeded: 'Heard as the stake of the Planter, and as the cue fall.' },
