@@ -25,10 +25,10 @@ export interface MachineSound {
    */
   strikeAt: number;
   note?: TunedNote;
-  /** Several blows for one strike: cells after the first one, and how loud. */
-  ripple?: readonly (readonly [cells: number, strength: number])[];
-  /** Sounds once per section and lasts for it. For a machine that works without striking. */
-  breathes?: boolean;
+  /** A second blow from another tool, once the machine has charged this far again. Left out if it strikes before that. */
+  second?: { charge: number; strength: number; rate: number };
+  /** For a machine that breathes out instead of striking: until it has charged this far again. */
+  breathesUntil?: number;
   /** A second recording that joins in once in so many strikes. */
   occasionally?: { recording: string; level: number; every: number };
 }

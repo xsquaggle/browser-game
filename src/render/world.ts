@@ -57,7 +57,7 @@ export class World {
   /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
   readonly #strips = new Strips(this.stage.content);
-  readonly #motions = new MachineMotions();
+  readonly #motions = new MachineMotions(this.#strips);
   readonly #machines = new Map<string, Machines>();
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;

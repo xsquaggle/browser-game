@@ -32,9 +32,9 @@ export interface AnimationInput {
   working: number;
 
   /**
-   * Machines: the spot of what this machine makes, at the last contact or, as soon as that is known,
-   * at the next one. `across` is its z over the strip, `rise` how high the land lies there. Tools
-   * that come down stop short by `rise`. Both stay 0 until the renderer fills them.
+   * Machines that set something down: `across` is its z over the strip, and `rise` how high the land lies
+   * where the tool meets it, so that the tool can stop short. Both are those of the last strike. In the
+   * first half of a beat that ends in the next one they move on to that. 0 for all other machines.
    */
   across: number;
   rise: number;

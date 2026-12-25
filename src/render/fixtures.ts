@@ -7,6 +7,8 @@
 import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { WHEEL_RADIUS } from '../models/measures.ts';
+import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
+import { CARRIAGE_SIZE, TRAIN } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
@@ -27,6 +29,9 @@ const OPENING = 6;
 /** Seconds in which the crank turns into the lever, and in which a lamp or a lever follows. */
 const LEVER = 1.1;
 const FOLLOW = 0.25;
+
+/** How far in front of the train's middle the clack wheel stands, where the player hears it. */
+const CLACK_WHEEL = 1.68;
 
 /** One copy of a fixture. */
 interface Spot {
@@ -209,16 +214,30 @@ function rollAt(state: ReadonlyState, { stage }: Works): Placing[] {
   ];
 }
 
-/** One carriage stands on the rails, and every further one on the roof of the last. */
+/**
+ * One carriage stands on the rails, and every further one on the roof of the last. The locomotive is
+ * coupled to the lowest. None of them touches the rails: jacks and rollers hold the train up.
+ */
 function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const x = (carriage.min.x + carriage.max.x) / 2;
   const { foot, storey, truck, z, crank } = CARRIAGE;
+  const y = stage.y + foot;
+  const hook = x - CARRIAGE_SIZE.reach;
+  const engine = hook - LOCOMOTIVE.reach;
+  const sleepers = y - TRAIN.lift - TRAIN.rail;
+  const { along, aside } = CARRIAGE_SIZE.jacks;
   return [
-    ...[-truck, truck].map((aside) => ({ model: 'carriage-truck', at: at(x + aside, stage.y + foot, z) })),
+    { model: 'locomotive', at: at(engine, y, z) },
+    { model: 'roller-bed', at: at(engine, y, z) },
+    { model: 'coupling', at: at(hook, y + TRAIN.buffer, z) },
+    ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z) })),
+    ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),
+    { model: 'clack-wheel', at: at(x, sleepers, z + CLACK_WHEEL) },
     { model: 'regulator', at: at(x, stage.y + crank.y, crank.z) },
-    ...Array.from({ length: carriages }, (_, i) => at(x, stage.y + foot + i * storey, z)).flatMap((place, i) => [
+    ...Array.from({ length: carriages }, (_, i) => at(x, y + i * storey, z)).flatMap((place, i) => [
       { model: 'carriage', at: place },
       { model: 'carriage-inside', at: place, far: i > 0 },
+      ...(i === 0 ? [] : CARRIAGE_SIZE.saddles.map((from) => ({ model: 'carriage-saddle', at: at(x + from, y + i * storey, z) }))),
     ]),
   ];
 }

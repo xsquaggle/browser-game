@@ -93,7 +93,7 @@ export const recipes: readonly Recipe[] = [
   )),
   phrase('weather-loft', { highpass: 160, fade: 0.35 }, long(
     'One slow breath of very large leather bellows, air pushed through a fine sieve, soft sifting powder' + DRY,
-    3, 4, 1107, 'b9a819a9-c3fc-40af-abf9-deddd5195b8e', [[1, 0.7, 0.95], [0, 1.55, 1.1]],
+    3, 4, 1107, 'b9a819a9-c3fc-40af-abf9-deddd5195b8e', [[1, 0.8, 0.85], [0, 1.97, 0.68]],
   )),
   blow('shaker', { highpass: 55 }, short(
     'One single padded felt beater hitting heavy stretched canvas from below, dull thwack with a short loose rattle',
