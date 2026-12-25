@@ -7,6 +7,7 @@ import type { SceneParts } from './icons/scene.ts';
 import { box } from './icons/shapes.ts';
 import { partsOf, scenes } from './journal.ts';
 import type { Ticket } from './journal.ts';
+import { drawPostmark } from './postmark.ts';
 
 /** Below this cover, a part of the scene has gaps that its picture shows. */
 const THIN = 0.95;
@@ -42,7 +43,7 @@ export function drawTicket(ticket: Ticket): HTMLElement {
     paper.classList.add('used');
     paper.append(h('i', repeated ? 'punched aside' : 'punched'));
   }
-  if (because === 'first') paper.append(h('i', 'postmark'));
+  if (because === 'first') paper.append(drawPostmark());
   const root = h('div', 'printed-ticket', paper, h('span', 'paid n', brief(ticket.paid)));
   // A change of the pegs answers here: what the column pays now against what it paid before.
   if (change !== null && Math.abs(change) > 0.1 * Math.max(0.5, ticket.paid)) {

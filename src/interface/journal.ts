@@ -206,7 +206,7 @@ export class Journal {
     }
     if (numbers[column] !== number) {
       numbers[column] = number;
-      marks[column] = { struck: 0, busy: 0, off: 0, spared: 0, lifted: 0, noGrass: 0 };
+      marks[column] = { struck: 0, busy: 0, off: 0, held: 0, spared: 0, lifted: 0, noGrass: 0 };
     }
     // The Crimper finds nothing to do only where something stands, and lifts over it.
     const lifted = outcome === 'spared' && kind === 'crimper';

@@ -28,6 +28,10 @@ export class Speech {
     replay(this.root, 'spoken');
   }
 
+  hush(): void {
+    this.#left = 0;
+  }
+
   /** `at` is the spot on the page that the slip points at. Without one it keeps to its usual place. */
   update(seconds: number, at: { x: number; y: number; visible: boolean } | null): void {
     if (this.root.hidden) return;
