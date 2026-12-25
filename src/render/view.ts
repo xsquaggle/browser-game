@@ -170,13 +170,6 @@ export class View {
     return this.#spot(new Vector3((min.x + max.x) / 2, roof + 0.3, CARRIAGE.z));
   }
 
-  /** The middle of the carriage window that the player looks out of. */
-  windowOnScreen(): PageSpot | null {
-    if (!this.#state) return null;
-    const { min, max } = worksOf(this.#state).carriage;
-    return this.#spot(new Vector3((min.x + max.x) / 2, min.y + CARRIAGE.window.height, max.z));
-  }
-
   /**
    * Draws a frame. `alpha` is how far it lies between the last tick (0) and the next (1).
    * `seconds` is the real time since the last frame, for the camera and the tools, and `events`

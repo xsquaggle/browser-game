@@ -138,6 +138,17 @@ const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (p
   await then(page);
 };
 
+/** Plays on until somebody says something, or cranks until then. */
+const untilSaid = (page: Page) => page.evaluate(() => {
+  const game = window.testInterface!;
+  game.setDrawing(false);
+  for (let i = 0; i < 4000 && document.querySelector<HTMLElement>('.says')!.hidden; i++) {
+    if (!game.state().locomotive) game.dispatch({ type: 'crank' });
+    game.advanceTicks(1);
+  }
+  game.setDrawing(true);
+});
+
 const scenes: Record<string, Scene> = {
   // The first minute, from a new game on.
   'minute-0': { layout: null, seconds: 0, sit: true },
@@ -187,6 +198,31 @@ const scenes: Record<string, Scene> = {
       await page.locator('.gear[aria-checked="false"]').first().hover();
       await reckon(page, () => /£/.test(document.querySelector('.line')!.textContent));
     },
+  },
+  // A later run that began with a shaft from the last one.
+  borrowed: {
+    layout: early,
+    change: (state) => { lock('crimper', 'flocker', 'shepherd')(state); state.levels.shafts = 1; state.money = 31; },
+    seconds: 90,
+    act: async (page) => {
+      await page.locator('.gear').hover();
+      await reckon(page, () => document.querySelector('.line')!.textContent!.includes('£'));
+    },
+  },
+  // With a plough, a peg that is out means something else.
+  ploughed: {
+    layout: { ...loop, machines: loop.machines.map((machine) => (machine.kind === 'crimper' ? { ...machine, fitting: 'plough' } : machine)) },
+    change: (state) => { state.money = 900; },
+    seconds: 200,
+    act: (page) => page.locator('.rows .row', { hasText: 'Crimper' }).locator('.peg').nth(1).hover(),
+  },
+  // The Company has found something for a Crimper that old land keeps from its work.
+  found: { layout: loop, change: (state) => { state.money = 48_210; }, seconds: 200, act: turnOver('Crimper', (page) => page.locator('.part').first().hover()) },
+  felted: {
+    layout: { ...crowd, mountains: [] },
+    change: (state) => { state.money = 48_210; },
+    seconds: 200,
+    act: turnOver('Shaker', (page) => page.locator('.part').last().hover()),
   },
   // Every shaft and every machine there is, and the most tickets.
   full: {
@@ -278,6 +314,9 @@ const scenes: Record<string, Scene> = {
   } },
   settings: { layout: pegs, seconds: 10, page: 'settings' },
   credits: { layout: pegs, seconds: 10, page: 'credits' },
+  // What passengers say, among them and out in the shed.
+  said: { layout: null, seconds: 0, sit: true, act: untilSaid },
+  heard: { layout: late, change: (state) => { state.money = 48_210; }, seconds: 20, act: untilSaid },
   window: { layout: pegs, change: (state) => { state.money = 640; }, seconds: 90, view: 'window' },
 };
 

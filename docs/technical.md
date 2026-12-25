@@ -435,7 +435,7 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 
 `view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
-`machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
+`machineOnScreen()` and `speakerOnScreen()` give spots on the page to pin labels to.
 
 `view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`

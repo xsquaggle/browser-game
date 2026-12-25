@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
 import { writeSave } from '../src/sim/index.ts';
-import { firstView, fittings, letters, shafts } from './interface/playing.ts';
+import { firstView, fittings, letters, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
