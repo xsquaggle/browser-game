@@ -14,6 +14,7 @@ import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip,
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
+import { CHAIN } from '../techart/drive.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import { hasMoved, storeysOf } from './feelings.ts';
@@ -270,9 +271,11 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const engine = hook - LOCOMOTIVE.reach;
   const sleepers = y - TRAIN.lift - TRAIN.rail;
   const { along, aside } = CARRIAGE_SIZE.jacks;
+  const { pin } = LOCOMOTIVE;
   return [
     { model: 'locomotive', at: at(engine, y, z), car: 0 },
     { model: 'roller-bed', at: at(engine, y, z) },
+    { model: 'chain', at: at(engine + pin.x + CHAIN.reach, y + pin.y - CHAIN.rise - CHAIN.ring, z) },
     { model: 'coupling', at: at(hook, y + TRAIN.buffer, z), car: 0 },
     ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z), car: 0 })),
     ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),

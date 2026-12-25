@@ -279,6 +279,7 @@ follow from the path. A new one needs a line here first.
 | `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | 0 while the train is bolted down, 1 when it travels |
 | `carriage-saddle`, four under each upper carriage | That of the upper carriage, at each of `CARRIAGE_SIZE.saddles` along it | not used |
 | `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
+| `chain`, both that hold the locomotive back | On the deck, in the middle of the track, between their rings | 0 while they hold, 1 when they have fallen to the deck |
 | `till`, where fares land | The middle of its mouth, at `TILL` from the middle of the lowest carriage | 1 the moment a coin lands, then fading to 0. `working` from 1 to 0 draws the arm in and leaves the porthole shut |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1. Then it slides aside along `slideAt()` |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
