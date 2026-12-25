@@ -3,7 +3,7 @@
  * stands, and for the ceiling run, from which it hangs. They hang from the posts of the stage frame.
  */
 import { join } from './kit.ts';
-import { POSTS, crossBeam, rails } from './parts/runs.ts';
+import { crossBeams, rails } from './parts/runs.ts';
 import { LEVEL } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
@@ -17,7 +17,8 @@ const build: BuildModel = () => ({
       geometry: join(
         ...rails(LEVEL.floor, 1),
         ...rails(LEVEL.ceiling, -1),
-        ...POSTS.flatMap((x) => [crossBeam(x, LEVEL.floor, 1), crossBeam(x, LEVEL.ceiling, -1)]),
+        ...crossBeams(LEVEL.floor, 1),
+        ...crossBeams(LEVEL.ceiling, -1),
       ),
     },
   ],
