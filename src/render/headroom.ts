@@ -190,6 +190,19 @@ export class Headroom {
     }
   }
 
+  /** Something lies across the strip here, `x` metres past the middle of a bay and never higher than `height`. */
+  under(row: number, strip: DeepReadonly<Strip>, bay: Bay, x: number, height: number): void {
+    const cells = cellCount(strip);
+    const cell = Math.floor(x / CELL_LENGTH + 0.5);
+    for (let beside = -2; beside <= 2; beside++) {
+      let at = bay.place + cell + beside;
+      if (strip.joined) at = (at + cells) % cells;
+      else if (at < 0 || at >= cells) continue;
+      const i = (row * MAX_CELLS + at) * 4;
+      this.#data[i] = Math.min(this.#data[i]!, height + Math.max(0, Math.abs(beside) - 1) * SLOPE);
+    }
+  }
+
   end(): void {
     this.texture.needsUpdate = true;
   }
