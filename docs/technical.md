@@ -596,8 +596,8 @@ machine that fits in a bay would achieve nothing there.
 | `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
-| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first |
-| `splice`, `build-station-part` | From the first bell on, and two laps after the splice |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice, if its entry has `afterLaps`. It is `delivered` once only the money is missing |
+| `splice`, `build-station-part` | From the first bell on, and once `isStationOffered()`. What the station waits for is in its entry |
 | `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |
 
