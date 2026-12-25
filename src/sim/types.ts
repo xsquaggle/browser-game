@@ -292,6 +292,16 @@ export interface ThingFell {
   at: number;
 }
 
+/** A hoist has lifted one thing out of a net and brought it to a machine, which can stand it again. */
+export interface ThingHoisted {
+  type: 'thing-hoisted';
+  thing: Thing;
+  strip: string;
+  /** The bay of the net. */
+  bay: number;
+  machineId: number;
+}
+
 /** The share of a section, 0 to 1, that each thing covers. Sheep under snow count as 0. */
 export type Cover = Record<'grass' | 'hill' | 'trees' | 'houses' | 'sheep' | 'snow', number>;
 
@@ -322,6 +332,7 @@ export type SimEvent =
   | { type: 'shaft-changed'; run: ShaftRun; fast: boolean }
   | MachineBeat
   | ThingFell
+  | ThingHoisted
   | SectionSeen
   /** The first movement, for which passengers clap once. */
   | { type: 'first-movement'; paid: number }
