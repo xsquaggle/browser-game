@@ -341,6 +341,15 @@ follow from the path. A new one needs a line here first.
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
 | Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
+| `main-drive`: shaft, gears, organ case and gauge | The house | share of the steam in use, for the needle |
+| `governor`, `governor-gear` | Where the spindle meets its axle, `GOVERNOR.rise(gearing)` over the cross shaft | not used |
+| `governor-arm`, two | As the governor. It hangs from there, and `phase` 0 or 0.5 says on which side | how far it has swung out, 0 to 1 |
+| `governor-wheel-8`, `-12`, `-18`, `-27`: one for each step of gearing | On the cross shaft | not used |
+| `run-drum`, one to a run with a line shaft | `LINE.drum.x` along the run and `LINE.y` under it, in its middle | where the sliding gear is: 0 slow, 1 fast. `charge` is what the line shaft has turned |
+| `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
+| `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
+| `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
+| `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
@@ -350,6 +359,19 @@ The splice is timed by `splicer.animation.ts`. After the lever `amount` goes eve
 two ends of the strip meet after `ENDS_MEET` seconds, which is when the effect starts and the strip takes its new path. Meanwhile
 the roll goes down by `rollSunk(amount)`, and the loop's last wheel stands `behind(amount)` to the left of its place, on the trolley.
 A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
+
+**The drive** shows where the motion comes from. The locomotive's rollers turn a shaft under the train, that shaft turns three
+gears right of the Great Wheel, and the strip hands the motion on: under the start of every run it turns a drum with pegs,
+and those turn the line shaft in front of the run, which every machine stands on with a foot of its own.
+- `src/techart/gearing.ts` holds the numbers of teeth and what each shaft turns per cell. Speeds follow from the teeth, and
+  `gears.test.ts` checks that no two teeth meet. Change a number there, never in an animation.
+- `src/models/parts/drive-measures.ts` holds places. The gears' follow from the Great Wheel's teeth, `DOGS`.
+- `src/render/drive.ts` places all of it. Everything follows `travel`, so it stands still, runs backwards and is skipped
+  along with the strip. Only four things need real time: the needle, a governor that rises, a boiler that lands, and lids.
+- A line shaft changes speed when its gap in the pegs comes round, at most a section after `set-shaft`. The sliding gear moves
+  from the ring of 9 pegs to that of 18 then, and never between two pegs.
+- Stripes wind so that they run away from the drive, at the speed of the strip on a slow shaft.
+- `ORGAN.pipes` needs one place for each size of the boiler, and `TEETH.gearing` one wheel for each step of gearing.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
 entered, so the storeys above it show the `far` shape of `carriage-inside`. Passengers have none: a carriage full of them
