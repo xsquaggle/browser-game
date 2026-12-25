@@ -185,18 +185,29 @@ function arm({ coat: name, trim, skin }: Person): BufferGeometry {
   );
 }
 
-/** A handkerchief held at its middle, for coughing into and for waving. It hangs down from a hand that is raised. */
-function handkerchief(): BufferGeometry {
-  const outline = [[-0.03, -0.045], [0.03, -0.045], [0.075, 0.03], [0.1, 0.12], [0.135, 0.21], [0.07, 0.185], [0.015, 0.26], [-0.035, 0.19], [-0.125, 0.23], [-0.1, 0.12], [-0.07, 0.03]] as [number, number][];
-  return ink(plate(outline, 0.05, { bevel: 0.018 }).rotateY(Math.PI / 2).translate(-0.075, 0, 0), 'signal', { tone: 0.5 });
+/** Where a handkerchief folds, from the corner that it is held by. */
+const FOLD = 0.13;
+
+/**
+ * A handkerchief held by one corner, for coughing into and for waving, in two halves so that it can bend. It hangs
+ * down from a hand that is raised.
+ */
+function handkerchief(): readonly [BufferGeometry, BufferGeometry] {
+  const half = (outline: [number, number][], tone: number) => ink(plate(outline, 0.034, { bevel: 0.012 }).rotateY(Math.PI / 2), 'signal', { tone });
+  return [
+    half([[-0.02, -0.03], [0.02, -0.03], [0.045, 0.035], [0.085, 0.085], [0.1, FOLD], [0.095, FOLD + 0.012], [-0.085, FOLD + 0.012], [-0.09, FOLD], [-0.07, 0.08], [-0.035, 0.03]], 0.5).translate(-0.09, 0, 0),
+    // The other three corners stream behind the one that is held.
+    half([[-0.09, -0.012], [0.1, -0.012], [0.12, 0.06], [0.14, 0.165], [0.085, 0.13], [0.045, 0.15], [0.01, 0.235], [-0.03, 0.14], [-0.065, 0.115], [-0.125, 0.14], [-0.108, 0.05]], 0.3),
+  ];
 }
 
-/** Builds a person as a model of six parts. */
+/** Builds a person as a model of seven parts. */
 export function passenger(person: Person): FixtureModel {
   const { size = 1, girth = 1 } = person;
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(size);
   const sized = (geometry: BufferGeometry) => geometry.scale(size, size, size);
   const part = { material: 'solid', castsShadow: false } as const;
+  const [near, far] = handkerchief();
   return {
     class: 'fixture',
     parts: [
@@ -206,7 +217,8 @@ export function passenger(person: Person): FixtureModel {
       ...([['arm-left', -1], ['arm-right', 1]] as const).map(([name, side]) => ({
         ...part, name, parent: 'body', position: at(SHOULDER.x, SHOULDER.y, side * SHOULDER.z * girth), geometry: sized(arm(person)),
       })),
-      { ...part, name: 'handkerchief', parent: 'arm-right', position: at(0, -0.4, 0), geometry: sized(handkerchief()) },
+      { ...part, name: 'handkerchief', parent: 'arm-right', position: at(0, -0.4, 0), geometry: sized(near) },
+      { ...part, name: 'handkerchief-end', parent: 'handkerchief', position: at(-0.09, FOLD, 0), geometry: sized(far) },
     ],
   };
 }

@@ -182,7 +182,7 @@ export class World {
   /** True if the train was on its way at the last frame. */
   #travelled = false;
 
-  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train }: Staging): void {
+  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, outside = false }: Staging): void {
     // Until the train stands, they are who they were when it left. Their clock is always the game's own.
     const riding = train && !train.there ? real : state;
     const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
@@ -195,7 +195,7 @@ export class World {
     if (train?.points && train.points !== this.#pointing) this.#passengers.act(train.points, 'delight');
     this.#pointing = train?.points ?? null;
     if (!train) {
-      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, ridingOn);
+      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, { ridingOn });
       return;
     }
     const { min, max } = works.carriage;
@@ -203,7 +203,9 @@ export class World {
     const { x, y } = first!;
     const moved = { ...works, stage: { ...works.stage, y: works.stage.y + y }, carriage: { min: { ...min, x: min.x + x, y: min.y + y }, max: { ...max, x: max.x + x, y: max.y + y } } };
     const carriages = train.cars.map((car, i) => ({ x: car.x - x, y: car.y - y + i * CARRIAGE.storey }));
-    this.#passengers.sync(riding, events, moved, moment, travel, eye, carriages, ridingOn);
+    // While somebody looks out of the carriage, they all sit in it.
+    const atWindows = outside && train.shades;
+    this.#passengers.sync(riding, events, moved, moment, travel, eye, carriages, { ridingOn, atWindows });
   }
 
   #syncLight({ background, light }: Staging): void {
@@ -253,6 +255,7 @@ export class World {
       const moving = this.#motions.input(machine, strip, bay.place, state.tick, alpha, this.#moment, strikeAt);
       // It holds still until it stands.
       const input = hanging ? AT_REST : moving;
+      moving.padded = this.#fittings.padding(machine.id);
       const { peg } = builder;
       look.glow = input.working;
       look.seed = input.phase;

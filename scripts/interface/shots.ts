@@ -284,17 +284,19 @@ const scenes: Record<string, Scene> = {
       for (let i = 0; i < 400 && !document.querySelector('.order:not([hidden])'); i++) game.playSeconds(0.5);
     }),
   },
-  // The end of a run, with nobody to play the last scene.
+  // The end of a run, after the last scene.
   card: {
     layout: finished,
     seconds: 130,
     act: async (page) => {
       await page.evaluate(() => {
         const game = window.testInterface!;
+        game.setDrawing(false);
         game.dispatch({ type: 'stop' });
         for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
         game.dispatch({ type: 'cut' });
-        game.playSeconds(1);
+        for (let i = 0; i < 200 && !document.querySelector('.keepsake'); i++) game.playSeconds(1);
+        game.setDrawing(true);
       });
       await page.evaluate(() => document.querySelectorAll<HTMLElement>('.keepsake')[1]!.click());
     },

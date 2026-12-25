@@ -22,6 +22,9 @@ const LIFTS: ReadonlySet<Hat> = new Set<Hat>(['topper', 'bowler', 'boater', 'wid
 /** Who begins, when all of them clap or wave: the child in the middle of the player's own carriage. */
 const FIRST = { floor: 0, seat: 5 };
 
+/** Seconds between two hats that go up out of the windows of one carriage. */
+const SALUTE = 2.6;
+
 const GOLDEN = 0.618033988749895;
 /** The same view for this many seconds sends people to sleep, the last ones after twice as long. */
 const SLEEPY = 25;
@@ -34,6 +37,14 @@ const LINGER = 0.5;
 /** A lasting mood is not left before it has shown for this many seconds. */
 const SETTLED = 1.2;
 
+/** What a scene does with the passengers. */
+export interface Occasion {
+  /** Another game that begins now is the next stage of the same journey, so nobody jumps in their seat. */
+  ridingOn?: boolean;
+  /** They lean out of the windows on the audience's side, because the train is out in the open. */
+  atWindows?: boolean;
+}
+
 export interface Passenger {
   readonly hat: Hat;
   /** 0 for the carriage that the player sits in. */
@@ -43,6 +54,8 @@ export interface Passenger {
   readonly phase: number;
   /** Who they share the window with: -1 to their left, 1 to their right. */
   readonly neighbour: -1 | 1;
+  /** Whether they have a handkerchief out, once they lean out of the windows. The others look where the train goes. */
+  readonly waves: boolean;
   mood: Mood;
   moodBefore: Mood;
   /** When the mood began, in seconds of the game. */
@@ -67,12 +80,10 @@ export class Feelings {
   /** The seats beside the lever that somebody has a hand on, and when it was let go. */
   #watching: { seats: readonly number[]; until: number } = { seats: [], until: 0 };
   #now = 0;
+  #atWindows = false;
 
-  /**
-   * Call once per frame. `now` is the moment on screen in ticks. `ridingOn` if another game that begins
-   * now is the next stage of the same journey, so that nobody jumps in their seat.
-   */
-  sync(state: ReadonlyState, events: readonly SimEvent[], now: number, ridingOn = false): void {
+  /** Call once per frame. `now` is the moment on screen in ticks. */
+  sync(state: ReadonlyState, events: readonly SimEvent[], now: number, { ridingOn = false, atWindows = false }: Occasion = {}): void {
     const passed = now / TICKS_PER_SECOND - this.#now;
     this.#now = now / TICKS_PER_SECOND;
     const loaded = state.strips !== this.#strips;
@@ -90,6 +101,15 @@ export class Feelings {
       this.#bare = 0;
     }
     this.#board(state, loaded);
+    if (atWindows !== this.#atWindows) {
+      this.#atWindows = atWindows;
+      // The picture has been cut, so they are in the middle of it.
+      for (const person of this.people) {
+        person.mood = person.moodBefore = this.#lasting(person, state);
+        person.since = -1e6;
+        person.next = null;
+      }
+    }
     for (const event of events) this.#notice(event);
     for (const person of this.people) this.#update(person, state);
   }
@@ -121,7 +141,7 @@ export class Feelings {
     for (let floor = this.people.length / BENCHES[0]!.length; floor < storeys; floor++) {
       BENCHES[floor]!.forEach((hat, seat) => {
         const phase = ((floor * 10 + seat + 1) * GOLDEN) % 1;
-        const person: Passenger = { hat, floor, seat, phase, neighbour: seat % 2 ? -1 : 1, mood: 'looking', moodBefore: 'looking', since: -1e6, next: null };
+        const person: Passenger = { hat, floor, seat, phase, neighbour: seat % 2 ? -1 : 1, waves: wavesFrom(seat, phase), mood: 'looking', moodBefore: 'looking', since: -1e6, next: null };
         person.mood = person.moodBefore = this.#lasting(person, state);
         this.people.push(person);
         // A new storey arrives with its passengers at the windows.
@@ -237,6 +257,7 @@ export class Feelings {
       if (then) person.next = { mood: then, at: this.#now + MOODS[mood] };
       return;
     }
+    if (this.#atWindows && person.mood === 'ahead' && this.#salutes(person)) this.#begin(person, 'hat-up');
     // What they are about to do begins from the mood that they are in.
     if (person.next) return;
     const shown = this.#now - person.since;
@@ -250,6 +271,13 @@ export class Feelings {
     return floor === 0 && seats.includes(seat) && this.#now < until + phase;
   }
 
+  /** One hat at a time goes up in each carriage, and it goes round among those who have a hand free. Nobody does it twice running. */
+  #salutes({ floor, seat }: Passenger): boolean {
+    const free = this.people.filter((other) => other.floor === floor && !other.waves && LIFTS.has(other.hat));
+    const at = this.#now / SALUTE + floor * GOLDEN;
+    return at % 1 < 0.1 && free[Math.floor(at) % Math.max(2, free.length)]?.seat === seat;
+  }
+
   #begin(person: Passenger, mood: Mood): void {
     person.moodBefore = person.mood;
     person.mood = mood;
@@ -258,6 +286,7 @@ export class Feelings {
   }
 
   #lasting(person: Passenger, state: ReadonlyState): Mood {
+    if (this.#atWindows) return person.waves ? 'farewell' : 'ahead';
     if (this.#watches(person)) return 'watching';
     const { phase, hat } = person;
     // Sitting up, with an eye on the crank: before the first journey, and again when the land is drawn into the station.
@@ -275,6 +304,14 @@ export class Feelings {
 export function hasMoved({ strips }: ReadonlyState): boolean {
   const main = strips[0]!;
   return main.joined || main.phase > 0 || main.steps > cellCount(main);
+}
+
+/**
+ * About every second one. Mostly whoever stands towards the tail, because from there the cloth flies back over the red
+ * between two windows.
+ */
+function wavesFrom(seat: number, phase: number): boolean {
+  return seat % 2 ? phase > 0.2 : phase > 0.9;
 }
 
 /** From 0 to 1, the same every time for the same occasion and person. */

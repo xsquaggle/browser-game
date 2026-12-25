@@ -13,6 +13,9 @@ export const MOODS = {
   asleep: Infinity,
   /** Somebody has a hand on the lever next to them. Their heads follow it. */
   watching: Infinity,
+  /** The train really moves. They lean out of the open windows, with a handkerchief or with their eyes on what comes. */
+  farewell: Infinity,
+  ahead: Infinity,
 
   applause: 3.6,
   /** For something never seen before. For those whose hat comes off. */
