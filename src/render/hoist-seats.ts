@@ -24,14 +24,14 @@ const SEATS: Readonly<Record<Thing, { size: number; seats: readonly Seat[] }>> =
       { at: [0.06, CART.rim + 0.06, 0.12], turn: 2.6, lean: -0.06, tip: 0.44 },
     ],
   },
-  // Legs in the tub, two side by side, and two on their backs.
+  // Legs in the tub, one looking out to each end, and two on their backs.
   sheep: {
     size: 0.64,
     seats: [
-      { at: [0.02, CART.rim - 0.04, 0.09], turn: 0.08, lean: 0.03, tip: 0 },
-      { at: [-0.02, CART.rim - 0.04, -0.08], turn: Math.PI - 0.1, lean: 0, tip: 0 },
-      { at: [-0.05, CART.rim + 0.28, 0.23], turn: Math.PI + 0.25, lean: -0.12, tip: 0.1 },
-      { at: [0.06, CART.rim + 0.28, -0.23], turn: 0.2, lean: 0.1, tip: -0.1 },
+      { at: [0.15, CART.rim, 0.07], turn: 0.08, lean: 0.03, tip: 0 },
+      { at: [-0.27, CART.rim + 0.14, -0.08], turn: Math.PI + 0.2, lean: -0.34, tip: 0 },
+      { at: [0.02, CART.rim + 0.33, 0.24], turn: -0.3, lean: 0.1, tip: 0.1 },
+      { at: [0.04, CART.rim + 0.42, -0.24], turn: Math.PI + 0.2, lean: 0.05, tip: -0.1 },
     ],
   },
   // One stands under the handle, and two lie on top of it, to both sides of the rope.
