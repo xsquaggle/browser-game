@@ -38,6 +38,10 @@ export const notices = {
     when: 'The peg drums have been bought.',
     text: 'Passengers were yawning. Every machine now has eight pegs, and may be told when to stop.',
   },
+  fittings: {
+    when: 'A fitting can be bought for the first time.',
+    text: 'The Company has found a drawer of parts. A machine can carry one, and only one, so it will have to choose.',
+  },
   mountains: {
     when: 'The mountain strip has arrived.',
     text: 'The Company has bought some mountains, second-hand. The last railway had finished with them.',

@@ -1,3 +1,5 @@
+import type { Feel } from '../sim/index.ts';
+
 /**
  * What the interface is labelled with. Plain, short and in sentence case: labels are read a
  * hundred times, so jokes belong in notices. {n} is a number, formatted by the interface.
@@ -124,6 +126,30 @@ export const pegs = {
   'village-press': { peg: 'Houses', gap: 'Rest' },
   'weather-loft': { peg: 'Snow', gap: 'Rest' },
   shaker: { peg: 'Shake', gap: 'Leave be' },
+} as const;
+
+/** The one part that a machine can carry. */
+export const fittings = {
+  title: 'Fitting',
+  none: 'None fitted',
+  fit: 'Fit for £{n}',
+  /** Another one is fitted. {n} is what is left to pay, after what the old one pays back. */
+  swap: 'Swap for £{n}',
+  takeOff: 'Take off for £{n} back',
+  /** Between the two sides of a machine's label. */
+  turnOver: 'Turn over',
+  /** Over what each fitting would add to the fares, or cost. */
+  gain: '£ a minute',
+  /** Over the tickets that would come past the window with it. */
+  proof: 'What they would see',
+  /** Heads the four settings, which finish the sentence. */
+  feels: 'Works only where',
+  settings: {
+    clear: 'Nothing stands',
+    taken: 'Something stands',
+    hill: 'There is a hill',
+    flat: 'The ground is flat',
+  } satisfies Record<Feel, string>,
 } as const;
 
 /** Things under dust sheets, and improvements. */

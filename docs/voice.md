@@ -49,7 +49,7 @@ Twelve hats, one way of looking each. A line should be recognisable by its speak
 
 ## Words
 
-- **Say** land, ground, country, scenery, section, lap, fares, steam, mph, the shed, the works.
+- **Say** land, ground, country, scenery, section, lap, fares, steam, fitting, mph, the shed, the works.
 - **Never say** factory, belt, conveyor, player, click, level. No exclamation marks from the Company.
 - British spelling, sentence case. Titles alone may be set in capitals.
 - No name, slogan or famous phrase of a real railway.
