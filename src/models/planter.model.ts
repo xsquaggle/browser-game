@@ -24,12 +24,13 @@ const PIN = 0.46;
 /**
  * What the star carries, clockwise from the top. `size` is how large a tree leaves the star, next to the
  * one on the land, which starts at 0.55. `wide` makes up for how broad the kind is by itself, and `lift`
- * is how far it is pushed towards the light, as a tone. `sunk` hides part of a trunk in the pin: on a long
- * one, a small round crown looks like a mushroom.
+ * is how far it is pushed towards the light, as a tone. The broad one must not look like a mushroom, so its
+ * crown is nearly as tall as it is wide, some trunk shows over the pin, and its smaller clouds sit in front
+ * and behind.
  */
-const FIR = { model: fir, size: 0.54, wide: 1, lift: 0.5, sunk: 0 };
-const BROAD = { model: broad, size: 0.68, wide: 0.6, lift: 0.5, sunk: 0.1 };
-const POPLAR = { model: poplar, size: 0.56, wide: 1, lift: 0.2, sunk: 0 };
+const FIR = { model: fir, size: 0.54, wide: 1, lift: 0.5, turn: 0 };
+const BROAD = { model: broad, size: 0.72, wide: 0.62, lift: 0.5, turn: 2.4 };
+const POPLAR = { model: poplar, size: 0.56, wide: 1, lift: 0.2, turn: 0 };
 const LOAD = [FIR, BROAD, FIR, POPLAR, FIR];
 /** Where trees can stand, across the strip. */
 const LANES = [-2, -1, 0, 1, 2];
@@ -58,8 +59,8 @@ function star(): BufferGeometry {
 }
 
 /** A tree from the land, as small as it is while it still grows on the star. */
-function sapling({ model, size, wide, lift, sunk }: (typeof LOAD)[number], grown: number): BufferGeometry {
-  const { geometry } = model().parts[0]!;
+function sapling({ model, size, wide, lift, turn }: (typeof LOAD)[number], grown: number): BufferGeometry {
+  const geometry = model().parts[0]!.geometry.rotateY(turn);
   // Lighter on the side that faces the audience, or it would sink into the dark by night.
   const normal = geometry.getAttribute('normal');
   const inks = geometry.getAttribute('ink');
@@ -69,7 +70,7 @@ function sapling({ model, size, wide, lift, sunk }: (typeof LOAD)[number], grown
   }
   const tall = size * grown;
   const across = tall * wide * stocky(grown);
-  return geometry.translate(0, -sunk, 0).scale(across, tall, across);
+  return geometry.scale(across, tall, across);
 }
 
 /** One side of the frame: a low A, and on it the mast that the shaft goes up and down. */
