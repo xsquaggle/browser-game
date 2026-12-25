@@ -18,8 +18,23 @@ export const CAST = {
   scarf: 'Practical. Thinks of washing, weather and lunch.',
 } as const;
 
-export type Voice = keyof typeof CAST;
-export const VOICES = Object.keys(CAST) as Voice[];
+/**
+ * Who speaks in the night carriage, which hangs upside down under the land on its way home. That they
+ * never notice is the joke, so no line may come near it. They know that it is night, and that they have a bed.
+ */
+export const NIGHT_CAST = {
+  nightcap: 'Paid for quiet, and is not getting it.',
+  curlers: 'Misses nothing, and says what to change in plain words.',
+  'eye-mask': 'Has an opinion on every view, without having looked.',
+  bear: 'A child who cannot sleep. Speaks for the bear.',
+} as const;
+
+export type NightVoice = keyof typeof NIGHT_CAST;
+export type Voice = keyof typeof CAST | NightVoice;
+export const NIGHT_VOICES = Object.keys(NIGHT_CAST) as NightVoice[];
+export const VOICES = [...Object.keys(CAST), ...NIGHT_VOICES] as Voice[];
+/** They put a trouble in plain words, the second time that it is mentioned. */
+export const PLAIN: readonly Voice[] = ['cap', 'curlers'];
 
 /** What a passenger does while speaking. Each is a posture of the passenger model. */
 export type Mood =

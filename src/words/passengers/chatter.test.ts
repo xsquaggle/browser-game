@@ -12,6 +12,8 @@ const thinWood: Passing = { ...wood, cover: { ...cover, grass: 1, trees: 0.5 } }
 const outlook = (passed: readonly Passing[], changes: Partial<Outlook> = {}): Outlook => ({
   passed,
   lapAgo: null,
+  nights: [],
+  banging: false,
   behind: null,
   outpaced: new Set(),
   mph: 20,
