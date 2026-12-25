@@ -213,9 +213,14 @@ follow from the path. A new one needs a line here first.
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
 | Roll | On its axle | what is left on it, 1 to 0 |
-| Locomotive | On the rails, under the middle | not used |
+| Locomotive | Under its wheels, in its middle, nose towards -x. It needs a `carriage-truck` at `LOCOMOTIVE.truck` | 0 while it is bolted down, 1 when it travels. The big wheels follow `travel` either way |
+| `roller-bed`, under its big wheels | As the locomotive | lets the train go: at 1 the rollers have sunk and the missing rails have slid out over them |
+| `jack`, eight under a carriage | On the sleepers, under a sill | lets the train go: at 1 it is wound down |
+| `clack-wheel` | On the sleepers in front of the carriage. Turns once per section | not used |
 | Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
-| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
+| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | 0 while the train is bolted down, 1 when it travels |
+| `carriage-saddle`, four under each upper carriage | That of the upper carriage, at each of `CARRIAGE_SIZE.saddles` along it | not used |
+| `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
