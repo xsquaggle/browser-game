@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN, MOUNTAINS, stateWith } from '../sim/index.ts';
-import { stripWidth } from './land.ts';
-import { Arrivals, HOUSE, TREE } from './things.ts';
+import { CELL_LENGTH, MAIN, MOUNTAINS, stateWith } from '../sim/index.ts';
+import { landHeight, stripWidth } from './land.ts';
+import { Arrivals, HOUSE, SHEEP, TREE } from './things.ts';
 
 describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
   const strip = structuredClone(stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [], mountains: [] }).strips.find((one) => one.id === id)!);
@@ -36,5 +36,35 @@ describe.each([MAIN, MOUNTAINS])('on the strip "%s"', (id) => {
     empty.land.house.fill(0);
     arrivals.makeRoom(empty);
     expect(Array.from(tree, (_, slot) => arrivals.acrossOf(empty, slot, TREE))).toEqual(placed);
+  });
+
+  it('machines reach for the spot where their work will stand, and never into a hill', () => {
+    const arrivals = new Arrivals(strip);
+    arrivals.makeRoom(strip);
+    for (let slot = 0; slot < cells; slot++) {
+      const tree = arrivals.spotOf(strip, slot, TREE);
+      expect(tree.across).toBeCloseTo(arrivals.acrossOf(strip, slot, TREE), 5);
+      // The die covers the whole strip, so it stops at the top of the hill and not at the foot of the house.
+      const house = arrivals.spotOf(strip, slot, HOUSE);
+      for (const z of [-2, -1, 0, 1, 2]) expect(house.rise, `house ${slot}`).toBeGreaterThan(landHeight(strip, slot - 0.5, z) - 0.15);
+    }
+  });
+
+  // No crook reaches the mountains.
+  it.runIf(id === MAIN)('a sheep starts where the crook lets go of it, on the ground', () => {
+    const arrivals = new Arrivals(strip);
+    arrivals.makeRoom(strip);
+    for (let slot = 0; slot < cells; slot++) {
+      const { across, rise } = arrivals.spotOf(strip, slot, SHEEP);
+      const [along, up, front, bulge] = arrivals.wayOf(strip, slot);
+      const stands = slot - arrivals.traits[(slot * 3 + SHEEP) * 6]!;
+      expect(across + front).toBeCloseTo(-1.5, 5);
+      expect(landHeight(strip, stands, across) + up).toBeCloseTo(rise, 5);
+      // Ahead of the middle of the bay, and there is land under it.
+      expect(along).toBeGreaterThan(0.5);
+      expect(along).toBeLessThan(1.3);
+      expect(Math.abs(landHeight(strip, stands - along / CELL_LENGTH, -1.5) - rise), `sheep ${slot}`).toBeLessThan(0.15);
+      expect(bulge).toBeGreaterThanOrEqual(0);
+    }
   });
 });
