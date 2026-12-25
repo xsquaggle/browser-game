@@ -13,6 +13,7 @@ import { FreeCamera } from './camera/free-camera.ts';
 import { createPose } from './camera/pose.ts';
 import type { CameraPose } from './camera/pose.ts';
 import { throughWindow } from './camera/shots.ts';
+import { nightAt } from './night.ts';
 import type { Works } from './works.ts';
 
 /** Null while there is nothing to see from there yet. */
@@ -37,6 +38,14 @@ export const viewpoints = {
   underside: (state) => {
     const at = middleBay(state, (bay) => bay.hanging);
     return at && createPose([at.x - 5, Math.max(1.2, at.y - 3.2), 14], [at.x + 3, at.y - 0.8, 0], 45);
+  },
+  /** The night carriage under its rail, from the cellar. */
+  night: (state) => {
+    const room = nightAt(state);
+    if (!room) return null;
+    const { min, max } = room;
+    const [x, y] = [(min.x + max.x) / 2, (min.y + max.y) / 2];
+    return createPose([x - 5, y - 1, max.z + 13], [x, y + 0.3, max.z], 42);
   },
   /** One machine at work. */
   machine: (state) => {

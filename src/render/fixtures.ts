@@ -24,6 +24,7 @@ import { ModelBatch } from './model-batch.ts';
 import { idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { netFloor } from './net-loads.ts';
+import type { NightPart } from './night.ts';
 import type { Staging } from './staging.ts';
 import { pointsOf } from './route.ts';
 import { CARRIAGE, SHED } from './works.ts';
@@ -134,6 +135,8 @@ export class Fixtures {
   coin = 0;
   /** Seconds since the bell on the roll began to ring. */
   sinceBell = Infinity;
+  /** What the night carriage is made of. It moves on its own, but its trucks are the same as those of the train. */
+  night: readonly NightPart[] = [];
   #spots: Spot[] = [];
   readonly #cues: string[] = [];
   /** What the spots were worked out for. */
@@ -207,6 +210,7 @@ export class Fixtures {
         this.#shapeOf(still?.at === input.amount ? still.model : model, far ?? false).add(at, input, look, casts);
       }
     }
+    if (!outside) for (const { model, at, input, look } of this.night) this.#shapeOf(model, false).add(at, input, look, false);
     for (const shape of this.#shapes.values()) shape.end();
   }
 
