@@ -22,7 +22,7 @@ export interface RoofShape {
 const GRID = { near: { across: 8, along: 4 }, far: { across: 4, along: 1 } };
 
 /** Height of a roof's surface, from 0 at the eaves to 1 at the ridge. It flattens towards the eaves. */
-const slope = (across: number) => (1 - Math.abs(across)) ** 1.35;
+export const slope = (across: number) => (1 - Math.abs(across)) ** 1.35;
 
 /** A roof as thick as a loaf, crisp along the ridge and hollow in its slopes. Its eaves lie at y = 0. */
 export function roof({ length, depth, height, sag = 0.06, hip = 0, thick = 0.1 }: RoofShape, detail: Detail = 'near'): BufferGeometry {

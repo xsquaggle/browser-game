@@ -41,6 +41,9 @@ export const MOUNTAINS_Z = -8;
 /** The painted sky hangs here. */
 export const CLOTH_Z = -13;
 
+/** The nets under the return runs: their lowest point over the cellar floor, and how far that is under their ropes. */
+export const NET = { floor: 0.35, sag: 1.5 } as const;
+
 /** What the train stands on. Agreed with whoever models the train. */
 export const TRACK = { z: 5.3, gauge: 1.12, top: -2.19, sleepers: -2.33, from: 13.6, to: 40.4 } as const;
 
@@ -49,6 +52,8 @@ export const TRACK = { z: 5.3, gauge: 1.12, top: -2.19, sleepers: -2.33, from: 1
  * side. The sill is at the height of the sleepers, because the page outside is.
  */
 export const DOOR = { z: 1.5, width: 13, sill: -2.33, crown: 9.7 } as const;
+/** Straight pieces in its round arch. The same wherever it is drawn, or the edges part. */
+export const ARCH_STEPS = 48;
 
 /** The wall in front of the Undercroft. It ends where the Great Wheel begins, which is always in the open. */
 export const WALL = { left: OPENING.left, right: 28.6, face: 7.4 } as const;
