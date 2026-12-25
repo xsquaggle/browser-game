@@ -1,3 +1,5 @@
+import type { Feel } from '../sim/index.ts';
+
 /**
  * What the interface is labelled with. Plain, short and in sentence case: labels are read a
  * hundred times, so jokes belong in notices. {n} is a number, formatted by the interface.
@@ -126,6 +128,45 @@ export const pegs = {
   shaker: { peg: 'Shake', gap: 'Leave be' },
 } as const;
 
+/** The one part that a machine can carry. */
+export const fittings = {
+  title: 'Fitting',
+  none: 'None fitted',
+  fit: 'Fit for £{n}',
+  /** Another one is fitted. {n} is what is left to pay, after what the old one pays back. */
+  swap: 'Swap for £{n}',
+  takeOff: 'Take off for £{n} back',
+  /** Between the two sides of a machine's label. */
+  turnOver: 'Turn over',
+  /** Over what each fitting would add to the fares, or cost. */
+  gain: '£ a minute',
+  /** Over the tickets that would come past the window with it. */
+  proof: 'What they would see',
+  /** Heads the four settings, which finish the sentence. */
+  feels: 'Works only where',
+  settings: {
+    clear: 'Nothing stands',
+    taken: 'Something stands',
+    hill: 'There is a hill',
+    flat: 'The ground is flat',
+  } satisfies Record<Feel, string>,
+} as const;
+
+/** The lever on the shaft that drives a row of machines. */
+export const shafts = {
+  /** {run} is from `runs.near`. */
+  title: 'Shaft, {run}',
+  positions: { slow: 'Slow', fast: 'Fast' },
+  /** How many are set to fast, of those that may be. */
+  used: '{used} of {n} set to fast',
+  /** While the player points at a slow one that may go fast. If none may, `refusals.shafts` says so. */
+  slow: 'Slow, and can be set to fast',
+  fast: 'Every machine here works at twice the pace',
+  /** What moving the lever would change, whichever way it goes. */
+  gain: 'Moving it would bring £{n} more a minute',
+  loss: 'Moving it would cost £{n} a minute',
+} as const;
+
 /** Things under dust sheets, and improvements. */
 export const shop = {
   next: 'Next delivery',
@@ -137,6 +178,7 @@ export const shop = {
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
   oil: 'Machines {n}% quicker',
+  shafts: 'Fast shafts: {n}',
   paste: 'Things set {n}% sooner',
   station: 'Next part: {name}',
   stationParts: '{n} of 6 built',
@@ -150,7 +192,7 @@ export const refusals = {
   locked: 'That has not been delivered yet.',
   money: '£{n} short.',
   steam: 'All the steam is spoken for.',
-  shafts: 'No more runs can go fast.',
+  shafts: 'No more shafts can go fast. Slow one first.',
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',
