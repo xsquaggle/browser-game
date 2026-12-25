@@ -158,6 +158,8 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 **`LightRig`** (`src/techart/style/light-rig.ts`) holds all the light in one scene, and `Stage` has one.
 
 - `setDay(min, max)` is the box in which the sun shines. Without arguments it is day everywhere. `setNight()` is the opposite.
+- `openDoors(doorway, reach)` is for the last scene: day beyond the great doors, and a beam in the shape of their arch
+  that reaches so many metres into the hall. It costs the same whether it is used or not. `closeDoors()` takes it back.
 - `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
 - `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
   changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.

@@ -79,6 +79,10 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   uniform vec3 uStageMax;
   /** Width in metres of the grain where the stage ends. */
   uniform float uStageFade;
+  /** The great doors. x: their plane, with day beyond it, y: how far the day comes in, z: the floor. */
+  uniform vec3 uDoor;
+  /** Their arch. x: the middle, y: half the width, z: where the curve begins, w: the crown. */
+  uniform vec4 uArch;
   uniform vec3 uCabinMin;
   uniform vec3 uCabinMax;
   /** x: left end of the lamp rows, y: their length, z: how fast a cone widens, w: how far it reaches. */
@@ -111,6 +115,19 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   int switched(int ink) {
     ${lit.map(([off, on]) => `if (ink == ${off} && vLook.x > 0.5) return ${on};`).join('\n    ')}
     return ink;
+  }
+
+  /** How far inside a box, in metres. Below 0 it is outside. */
+  float within(vec3 low, vec3 high) {
+    vec3 depth = min(vWorld - low, high - vWorld);
+    return min(depth.x, min(depth.y, depth.z));
+  }
+
+  /** How far inside the beam of day that comes in through the great doors. */
+  float throughDoors() {
+    float up = clamp((vWorld.y - uArch.z) / (uArch.w - uArch.z), 0.0, 1.0);
+    float across = uArch.y * sqrt(1.0 - up * up) - abs(vWorld.z - uArch.x);
+    return min(min(across, uArch.w - vWorld.y), min(vWorld.y - uDoor.z, uDoor.y - vWorld.x));
   }
 
   vec3 plate(int ink, int row) {
@@ -173,13 +190,12 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
     float lit = sprayed(sun, 0.1, 34.0, 0.3, grain.x) * open;
     float bright = sprayed(sun, 0.66, 44.0, 0.34, grain.x);
 
-    // How far inside the sunlit stage: a box with sprayed walls.
-    vec3 inside = min(vWorld - uStageMin, uStageMax - vWorld);
-    float depth = min(inside.x, min(inside.y, inside.z));
+    // How far inside the daylight: the stage, the beam through the doors, and all that lies
+    // outside them. Each has sprayed walls.
+    float depth = max(within(uStageMin, uStageMax), max(uDoor.x - vWorld.x, throughDoors()));
     float day = clamp((depth + grain.y * uStageFade) / 0.06 + 0.5, 0.0, 1.0);
 
-    vec3 cabin = min(vWorld - uCabinMin, uCabinMax - vWorld);
-    bool indoors = min(cabin.x, min(cabin.y, cabin.z)) > 0.0;
+    bool indoors = within(uCabinMin, uCabinMax) > 0.0;
 
     vec3 weightsDay;
     vec4 weightsNight;

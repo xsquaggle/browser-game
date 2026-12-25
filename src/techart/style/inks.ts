@@ -18,6 +18,8 @@ const flat = (hex: string): Ink => ({ day: [hex, hex, hex], night: [hex, hex, he
 export const inks = {
   // Paper: bare land, wool, walls, snow.
   paper: { day: ['#fff4da', '#f1dcb4', '#a79cc9'], night: ['#ffeabf', '#6f82c6', '#37478d', '#c3d4fa'] },
+  /** Paper that must not sink into the night: the cloud of the Weather Loft. */
+  cloud: { day: ['#fff4da', '#f1dcb4', '#a79cc9'], night: ['#fff0cf', '#b9c8f2', '#7285cb', '#dce6ff'] },
   // Land.
   lime: { day: ['#cfe06a', '#a3c94c', '#3f8f5c'], night: ['#d9e272', '#35827a', '#174668', '#62aca0'] },
   meadow: { day: ['#97cb52', '#5fae4e', '#23745a'], night: ['#a3cf58', '#256b70', '#113a5e', '#3f9490'] },

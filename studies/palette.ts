@@ -4,7 +4,7 @@ import { inks, parse, platesOf } from '../src/techart/style/inks.ts';
 import type { InkName } from '../src/techart/style/inks.ts';
 
 const groups: [string, InkName[]][] = [
-  ['Land', ['paper', 'lime', 'meadow', 'pine', 'wheat', 'rust', 'lilac']],
+  ['Land', ['paper', 'cloud', 'lime', 'meadow', 'pine', 'wheat', 'rust', 'lilac']],
   ['Works', ['vermilion', 'brass', 'bottle', 'navy', 'timber', 'plum', 'dusk']],
   ['People', ['fair', 'tan', 'umber']],
   ['Light and marks', ['glow', 'bulb', 'pane', 'litPane', 'signal']],
