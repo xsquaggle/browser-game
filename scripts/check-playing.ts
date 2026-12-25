@@ -70,6 +70,15 @@ function wait(page: Page, seconds: number): Promise<void> {
   return page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
 }
 
+/**
+ * Waits for a frame that is really drawn. With it the browser reports how large the papers have become,
+ * and only then does the camera make room for them. A slow Firefox takes its time over that.
+ */
+async function settle(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done))));
+  await wait(page, 2);
+}
+
 const camera = (page: Page) => page.evaluate(() => window.testInterface!.camera());
 const tools = (page: Page) => page.evaluate(() => window.testInterface!.building());
 const machines = (page: Page) => page.evaluate(() => window.testInterface!.state().machines);
@@ -134,6 +143,7 @@ async function building(page: Page): Promise<void> {
 
   // Dragging a machine carries it to another bay.
   const [carried] = placed;
+  await settle(page);
   await moveTo(page, await at(page, 'floor', 0));
   expect('the pointer finds the machine', (await tools(page)).hovered === carried?.id, await tools(page));
   const eye = (await camera(page)).eye;
