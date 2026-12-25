@@ -265,7 +265,42 @@ export const recipes: readonly Recipe[] = [
   )),
   phrase('train', { highpass: 35, fade: 2 }, long(
     'An old steam locomotive beginning to move very slowly from standstill, couplings taking up the strain one after another, then first deep slow chuffs, outdoors, no whistle',
-    14, 2, 1132, 'c2717f33-1a3f-4c34-84f5-08d5d51e2582', [[1, 0, 13.6]],
+    14, 2, 1132, 'c2717f33-1a3f-4c34-84f5-08d5d51e2582', [[1, 0, 5.4]],
+  )),
+
+  // The last journey: a real train on real rails
+  // The rollers let go, and the engine lands a second later.
+  blow('lowered', { tune: 0.8, highpass: 28, fade: 0.3 }, short(
+    'An enormous iron steam locomotive is let down onto its rails, one short groan of steel, then one single very deep heavy iron landing, springs settle',
+    3, 1201, '015b8318-35ca-446c-a45a-b1b016eac695', [[2, 0.36, 1.65]],
+  )),
+  blow('coupled', { tune: 0.9 }, short(
+    'One heavy wooden railway carriage is set down on iron rails, one deep wooden thud together with one iron coupling clank',
+    2, 1202, 'f33a47e5-c1a2-44ce-9f49-85cf6f7c6774', [[3, 0.2, 0.5], [1, 0.35, 0.5], [2, 1.28, 0.5]],
+  )),
+  blow('chuff', { tune: 0.62, highpass: 50, fade: 0.1 }, request(
+    'One single slow chuff of an old steam locomotive, one deep soft blast of steam out of the chimney' + DRY,
+    2, 4, 1206, 'c57b2c3f-21c7-4b97-b56c-68f82e43c1ae', [[2, 0.66, 0.44], [0, 0.53, 0.4]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, repeated hits, whistle',
+  )),
+  blow('rail', { tune: 0.72, highpass: 40 }, short(
+    'One single heavy iron train wheel knocking over one rail joint, short solid low iron knock with a little ring',
+    1, 1207, '40c13d68-a85c-4ed1-8c4e-eb994d8a7e62', [[2, 0.2, 0.4], [1, 0.25, 0.4]],
+  )),
+  loop('rolling', { highpass: 40 }, request(
+    'Many heavy iron train wheels rolling smoothly on steel rails at a moderate speed, continuous deep metallic rumble, outdoors, constant level, no rail joints, no beat',
+    12, 2, 1205, 'b71ac5d6-6022-4182-9206-4628150bb10c', [[1, 0.2, 10]],
+    'music, melody, words, whistle, horn, bell, clacking',
+  )),
+  phrase('brakes', { highpass: 60, fade: 1.6 }, request(
+    'An old steam train brakes gently to a standstill, iron brake blocks rub on the wheels with a low soft grinding that slows down, no loud squeal, at the end one long sigh of released steam',
+    8, 3, 1203, '4ece471f-a566-4f3b-ab39-60f74980b17a', [[0, 0.1, 6.6]],
+    'music, melody, words, whistle, horn, bell',
+  )),
+  loop('paper', { tune: 0.85, highpass: 150 }, request(
+    'A very wide sheet of thick heavy paper sliding steadily over a wooden floor, continuous dry papery rustle and soft scrape, constant level, no pauses',
+    10, 2, 1204, '920e6e1c-1c25-42ed-bbc1-e7ea52eec313', [[0, 0.3, 9.3]],
+    'music, melody, words, tearing, crumpling, footsteps',
   )),
 
   // Places

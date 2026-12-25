@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BeltClock } from './clock.ts';
+import { BeltClock, sameMoment } from './clock.ts';
 
 /** Reports a belt to the clock 60 times a second, each report up to 8 ms late, as frames are. */
 function run(clock: BeltClock, seconds: number, from: { time: number; cell: number }, speed: (t: number) => number) {
@@ -55,5 +55,15 @@ describe('BeltClock', () => {
     run(clock, 1, { time: 0, cell: 0 }, () => 8);
     expect(clock.follow(1.02, 5000, 8)).toBe(true);
     expect(clock.cellAt(1.02)).toBeCloseTo(5000);
+  });
+
+  it('finds the cell of another belt at the same moment, even if its own has just stopped short of it', () => {
+    const [stopping, going] = [new BeltClock(), new BeltClock()];
+    const end = run(stopping, 2, { time: 0, cell: 0 }, () => 2);
+    run(going, 2, { time: 0, cell: 100 }, () => 8);
+    expect(sameMoment(end.cell - 1, stopping, going, 2)).toBeCloseTo(112, -1);
+    stopping.follow(2.02, end.cell, 0);
+    expect(stopping.timeOf(end.cell + 0.2)).toBe(Infinity);
+    expect(sameMoment(end.cell + 0.2, stopping, going, 2.02)).toBe(116);
   });
 });

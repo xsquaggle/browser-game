@@ -8,17 +8,20 @@
  */
 import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, pathPoints } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
-import { BeltClock } from './beat/clock.ts';
+import { BeltClock, sameMoment } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
+import { BELT, knockAt } from './beat/wheels.ts';
 import { cues, machineSounds } from './catalogue.ts';
 import type { Bank } from './engine/bank.ts';
 import { Loop } from './engine/loop.ts';
 import { Mixer } from './engine/mixer.ts';
 import { Player } from './engine/player.ts';
 import type { Listener } from './index.ts';
+import { Journey } from './journey.ts';
 import { JUBILEE_LIFT, LEVELS, playBar } from './music/conductor.ts';
-import type { Factory, PlannedNote } from './music/conductor.ts';
+import type { Factory } from './music/conductor.ts';
 import { INSTRUMENTS } from './music/instruments/index.ts';
+import type { PlannedNote } from './music/parts.ts';
 import { BEATS_PER_BAR, chordAt } from './music/score.ts';
 import { chordStep, midiOf } from './music/theory.ts';
 import type { Channel } from './places.ts';
@@ -35,8 +38,6 @@ const LAG = 0.035;
 const AHEAD = 0.14;
 /** A machine that has not struck for this many sections has left the band. */
 const LEFT_AFTER_SECTIONS = 10;
-/** The wheel under the carriage knocks twice a section, each time with its pair: cells of the section, and how hard. */
-const CLACK: readonly (readonly [cell: number, strength: number])[] = [[0, 1], [1, 0.62], [4, 0.85], [5, 0.5]];
 
 export class Soundscape {
   readonly mixer: Mixer;
@@ -72,6 +73,7 @@ export class Soundscape {
   });
   #strips: ReadonlyState['strips'] = [];
 
+  readonly #journey: Journey;
   readonly #loops = new Map<string, Loop>();
   readonly #paths = new Map<string, { key: string; points: Spot[] }>();
   #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
@@ -81,6 +83,7 @@ export class Soundscape {
     this.#bank = bank;
     this.mixer = new Mixer(context);
     this.player = new Player(context, this.mixer);
+    this.#journey = new Journey(context, bank, this.mixer, this.player);
   }
 
   /** Called once per frame. */
@@ -89,6 +92,7 @@ export class Soundscape {
     this.#listener = listener;
     this.#strips = state.strips;
     this.mixer.setInside(listener.inside);
+    this.mixer.setOutdoors(listener.outdoors ?? 0);
     // The next run starts the tune from its first note, as if nothing had been heard yet.
     if (events.some(({ type }) => type === 'run-began')) this.#hasRun = false;
 
@@ -105,6 +109,7 @@ export class Soundscape {
     for (const event of events) if (event.type === 'machine-beat') this.#hearMachine(event, state);
     this.#reactions.hear(events, state, now);
 
+    this.#journey.hear(listener.rolling, listener.outdoors ?? 0, now);
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
       this.#setLoops(hasArrived(state));
@@ -246,19 +251,18 @@ export class Soundscape {
   }
 
   #clack(cell: number): void {
-    const place = cell % CELLS_PER_SECTION;
-    const knock = CLACK.find(([at]) => at === place);
-    const buffer = knock && this.#bank.recording('clack', place % 4);
+    const knock = knockAt(BELT, cell, this.#clock.rate);
+    const buffer = knock && this.#bank.recording(BELT.recording, knock.second ? 1 : 0);
     if (!buffer) return;
     this.player.play({
       buffer,
       time: this.#clock.timeOf(cell) + LAG,
-      gain: 0.34 * knock[1],
+      gain: BELT.level * knock.strength,
       // The second wheel of each pair is a little lighter, so it knocks a little higher.
-      rate: place % 4 === 1 ? 1.12 : 1,
+      rate: knock.second ? 1.12 : 1,
       group: 'cues',
       channel: 'effects',
-      place: 'carriage',
+      place: BELT.place,
       weight: 0.1,
     });
   }
@@ -343,7 +347,7 @@ export class Soundscape {
   #mainCellOf(event: MachineBeat, state: ReadonlyState): number {
     if (event.strip === state.strips[0]?.id) return event.step;
     const clock = this.#others.get(event.strip);
-    return clock ? Math.round(this.#clock.cellAt(clock.timeOf(event.step))) : event.step;
+    return clock ? sameMoment(event.step, clock, this.#clock, this.#context.currentTime) : event.step;
   }
 
   #timeOf(cell: number): number {
@@ -380,8 +384,7 @@ export class Soundscape {
   }
 
   #setLoops(silent: boolean): void {
-    const speed = this.#clock.rate;
-    const share = Math.min(1, speed / 12);
+    const share = Math.min(1, Math.max(this.#clock.rate, this.#journey.beltSpeed) / 12);
     this.#loop('belt', 'effects', 'shed')?.set(0.3 * Math.sqrt(share), 0.7 + 0.6 * share);
     // Once the train has arrived, even the air falls silent.
     this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);

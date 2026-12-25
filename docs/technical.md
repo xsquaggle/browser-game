@@ -442,16 +442,23 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
+- **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
+  `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
+  a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
+  stands. Leaving `rolling` out while it moves means that the scene was skipped, and everything fades. On `works`
+  there are the belt, the clack and paper running out. On `rails` there are the engine, the wheels and the tune, played
+  once by the whole band with a beat every 4 m: the engine alone, then from 64 m on, at the doors, the tune, until the
+  train stands at 320 m. It ends on a question. Play `arrival` a few seconds later, and it is answered.
 - **The first lap** after the splice is played a whole tone higher, with brass.
-- Browsers start no sound before the first click or key. The sounds load with the page, a little over
-  1 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
+- Browsers start no sound before the first click or key. The sounds load with the page, about
+  1.4 MB, and the instruments are worked out in a worker. Until a sound is there, it is not heard.
 - Every recording has its prompt, seed and cut in `scripts/audio/recipes.ts`. `npm run audio:master` makes
   the files again from the raw takes, which are too large for the repository.
 
 | Played by | Cues |
 |---|---|
 | audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `train`, `whistle`, `arrival` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
