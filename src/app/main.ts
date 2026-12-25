@@ -1,5 +1,6 @@
 import './page.css';
 import { browserStore } from '../storage/index.ts';
+import { noWebGL } from '../words/index.ts';
 import { Game } from './game.ts';
 
 function start(): Game | null {
@@ -8,8 +9,7 @@ function start(): Game | null {
   if (!canvas || !interfaceRoot) throw new Error('index.html lacks #scene or #interface');
 
   if (!document.createElement('canvas').getContext('webgl2')) {
-    interfaceRoot.textContent =
-      'This game needs WebGL 2, which this browser has switched off or does not support.';
+    interfaceRoot.textContent = noWebGL;
     return null;
   }
 

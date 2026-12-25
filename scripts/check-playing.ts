@@ -30,12 +30,10 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    await building(page);
-    await buildingByKeys(page);
-    await pegs(page);
-    await cameraByHand(page);
-    await carriage(page);
-    await wildInput(page);
+    for (const part of [building, buildingByKeys, pegs, cameraByHand, carriage, wildInput]) {
+      await part(page);
+      await drawOne(page);
+    }
     failures.push(...problems.map((problem) => `page: ${problem}`));
   } finally {
     await browser.close();
@@ -56,6 +54,14 @@ async function start(page: Page): Promise<void> {
     game.advanceSeconds(1);
   }, writeSave(start));
   await wait(page, 2);
+}
+
+async function drawOne(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    window.testInterface!.setDrawing(true);
+    window.testInterface!.advanceCamera(0);
+    window.testInterface!.setDrawing(false);
+  });
 }
 
 /** Lets real time pass for the camera, in a game that stands still. */
@@ -275,6 +281,8 @@ async function wildInput(page: Page): Promise<void> {
     }
     await page.keyboard.press('Escape');
     await wait(page, 0.25);
+    // A picture now and then, for the errors that only drawing brings up.
+    if (i % 20 === 0) await drawOne(page);
     const { clearance, mode, seen } = await camera(page);
     if (mode !== 'shed') {
       await wait(page, 4);

@@ -59,7 +59,7 @@ export const endingLines = [
 export const signs = {
   /** On the glass over the shears, in plain sight from the first pull-back on. */
   shearsCase: 'In case of arrival',
-  /** The last part of the station. */
+  /** The name board, the second part of six. The station says so long before it is one. */
   station: 'Nearly',
   /** On the regulator, for the notch that appears at the end. */
   stopNotch: 'Stop',

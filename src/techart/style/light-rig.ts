@@ -78,9 +78,16 @@ export class LightRig {
 
   /** Points the shadow map at the part of the scene that the sun reaches. */
   aimSun(center: Vector3, halfWidth: number, halfHeight = halfWidth, mapSize = 2048): void {
-    const { camera, mapSize: size } = this.#sun.shadow;
+    const { shadow } = this.#sun;
+    const { camera } = shadow;
     const far = Math.max(halfWidth, halfHeight) * 4;
-    size.set(mapSize, Math.max(256, 2 ** Math.round(Math.log2((mapSize * halfHeight) / halfWidth))));
+    const mapHeight = Math.max(256, 2 ** Math.round(Math.log2((mapSize * halfHeight) / halfWidth)));
+    if (shadow.map && (shadow.mapSize.x !== mapSize || shadow.mapSize.y !== mapHeight)) {
+      // Three.js keeps a shadow map at the size it was made in, so a new size takes a new one.
+      shadow.dispose();
+      shadow.map = null;
+    }
+    shadow.mapSize.set(mapSize, mapHeight);
     this.#sun.target.position.copy(center);
     this.#sun.position.copy(center).addScaledVector(look.uSun.value, far / 2);
     camera.left = -halfWidth;

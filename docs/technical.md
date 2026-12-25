@@ -89,7 +89,8 @@ where they have nothing to add, which is the outcome `spared`. `outcomeAt()` say
 do with a cell.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
-the thing is loose, and falls if the strip turns over.
+the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
+a house and 3 for a sheep, until a machine works there or something stands there again.
 
 **A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
 peg out, on the side that others like it on the same strip have left free.
@@ -201,7 +202,8 @@ side towards +Z. `far` replaces it from 26 m away and in every shadow: the same 
 no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
 `tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
 
-**Fixtures** are placed by the renderer, once it knows them. A new one needs a line here first.
+**Fixtures** are placed by `src/render/fixtures.ts`, each from the moment that a model with its name exists. The wheels
+follow from the path. A new one needs a line here first.
 
 | Fixture | Origin | `amount` in its animation |
 |---|---|---|
@@ -284,6 +286,10 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
 `machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
 
+`view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
+are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
+says what is drawn now.
+
 `view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
 
 ## Building
@@ -310,7 +316,7 @@ changes the factory is a command, and the preview asks `check()`, so it never di
 | C | Into the carriage and out. Escape and scrolling back leave it too |
 
 A button that has the focus keeps Tab, Enter and Space for itself. `controls.enabled` belongs to the
-interface, which turns it off while a menu is open. `view.markBay()` puts a bay in the spotlight.
+interface, which turns it off while a menu is open. `view.markBay()` hangs the calling light over a bay.
 
 `npm run check:playing` goes through all of this with a real mouse and keyboard, then handles the camera
 roughly at random and fails if the works are ever out of view.

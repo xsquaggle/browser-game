@@ -125,6 +125,8 @@ export const pegs = {
 export const shop = {
   next: 'Next delivery',
   price: '£{n}',
+  /** In place of a price of nothing. */
+  free: 'Free',
   after: 'After: {name}',
   carriage: 'Seats for {n}',
   boiler: 'Steam for {n}',
@@ -136,7 +138,7 @@ export const shop = {
 } as const;
 
 /** The parts of the station, in the order they are built. */
-export const stationParts = ['Platform', 'Bench', 'Lamps', 'Waiting room', 'Clock', 'Name board'] as const;
+export const stationParts = ['Platform', 'Name board', 'Waiting room', 'Roof', 'Awning', 'Clock'] as const;
 
 /** Why something cannot be done, by the refusal code of the simulation. */
 export const refusals = {
@@ -163,7 +165,23 @@ export const settings = {
   ambience: 'Shed and carriage',
   lessMotion: 'Less camera movement',
   detail: 'Detail',
-  detailLevels: { low: 'Plain', medium: 'Good', high: 'Best' },
+  detailLevels: { auto: 'Automatic', low: 'Plain', medium: 'Good', high: 'Best' },
+  /** Puts every label and ticket out of sight, for looking and for pictures. */
+  hidePaper: 'Hide the paper',
+  keys: [
+    { key: 'C', does: 'Take a seat, or go back' },
+    { key: 'W A S D', does: 'Slide' },
+    { key: 'Q E', does: 'Swing round' },
+    { key: 'H', does: 'See everything' },
+    { key: '1 to 9', does: 'Take a machine' },
+    { key: 'Arrows', does: 'Choose a bay' },
+    { key: 'Enter', does: 'Place it there' },
+    { key: 'M', does: 'Move it' },
+    { key: 'V', does: 'Another of the same kind' },
+    { key: 'X', does: 'Sell it' },
+    { key: 'Escape', does: 'Put it away' },
+    { key: 'P', does: 'Hide the paper' },
+  ],
   close: 'Done',
 } as const;
 

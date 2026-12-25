@@ -43,7 +43,7 @@ export function landStep(state: SimState, strip: Strip, emit: Emit): void {
   for (const machine of state.machines) if (machine.strip === strip.id) work(state, strip, machine, emit);
 }
 
-/** Snow slides off, and whatever has not set comes loose. */
+/** Snow slides off, and whatever has not set comes loose and leaves a hole. */
 function turnOver(state: SimState, strip: Strip, place: number, landing: Landing, emit: Emit): void {
   const { land } = strip;
   const slot = slotAt(strip, place);
@@ -51,6 +51,7 @@ function turnOver(state: SimState, strip: Strip, place: number, landing: Landing
   for (const thing of THINGS) {
     if (land[thing][slot] !== 0 && land[SET_AT[thing]][slot]! > state.tick) {
       fall(state, strip, place, thing, 'unset', landing, emit);
+      land.torn[slot] = THINGS.indexOf(thing) + 1;
     }
   }
 }
@@ -73,6 +74,7 @@ function stand(state: SimState, strip: Strip, slot: number, thing: Thing): boole
   const { land } = strip;
   if (land.grass[slot] === 0 || land[thing][slot] !== 0) return false;
   land[thing][slot] = 1;
+  land.torn[slot] = 0;
   land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * UPGRADE_NUMBERS.paste.levels[state.levels.paste]!);
   return true;
 }
@@ -85,6 +87,7 @@ function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void
   if (outcome === 'struck') {
     machine.charge -= 1;
     machine.struckAt = state.tick;
+    strip.land.torn[slotAt(strip, place)] = 0;
     took = strike(state, strip, machine, place, emit);
   }
   emit({ type: 'machine-beat', outcome, took, machineId, kind, strip: strip.id, run, bay, place, step: strip.steps });

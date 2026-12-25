@@ -45,9 +45,14 @@ export function applyPose(camera: PerspectiveCamera, pose: Readonly<CameraPose>,
   const near = Math.min(0.5, Math.max(0.05, distance / 100));
   camera.fov = pose.fov;
   camera.near = near;
-  // In a frame of height 1. This also sets the aspect and works out the projection.
-  camera.setViewOffset(aspect, 1, (-pose.shift.x * aspect) / 2, pose.shift.y / 2, aspect, 1);
+  shiftLens(camera, aspect, pose.shift);
   camera.updateMatrixWorld();
+}
+
+/** Sets the camera's aspect, and where in the frame it aims, as CameraPose explains. */
+export function shiftLens(camera: PerspectiveCamera, aspect: number, { x, y }: CameraPose['shift']): void {
+  // In a frame of height 1. This also works out the projection.
+  camera.setViewOffset(aspect, 1, (-x * aspect) / 2, y / 2, aspect, 1);
 }
 
 /** Slow at both ends. */

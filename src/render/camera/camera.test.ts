@@ -130,7 +130,8 @@ describe('the free camera', () => {
       expect(target.x).toBeGreaterThanOrEqual(strips.min.x - 1e-6);
       expect(target.x).toBeLessThanOrEqual(strips.max.x + 1e-6);
       expect(target.y).toBeGreaterThanOrEqual(strips.min.y - 1e-6);
-      expect(target.y).toBeLessThanOrEqual(strips.max.y + 1e-6);
+      // Over the train it may look up at the highest carriage.
+      expect(target.y).toBeLessThanOrEqual(Math.max(strips.max.y, works.roof) + 1e-6);
     }
   });
 
