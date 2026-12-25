@@ -30,8 +30,18 @@ const MOON = {
   spray: 0.28,
   /** Rows fall one above the other. On the far wall there is room for one, and the next ones lie on the floors and the side walls. */
   tier: 32,
-  /** The cellar stays dark: from its back wall to just behind the faces that the audience sees. */
-  dark: { left: -17, right: 57, bottom: -27, top: -4.2, back: -25, front: 7.3 },
+  /**
+   * The row that falls on the wall of the Undercroft has narrower windows, one over each pier of that wall, and they
+   * stand upright. A leaning shape as wide as those above lay across the rims of the arches and stopped being a window.
+   */
+  lower: { foot: { x: 1.24, y: -20.4, z: 7.6 }, lean: 0, pitch: 9.12, width: 4.2, height: 14.4, bar: 0.3, cross: 12.3 },
+  /** It stops short of the right end wall, whose piers cut every shape to pieces. */
+  reach: { right: 78.9 },
+  /**
+   * The cellar stays dark, from its back wall to just behind the faces that the audience sees, and so does the
+   * side of the opening behind the Great Wheel.
+   */
+  dark: { left: -17, right: 57.6, bottom: -27, top: -4.2, back: -25, front: 7.3 },
 };
 
 /** Lights the shed: day on the stage, and a pool of light under every machine at work. */
@@ -77,14 +87,19 @@ export class ShedLight {
   }
 
   #moonlight({ stage }: Works): void {
-    const { towards, foot, lean, dark, ...window } = MOON;
-    const angle = (lean * Math.PI) / 180;
+    const { towards, lower, reach, dark, spray, tier, ...main } = MOON;
+    const windows = <W extends { foot: { x: number; y: number; z: number }; lean: number }>({ foot, lean, ...size }: W) => {
+      const angle = (lean * Math.PI) / 180;
+      return { ...size, foot: new Vector3(stage.from + foot.x, stage.y + foot.y, foot.z), up: new Vector3(Math.sin(angle), Math.cos(angle), 0) };
+    };
     this.#rig.setMoonlight({
-      ...window,
+      ...windows(main),
       towards,
-      foot: new Vector3(stage.from + foot.x, stage.y + foot.y, foot.z),
-      up: new Vector3(Math.sin(angle), Math.cos(angle), 0),
       along: new Vector3(1, 0, 0),
+      spray,
+      tier,
+      lower: windows(lower),
+      reach: { min: new Vector3(-1e6, -1e6, -1e6), max: new Vector3(stage.from + reach.right, 1e6, 1e6) },
       dark: {
         min: new Vector3(stage.from + dark.left, stage.y + dark.bottom, dark.back),
         max: new Vector3(stage.from + dark.right, stage.y + dark.top, dark.front),

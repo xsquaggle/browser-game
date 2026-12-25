@@ -33,25 +33,31 @@ export interface Doorway {
   crown: number;
 }
 
-/**
- * Moonlight that falls into the hall through a row of tall windows on the audience's side, which
- * nobody ever sees. It is described by where it lands: the shapes on the far wall.
- */
-export interface Moonlight {
-  /** From the hall towards the moon. */
-  towards: Vector3;
-  /** The foot of one shape on the far wall, in the middle of it. */
+/** A row of tall windows, described by the shapes that the moon throws through it on a wall that faces the audience. */
+export interface MoonWindows {
+  /** The foot of one shape on that wall, in the middle of it. */
   foot: Vector3;
   /** Which way a shape stands on that wall. Lean it, and the shapes slant. */
   up: Vector3;
-  /** Which way the row runs on that wall. */
-  along: Vector3;
   /** From one shape to the next, and the size of each. They end in a round arch. */
   pitch: number;
   width: number;
   height: number;
-  /** Width of the one glazing bar, which runs up the middle. */
+  /** Width of the glazing bar, which runs up the middle. */
   bar: number;
+  /** A second bar goes across this high above the foot. Without it there is none. */
+  cross?: number;
+}
+
+/**
+ * Moonlight that falls into the hall through tall windows on the audience's side, which nobody ever sees.
+ * It is described by where it lands: first of all, the shapes on the far wall.
+ */
+export interface Moonlight extends MoonWindows {
+  /** From the hall towards the moon. */
+  towards: Vector3;
+  /** Which way a row runs on its wall. */
+  along: Vector3;
   /** How wide the edge of a shape is sprayed. */
   spray: number;
   /**
@@ -59,6 +65,13 @@ export interface Moonlight {
    * second row. The rows above and below fall on the side walls and the floors. Without it there is one row.
    */
   tier?: number;
+  /**
+   * Windows of another size for the row whose shapes stand here, on a wall nearer to the audience, and for
+   * every row below it. A shape and the two metres under its foot must fit between two rows.
+   */
+  lower?: MoonWindows;
+  /** As far as it reaches. Without it, everywhere. */
+  reach?: { min: Vector3; max: Vector3 };
   /** A room that it does not reach: the cellar. */
   dark: { min: Vector3; max: Vector3 };
 }
@@ -120,9 +133,14 @@ export class LightRig {
   readonly #moon = {
     towards: new Vector3(0, 1, 0),
     across: new Vector4(),
+    acrossLow: new Vector4(),
     up: new Vector4(),
     window: NO_WINDOW.clone(),
-    rows: new Vector2(0, 1e6),
+    windowLow: NO_WINDOW.clone(),
+    rows: new Vector4(0, 1e6, -1e6, 0),
+    cross: new Vector2(-1e6, -1e6),
+    reachMin: EVERYWHERE.clone(),
+    reachMax: NOWHERE.clone(),
     darkMin: NOWHERE.clone(),
     darkMax: NOWHERE.clone(),
   };
@@ -187,18 +205,37 @@ export class LightRig {
    * Lets the moon in. Whatever is drawn with the material `hall`, faces the moon and lies in the light of a
    * window is printed with its moon plate. Nothing casts a shadow in it.
    */
-  setMoonlight({ towards, foot, up, along, pitch, width, height, bar, spray, tier, dark }: Moonlight): void {
+  setMoonlight(moonlight: Moonlight): void {
+    const { towards, along, spray, tier = 1e6, lower, reach, dark } = moonlight;
     const moon = this.#moon;
     moon.towards.copy(towards).normalize();
     // A spot is `a` shapes along the row and `b` metres up a shape if it lies on the ray from there to the moon.
-    const acrossAxis = new Vector3().crossVectors(up, moon.towards);
-    acrossAxis.divideScalar(acrossAxis.dot(along) * pitch);
+    const across = ({ foot, up, pitch }: MoonWindows, into: Vector4): void => {
+      const axis = new Vector3().crossVectors(up, moon.towards);
+      axis.divideScalar(axis.dot(along) * pitch);
+      into.set(axis.x, axis.y, axis.z, 0.5 - axis.dot(foot));
+    };
     const upAxis = new Vector3().crossVectors(moon.towards, along);
-    upAxis.divideScalar(upAxis.dot(up));
-    moon.across.set(acrossAxis.x, acrossAxis.y, acrossAxis.z, 0.5 - acrossAxis.dot(foot));
-    moon.up.set(upAxis.x, upAxis.y, upAxis.z, -upAxis.dot(foot));
-    moon.window.set(width / 2, height - width / 2, pitch, bar / 2);
-    moon.rows.set(spray, tier ?? 1e6);
+    upAxis.divideScalar(upAxis.dot(moonlight.up));
+    across(moonlight, moon.across);
+    moon.up.set(upAxis.x, upAxis.y, upAxis.z, -upAxis.dot(moonlight.foot));
+    moon.window.set(moonlight.width / 2, moonlight.height - moonlight.width / 2, moonlight.pitch, moonlight.bar / 2);
+    moon.rows.set(spray, tier, -1e6, 0);
+    moon.cross.set(moonlight.cross ?? -1e6, -1e6);
+    moon.acrossLow.copy(moon.across);
+    moon.windowLow.copy(moon.window);
+    if (lower) {
+      // Heights are counted up a shape of the main row. A shape that stands otherwise is that much taller in them.
+      const stretch = upAxis.dot(lower.up);
+      const height = upAxis.dot(lower.foot) + moon.up.w;
+      const row = Math.floor((height + 2) / tier);
+      across(lower, moon.acrossLow);
+      moon.windowLow.set(lower.width / 2, (lower.height - lower.width / 2) * stretch, lower.pitch, lower.bar / 2);
+      moon.rows.set(spray, tier, row + 1, height - row * tier);
+      moon.cross.y = lower.cross === undefined ? -1e6 : lower.cross * stretch;
+    }
+    moon.reachMin.copy(reach?.min ?? EVERYWHERE);
+    moon.reachMax.copy(reach?.max ?? NOWHERE);
     moon.darkMin.copy(dark.min);
     moon.darkMax.copy(dark.max);
   }
@@ -206,6 +243,7 @@ export class LightRig {
   /** No moon. */
   clearMoonlight(): void {
     this.#moon.window.copy(NO_WINDOW);
+    this.#moon.windowLow.copy(NO_WINDOW);
   }
 
   /** The inside of the carriage, where faces toward the window catch the light of the view. */
@@ -266,9 +304,14 @@ export class LightRig {
     look.uCabinMax.value.copy(this.#cabinMax);
     look.uMoon.value.copy(this.#moon.towards);
     look.uMoonAcross.value.copy(this.#moon.across);
+    look.uMoonAcrossLow.value.copy(this.#moon.acrossLow);
     look.uMoonUp.value.copy(this.#moon.up);
     look.uMoonWindow.value.copy(this.#moon.window);
+    look.uMoonWindowLow.value.copy(this.#moon.windowLow);
     look.uMoonRows.value.copy(this.#moon.rows);
+    look.uMoonCross.value.copy(this.#moon.cross);
+    look.uMoonMin.value.copy(this.#moon.reachMin);
+    look.uMoonMax.value.copy(this.#moon.reachMax);
     look.uDarkMin.value.copy(this.#moon.darkMin);
     look.uDarkMax.value.copy(this.#moon.darkMax);
   }

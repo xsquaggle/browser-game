@@ -57,12 +57,36 @@ describe('moonlight through the windows', () => {
     }
   });
 
+  it('gives the rows below windows of their own, with the foot of a shape where it was put', () => {
+    const lower = { foot: new Vector3(-18.5, 5.6, 7.6), up: new Vector3(0, 1, 0), pitch: 9.12, width: 4.2, height: 14.4, bar: 0.3 };
+    const other = new LightRig();
+    other.setMoonlight({ ...MOON, lower });
+    other.use(720);
+    const { x: spray, y: tier, z: firstMain, w: lift } = look.uMoonRows.value;
+    expect(spray).toBe(MOON.spray);
+    // The far wall keeps its own windows, and the wall nearer to the audience lies in a lower row.
+    const farWall = onTheWall(MOON.foot).up;
+    const nearWall = onTheWall(lower.foot).up;
+    expect(Math.floor((farWall + 2) / tier)).toBeGreaterThanOrEqual(firstMain);
+    const row = Math.floor((nearWall + 2) / tier);
+    expect(row).toBeLessThan(firstMain);
+    // Counted in its own row, the lower shape begins at its foot.
+    expect(nearWall - row * tier - lift).toBeCloseTo(0);
+    const low = look.uMoonAcrossLow.value;
+    const across = (spot: Vector3) => spot.x * low.x + spot.y * low.y + spot.z * low.z + low.w;
+    expect(across(lower.foot)).toBeCloseTo(0.5);
+    expect(across(lower.foot.clone().add(new Vector3(lower.pitch, 3, 0)))).toBeCloseTo(1.5);
+    expect(look.uMoonWindowLow.value.x).toBeCloseTo(lower.width / 2);
+    rig.use(720);
+  });
+
   it('takes the moon away again', () => {
     const other = new LightRig();
     other.setMoonlight(MOON);
     other.clearMoonlight();
     other.use(720);
     expect(look.uMoonWindow.value.x).toBeLessThan(0);
+    expect(look.uMoonWindowLow.value.x).toBeLessThan(0);
     rig.use(720);
     expect(look.uMoonWindow.value.x).toBeCloseTo(MOON.width / 2);
   });

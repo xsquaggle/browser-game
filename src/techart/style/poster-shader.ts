@@ -92,14 +92,23 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   #ifdef MOONLIT
     /** Towards the moon, whose light falls through tall windows that nobody sees. */
     uniform vec3 uMoon;
-    /** Where a spot lies in the window that lights it: xyz · position + w is across it, counted in windows, and up it, in metres. */
+    /**
+     * Where a spot lies in the window that lights it: xyz · position + w is across it, counted in windows, and up
+     * it, in metres. The rows of windows below the main one are counted across with a measure of their own.
+     */
     uniform vec4 uMoonAcross;
+    uniform vec4 uMoonAcrossLow;
     uniform vec4 uMoonUp;
     /** In metres. x: half a window, y: where its arch begins, z: from one window to the next, w: half the bar up its middle. */
     uniform vec4 uMoonWindow;
-    /** x: how wide the edge of a patch is sprayed, y: from one row of windows to the row above. */
-    uniform vec2 uMoonRows;
-    /** A room that the moon does not reach. */
+    uniform vec4 uMoonWindowLow;
+    /** x: how wide the edge of a patch is sprayed, y: from one row of windows to the row above, z: the lowest main row, w: how much higher the patches of the rows below it lie. */
+    uniform vec4 uMoonRows;
+    /** How high above its foot a window has a cross bar: in the main rows, and in those below. */
+    uniform vec2 uMoonCross;
+    /** As far as the moon reaches, and a room inside that where it does not. */
+    uniform vec3 uMoonMin;
+    uniform vec3 uMoonMax;
     uniform vec3 uDarkMin;
     uniform vec3 uDarkMax;
   #endif
@@ -155,15 +164,27 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   }
 
   #ifdef MOONLIT
-    /** How far inside a patch of moonlight, in metres. Below 0 it is outside, or behind a glazing bar. */
-    float throughWindows() {
-      float across = (fract(dot(vWorld, uMoonAcross.xyz) + uMoonAcross.w) - 0.5) * uMoonWindow.z;
+    /**
+     * How much of a spot the moon finds through the windows. The outline of a patch is sprayed. Its glazing bar and
+     * the ends of the moon's reach are clean, so that a wall is flat inside a patch and flat outside it.
+     */
+    float throughWindows(float grain) {
+      float reach = min(within(uMoonMin, uMoonMax), -within(uDarkMin, uDarkMax));
+      float reached = clamp(reach / max(fwidth(reach), 1e-4) + 0.5, 0.0, 1.0);
+      if (reached <= 0.0) return 0.0;
       float up = dot(vWorld, uMoonUp.xyz) + uMoonUp.w;
       // Rows of windows, one above the other. The sprayed edge reaches a little below a window's foot.
-      up -= uMoonRows.y * floor((up + 2.0) / uMoonRows.y);
+      float row = floor((up + 2.0) / uMoonRows.y);
+      bool low = row < uMoonRows.z;
+      up -= uMoonRows.y * row + (low ? uMoonRows.w : 0.0);
+      vec4 axis = low ? uMoonAcrossLow : uMoonAcross;
+      vec4 window = low ? uMoonWindowLow : uMoonWindow;
+      float across = (fract(dot(vWorld, axis.xyz) + axis.w) - 0.5) * window.z;
       // A straight part with half a circle on top. Above where the arch begins, the middle of the circle counts.
-      float pane = min(uMoonWindow.x - length(vec2(across, max(up - uMoonWindow.y, 0.0))), up);
-      return min(min(pane, abs(across) - uMoonWindow.w), -within(uDarkMin, uDarkMax));
+      float pane = min(window.x - length(vec2(across, max(up - window.y, 0.0))), up);
+      float outline = clamp((pane + grain * uMoonRows.x) / 0.06 + 0.5, 0.0, 1.0);
+      float bar = min(abs(across), abs(up - (low ? uMoonCross.y : uMoonCross.x))) - window.w;
+      return reached * outline * clamp(bar / max(fwidth(bar), 1e-4) + 0.5, 0.0, 1.0);
     }
   #endif
 
@@ -273,7 +294,7 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
 
       #ifdef MOONLIT
         // Moonlight through the windows is one flat step, on whatever part of the hall it finds.
-        float pane = clamp((throughWindows() + grain.y * uMoonRows.x) / 0.06 + 0.5, 0.0, 1.0);
+        float pane = throughWindows(grain.y);
         if (pane > 0.0) {
           float found = pane * (1.0 - weightsNight.x) * sprayed(dot(n, uMoon), 0.12, 34.0, 0.3, grain.x);
           weightsNight.yzw = mix(weightsNight.yzw, vec3(0.0, 0.0, 1.0 - weightsNight.x), found);

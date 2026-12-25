@@ -80,10 +80,15 @@ export const look = {
   uLampLevels: { value: new Vector3(-1e6, -1e6, -1e6) },
   uMoon: { value: new Vector3(0, 1, 0) },
   uMoonAcross: { value: new Vector4(0, 0, 0, 0) },
+  uMoonAcrossLow: { value: new Vector4(0, 0, 0, 0) },
   uMoonUp: { value: new Vector4(0, 0, 0, 0) },
   /** A window narrower than nothing: no moon shines. */
   uMoonWindow: { value: new Vector4(-1, 0, 1, 0) },
-  uMoonRows: { value: new Vector2(0, 1e6) },
+  uMoonWindowLow: { value: new Vector4(-1, 0, 1, 0) },
+  uMoonRows: { value: new Vector4(0, 1e6, -1e6, 0) },
+  uMoonCross: { value: new Vector2(-1e6, -1e6) },
+  uMoonMin: { value: new Vector3(-1e6, -1e6, -1e6) },
+  uMoonMax: { value: new Vector3(1e6, 1e6, 1e6) },
   uDarkMin: { value: new Vector3(1e6, 1e6, 1e6) },
   uDarkMax: { value: new Vector3(1e6, 1e6, 1e6) },
 };
