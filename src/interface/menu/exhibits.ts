@@ -10,6 +10,8 @@ export interface Exhibit {
   description: string;
   /** Whether it can be switched off. */
   machine: boolean;
+  /** Whether it has a peg drum. Time goes on when it is switched off, and only the machine rests. */
+  drum: boolean;
   /** Whether it is ever seen hanging in the game. A locomotive or a door upside down would look like a mistake. */
   hangs: boolean;
   /** See OnShow in src/render/turntable.ts. */
@@ -32,6 +34,7 @@ export function exhibits(): Exhibit[] {
         name,
         description: typeof description === 'string' ? description : '',
         machine: kind === 'machine',
+        drum: getModel(model).class === 'machine',
         hangs: kind === 'resource' || kind === 'fitting' || getModel(model).class === 'machine' || HANGS.includes(id),
         // The regulator was the crank in the first minute, and is the same model.
         ...(id === 'crank' && { working: 0 }),

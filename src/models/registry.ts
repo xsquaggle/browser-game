@@ -49,7 +49,7 @@ const TILT = 14;
 /** Where the turntable of the model room starts: with what the model asks for, or else with what suits its class. */
 export function firstLookOf(id: string): { turn: number; tilt: number; hanging: boolean; seconds: number } {
   const { class: kind, firstLook } = getModel(id);
-  const { hanging = false, seconds = 0 } = firstLook ?? {};
+  const { hanging = false, seconds = kind === 'machine' ? 2 : 0 } = firstLook ?? {};
   return { turn: firstLook?.turn ?? (kind === 'machine' ? 16 : 44), tilt: firstLook?.tilt ?? (hanging ? -TILT : TILT), hanging, seconds };
 }
 

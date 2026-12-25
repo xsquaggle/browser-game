@@ -32,6 +32,8 @@ export interface TurntablePose {
   hanging?: boolean;
   /** Shows the far shape of a scenery model. */
   far?: boolean;
+  /** On show: the moment, in seconds, at which a machine was switched off. Its pegs are out from then on. */
+  off?: number | undefined;
   /** `day` is the light on the stage. `night` is backstage, where machines have their lamp on. */
   light?: 'day' | 'night';
 }
@@ -47,7 +49,8 @@ export interface OnShow {
 
 /** The pegs of a machine on show. It works for six seconds and rests for two, so that one sees what they are for. */
 const PEGS_ON_SHOW = [true, true, true, true, true, true, false, false];
-const PEGS_OUT = PEGS_ON_SHOW.map(Number);
+/** Seconds that they take to sink into the drum when it is switched off. */
+const SINKS = 0.2;
 /** A hand on the crank is this much slower than an engine. */
 const BY_HAND = 0.25;
 
@@ -93,7 +96,7 @@ export class Turntable {
     this.#snowed = modelId === SNOWED;
     const { animation } = lookForModel(modelId);
     const moves = animation === null ? null : getAnimation(animation);
-    this.#batch = new ModelBatch(this.stage.content, modelId, moves);
+    this.#batch = new ModelBatch(this.stage.content, modelId, moves, undefined, onShow ? { without: model.firstLook?.without ?? [] } : undefined);
     this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
 
     if (model.class === 'scenery') {
@@ -117,14 +120,14 @@ export class Turntable {
     this.stage.light.aimSun(new Vector3(0, (low + high) / 2 + this.#lift, 0), Math.hypot(reach, (high - low) / 2) * 1.5);
   }
 
-  pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day' }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
-    const input = this.#inputAt(seconds);
+  pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day', off = Infinity }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
+    const input = this.#inputAt(seconds, off);
     const { low, high } = this.#room;
     const center = new Vector3(0, (low + high) / 2 + this.#lift, 0);
     const turned = (turn * Math.PI) / 180;
     const place = new Matrix4().setPosition(0, hanging ? center.y * 2 - this.#lift : this.#lift, 0);
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
-    this.#wear(place, turned, input);
+    this.#wear(place, turned, input, Math.max(0, Math.min(1, 1 - (seconds - off) / SINKS)));
     place.premultiply(new Matrix4().makeRotationY(turned)).multiply(new Matrix4().setPosition(this.#room.middleAt(input).negate()));
     this.#strip?.matrix.copy(place);
     this.#switchTo(light, place, input.working);
@@ -153,20 +156,20 @@ export class Turntable {
     shiftLens(camera, aspect, { x, y });
   }
 
-  #inputAt(seconds: number): AnimationInput {
+  #inputAt(seconds: number, off = Infinity): AnimationInput {
     if (!this.#onShow) return demoInput(seconds);
-    const input = this.#worn ? demoInput(seconds, PEGS_ON_SHOW) : demoInput(seconds);
+    const input = this.#worn ? demoInput(seconds, PEGS_ON_SHOW, off) : demoInput(seconds);
     const { working } = this.#onShow;
     return working === undefined ? input : { ...input, working, travel: input.travel * BY_HAND };
   }
 
-  /** Puts on the drum and the lamp. `place` is that of the machine before the table turns. */
-  #wear(place: Matrix4, turned: number, { travel, working }: AnimationInput): void {
+  /** Puts on the drum and the lamp. `place` is that of the machine before the table turns, and `out` how far its pegs are out. */
+  #wear(place: Matrix4, turned: number, { travel, working }: AnimationInput, out: number): void {
     if (!this.#worn) return;
     const { drums, table, lamp } = this.#worn;
     table.rotation.y = turned;
     drums.begin();
-    drums.addOnShow(place, travel, PEGS_OUT, working);
+    drums.addOnShow(place, travel, PEGS_ON_SHOW.map((on) => (on ? out : 0)), working);
     drums.end();
     const { x, y, z } = FITTINGS['work-lamp'];
     const at = new Matrix4().makeRotationY(turned).multiply(place).multiply(new Matrix4().makeTranslation(x, y, z));
@@ -206,6 +209,8 @@ export class Turntable {
 const FILLS = 0.88;
 /** Moments of the demonstration, in seconds, from which one sees how far everything moves. `amount` goes up in four. */
 const MOMENTS = Array.from({ length: 14 }, (_, i) => i * 0.31);
+/** How far around a model the parts beside it still belong in the picture, as a share of its height. */
+const NEAR = 0.25;
 /** A model is measured in so many slices, one over the other. */
 const SLICES = 16;
 
@@ -227,7 +232,7 @@ interface Room {
  * the origin of its machine. On show, a model may name a part that the table goes along with, and others that do not count.
  */
 function roomFor(model: Model, animation: Animation | null, inputAt: (seconds: number) => AnimationInput, onShow: boolean): Room {
-  const { follow, beside = [] } = (onShow && model.firstLook) || {};
+  const { follow, beside = [], without = [] } = (onShow && model.firstLook) || {};
   const rig = new Rig(model.parts, animation);
   const followed = rig.poses[model.parts.findIndex(({ name }) => name === follow)];
   const home = new Vector3();
@@ -239,28 +244,33 @@ function roomFor(model: Model, animation: Animation | null, inputAt: (seconds: n
   home.copy(travelled(inputAt(0)));
 
   const spot = new Vector3();
-  const visit = (see: (spot: Vector3) => void) => {
+  const visit = (see: (spot: Vector3, isBeside: boolean) => void) => {
     for (const seconds of animation ? MOMENTS : [0]) {
       const input = inputAt(seconds);
       const gone = travelled(input);
       rig.pose(new Matrix4(), input);
       for (const [i, { name, geometry }] of model.parts.entries()) {
-        if (beside.includes(name)) continue;
+        if (without.includes(name)) continue;
+        const isBeside = beside.includes(name);
         const corners = geometry.getAttribute('position');
-        for (let v = 0; v < corners.count; v++) see(spot.fromBufferAttribute(corners, v).applyMatrix4(rig.poses[i]!).sub(gone));
+        for (let v = 0; v < corners.count; v++) see(spot.fromBufferAttribute(corners, v).applyMatrix4(rig.poses[i]!).sub(gone), isBeside);
       }
     }
-    if (onShow && model.class === 'machine') for (const corner of cornersOfWorn()) see(spot.copy(corner));
+    if (onShow && model.class === 'machine') for (const corner of cornersOfWorn()) see(spot.copy(corner), false);
   };
   const box = new Box3();
-  visit((at) => box.expandByPoint(at));
+  visit((at, isBeside) => isBeside || box.expandByPoint(at));
   const stands = model.class === 'machine' || model.class === 'scenery';
   const axis = stands ? new Vector3() : box.getCenter(new Vector3()).setY(0);
+  // What stands close to the rest is seen with it, such as the table under the roll, but not the column under that.
+  const near = beside.length ? box.clone().expandByScalar((box.max.y - box.min.y) * NEAR) : box;
+  if (beside.length) visit((at, isBeside) => isBeside && near.containsPoint(at) && box.expandByPoint(at));
   const [low, high] = [box.min.y, box.max.y];
   const reaches = Array<number>(SLICES).fill(0);
-  visit(({ x, y, z }) => {
-    const slice = Math.min(SLICES - 1, Math.floor(((y - low) / (high - low || 1)) * SLICES));
-    reaches[slice] = Math.max(reaches[slice]!, Math.hypot(x - axis.x, z - axis.z));
+  visit((at) => {
+    if (!box.containsPoint(at)) return;
+    const slice = Math.min(SLICES - 1, Math.floor(((at.y - low) / (high - low || 1)) * SLICES));
+    reaches[slice] = Math.max(reaches[slice]!, Math.hypot(at.x - axis.x, at.z - axis.z));
   });
   return { low, high, reach: Math.max(...reaches), reaches, middleAt: (input) => travelled(input).add(axis) };
 }

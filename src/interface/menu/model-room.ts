@@ -31,7 +31,7 @@ export class ModelRoom implements Page {
   #pose: ((pose: TurntablePose) => void) | null = null;
   #at = 0;
   #variety = 0;
-  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, atWork: true };
+  #view = { turn: 0, tilt: 0, seconds: 0, hanging: false, off: undefined as number | undefined };
   /** What the player asked for with the switches. It holds for every exhibit, and wins over how a piece would start. */
   #wish: { night: boolean | null; hanging: boolean } = { night: null, hanging: false };
   #turning = true;
@@ -50,7 +50,7 @@ export class ModelRoom implements Page {
         this.#showSwitches();
       }, name);
     this.#switches = {
-      atWork: flip(text.atWork, () => (this.#view.atWork = !this.#view.atWork)),
+      atWork: flip(text.atWork, () => (this.#view.off = this.#view.off === undefined ? this.#view.seconds : undefined)),
       night: flip(text.night, () => (this.#wish.night = !this.#night)),
       hanging: flip(text.hanging, () => {
         this.#turnOver();
@@ -90,11 +90,12 @@ export class ModelRoom implements Page {
 
   update(_state: ReadonlyState, seconds: number): void {
     const view = this.#view;
-    // Only machines have the switch.
-    if (view.atWork || !this.#exhibits[this.#at]!.machine) view.seconds += seconds;
-    if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += TURNING * seconds;
-    const { turn, tilt, hanging } = view;
-    this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, light: this.#night ? 'night' : 'day' });
+    const { drum, machine } = this.#exhibits[this.#at]!;
+    if (drum || !machine || view.off === undefined) view.seconds += seconds;
+    // A machine turns its drum to the player when it comes to rest, whichever way up it is.
+    if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += (drum && view.hanging ? -TURNING : TURNING) * seconds;
+    const { turn, tilt, hanging, off } = view;
+    this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, off, light: this.#night ? 'night' : 'day' });
   }
 
   /** Land hangs below, where only the moon shines, so what hangs is seen by night unless the player says otherwise. */
@@ -119,6 +120,8 @@ export class ModelRoom implements Page {
     if (!exhibit) return;
     if (at !== this.#at || !this.#pose) {
       Object.assign(this.#view, firstLookOf(exhibit.models[0]!));
+      // What was switched off before is still off, and this has not begun.
+      if (this.#view.off !== undefined) this.#view.off = 0;
       if (this.#wish.hanging && exhibit.hangs && !this.#view.hanging) this.#turnOver();
     }
     this.#turning = true;
@@ -144,7 +147,7 @@ export class ModelRoom implements Page {
   }
 
   #showSwitches(): void {
-    const on = { night: this.#night, hanging: this.#view.hanging, atWork: this.#view.atWork };
+    const on = { night: this.#night, hanging: this.#view.hanging, atWork: this.#view.off === undefined };
     for (const key of ['night', 'hanging', 'atWork'] as const) setAttribute(this.#switches[key], 'aria-pressed', String(on[key]));
   }
 

@@ -15,8 +15,9 @@ import { smooth } from './camera/pose.ts';
 const MODEL = 'peg-drum';
 const PEGS = 8;
 const STEP = (Math.PI * 2) / PEGS;
-/** How far a peg that is off sinks into the drum, in metres. */
-const SUNK = 0.16;
+/** How far a peg that is off sinks into the drum, in metres, and how flat it gets, or its head would still show in the hole. */
+const SUNK = 0.12;
+const FLAT = 0.25;
 /** The share of a section during which the drum clicks on to its next peg. */
 const CLICK = 0.12;
 
@@ -25,6 +26,7 @@ const ALL_IN: readonly number[] = Array<number>(PEGS).fill(1);
 
 const matrix = new Matrix4();
 const turned = new Matrix4();
+const flattened = new Matrix4();
 const look: InstanceLook = { glow: 0, snow: 0, highlight: 0, seed: 0 };
 
 /** How far the drums have turned, in pegs. They hold still and click on once per section. */
@@ -95,7 +97,7 @@ export class PegDrums {
       for (const [peg, how] of out.entries()) {
         look.highlight = peg === pointed ? 1 : 0;
         matrix.makeTranslation(this.#at.x, this.#at.y, this.#at.z - SUNK * (1 - how));
-        matrix.multiply(turned.makeRotationZ((peg - turn) * STEP)).multiply(rest);
+        matrix.multiply(turned.makeRotationZ((peg - turn) * STEP)).multiply(rest).multiply(flattened.makeScale(1, 1, FLAT + (1 - FLAT) * how));
         pool.add(matrix, look, casts);
       }
     }

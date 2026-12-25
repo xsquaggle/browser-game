@@ -39,12 +39,14 @@ export interface FirstLook {
   tilt?: number;
   /** For what is only ever used hanging. `turn` and `tilt` are then those of the hanging model. */
   hanging?: true;
-  /** Seconds into its movement. */
+  /** Seconds into its movement. A machine has begun two seconds before, so that its rest is seen from in front. */
   seconds?: number;
   /** A part that travels. The table goes along with it, so that it stays where it is and the rest goes by. */
   follow?: string;
-  /** Parts that may run out of the picture, such as the ropes that a piece hangs from. The rest fills it. */
+  /** Parts that may run out of the picture, such as the chain that a piece hangs from. The rest fills it. */
   beside?: readonly string[];
+  /** Parts that are not shown, because they would hide the rest. */
+  without?: readonly string[];
 }
 
 interface Shown {

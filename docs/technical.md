@@ -268,9 +268,10 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 They are fixtures that the game never places.
 
 **The model room** (`src/interface/menu/exhibits.ts` says what stands in it) shows a machine complete, with its peg drum and its lamp.
-It works for six pegs and rests for two. A machine starts from the left with its drum in sight, everything else with its front to the
+It works for six pegs and rests for two, with its drum in front when it rests. Switched off, it finishes its stroke, the lamp goes out
+and the pegs sink while the land goes on. A machine starts from the left with its drum in sight, everything else with its front to the
 player. A model that looks better otherwise says so itself, with `firstLook` in `types.ts`: from which side, how far into its movement,
-which travelling part the table goes along with, and which parts may run out of the picture. The Shaker, for one, starts hanging.
+which travelling part the table goes along with, which parts may run out of the picture, and which are left out because they hide the rest. The Shaker, for one, starts hanging.
 "Hanging" is there only for what hangs in the game. It turns the piece over and keeps the same side in view (`turnedOver()` in
 `src/render/turntable.ts`), by moonlight unless the player has switched the night off.
 

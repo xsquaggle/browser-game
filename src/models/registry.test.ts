@@ -23,9 +23,9 @@ describe.each(modelIds())('model %s', (id) => {
   });
 
   it('names its own parts where it says how it is first seen', () => {
-    const { follow, beside = [] } = model.firstLook ?? {};
+    const { follow, beside = [], without = [] } = model.firstLook ?? {};
     const names = model.parts.map(({ name }) => name);
-    for (const name of [...(follow ? [follow] : []), ...beside]) expect(names).toContain(name);
+    for (const name of [...(follow ? [follow] : []), ...beside, ...without]) expect(names).toContain(name);
   });
 
   it('keeps to the limits of its class', () => {

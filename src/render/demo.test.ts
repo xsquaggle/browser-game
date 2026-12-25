@@ -43,6 +43,16 @@ it('rests while there is no peg, and works on as before when there is one again'
   expect([0.99, 1.99, 2.99, 3.99].map((seconds) => at(seconds).strikes)).toEqual([3, 3, 7, 11]);
 });
 
+it('ends its stroke and rests once it is switched off', () => {
+  const at = (seconds: number) => demoInput(seconds, [true], 2.2);
+  // It was on its way to the strike at 2.25.
+  expect(at(2.24).striking).toBe(1);
+  expect(at(2.26).cellsSinceStrike).toBeCloseTo(0.08);
+  expect(at(9).cellsSinceStrike).toBeCloseTo((9 - 2.25) * 8);
+  expect([2.1, 2.4, 2.7, 9].map((seconds) => at(seconds).working)).toEqual([1, expect.closeTo(0.5), 0, 0]);
+  expect([2.5, 9, 60].map((seconds) => at(seconds).striking + at(seconds).strikes)).toEqual([9, 9, 9]);
+});
+
 it('strikes on every second cell with all pegs in', () => {
   for (const seconds of [0, 0.3, 1.01, 7.77, 60.4]) {
     const { strikes, cellsSinceStrike, working, striking } = demoInput(seconds);
