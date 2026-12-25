@@ -19,6 +19,7 @@ import { join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
+import { manifest } from '../src/content/manifest.ts';
 import type { FrameReport } from '../src/dev/inspect.ts';
 import type { TurntablePose } from '../src/render/index.ts';
 // Brings in the type of window.testInterface.
@@ -42,8 +43,11 @@ const { values: options, positionals } = parseArgs({
 
 const TURNS = [0, 90, 180, 270];
 const TILTS = { side: 12, high: 50 };
-/** Below this share of the frame, whatever is there is too small to be the subject. */
-const MIN_COVERAGE = { world: 0.01, model: 0.04 };
+/**
+ * Below this share of the frame, whatever is there is too small to be the subject. A machine that only hangs casts
+ * no shadow on the floor, and much of it is air.
+ */
+const MIN_COVERAGE = { world: 0.01, model: 0.04, hanging: 0.01 };
 
 const failures: string[] = [];
 
@@ -110,9 +114,9 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
   for (const id of chosen) {
     if (!ids.includes(id)) throw new Error(`No model "${id}". There are: ${ids.join(', ')}`);
     const sheet: string[] = [];
-    for (const [name, pose] of modelPoses(classes[id]!)) {
+    for (const [name, pose] of modelPoses(id, classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), MIN_COVERAGE.model, true));
+      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), onlyHangs(id) ? MIN_COVERAGE.hanging : MIN_COVERAGE.model, true));
     }
     const file = join(out, `model-${id}.png`);
     await writeFile(file, Buffer.from(await contactSheet(page, sheet), 'base64'));
@@ -121,7 +125,7 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
 }
 
 /** Each picture is another moment, a quarter of a cell on, so that together they show the motion. */
-function modelPoses(modelClass: string): [name: string, pose: TurntablePose][] {
+function modelPoses(id: string, modelClass: string): [name: string, pose: TurntablePose][] {
   const poses: [string, TurntablePose][] = [];
   for (const [height, tilt] of Object.entries(TILTS)) {
     for (const turn of TURNS) poses.push([`${height}-${turn}`, { turn, tilt, seconds: poses.length / 32 }]);
@@ -137,7 +141,14 @@ function modelPoses(modelClass: string): [name: string, pose: TurntablePose][] {
   const hanging = modelClass === 'scenery';
   for (const turn of [0, 270]) poses.push([`night-${turn}`, { turn, tilt: hanging ? -20 : TILTS.side, seconds: 0.2, light: 'night', hanging }]);
 
+  if (onlyHangs(id)) for (const [, pose] of poses) pose.hanging = true;
   return poses;
+}
+
+/** The Shaker works on hanging land alone. Nobody ever sees it upright. */
+function onlyHangs(id: string): boolean {
+  const design = manifest.find((entry) => entry.model === id)?.design;
+  return !!design && 'worksOnRuns' in design && String(design['worksOnRuns']) === 'hanging';
 }
 
 /** Puts the middle square of each picture side by side. Runs in the page, which can handle images. */
