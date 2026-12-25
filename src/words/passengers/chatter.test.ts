@@ -19,6 +19,7 @@ const outlook = (passed: readonly Passing[], changes: Partial<Outlook> = {}): Ou
   secondsAtThisSpeed: 10,
   secondsHere: 600,
   canVary: true,
+  ploughed: false,
   looped: false,
   wantsToArrive: false,
   stationParts: 0,
