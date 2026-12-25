@@ -57,10 +57,10 @@ export class CameraDirector {
     return this.#works ? insideCarriage(this.#works, this.#pose.eye) : 0;
   }
 
-  /** Sits down in the carriage without a move, as at the start of a new game. */
-  startInCarriage(): void {
+  /** Sits down in the carriage without a move, as at the start of a new game. `glide` if the camera is there already. */
+  startInCarriage(glide = false): void {
     this.carriage.sit();
-    this.#enter('carriage', true);
+    this.#enter('carriage', !glide || this.calm);
   }
 
   /** Shows the whole works without a move, as when a save is opened. */

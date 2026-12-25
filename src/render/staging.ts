@@ -5,7 +5,7 @@
  */
 import type { Color } from 'three';
 import type { ReadonlyState } from '../sim/index.ts';
-import type { LightRig } from '../techart/style/light-rig.ts';
+import type { Lamp, LightRig } from '../techart/style/light-rig.ts';
 import type { Routes } from './route.ts';
 import type { Works } from './works.ts';
 
@@ -17,6 +17,20 @@ export interface TrainMove {
   rolled: number;
   /** 0 bolted down, 1 travelling. */
   loose: number;
+  /** How many of the upper carriages have come down onto the rails. Everyone in one hops as it touches. */
+  landed: number;
+  /** It has arrived, and everybody sits as at the beginning of a run. */
+  there: boolean;
+  /** The lamps in the carriages, 0 to 1. */
+  lit: number;
+  /** Its shadow falls on the land. Not while somebody looks out of it: then that is the brightest thing of all. */
+  shades: boolean;
+  /** Which hat points out of the window now. */
+  points: string | null;
+  /** 1 while the player has a lever in the carriage, and 0 for a crank. */
+  lever: number;
+  /** 1 while that stands at its post, and 0 in the middle of the ledge. */
+  parked: number;
 }
 
 export interface Staging {
@@ -29,6 +43,8 @@ export interface Staging {
   routes?: Routes;
   /** The `amount` of fixtures that the scene moves itself, by model. */
   amounts?: Readonly<Record<string, number>>;
+  /** And their `working`. */
+  working?: Readonly<Record<string, number>>;
   /** Cells that the works have turned since the scene began. Below 0 they run backwards. */
   turned?: number;
   /** Fixtures that are not there. */
@@ -42,6 +58,8 @@ export interface Staging {
   works?: Works;
   /** What is seen where nothing is. */
   background?: Color;
+  /** Lamps beside those of the machines. */
+  lamps?: readonly Lamp[];
   /** Changes the light after the shed's own has been set. */
   light?: (rig: LightRig) => void;
 }

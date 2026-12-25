@@ -232,7 +232,7 @@ describe('saving', () => {
     ['a machine where there is no bay', replaced('"run":"stage","bay":0', '"run":"stage","bay":77')],
     ['a number that became null', changed({ tick: Number.NaN })],
     ['money that is no number', changed({ money: '12' })],
-    ['an upgrade beyond the last', changed({ levels: { ...good.state.levels, oil: 9 } })],
+    ['an upgrade beyond the last', changed({ levels: { ...good.state.levels, shafts: 9 } })],
     ['a missing upgrade', changed({ levels: {} })],
     ['a shaft that is missing', changed({ shafts: { ...good.state.shafts, floor: undefined } })],
     ['no main strip', changed({ strips: good.state.strips.slice(1), machines: [] })],
@@ -278,6 +278,14 @@ describe('old saves', () => {
     const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version: 8, state: old }));
     expect(loaded).toMatchObject({ ok: true, state: { levels: { boiler: 4, shafts: 2 }, shafts: createState().shafts } });
     if (loaded.ok) expect(loaded.state.machines).toEqual(machines.map((machine) => ({ ...machine, fitting: null })));
+  });
+
+  it('with oil and paste load without them, and with a shaft for the keepsake that brought paste', () => {
+    const { state } = scriptedRun(5);
+    const old = { ...state, levels: { ...state.levels, oil: 2, paste: 1, shafts: 1 }, keepsakes: ['keepsake-roll', 'keepsake-paste'] };
+    const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version: 9, state: old }));
+    const levels = { ...state.levels, shafts: 2 };
+    expect(loaded).toEqual({ ok: true, state: { ...state, levels, keepsakes: ['keepsake-roll', 'keepsake-shaft'] } });
   });
 
   it('from before there were fittings load with none', () => {

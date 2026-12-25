@@ -20,6 +20,8 @@ export const RISE = 1.8;
 /** Height of the pivot over the strip, with the blades open and closed. */
 const OPEN_AT = 2.75;
 const CLOSED_AT = 3.95;
+/** And at the end, right under the rail, so that the cut is seen and the land gets through with its trees. */
+const AWAY = 9.4;
 /** Each blade leans out by this much, so that both edges of the strip lie between them. */
 const WIDE = 0.92;
 /** Not quite a right angle, so that the player in front of the stage still sees two blades. */
@@ -42,7 +44,7 @@ const height = (t: number): number => {
   const lifted = PIVOT + 0.25 * ease(part(t, 1.2, 1.6));
   const down = lifted + (OPEN_AT - lifted) * ease(part(t, 3.5, 5.6));
   // The blow runs up the chain.
-  return down + (CLOSED_AT - OPEN_AT) * part(t, CUTS - 0.16, CUTS) + 0.16 * ring(t - CUTS, 0.5, 0.3) + (PIVOT - CLOSED_AT) * ease(part(t, 7.8, 9));
+  return down + (CLOSED_AT - OPEN_AT) * part(t, CUTS - 0.16, CUTS) + 0.16 * ring(t - CUTS, 0.5, 0.3) + (AWAY - CLOSED_AT) * ease(part(t, 7.8, 9));
 };
 /** Chain and shears hang in one line, which leans back while the runner pulls away and swings when it stops. */
 const lean = (t: number): number => 0.15 * ease(part(t, 1.9, 2.5)) * (1 - ease(part(t, 3.2, 4.2))) - 0.09 * ring(t - 4.1, 1.5, 0.6);

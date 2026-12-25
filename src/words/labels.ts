@@ -179,9 +179,7 @@ export const shop = {
   carriage: 'Seats for {n}',
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
-  oil: 'Machines {n}% quicker',
   shafts: 'Fast shafts: {n}',
-  paste: 'Things set {n}% sooner',
   station: 'Next part: {name}',
   stationParts: '{n} of 6 built',
 } as const;

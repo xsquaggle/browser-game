@@ -198,7 +198,7 @@ describe('the arrival', () => {
     expect(later).toBe(tick + 500);
     expect(after).toEqual(before);
     for (const command of [
-      { type: 'remove', machineId: 1 }, { type: 'set-speed', sectionsPerMinute: 20 }, { type: 'upgrade', id: 'oil' },
+      { type: 'remove', machineId: 1 }, { type: 'set-speed', sectionsPerMinute: 20 }, { type: 'upgrade', id: 'shafts' },
       { type: 'stop' }, { type: 'let-go' }, { type: 'next-run', keepsake: null },
     ] as const) expect(sim.dispatch(command)).toEqual({ ok: false, reason: 'locked' });
     order(sim, { type: 'cut' });
@@ -356,7 +356,7 @@ describe('the next run', () => {
     const { state } = withAll();
     expect(rollCells(state)).toBe(rollCells(createState()) * 1.25);
     expect(mainStrip(state).roll).toBe(rollCells(state));
-    expect(state.levels).toEqual({ carriage: 1, boiler: 1, gearing: 0, oil: 0, shafts: 0, paste: 1 });
+    expect(state.levels).toEqual({ carriage: 1, boiler: 1, gearing: 0, shafts: 1 });
     expect(state.unlocked).toEqual(['peg-drums']);
     expect(state.machines).toMatchObject([{ kind: 'shepherd', strip: 'near', run: 'stage', bay: 2 }]);
     // It was given, so it is no money in hand and makes the next one no dearer.

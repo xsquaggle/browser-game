@@ -1,3 +1,4 @@
+import { MACHINE_SPACE } from '../measures.ts';
 import { TRACK } from './shed-measures.ts';
 import { STOREY, TRAIN } from './train-parts.ts';
 
@@ -10,6 +11,16 @@ export const CRANE = {
   eye: 7.4,
   /** How much higher everything hangs before it is let down. */
   lift: 5.5,
+} as const;
+
+/** The straps of the sling. Its animation says how low they reach. */
+export const STRAPS = {
+  /** Under the beam, which clears the tallest machine. */
+  top: MACHINE_SPACE.top + 0.5,
+  /** Where they end with nothing in them. */
+  loose: 2.2,
+  /** From the middle of the machine, along the strip. */
+  apart: 0.92,
 } as const;
 
 const RING = 3.45;

@@ -11,6 +11,7 @@ import { firstView, fittings, letters, shafts, speech } from './interface/playin
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
+import { sceneStarts } from './lib/scene-starts.ts';
 
 const SIZE = { width: 1280, height: 720 };
 const failures: string[] = [];
@@ -31,7 +32,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -111,6 +112,7 @@ async function building(page: Page): Promise<void> {
 
   // Every run can be pointed at from the view the game opens with.
   await page.keyboard.press('1');
+  await settle(page);
   for (const [run, bay] of [['stage', 0], ['ceiling', 2], ['floor', 0], ['floor', 8], ['return', 5]] as const) {
     await moveTo(page, await at(page, run, bay));
     const { tool, spot } = await tools(page);
@@ -339,6 +341,47 @@ async function firstMinute(page: Page): Promise<void> {
   await page.mouse.up();
   await play(page, 1);
   expect('a click lets it down', (await machines(page)).length === 1);
+}
+
+/** The belt stands, and the shears come down over the strip. A click or the space bar cuts it, but not before they hang there. */
+async function cutting(page: Page): Promise<void> {
+  const arrival = () => page.evaluate(() => window.testInterface!.state().arrival);
+  const save = writeSave(sceneStarts['silence']!.starts['poor']!());
+  const again = async () => {
+    await page.evaluate((save) => void window.testInterface!.load(save), save);
+    await play(page, 0.1);
+  };
+  /** Where they hang in the picture of the scene. */
+  const shears = { x: SIZE.width * 0.37, y: SIZE.height * 0.52 };
+
+  await again();
+  await moveTo(page, shears);
+  await play(page, 12);
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  await page.keyboard.down('Space');
+  await play(page, 10);
+  await page.keyboard.up('Space');
+  expect('nothing that is pressed before the shears hang there cuts the strip', (await arrival()) === 'arrived');
+  expect('the shears can be taken hold of', (await cursor(page)) === 'grab');
+  await moveTo(page, { x: SIZE.width * 0.8, y: SIZE.height * 0.2 });
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  expect('a click beside them does nothing', (await arrival()) === 'arrived');
+  await moveTo(page, shears);
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  expect('a click on the shears cuts the strip', (await arrival()) === 'cut');
+
+  await again();
+  await play(page, 22);
+  await page.keyboard.down('Space');
+  await play(page, 0.1);
+  await page.keyboard.up('Space');
+  expect('and so does the space bar', (await arrival()) === 'cut');
 }
 
 /** Shoves the camera about at random. It must never lose the works or go into them. */
