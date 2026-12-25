@@ -56,7 +56,7 @@ export function spindle(): BufferGeometry {
     ...bevelGear({ half: true, small: true }).map((piece) => piece.scale(BEVELS, BEVELS, BEVELS).rotateX(Math.PI / 2)),
     ink(turned([[0, y - 0.1], [radius - 0.04, y - 0.1], [radius, y - 0.06], [radius, y + 0.06], [radius - 0.04, y + 0.1], [0, y + 0.1]], 28), 'bottle', { tone: 0.2 }),
     ink(turned([[0.2, y + 0.1], [0.2, y + 0.24], [0.13, y + 0.32], [0, y + 0.32]], 18), 'brass'),
-    ink(turned([[0, pivot - 0.12], [0.21, pivot - 0.1], [0.25, pivot], [0.21, pivot + 0.1], [0.11, pivot + 0.18], [0.11, height], [0.17, height + 0.06], [0.17, height + 0.16], [0.08, height + 0.3], [0, height + 0.34]], 22), 'brass', { tone: 0.1 }),
+    ink(turned([[0, pivot - 0.12], [0.21, pivot - 0.1], [0.25, pivot], [0.21, pivot + 0.1], [0.11, pivot + 0.18], [0.11, height], [0.17, height + 0.06], [0.17, height + 0.16], [0.14, height + 0.25], [0.07, height + 0.32], [0, height + 0.34]], 26), 'brass', { tone: 0.1 }),
   );
 }
 

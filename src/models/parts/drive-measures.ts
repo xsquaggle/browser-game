@@ -28,13 +28,13 @@ const secondPitch = pinionPitch * ratio;
 export const ROLLERS = { y: -2.03 - ROLLER.radius, x: [20.53, 23.33] } as const;
 
 /** The shaft under the train, along x. Up to `quiet` its stripe keeps to the shade of the train. */
-export const LAY = { y: ROLLERS.y, z: 7.5, from: 20.2, quiet: 40.6, radius: 0.12 } as const;
+export const LAY = { y: ROLLERS.y, z: 7.5, from: 20.2, quiet: 40.6, radius: 0.17 } as const;
 
 /**
- * The pipe that brings the steam from the organ to the locomotive: along the edge of the yard, over the shaft, which hangs
- * from it, and then along the trestle.
+ * The two ends of the pipe that brings the steam from the organ to the locomotive. Everything between them lies under the
+ * yard and the trestle, so that nothing runs beside the shaft and looks as if it carried the power.
  */
-export const STEAM = { yard: { x: 57.5, y: -3.16 }, over: LAY.y + 0.5, under: -3.02, down: 40.75, low: 25.05, z: 7.36, end: { x: 18.3, y: -1.75 }, radius: 0.12 } as const;
+export const STEAM = { radius: 0.13, organ: { y: -2.75, ground: -3.7 }, train: { x: 18.3, under: -3.08, from: 4.4, z: 7.36, top: -1.75 } } as const;
 
 const FINE = { module: 0.09 } as const;
 const finePitch = (TEETH.fine * FINE.module) / 2, crossPitch = (TEETH.cross * FINE.module) / 2;

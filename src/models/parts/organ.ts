@@ -1,6 +1,6 @@
 /**
- * The case of the steam organ, with a socket for each of its six boilers, a warm fire and one big dial. Around the pipes goes
- * a green crest that has the shape of all six. Until a pipe comes, its place is a dark hole with a brass ring below it.
+ * The case of the steam organ, with a socket for each of its five boilers, a warm fire and one big dial. Around the pipes goes
+ * a green crest that has the shape of all five. Until a pipe comes, its place is a dark hole with a brass ring below it.
  *
  * The origin is the middle of its front edge on the ground.
  */
@@ -19,7 +19,7 @@ const half = width / 2;
 /** The right half of the crest's outline from the bottom to its point, `out` metres outside the pipes' tops. */
 function gable(out: number): Point[] {
   const edge = half - 0.42 + out;
-  return [[edge, 0.1 - out], ...curve([[edge, 7.9 - height + 0.5 + out], [1.66 + out * 0.8, 11.3 - height + out * 0.6], [0.86 + out * 0.6, 14.1 - height + out * 0.7], [0, 15.9 - height + out * 1.6]], 6)];
+  return [[edge, 0.1 - out], ...curve([[edge, 7.9 - height + 0.5 + out], [1.5 + out * 0.8, 11.3 - height + out * 0.6], [0.66 + out * 0.6, 14.2 - height + out * 0.7], [0, 15.9 - height + out * 1.6]], 6)];
 }
 
 function outline(out: number): Point[] {
@@ -85,11 +85,12 @@ export function organNeedle(): BufferGeometry {
 /** One boiler. Its origin is the middle of its top edge, and it hangs down into its socket. */
 export function organPipe(): BufferGeometry {
   const { radius: r, length } = pipe;
-  // Lit from the left, one step lighter than the windows behind it.
-  const lit = (_at: unknown, facing: { x: number }) => Math.max(0, Math.min(1, 0.62 - facing.x * 1.1));
+  // One step lighter than the windows behind it on the left, where the moon comes from, and in shade on the right. Nothing
+  // in between, which would spray grain over the whole pipe.
+  const lit = (_at: unknown, facing: { x: number }) => (facing.x < 0.3 ? 1 : 0);
   const strap = (y: number) => ink(turned([[r, y - 0.07], [r + 0.04, y - 0.05], [r + 0.04, y + 0.05], [r, y + 0.07]], 20), 'navy', { tone: 0.2 });
   return join(
-    ink(turned([[r, -length], [r, -0.12], [r + 0.02, -0.1]], 24), 'dusk', { to: 'lilac', blend: lit }),
+    ink(turned([[r, -length], [r, -0.12], [r + 0.02, -0.1]], 24), 'dusk', { to: 'lilac', blend: lit, tone: -0.12 }),
     ink(turned([[r - 0.02, -0.12], [r + 0.07, -0.1], [r + 0.07, 0], [r - 0.06, 0.02], [r - 0.08, -0.3], [0, -0.3]], 24), 'brass'),
     ...[-3, -6, -9].map(strap),
     // The mouth: a brass lip over a dark slot.

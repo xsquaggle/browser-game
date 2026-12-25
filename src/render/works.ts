@@ -5,7 +5,8 @@
 import { Vector3 } from 'three';
 import { tuning } from '../content/tuning.ts';
 import { BAY, LAND_TOP, MACHINE_SPACE } from '../models/measures.ts';
-import { AXLES, LAY, STEAM } from '../models/parts/drive-measures.ts';
+import { AXLES, LAY } from '../models/parts/drive-measures.ts';
+import { OPENING } from '../models/parts/shed-measures.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
 import { storeysOf } from './feelings.ts';
@@ -141,7 +142,7 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
   // Right of the Great Wheel the shaft goes on, over the gears that turn that wheel.
   const gears: Box = {
     min: { x: stage.to + 1, y: stage.y + AXLES.pinion.y - 1.5, z: 0 },
-    max: { x: stage.from + STEAM.yard.x + 0.5, y: stage.y + 3, z: LAY.z + 0.4 },
+    max: { x: stage.from + OPENING.right, y: stage.y + 3, z: LAY.z + 0.4 },
   };
   const heights = [...new Set(baysOf(main).map((bay) => bay.matrix.elements[13]!))].sort((a, b) => b - a);
   const levels = heights.slice(1).map((height, i) => (height + heights[i]!) / 2);
@@ -154,6 +155,8 @@ function survey(state: ReadonlyState, main: DeepReadonly<Strip>, carriages: numb
   const hall = { left: stage.from + sides.left, right: stage.from + sides.right, front: sides.front };
   const shut = !main.path.pieces.some(({ id }) => id === 'floor');
   const view = structuredClone(bounds);
+  // The corner where the shaft from the train turns to the wheels has to be in it, or nobody can follow the power.
+  view.max.x = Math.max(view.max.x, stage.from + AXLES.cross.x);
   if (shut) {
     view.min.y = stage.y - YARD_DEPTH;
     // The yard lies close under the stage, and in its shade.

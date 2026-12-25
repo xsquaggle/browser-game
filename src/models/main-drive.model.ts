@@ -21,12 +21,15 @@ import type { BuildModel } from './types.ts';
 
 const along = (geometry: BufferGeometry) => geometry.rotateX(Math.PI / 2);
 
+/** Where the arm at the corner holds the front end of the cross shaft. */
+const CORNER = LAY.z + 0.36;
+
 /** The shaft under the train. Its bevel gears stand to the right of each roller, and to the left of the corner. */
 function lay(): BufferGeometry {
   const end = AXLES.cross.x - BEVEL.radius - 0.1;
   const gear = (x: number, way: 1 | -1) => bevelGear({ half: true }).map((piece) => piece.rotateY((way * Math.PI) / 2).translate(x, 0, 0));
   return join(
-    shaft(end - LAY.from, LAY.radius, TURNS.lay, (x) => (x < LAY.quiet - LAY.from ? -0.5 : 0.15), 0.2).translate(LAY.from, 0, 0),
+    shaft(end - LAY.from, LAY.radius, TURNS.lay, (x) => (x < LAY.quiet - LAY.from ? -0.32 : 0.15), 0.2).translate(LAY.from, 0, 0),
     ...ROLLERS.x.flatMap((x) => gear(x, -1)),
     ...gear(AXLES.cross.x, 1),
   );
@@ -35,12 +38,11 @@ function lay(): BufferGeometry {
 /** From the corner back to the second wheel, with a small gear at its end. */
 function cross(): BufferGeometry {
   const back = GOVERNOR.z - 0.3;
-  const front = LAY.z + BEVEL.radius + 0.42;
+  const front = CORNER;
   return join(
-    shaft(front - back, LAY.radius, TURNS.cross).rotateY(-Math.PI / 2).translate(0, 0, back - LAY.z),
+    shaft(front - back, 0.13, TURNS.cross).rotateY(-Math.PI / 2).translate(0, 0, back - LAY.z),
     ...bevelGear(),
     ink(gearPlate(GEARS.cross, 0.4, [], 0.03).translate(0, 0, DEPTHS.fine - LAY.z), 'vermilion', { tone: 0.1 }),
-    ink(along(turned([[0.17, 0], [0.17, 0.06], [0.08, 0.14], [0, 0.14]], 16)).translate(0, 0, front - LAY.z), 'brass'),
   );
 }
 
@@ -87,12 +89,12 @@ const bearing = (radius: number) => [
   ink(along(turned([[radius * 0.55, 0.16], [radius * 0.55, 0.22], [radius * 0.35, 0.3], [0, 0.3]], 18)), 'brass'),
 ];
 
-/** A thin arm from the wall to an axle, as in a watch. */
-function bridge(from: readonly [number, number], bend: readonly [number, number], to: { x: number; y: number }, z: number, radius: number): BufferGeometry[] {
+/** A thin arm from the wall to an axle at `z`, as in a watch. `back` is where it leaves the wall. */
+function bridge(from: readonly [number, number], bend: readonly [number, number], to: { x: number; y: number }, z: number, radius: number, back = z): BufferGeometry[] {
   return [
-    ink(horn([[from[0], from[1], z], [bend[0], bend[1], z], [to.x, to.y, z]], (t) => [0.3 - 0.14 * t, 0.12]), 'bottle', { tone: 0.15 }),
-    ink(block(0.24, 1.5, 0.9, { bevel: 0.06 }).translate(from[0] - 0.05, from[1] - 0.75, z), 'bottle'),
-    bolts(4, 0.42, 0.07, 0).scale(1, 1.3, 1).rotateY(-Math.PI / 2).translate(from[0] - 0.17, from[1], z),
+    ink(horn([[from[0], from[1], back], [bend[0], bend[1], z], [to.x, to.y, z]], (t) => [0.3 - 0.14 * t, 0.12]), 'bottle', { tone: 0.15 }),
+    ink(block(0.24, 1.5, 0.9, { bevel: 0.06 }).translate(from[0] - 0.05, from[1] - 0.75, back), 'bottle'),
+    bolts(4, 0.42, 0.07, 0).scale(1, 1.3, 1).rotateY(-Math.PI / 2).translate(from[0] - 0.17, from[1], back),
     ...bearing(radius).map((piece) => piece.translate(to.x, to.y, z)),
   ];
 }
@@ -102,32 +104,23 @@ function hanger(x: number): BufferGeometry[] {
   const edge = TRACK.z + 1.75;
   return [
     ink(block(0.2, 0.18, LAY.z - edge + 0.1, { bevel: 0.03 }).translate(x, LAY.y - 0.42, (LAY.z + edge) / 2 - 0.02), 'bottle', { tone: 0.1 }),
-    ink(plate([[-0.14, -0.4], [0.14, -0.4], [0.2, 0], ...arc(0, 0, 0.21, 10, 170, 8), [-0.2, 0]], 0.18, { bevel: 0.03 }).rotateY(Math.PI / 2).translate(x, LAY.y, LAY.z), 'bottle', { tone: 0.2 }),
-    ink(turned([[0.16, -0.13], [0.16, 0.13]], 14).rotateZ(Math.PI / 2).translate(x, LAY.y, LAY.z), 'brass'),
+    ink(plate([[-0.14, -0.4], [0.14, -0.4], [0.26, 0], ...arc(0, 0, 0.27, 10, 170, 8), [-0.26, 0]], 0.18, { bevel: 0.03 }).rotateY(Math.PI / 2).translate(x, LAY.y, LAY.z), 'bottle', { tone: 0.2 }),
+    ink(turned([[LAY.radius + 0.05, -0.13], [LAY.radius + 0.05, 0.13]], 14).rotateZ(Math.PI / 2).translate(x, LAY.y, LAY.z), 'brass'),
   ];
 }
 
-/** A round pipe through points, with bends, and a flange wherever two lengths of it meet. */
+/** The two ends of the steam pipe: from the case into the yard, and from under the trestle up to the cylinder. */
 function steamPipe(): BufferGeometry[] {
-  const { yard, over, under, down, low, z, end, radius: r } = STEAM;
-  const at = { x: ORGAN.at.x, z: ORGAN.at.z };
-  const way: [number, number, number][] = [
-    [at.x - 2, yard.y, at.z - 0.4], [at.x - 2, yard.y, at.z + 1], [yard.x, yard.y, at.z + 1], [yard.x, yard.y, LAY.z], [yard.x, over, LAY.z],
-    [down, over, LAY.z], [down, under, z], [low, under, z], [low, under - 0.52, z], [end.x, under - 0.52, z], [end.x, end.y, z],
-  ];
-  const flange = (x: number, y: number, depth: number, axis: 'x' | 'y' | 'z') => {
-    const piece = turned([[r, -0.08], [r + 0.07, -0.08], [r + 0.07, 0.08], [r, 0.08]], 12);
-    if (axis === 'x') piece.rotateZ(Math.PI / 2);
-    if (axis === 'z') piece.rotateX(Math.PI / 2);
-    return ink(piece.translate(x, y, depth), 'bottle', { tone: 0.35 });
-  };
+  const { radius: r, organ, train: { x, under, from, z, top } } = STEAM;
+  const left = ORGAN.at.x - 2.2, front = ORGAN.at.z;
+  const collar = (geometry: BufferGeometry) => ink(geometry, 'bottle', { tone: 0.35 });
+  const ring = () => turned([[r, -0.08], [r + 0.08, -0.08], [r + 0.08, 0.08], [r, 0.08]], 12);
   return [
-    ink(rounded(way, r), 'bottle', { tone: 0.2 }),
-    ...[-6, 0].map((depth) => flange(yard.x, yard.y, depth, 'z')),
-    ...[56, 51.4, 47.6, 42.4].map((x) => flange(x, over, LAY.z, 'x')),
-    ...[38.4, 34.4, 30.4, 26.4].map((x) => flange(x, under, z, 'x')),
-    ...[21.8].map((x) => flange(x, under - 0.5, z, 'x')),
-    ink(turned([[r, -0.1], [r + 0.1, -0.08], [r + 0.1, 0.08], [r + 0.02, 0.12], [r + 0.02, 0.26], [0, 0.26]], 14).translate(end.x, end.y, z), 'brass'),
+    ink(rounded([[left, organ.y, front - 0.3], [left, organ.y, front + 0.8], [left, organ.ground, front + 0.8]], r), 'bottle', { tone: 0.2 }),
+    collar(ring().translate(left, ORGAN.at.y + 0.08, front + 0.8)),
+    ink(rounded([[x, under, from], [x, under, z], [x, top, z]], r), 'bottle', { tone: 0.1 }),
+    collar(ring().translate(x, (under + top) / 2, z)),
+    ink(turned([[r, -0.1], [r + 0.1, -0.08], [r + 0.1, 0.08], [r + 0.02, 0.12], [r + 0.02, 0.26], [0, 0.26]], 14).translate(x, top, z), 'brass'),
   ];
 }
 
@@ -157,15 +150,11 @@ function frame(): BufferGeometry {
   return join(
     ...[27.6, 31.6, 35.6, 39.4].flatMap(hanger),
     ...steamPipe(),
-    // The long shaft hangs from the pipe where nothing else is near.
-    ...[45, 49.6].flatMap((at) => [
-      ink(block(0.12, STEAM.over - LAY.y, 0.12, { bevel: 0.03 }).translate(at, LAY.y, LAY.z), 'bottle', { tone: 0.1 }),
-      ink(turned([[0.18, -0.12], [0.18, 0.12]], 14).rotateZ(Math.PI / 2).translate(at, LAY.y, LAY.z), 'brass'),
-    ]),
     // A beam from the yard, on which the governor and the back end of the cross shaft rest.
     ink(block(wall + 0.8 - (x - 0.9), 0.24, 0.3, { bevel: 0.05 }).translate((wall + 0.8 + x - 0.9) / 2, y - 0.12, z), 'bottle', { tone: 0.05 }),
     ink(block(0.4, y + 3.3, 0.44, { bevel: 0.06 }).translate(wall + 0.55, -3.4, z), 'bottle'),
     ...stand(),
+    ...bridge([wall, -5.6], [55.5, -3.5], AXLES.cross, CORNER, 0.24, OPENING.front - 1.7),
     ...bridge([wall, -7.2], [55.3, -5.6], big, DEPTHS.dogs + 1.02, 0.3),
     ...bridge([wall, -9.4], [54, -9], small, DEPTHS.dogs + 0.62, 0.26),
     organCase().translate(ORGAN.at.x, ORGAN.at.y, ORGAN.at.z),
