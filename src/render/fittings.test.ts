@@ -45,6 +45,7 @@ class Watched {
     const land: Tops = {
       headroom: { under: () => { this.ducking += 1; }, start: (_row, _strip, _bay, slot, _cells, height) => { this.started = { slot, height }; } },
       topOf: (_strip, slot) => (slot % 3) / 2,
+      groundOf: () => 0,
     };
     this.#fittings = new Fittings(this.parent, land);
   }
@@ -227,7 +228,7 @@ it('draws all that machines carry in few draw calls', () => {
   const kinds = ['feeler', 'mallet'] as const;
   const parent = new Group();
   const sim = new Simulation(stateWith({ phase: 'undercroft', sectionsPerMinute: 24, machines: kinds.map((fitting, bay) => ({ kind: 'planter', run: 'floor', bay, fitting })) }));
-  const fittings = new Fittings(parent, { headroom: { under: () => {}, start: () => {} }, topOf: () => 0 });
+  const fittings = new Fittings(parent, { headroom: { under: () => {}, start: () => {} }, topOf: () => 0, groundOf: () => 0 });
   const motions = new MachineMotions({ spotOf: () => null });
   const { state } = sim;
   motions.sync(state);

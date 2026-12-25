@@ -64,6 +64,10 @@ export class Strips implements Spots, Tops {
     return this.#things.topOf(strip, slot);
   }
 
+  groundOf(strip: ReadonlyStrip, slot: number): number {
+    return this.#things.groundOf(strip, slot);
+  }
+
   /** Returns true if any land has changed since the last frame. */
   #syncGround({ tick, strips }: ReadonlyState): boolean {
     // Between ticks only the travel has changed. A loaded save is another object.

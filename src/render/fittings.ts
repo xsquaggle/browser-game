@@ -2,12 +2,13 @@ import { Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel, hasModel } from '../models/registry.ts';
-import { CELL_LENGTH, FEELS, TICKS_PER_SECOND, cellCount, outcomeAt, slotAt } from '../sim/index.ts';
+import { CELL_LENGTH, FEELS, TICKS_PER_SECOND, cellCount, outcomeAt, pegAt, slotAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { FEELER } from '../techart/animations/feeler.animation.ts';
 import { startOf } from '../techart/animations/mallet.animation.ts';
+import { PLOUGH, heightOf } from '../techart/animations/plough.animation.ts';
 import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, swings, takesIt } from '../techart/fitting-moment.ts';
 import type { Bay } from './bays.ts';
 import { FittingBatch } from './fitting-batch.ts';
@@ -23,6 +24,8 @@ export interface Tops {
   readonly headroom: Pick<Headroom, 'under' | 'start'>;
   /** How high the land on a cell reaches, with whatever stands there. In metres over the bare strip. */
   topOf(strip: DeepReadonly<Strip>, slot: number): number;
+  /** The same without what stands there. */
+  groundOf(strip: DeepReadonly<Strip>, slot: number): number;
 }
 
 const LONG_AGO = 1e6;
@@ -33,6 +36,16 @@ const OVER = FITTED.shakes + FITTED.shaking;
 const ARM = { at: 0.5, seconds: 0.12 };
 /** Seconds in which the clock turns to another face. */
 const CLOCK = 0.3;
+/** Cells from the plough's blade to the roller of its machine. */
+const AHEAD = 5;
+/** The blade falls, in metres a second each second, and comes up again some of the way. */
+const FALL = { pull: 34, rebound: 0.24, still: 0.9 };
+/** How hard it is drawn up. It begins and ends softly. */
+const HOIST = 11;
+/** Seconds beforehand that it is let go, to be down in time. */
+const EARLY = 0.24;
+/** Longer than this between two frames is a jump in time. */
+const AT_ONCE = 0.5;
 /** The roller stays up over the middle of a cell, and is down again this many cells further on. */
 const OVER_CELL = { flat: 0.5, down: 1.4 };
 /** Cells that count for its height, the one under it in the middle. */
@@ -92,6 +105,7 @@ export class Fittings {
     if (worn.id !== null) {
       worn.move(machine, strip, bay.place, input, strikeAt, this.#moment, this.#land, this.#seconds);
       if (worn.id === 'feeler') this.#land.headroom.under(row, strip, bay, FEELER.x, FEELER.highest, route);
+      if (worn.id === 'plough') this.#land.headroom.under(row, strip, bay, PLOUGH.middle, heightOf(input), route);
       if (worn.id === 'mallet') this.#startle(row, strip, bay, strikeAt, input, route);
       this.#draw(worn.id, bay, at, worn.since, input, look, casts);
     }
@@ -146,6 +160,8 @@ class Worn {
   /** Where the arm is, and where it is going. */
   #wanted = 0;
   #found = NaN;
+  /** How fast the blade is on its way down. */
+  #falls = 0;
   /** The last blow before it was bolted on, which it has no part in. Counted in cells of travel. */
   #before = NaN;
   /** The tops of the cells around the roller, the step at which the first of them is under the tool, and where that was. */
@@ -189,22 +205,41 @@ class Worn {
       const way = FEELS.indexOf(machine.feels) - this.#seeks;
       // The shorter way round.
       this.#seeks += clamp(way - Math.round(way / FEELS.length) * FEELS.length, (FEELS.length / 2) * (seconds / CLOCK));
-      input.under = this.#under(strip, place, input.travel, tops);
+      input.under = this.#under(strip, place, input.travel, FEELER.x, (slot) => tops.topOf(strip, slot));
+    } else if (machine.fitting === 'plough') {
+      const ahead = (cells: number) => machine.pegs[pegAt(strip, place - AHEAD - cells)]!;
+      this.#wanted = ahead(0) || ahead(Math.ceil(EARLY * input.speed)) ? 1 : 0;
+      if (Number.isNaN(this.#found) || time > AT_ONCE) [this.#found, this.#falls] = [this.#wanted, 0];
+      this.#swing(time);
+      input.under = this.#under(strip, place, input.travel, PLOUGH.middle, (slot) => tops.groundOf(strip, slot));
     }
     input.found = this.#found || 0;
     input.seeks = this.#seeks;
   }
 
-  /** How high the roller has to be, going up and down smoothly between one cell and the next. */
-  #under(strip: DeepReadonly<Strip>, place: number, travel: number, tops: Tops): number {
-    // Counted in steps like `travel`. A whole number is the middle of a cell, but of the one under the roller.
-    const at = travel - FEELER.x / CELL_LENGTH;
+  /** Moves the blade on: it drops and bounces, or is drawn up. In short steps, so that it does the same at any frame rate. */
+  #swing(time: number): void {
+    for (let left = time; left > 0; left -= 1 / 120) {
+      const step = Math.min(left, 1 / 120);
+      if (this.#wanted === 0) this.#falls -= (HOIST ** 2 * this.#found + 2 * HOIST * this.#falls) * step;
+      else this.#falls += FALL.pull * step;
+      this.#found += this.#falls * step;
+      if (this.#found < 1) continue;
+      this.#found = 1;
+      this.#falls = this.#falls > FALL.still ? -this.#falls * FALL.rebound : 0;
+    }
+  }
+
+  /** How high something at `x` has to be that rides on the land, going up and down smoothly between one cell and the next. */
+  #under(strip: DeepReadonly<Strip>, place: number, travel: number, x: number, top: (slot: number) => number): number {
+    // Counted in steps like `travel`. A whole number is the middle of a cell, but of the one under it.
+    const at = travel - x / CELL_LENGTH;
     const first = Math.round(at) - (AROUND - 1) / 2;
     if (first !== this.#first || place !== this.#place) {
       // What has been looked at before stays as it was.
       const moved = place === this.#place && first > this.#first ? first - this.#first : AROUND;
       [this.#first, this.#place] = [first, place];
-      for (let i = 0; i < AROUND; i++) this.#tops[i] = this.#tops[i + moved] ?? topAt(strip, place, first + i, tops);
+      for (let i = 0; i < AROUND; i++) this.#tops[i] = this.#tops[i + moved] ?? topAt(strip, place, first + i, top);
     }
     let height = 0;
     for (let i = 0; i < AROUND; i++) {
@@ -217,10 +252,10 @@ class Worn {
 }
 
 /** The top of the cell that is under the tool at this step of the strip. */
-function topAt(strip: DeepReadonly<Strip>, place: number, step: number, tops: Tops): number {
+function topAt(strip: DeepReadonly<Strip>, place: number, step: number, top: (slot: number) => number): number {
   const ahead = place - (step - strip.steps);
   if (!strip.joined && (ahead < 0 || ahead >= cellCount(strip))) return 0;
-  return tops.topOf(strip, slotAt(strip, ahead));
+  return top(slotAt(strip, ahead));
 }
 
 const clamp = (way: number, most: number): number => Math.max(-most, Math.min(most, way));
