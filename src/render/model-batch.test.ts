@@ -20,11 +20,11 @@ describe('two parts have the same shape', () => {
   });
 });
 
-describe('a bed with two rollers alike among its five parts', () => {
+describe('a bed with two rollers alike and two rails alike among its five parts', () => {
   const { parts } = getModel('roller-bed');
   const meshes = (parent: Object3D) => parent.children.filter((child) => child instanceof InstancedMesh);
 
-  it.each([['in its own inks', undefined], ['in one material, as a preview', new MeshBasicMaterial()]])('draws both in one call, %s', (_, instead) => {
+  it.each([['in its own inks', undefined], ['in one material, as a preview', new MeshBasicMaterial()]])('draws each pair in one call, %s', (_, instead) => {
     const parent = new Object3D();
     const batch = new ModelBatch(parent, 'roller-bed', null, instead);
     // Twice, because a pool that is begun or ended once per part would show on the second frame.
@@ -32,7 +32,7 @@ describe('a bed with two rollers alike among its five parts', () => {
       batch.begin();
       for (let i = 0; i < copies; i++) batch.add(new Matrix4(), idleInput());
       batch.end();
-      expect(meshes(parent).map(({ count }) => count).sort()).toEqual([copies, copies, copies, copies * 2]);
+      expect(meshes(parent).map(({ count }) => count).sort()).toEqual([copies, copies * 2, copies * 2]);
     }
     expect(batch.poses).toHaveLength(parts.length);
     batch.dispose();
