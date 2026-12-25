@@ -18,7 +18,7 @@ function scriptedRun(seed: number): Simulation {
     Object.entries(runs).flatMap(([run, kinds]) => kinds.map((kind, bay) => ({ kind, run, bay, pegs: '11011010' })));
   const state = stateWith({
     phase: 'undercroft',
-    sectionsPerMinute: 60,
+    sectionsPerMinute: 54,
     machines: all({ floor: ['flocker', 'flocker', 'planter', 'village-press'], stage: ['crimper', 'flocker', 'shepherd', 'planter'] }),
     mountains: all({ stage: ['crimper', 'flocker'], return: ['flocker'] }),
   }, seed);
@@ -29,7 +29,7 @@ function scriptedRun(seed: number): Simulation {
   sim.dispatch({ type: 'remove', machineId: 1 });
   sim.dispatch({ type: 'splice' });
   sim.fastForward(1100);
-  sim.dispatch({ type: 'set-slack', sections: 2 });
+  sim.dispatch({ type: 'unlock', id: 'weather-loft' });
   sim.dispatch(place(4, 'shaker', 'near', 'return'));
   sim.dispatch(place(5, 'weather-loft', 'near', 'floor'));
   sim.dispatch({ type: 'time-away', seconds: 100 });
@@ -71,7 +71,6 @@ describe('commands', () => {
     ['pegs that are not true or false', { type: 'set-pegs', machineId: 1, pegs: Array(PEGS).fill(1) }],
     ['an unlock that does not exist', { type: 'unlock', id: 'nope' }],
     ['an upgrade that is no upgrade', { type: 'upgrade', id: 'constructor' }],
-    ['half a section of slack', { type: 'set-slack', sections: 0.5 }],
     ['an absence that is not whole seconds', { type: 'time-away', seconds: 1.5 }],
     ['an unknown command', { type: 'explode' } as unknown as Command],
   ])('rejects %s and leaves the state untouched', (_, command) => {
@@ -197,7 +196,7 @@ describe('saving', () => {
       createState(),
       stateWith({ phase: 'stage', sectionsPerMinute: 10, machines: [] }),
       stateWith({ phase: 'undercroft', sectionsPerMinute: 10, machines: [] }),
-      ...[0, 1, 2, 3].map((slack) => stateWith({ phase: 'loop', sectionsPerMinute: 10, machines: [], slack })),
+      stateWith({ phase: 'loop', sectionsPerMinute: 10, machines: [] }),
     ]) expect(readSave(writeSave(state))).toEqual({ ok: true, state });
   });
 

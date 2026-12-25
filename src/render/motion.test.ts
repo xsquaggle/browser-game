@@ -4,7 +4,10 @@ import type { Placed } from '../sim/index.ts';
 import { MachineMotions } from './motion.ts';
 
 function works(machines: Placed[], cellsPerSecond: number): Simulation {
-  return new Simulation(stateWith({ phase: 'stage', sectionsPerMinute: (cellsPerSecond * 60) / CELLS_PER_SECTION, machines }));
+  const state = stateWith({ phase: 'stage', sectionsPerMinute: 10, machines });
+  // Also faster than the gearing allows.
+  state.regulator = (cellsPerSecond * 60) / CELLS_PER_SECTION;
+  return new Simulation(state);
 }
 
 /** Runs a machine for a while and samples its stroke several times per tick, as a screen would. */

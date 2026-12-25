@@ -30,7 +30,8 @@ function list<T extends string | number>(id: string, key: string): readonly T[] 
 
 export interface MachineNumbers {
   id: string;
-  /** Cells it can work on per tick, before oil. */
+  /** What it covers, before oil: sections a minute, and cells a tick. */
+  sectionsPerMinute: number;
   cellsPerTick: number;
   steam: number;
   price: number;
@@ -46,6 +47,7 @@ export const MACHINES: ReadonlyMap<string, MachineNumbers> = new Map(
       const runs = list<string>(id, 'worksOnRuns');
       return [id, {
         id,
+        sectionsPerMinute: number(id, 'paceSectionsPerMinute'),
         cellsPerTick: (number(id, 'paceSectionsPerMinute') * CELLS_PER_SECTION) / TICKS_PER_MINUTE,
         steam: number(id, 'steam'),
         price: number(id, 'price'),
@@ -82,10 +84,18 @@ export const UPGRADE_NUMBERS = Object.fromEntries(
   }),
 ) as unknown as Record<Upgrade, UpgradeNumbers>;
 
-/** What the player unlocks by paying, one after the other, each under a sheet with its price. */
-export const PAID_UNLOCKS: readonly { id: string; price: number }[] = manifest
+/**
+ * What the player unlocks by paying, one after the other, each under a sheet with its price. What
+ * it needs must have been unlocked before its turn comes.
+ */
+export const PAID_UNLOCKS: readonly { id: string; price: number; needs: string | null }[] = manifest
   .filter(({ design: d }) => d && 'unlockPrice' in d && (d.unlockPrice as number) > 0)
-  .map(({ id }) => ({ id, price: number(id, 'unlockPrice'), order: number(id, 'unlockOrder') }))
+  .map(({ id }) => ({
+    id,
+    price: number(id, 'unlockPrice'),
+    order: number(id, 'unlockOrder'),
+    needs: 'needs' in design(id) ? (list<string>(id, 'needs')[0] ?? null) : null,
+  }))
   .sort((a, b) => a.order - b.order);
 
 export interface Scene {
@@ -112,7 +122,14 @@ export const SET_TICKS = Object.fromEntries(
 
 export const ROLL_CELLS = number('roll', 'sections') * CELLS_PER_SECTION;
 export const STATION_PRICES = list<number>('station', 'partPrices');
-export const GRASS_WEAR = number('grass', 'wearPerLap');
+export const STATION_FARE = { first: number('station', 'fare'), perPart: number('station', 'farePerPart') };
+export const ARRIVAL = {
+  brakeSeconds: number('arrival', 'brakeSeconds'),
+  crawlSectionsPerMinute: number('arrival', 'crawlSectionsPerMinute'),
+  letGoWithinSections: number('arrival', 'letGoWithinSections'),
+  pulledInFaster: number('arrival', 'pulledInFaster'),
+};
+export const FARE_BONUS_PER_COUNTRY = number('arrival', 'fareBonusPerCountry');
 export const BARE_FARE = number('blank-ground', 'fare');
 export const SNOW_MULTIPLIER = number('snow', 'fareMultiplier');
 export const MONEY_AT_START = number('fares', 'atStart');
@@ -121,7 +138,33 @@ export const SLOWEST = number('regulator', 'slowestSectionsPerMinute');
 export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
 export const HOIST_REACH = number('nets', 'hoistReachBays');
 export const FREE_SHAKERS = number('splice', 'freeShakers');
-export const MAX_SLACK = number('tension-wheel', 'maxSections');
-export const SLACK_AT_SPLICE = number('tension-wheel', 'atSplice');
+
+export interface Keepsake {
+  id: string;
+  /** Unlocked from the start. */
+  opens: readonly string[];
+  /** Upgrades that begin one step up. */
+  raises: readonly Upgrade[];
+  /** How much longer the roll is. */
+  rollMultiplier: number;
+  /** A machine that stands on the stage from the start, and its bay, counted from 1. */
+  machine: string | null;
+  bay: number;
+}
+
+export const KEEPSAKES: readonly Keepsake[] = manifest
+  .filter((entry) => entry.design && 'keepsake' in entry.design)
+  .map(({ id }) => {
+    const has = (key: string) => key in design(id);
+    return {
+      id,
+      opens: has('opens') ? list<string>(id, 'opens') : [],
+      raises: has('raises') ? list<Upgrade>(id, 'raises') : [],
+      rollMultiplier: has('rollMultiplier') ? number(id, 'rollMultiplier') : 1,
+      machine: has('machine') ? String(design(id)['machine']) : null,
+      bay: has('bay') ? number(id, 'bay') : 0,
+    };
+  });
+export const KEEPSAKES_OFFERED = number('next-run', 'keepsakesOffered');
 
 export { tuning };

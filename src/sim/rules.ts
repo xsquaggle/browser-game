@@ -2,15 +2,17 @@
  * What every command does and what happens in a tick. docs/game-bible.md states the rules in
  * words. The land is in land.ts, the passengers in fares.ts, and prices and limits in works.ts.
  */
+import {
+  approach, buildStationPart, canLetGo, countryOf, drawKeepsakes, hasArrived, isBraking, setArrival,
+} from './ending.ts';
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
-import { chargeMachines, landStep, randomSeed } from './land.ts';
+import { STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
 import type { Emit } from './land.ts';
 import {
-  CELLS_PER_CRANK, MACHINES, MAX_SLACK, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, ROLL_CELLS, SLACK_AT_SPLICE, tuning,
+  CELLS_PER_CRANK, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, tuning,
 } from './numbers.ts';
-import { pieceStart } from './path.ts';
 import {
-  MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, lapsSince, loopPath, mountainPath, openPath, slackOf,
+  MAIN, MOUNTAINS, bayFault, emptyNets, isUpright, loopPath, mountainPath, openPath,
 } from './shed.ts';
 import { cellCount, changePath, createStrip, moveStrip } from './strip.ts';
 import { CELLS_PER_SECTION, PEGS, TICKS_PER_SECOND, UPGRADES } from './types.ts';
@@ -18,31 +20,70 @@ import type {
   Command, CommandResult, ReadonlyState, Refusal, SimState, Spot, Strip, Upgrade,
 } from './types.ts';
 import {
-  hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, speedLimits,
-  stationPartPrice,
+  hasSteamFor, isStationOffered, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, owned, rollCells,
+  speedLimits, stationPartPrice,
 } from './works.ts';
 
 /** A new game: bare boards under the window, the crank, and nothing in hand. */
 export function createState(seed = 1): SimState {
+  return beginRun({ tick: 0, random: seed >>> 0, nextId: 1, postcards: [], countries: [], keepsakes: [] });
+}
+
+/** What outlasts a run. */
+type Kept = Pick<SimState, 'tick' | 'random' | 'nextId' | 'postcards' | 'countries' | 'keepsakes'>;
+
+function beginRun(kept: Kept): SimState {
   const state: SimState = {
-    tick: 0,
-    random: seed >>> 0,
-    nextId: 1,
-    strips: [{ ...createStrip({ id: MAIN, path: openPath(false), roll: ROLL_CELLS }), nets: emptyNets() }],
+    ...kept,
+    strips: [{ ...createStrip({ id: MAIN, path: openPath(false), roll: rollCells(kept) }), nets: emptyNets() }],
     machines: [],
     money: MONEY_AT_START,
     unlocked: [],
     levels: { carriage: 0, boiler: 0, gearing: 0, oil: 0, paste: 0 },
     splicedAt: 0,
     stationParts: 0,
+    arrival: 'running',
+    arrivalSince: 0,
+    offered: [],
     regulator: tuning.belt.crankSectionsPerMinute,
     locomotive: false,
     cranked: 0,
-    postcards: [],
     recentFares: new Array<number>(tuning.timeAway.recentFaresWindowSeconds).fill(0),
   };
   seedNewCells(state, mainStrip(state));
+  for (const { id, opens, raises, machine, bay } of KEEPSAKES) {
+    if (!state.keepsakes.includes(id)) continue;
+    state.unlocked.push(...opens);
+    for (const upgrade of raises) state.levels[upgrade] += 1;
+    if (machine) addMachine(state, machine, { strip: MAIN, run: 'stage', bay: bay - 1 }, true);
+  }
   return state;
+}
+
+function beginAnew(state: SimState, emit: Emit): void {
+  const { tick, random, nextId, postcards, countries, keepsakes } = state;
+  Object.assign(state, beginRun({ tick, random, nextId, postcards, countries, keepsakes }));
+  emit({ type: 'run-began', run: countries.length + 1 });
+}
+
+function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, given = false): number {
+  const id = state.nextId++;
+  const pegs = firstPegs(state, kind, strip);
+  state.machines.push({ id, kind, strip, run, bay, given, pegs, charge: CELLS_PER_SECTION, struckAt: 0 });
+  return id;
+}
+
+/**
+ * Once there are peg drums, whatever stands things on the land arrives with every other peg out, on
+ * the side that others like it have left free. With all pegs in, the first Planter would cover
+ * everything and make fares fall.
+ */
+function firstPegs(state: SimState, kind: string, strip: string): boolean[] {
+  if (!STANDS[kind] || !state.unlocked.includes('peg-drums')) return new Array<boolean>(PEGS).fill(true);
+  const usual = Array.from(tuning.machines.arrivalPegs, (peg) => peg === '1');
+  const others = state.machines.filter((machine) => machine.strip === strip && STANDS[machine.kind]);
+  const inUse = (side: boolean) => others.reduce((sum, m) => sum + m.pegs.filter((on, i) => on && usual[i] === side).length, 0);
+  return inUse(false) < inUse(true) ? usual.map((on) => !on) : usual;
 }
 
 /**
@@ -55,6 +96,7 @@ export function checkCommand(state: ReadonlyState, command: Command): CommandRes
 }
 
 function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
+  if (hasArrived(state) && !['cut', 'next-run', 'time-away'].includes(command.type)) return 'locked';
   switch (command.type) {
     case 'place': {
       if (!MACHINES.has(command.kind)) return 'invalid';
@@ -63,7 +105,7 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (fault) return fault;
       if (machineAt(state, command)) return 'taken';
       if (machinePrice(state, command.kind) > state.money) return 'money';
-      return hasSteamFor(state, { machine: command.kind }) ? null : 'steam';
+      return hasSteamFor(state, command.kind) ? null : 'steam';
     }
     case 'move': {
       const machine = findMachine(state, command.machineId);
@@ -82,15 +124,13 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       const { slowest, fastest } = speedLimits(state);
       const speed = command.sectionsPerMinute;
       if (!Number.isFinite(speed)) return 'invalid';
-      if (!state.locomotive) return 'locked';
-      if (speed < slowest || speed > fastest) return 'out-of-range';
-      // Slowing down is always allowed.
-      return speed <= state.regulator || hasSteamFor(state, { speed }) ? null : 'steam';
+      if (!state.locomotive || isBraking(state)) return 'locked';
+      return speed < slowest || speed > fastest ? 'out-of-range' : null;
     }
     case 'unlock': {
       if (state.unlocked.includes(command.id)) return 'done';
       const next = nextUnlock(state);
-      if (next?.id !== command.id) return 'locked';
+      if (next?.id !== command.id || next.needs) return 'locked';
       return next.price > state.money ? 'money' : null;
     }
     case 'upgrade': {
@@ -103,14 +143,7 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
     case 'splice': {
       const main = mainStrip(state);
       if (main.joined) return 'done';
-      return main.roll <= ROLL_CELLS * tuning.belt.rollWarningShares[0] ? null : 'locked';
-    }
-    case 'set-slack': {
-      const main = mainStrip(state);
-      if (!Number.isInteger(command.sections)) return 'invalid';
-      // The first lap has to come round before the loop can be let out or taken in.
-      if (!main.joined || lapsSince(main, state.splicedAt) < 1) return 'locked';
-      return command.sections < 0 || command.sections > MAX_SLACK ? 'out-of-range' : null;
+      return main.roll <= rollCells(state) * tuning.belt.rollWarningShares[0] ? null : 'locked';
     }
     case 'build-station-part': {
       if (!isStationOffered(state)) return 'locked';
@@ -118,6 +151,21 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (price === null) return 'done';
       return price > state.money ? 'money' : null;
     }
+    case 'stop':
+      if (state.stationParts < STATION_PRICES.length) return 'locked';
+      return state.arrival === 'running' ? null : 'done';
+    case 'let-go':
+      if (state.arrival === 'letting-go') return 'done';
+      return state.arrival === 'running' ? 'locked' : null;
+    case 'cut':
+      if (state.arrival === 'cut') return 'done';
+      return state.arrival === 'arrived' ? null : 'locked';
+    case 'next-run':
+      if (state.arrival !== 'cut') return 'locked';
+      if (command.keepsake === null) return state.offered.length === 0 ? null : 'invalid';
+      return state.offered.includes(command.keepsake) ? null : 'invalid';
+    case 'begin-again':
+      return null;
     case 'time-away':
       return Number.isSafeInteger(command.seconds) && command.seconds >= 0 ? null : 'invalid';
     default:
@@ -133,12 +181,9 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
 
   switch (command.type) {
     case 'place': {
-      const { kind, strip, run, bay } = command;
+      const { kind } = command;
       state.money -= machinePrice(state, kind);
-      const id = state.nextId++;
-      const pegs = new Array<boolean>(PEGS).fill(true);
-      state.machines.push({ id, kind, strip, run, bay, pegs, charge: CELLS_PER_SECTION, struckAt: 0 });
-      emit({ type: 'machine-placed', machineId: id, kind });
+      emit({ type: 'machine-placed', machineId: addMachine(state, kind, command), kind });
       break;
     }
     case 'move': {
@@ -154,8 +199,9 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       break;
     }
     case 'remove': {
-      const { id, kind } = findMachine(state, command.machineId)!;
-      state.money += machineRefund(state, kind);
+      const machine = findMachine(state, command.machineId)!;
+      const { id, kind } = machine;
+      state.money += machineRefund(state, machine);
       state.machines = state.machines.filter((machine) => machine.id !== id);
       emit({ type: 'machine-removed', machineId: id, kind });
       break;
@@ -186,17 +232,28 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
     case 'splice':
       splice(state, emit);
       break;
-    case 'set-slack': {
-      const main = mainStrip(state);
-      const path = loopPath(command.sections);
-      if (command.sections !== slackOf(main.path)) changeLength(state, main, path, endOfReturn(main));
-      emit({ type: 'slack-set', sections: command.sections });
-      break;
-    }
     case 'build-station-part':
       state.money -= stationPartPrice(state)!;
-      state.stationParts += 1;
+      buildStationPart(state);
       emit({ type: 'station-part-built', parts: state.stationParts });
+      break;
+    case 'stop':
+      setArrival(state, 'stopping', emit);
+      break;
+    case 'let-go':
+      setArrival(state, canLetGo(state) ? 'letting-go' : 'running', emit);
+      break;
+    case 'cut':
+      state.offered = drawKeepsakes(state);
+      setArrival(state, 'cut', emit);
+      break;
+    case 'next-run':
+      state.countries.push(countryOf(state));
+      if (command.keepsake !== null) state.keepsakes.push(command.keepsake);
+      beginAnew(state, emit);
+      break;
+    case 'begin-again':
+      beginAnew(state, emit);
       break;
     case 'time-away': {
       const paid = fareForTimeAway(state, command.seconds);
@@ -211,19 +268,25 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
 /** Advances the state by exactly one tick. */
 export function tickState(state: SimState, emit: Emit): void {
   state.tick += 1;
+  if (hasArrived(state)) {
+    for (const strip of state.strips) strip.moved = strip.speed = 0;
+    return;
+  }
   countSecond(state);
   chargeMachines(state);
 
   const main = mainStrip(state);
   const mountains = state.strips.find((strip) => strip.id === MOUNTAINS);
-  const cells = beltCells(state);
+  const { cells, arrives } = state.arrival === 'running' ? { cells: beltCells(state), arrives: false } : approach(state, emit);
   const step = (strip: Strip) => () => {
     landStep(state, strip, emit);
     watch(state, strip, emit);
   };
   const firstMovement = main.steps === cellCount(main) && main.phase === 0 && !main.joined;
   const rollBefore = main.roll;
-  moveStrip(main, cells, step(main));
+  // The last cell must not be missed by the rounding of fractions.
+  moveStrip(main, arrives ? cells + 1e-9 : cells, step(main));
+  if (arrives) main.phase = 0;
   main.speed = cells * TICKS_PER_SECOND;
   if (mountains) {
     moveStrip(mountains, main.moved * MOUNTAIN_SPEED_SHARE, step(mountains));
@@ -234,6 +297,7 @@ export function tickState(state: SimState, emit: Emit): void {
     state.money += tuning.fares.firstMoveTip;
     emit({ type: 'first-movement', paid: tuning.fares.firstMoveTip });
   }
+  if (arrives) setArrival(state, 'arrived', emit);
   if (!main.joined) watchRoll(state, main, rollBefore, emit);
   if (!state.locomotive || !state.unlocked.includes('flocker')) firstMinute(state, main, emit);
 }
@@ -251,7 +315,7 @@ function beltCells(state: SimState): number {
 function firstMinute(state: SimState, main: Strip, emit: Emit): void {
   const canAfford = (kind: string) => !state.unlocked.includes(kind) && state.money >= machinePrice(state, kind);
   if (canAfford('crimper')) unlock(state, 'crimper', emit);
-  if (state.machines.length > 0 && canAfford('flocker')) unlock(state, 'flocker', emit);
+  if (owned(state, 'crimper') > 0 && canAfford('flocker')) unlock(state, 'flocker', emit);
   if (!state.locomotive && !['', BARE].includes(main.passed[0]!)) {
     state.locomotive = true;
     state.cranked = 0;
@@ -262,7 +326,7 @@ function firstMinute(state: SimState, main: Strip, emit: Emit): void {
 /** Rings the bell as the roll runs down. When it is empty, the splice happens by itself. */
 function watchRoll(state: SimState, main: Strip, before: number, emit: Emit): void {
   for (const [i, share] of tuning.belt.rollWarningShares.entries()) {
-    const cells = ROLL_CELLS * share;
+    const cells = rollCells(state) * share;
     if (before > cells && main.roll <= cells) emit({ type: 'roll-low', warning: i + 1 });
   }
   if (main.roll === 0) splice(state, emit);
@@ -287,11 +351,10 @@ function splice(state: SimState, emit: Emit): void {
   // Whoever has not opened the Undercroft by now gets it with the splice.
   if (!state.unlocked.includes('undercroft')) unlock(state, 'undercroft', emit);
   const main = mainStrip(state);
-  changeLength(state, main, loopPath(SLACK_AT_SPLICE), cellCount(main));
+  changeLength(state, main, loopPath(), cellCount(main));
   main.joined = true;
   main.roll = 0;
   main.seenLast.fill('');
-  main.seenBefore.fill('');
   main.passed = ['', ''];
   state.splicedAt = main.steps;
   emit({ type: 'spliced' });
@@ -302,10 +365,6 @@ function splice(state: SimState, emit: Emit): void {
 function changeLength(state: SimState, strip: Strip, path: Strip['path'], place: number): void {
   changePath(strip, path, place);
   seedNewCells(state, strip);
-}
-
-function endOfReturn(main: Strip): number {
-  return pieceStart(main.path, slackOf(main.path) > 0 ? 'slack-out' : 'tension-wheel')!;
 }
 
 /** Gives cells that have just come into being the seed that varies their looks. */

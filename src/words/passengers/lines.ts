@@ -242,7 +242,7 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
   mountains: {
     sailor: ["The mountain's following us."],
     bowler: ['Permanent. I do approve.'],
-    'wide-brim': ['So good of them to stay.'],
+    'wide-brim': ['So good of them to stay.', 'Everything improves with mountains behind.'],
     topper: ['I climbed that. Or similar.'],
     boater: ['Never gets any nearer, does it?'],
     pillbox: ["It's still there. The mountain."],
@@ -318,36 +318,37 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     sailor: ['Only one house?'],
     cap: ['They want more houses there.'],
   },
-  'too-fast-for-hills': {
-    cap: ["Hills can't keep up with us.", 'Slower, and hills would keep up.'],
-    bowler: ['Hills are arriving late.'],
-    sailor: ["We're too fast for hills."],
+  // The land goes by faster than one machine can make it. Slowing down is not the only cure, so nobody
+  // blames the speed. The cap asks for more hands.
+  'late-hills': {
+    pillbox: ["Hills can't keep up with us."],
+    cap: ['Wants more hands on the hills.'],
+    bowler: ['The hills are running late.'],
+    sailor: ["The hills can't catch us!"],
   },
-  'too-fast-for-grass': {
-    cap: ["Grass can't keep up with us.", 'Too quick for the grass, this.'],
+  'late-grass': {
+    pillbox: ["Grass can't keep up with us."],
+    cap: ['Wants more hands on the grass.'],
     bowler: ['The grass is running late.'],
-    sailor: ["We're faster than the grass."],
+    sailor: ["We've overtaken the grass!"],
   },
-  'too-fast-for-trees': {
-    cap: ["Trees can't keep up with us.", 'Too quick for trees, this.'],
+  'late-trees': {
+    pillbox: ["Trees can't keep up with us."],
+    cap: ['Wants more hands on the trees.'],
     bowler: ['The trees are running late.'],
-    sailor: ["We're too fast for trees."],
+    sailor: ['The trees are out of breath!'],
   },
-  'too-fast-for-sheep': {
-    cap: ["Sheep can't keep up with us.", 'Too quick for sheep, this.'],
+  'late-sheep': {
+    pillbox: ["Sheep can't keep up with us."],
+    cap: ['Wants another shepherd, this.'],
     bowler: ['The sheep are running late.'],
-    sailor: ["We're too fast for sheep."],
+    sailor: ['We overtook the sheep!'],
   },
-  'too-fast-for-houses': {
-    cap: ["Nobody builds that fast.", 'Too quick for houses, this.'],
+  'late-houses': {
+    pillbox: ["Houses can't keep up with us."],
+    cap: ['Wants more hands on the houses.'],
     bowler: ['The houses are running late.'],
-    sailor: ["We're too fast for houses."],
-  },
-  'worn-grass': {
-    topper: ['Threadbare.'],
-    'wide-brim': ['That grass has been used.'],
-    pillbox: ["That field's seen some traffic."],
-    cap: ['Worn thin. Wants fresh grass.'],
+    sailor: ["They can't build that fast!"],
   },
   muddle: {
     pillbox: ["Bit of everything, isn't it?"],
@@ -379,12 +380,6 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     sailor: ['Nothing lives up there.'],
     'wide-brim': ['Rather worn, those mountains.'],
     cap: ['Mountains want grass as well.'],
-  },
-  'mountains-match': {
-    'wide-brim': ['It matches itself. Too much.'],
-    topper: ["One can't tell them apart."],
-    bowler: ['Same in front, same behind.'],
-    cap: ['Wants something different behind.'],
   },
   same: {
     topper: ["We've had that one."],
@@ -495,20 +490,13 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
   },
 
   // ─── Things that leave ───────────────────────────────────────────────────────────────
-  'tree-falls': {
-    pillbox: ['That tree just left.'],
-    sailor: ['That tree fell over!'],
-    bowler: ['One tree fewer. Noted.'],
-    'wide-brim': ['Should trees do that?'],
-    topper: ['Timber, I suppose.'],
-    cap: ["That one hadn't taken root.", 'Planted too late, that one.'],
-  },
   'houses-fall': {
     pillbox: ['There goes the neighbourhood.'],
     'wide-brim': ['I do hope it was empty.'],
     sailor: ['That house fell off!'],
     bowler: ['That was somebody\'s address.'],
     cap: ["Foundations hadn't set."],
+    scarf: ["They'd just done the windows, too."],
   },
 
   // ─── Speed ───────────────────────────────────────────────────────────────────────────
@@ -609,8 +597,9 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
   'more-passengers': {
     'wide-brim': ['Do budge up.'],
     boater: ['Room for one more!'],
-    sailor: ["There's more of us!"],
-    pillbox: ['Who are all these people?'],
+    sailor: ["We've got an upstairs!"],
+    pillbox: ["Who's that walking about upstairs?"],
+    bowler: ['Footsteps on the ceiling. Noted.'],
   },
   'back-again': {
     topper: ['I must have dropped off.'],

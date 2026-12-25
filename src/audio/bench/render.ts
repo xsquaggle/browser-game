@@ -2,7 +2,7 @@
  * Plays the real sound engine into memory, faster than real time and without
  * loudspeakers, so that the result can be measured and saved.
  */
-import type { Command, Layout } from '../../sim/index.ts';
+import type { Command } from '../../sim/index.ts';
 import type { Listener } from '../index.ts';
 import type { Bank } from '../engine/bank.ts';
 import { Soundscape } from '../soundscape.ts';
@@ -20,10 +20,12 @@ export interface Moment extends Partial<Settings> {
   inside?: number;
   cue?: string;
   volumes?: Partial<Record<'master' | 'music' | 'effects' | 'ambience', number>>;
-  /** From here on the real rules apply, starting from these works. The settings above then do nothing. */
-  rules?: Layout | 'new game';
+  /** From here on the real rules apply, starting from `new game` or a saved one. The settings above then do nothing. */
+  rules?: string;
   /** What the player does. Only with the real rules. */
   commands?: readonly Command[];
+  /** Seconds that then go by unheard. Only with the real rules. */
+  skip?: number;
 }
 
 export interface Rendering {
@@ -46,10 +48,11 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const frame = (time: number) => {
     const cues: string[] = [];
     while (waiting[0] && waiting[0].at <= time + 1e-6) {
-      const { at: _at, inside: nowInside, cue, volumes, rules, commands, ...settings } = waiting.shift()!;
+      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, ...settings } = waiting.shift()!;
       pretend.change(settings);
       if (rules) real = new RealFactory(rules);
       for (const command of commands ?? []) real?.dispatch(command);
+      if (skip) real?.advance(skip);
       inside = nowInside ?? inside;
       if (cue) cues.push(cue);
       for (const [channel, volume] of Object.entries(volumes ?? {})) {

@@ -46,7 +46,7 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
   let time = 0;
   let money = 0;
   let roll = ROLL;
-  let layout: Layout = { machines: [], far: [], speed: tuning.belt.crankSectionsPerMinute, slack: 0 };
+  let layout: Layout = { machines: [], far: [], speed: tuning.belt.crankSectionsPerMinute };
 
   const level = (u: Upgrade, by = 0) => UPGRADES[u].levels[levels[u] + by]!;
   const rules = (extra: Partial<Record<Upgrade, number>> = {}): Rules =>
@@ -59,6 +59,8 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
     kinds: [...unlocked].filter((k): k is Kind => k in MACHINE_PRICE),
     pegs: unlocked.has('peg-drums') || extra.pegs ? PLAIN_PEGS : NO_PEGS,
     far: unlocked.has('mountain-strip') || Boolean(extra.far),
+    oil: levels.oil,
+    paste: levels.paste,
   });
   const income = (l: Layout, s = situation(), r = rules()) =>
     evaluate(r, s.phase, l).fares * level('carriage');
@@ -84,7 +86,7 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
   /** Tries one more machine in several bays and keeps the best. */
   const withMachine = (kind: Kind, s: Situation, r: Rules, tries: number) => {
     let best: { layout: Layout; fares: number } | null = null;
-    const path = pathOf(s.phase, layout);
+    const path = pathOf(s.phase);
     const spots = path.bays.filter((at) => canStand(kind, path.places[at]!) && layout.machines.every((m) => m.at !== at));
     for (let i = 0; i < Math.min(6, spots.length); i++) {
       const at = spots[Math.floor(rnd() * spots.length)]!;
@@ -122,14 +124,13 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
   };
   const splice = () => {
     note('the roll runs out');
-    const before = pathOf('undercroft', layout);
+    const before = pathOf('undercroft');
     const bays = layout.machines.map((m) => before.places[m.at]!);
     spliced = true;
     unlocked.add('splice').add('shaker');
-    const after = pathOf('loop', { ...layout, slack: number('tension-wheel', 'atSplice') });
+    const after = pathOf('loop');
     layout = {
       ...layout,
-      slack: number('tension-wheel', 'atSplice'),
       machines: layout.machines.map((m, i) => ({
         ...m, at: after.places.findIndex((p) => p.run === bays[i]!.run && p.column === bays[i]!.column),
       })),
@@ -145,7 +146,7 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
   };
 
   // The first minute: a hand crank, a few coins, two machines.
-  time = 22;
+  time = 20;
   unlocked.add('crimper');
   layout.machines.push({ kind: 'crimper', at: 0, pegs: 255 });
   nextUnlock = 1;
@@ -191,13 +192,14 @@ export function play(player: Player, seed: number): { moments: Moment[]; layouts
       }
       consider(`${u} ${levels[u] + 1}`, price, then, () => { levels[u]++; });
     }
-    const unlock = UNLOCKS[nextUnlock];
+    const sheet = UNLOCKS[nextUnlock];
+    const unlock = sheet?.needs.every((need) => unlocked.has(need)) ? sheet : undefined;
     // Whatever is under the next dust sheet is always tempting.
     if (unlock) consider(`UNLOCK ${unlock.id}`, unlock.price, now * 1.35, () => {
       unlocked.add(unlock.id);
       nextUnlock++;
     });
-    else if (spliced && station < STATION_PRICES.length) consider(`STATION part ${station + 1}`, STATION_PRICES[station]!, now * 1.2, () => { station++; });
+    if (spliced && station < STATION_PRICES.length) consider(`STATION part ${station + 1}`, STATION_PRICES[station]!, now * 1.2, () => { station++; });
 
     const useful = offers.filter((o) => o.gain > now * 0.005);
     // Time to afford it, plus time to pay it back.
@@ -237,7 +239,7 @@ export function summary({ moments, end }: ReturnType<typeof play>): string {
     const m = moments.find((x) => x.what.includes(what));
     return m ? clock(m.at) : '  -  ';
   };
-  const marks = ['shepherd', 'UNLOCK undercroft', 'peg-drums', 'UNLOCK village', 'mountain', 'UNLOCK weather', 'runs out', 'part 1'];
+  const marks = ['shepherd', 'peg-drums', 'UNLOCK planter', 'UNLOCK undercroft', 'UNLOCK village', 'mountain', 'runs out', 'UNLOCK weather', 'part 1'];
   const shown = moments.filter((m) => m.at > 60);
   const gaps = shown.map((m, i) => m.at - (shown[i - 1]?.at ?? 60));
   const longest = gaps.indexOf(Math.max(...gaps));
@@ -254,7 +256,7 @@ if (process.argv[1]?.endsWith('playthrough.ts')) {
     for (const m of moments) console.log(`${clock(m.at)}  ${Math.round(m.income).toLocaleString('en').padStart(9)}/min  ${m.what}`);
     for (const l of layouts) console.log(`\n${l}`);
   } else {
-    console.log('player | shepherd | undercroft | pegs | press | mountains | weather | roll out | station | arrival | longest wait | after splice | rearranged');
+    console.log('player | shepherd | pegs | planter | undercroft | press | mountains | roll out | weather | station | arrival | longest wait | after splice | rearranged');
     for (const player of Object.values(PLAYERS))
       for (const seed of [1, 2, 3]) console.log(`${player.name} ${seed} | ${summary(play(player, seed))}`);
   }

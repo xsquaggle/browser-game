@@ -35,7 +35,12 @@ export const UPGRADES = Object.fromEntries(
 /** Unlocks come one at a time, each waiting under a dust sheet that shows its price. */
 export const UNLOCKS = manifest
   .filter(({ id, design: d }) => d !== null && 'unlockPrice' in d && id !== 'shaker')
-  .map(({ id }) => ({ id, price: number(id, 'unlockPrice'), order: number(id, 'unlockOrder') }))
+  .map(({ id, design: d }) => ({
+    id,
+    price: number(id, 'unlockPrice'),
+    order: number(id, 'unlockOrder'),
+    needs: d !== null && 'needs' in d ? list<string>(id, 'needs') : [],
+  }))
   .sort((a, b) => a.order - b.order);
 
 export function rulesFor(oil: number, paste: number): Rules {

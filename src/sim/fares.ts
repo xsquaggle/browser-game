@@ -1,18 +1,23 @@
 /** What passengers see at the window, and what they pay for it. Rules 6, 7 and 10 in docs/game-bible.md. */
+import { countryBonus, hasArrived, readCountry } from './ending.ts';
 import type { Emit } from './land.ts';
-import { BARE_FARE, SCENES, SNOW_MULTIPLIER, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { BARE_FARE, SCENES, SNOW_MULTIPLIER, STATION_FARE, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { MAIN, MOUNTAINS, lapsSince, shedOf } from './shed.ts';
 import { cellNumber, pegAt, sectionOf, slotAt } from './strip.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
-import type { Cover, DeepReadonly, SectionSeen, Sight, SimState, Strip } from './types.ts';
+import { CELLS_PER_SECTION, LAND_FIELDS, TICKS_PER_SECOND } from './types.ts';
+import type { Country, Cover, DeepReadonly, Land, SectionSeen, Sight, SimState, Strip } from './types.ts';
 
 const { fares } = tuning;
 export const BARE = 'bare';
 export const MUDDLE = 'muddle';
+export const STATION = 'station';
 export const SNOW = '+snow';
 
+/** A sight without its snow. Passengers have seen a scene before in either weather. */
+export const sceneOf = (sight: Sight): Sight => sight.replace(SNOW, '');
+
 /** The scene that a section shows, its fare per passenger before repeats are marked down, and what covers it. */
-export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight: Sight; fare: number; cover: Cover } {
+export function lookAt({ land }: { land: DeepReadonly<Land> }, section: number): { sight: Sight; fare: number; cover: Cover } {
   const share = (list: readonly number[]) => {
     let covered = 0;
     for (let i = 0; i < CELLS_PER_SECTION; i++) if (list[section * CELLS_PER_SECTION + i] !== 0) covered++;
@@ -28,6 +33,8 @@ export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight:
     sheep: share(land.sheep),
     snow: share(land.snow),
   };
+  const parts = land.station[section * CELLS_PER_SECTION]!;
+  if (parts > 0) return { sight: STATION, fare: STATION_FARE.first + STATION_FARE.perPart * parts, cover };
   if (!shown(cover.grass)) return { sight: BARE, fare: BARE_FARE, cover };
   const snowy = shown(cover.snow);
   // Snow hides sheep.
@@ -39,10 +46,29 @@ export function lookAt({ land }: DeepReadonly<Strip>, section: number): { sight:
     shows.houses === shown(cover.houses) &&
     shows.sheep === shown(cover.sheep));
   const { snow, ...things } = cover;
-  const parts = Object.values(things).filter(shown);
-  const fullness = parts.reduce((sum, part) => sum + part, 0) / parts.length;
+  const present = Object.values(things).filter(shown);
+  const fullness = present.reduce((sum, part) => sum + part, 0) / present.length;
   const fare = (scene?.fare ?? fares.muddle) * fullness * (snowy ? 1 + (SNOW_MULTIPLIER - 1) * snow : 1);
   return { sight: `${scene?.id ?? MUDDLE}${snowy ? SNOW : ''}`, fare, cover };
+}
+
+/** What a finished country looks like, section by section, in the order in which it passed the window. */
+export function countrySights(country: Pick<Country, 'land'>): Sight[] {
+  const cells = readCountry(country);
+  const here = (field: string, i: number) => (field === 'station' ? i < CELLS_PER_SECTION : cells[i]![field as keyof typeof cells[number]]);
+  const land = Object.fromEntries(LAND_FIELDS.map((field) => [field, cells.map((_, i) => (here(field, i) ? 1 : 0))])) as Land;
+  return Array.from({ length: cells.length / CELLS_PER_SECTION }, (_, section) => lookAt({ land }, section).sight);
+}
+
+/** What is left of the fare for a sight, given what passengers have seen just before it and on earlier laps. */
+function remembered(strip: Strip, section: number, sight: Sight): Pick<SectionSeen, 'because' | 'share'> {
+  // Everyone wants to see how far the station has got.
+  if (sight === STATION) return { because: 'fresh', share: 1 };
+  // Bare ground is no worse the second time.
+  const repeats = sight !== BARE && sceneOf(sight) === sceneOf(strip.passed[0]!);
+  const seen = sceneOf(sight) === sceneOf(strip.seenLast[section]!);
+  const share = (repeats ? fares.alreadySeenShare : 1) * (seen ? fares.alreadySeenShare : 1);
+  return { because: seen ? 'seen-last-lap' : repeats ? 'repeat' : 'fresh', share };
 }
 
 /** Call once each time a strip has moved on by one cell, after the machines have worked. */
@@ -52,32 +78,20 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
 
   const section = sectionOf(slotAt(strip, place));
   const { sight, fare, cover } = lookAt(strip, section);
-  let because: SectionSeen['because'] = 'fresh';
-  let share = 1;
-  // Bare ground is no worse the second time.
-  if (sight !== BARE && strip.passed.includes(sight)) {
-    because = 'repeat';
-    share *= fares.repeatedShare;
-  }
-  if (sight === strip.seenLast[section]) {
-    because = 'seen-last-lap';
-    share *= fares.seenLastLapShare;
-  } else if (sight === strip.seenBefore[section]) {
-    because = 'seen-lap-before';
-    share *= fares.seenLapBeforeShare;
-  }
+  const { share, ...memory } = remembered(strip, section, sight);
+  let { because } = memory;
   strip.passed = [sight, strip.passed[0]!];
-  strip.seenBefore[section] = strip.seenLast[section]!;
   strip.seenLast[section] = sight;
   strip.fare = fare * share;
 
   let paid = 0;
   if (strip.id === MAIN) {
-    paid = strip.fare * backdrop(state, sight) * UPGRADE_NUMBERS.carriage.levels[state.levels.carriage]!;
+    paid = strip.fare * backdrop(state) * UPGRADE_NUMBERS.carriage.levels[state.levels.carriage]!;
+    paid *= countryBonus(state);
     if (strip.joined && lapsSince(strip, state.splicedAt) < 1) paid *= fares.firstLapMultiplier;
     earn(state, paid);
-    const scene = sight.replace(SNOW, '');
-    if (scene !== BARE && scene !== MUDDLE && !state.postcards.includes(scene)) {
+    const scene = sceneOf(sight);
+    if (![BARE, MUDDLE, STATION].includes(scene) && !state.postcards.includes(scene)) {
       state.postcards.push(scene);
       because = 'first';
     }
@@ -85,10 +99,10 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
   emit({ type: 'section-seen', strip: strip.id, peg: pegAt(strip, place), sight, cover, because, share, paid });
 }
 
-/** The mountains raise the fare of what passes in front, unless they show the same. */
-export function backdrop(state: DeepReadonly<SimState>, sight: Sight): number {
+/** The mountains raise the fare of what passes in front. */
+export function backdrop(state: DeepReadonly<SimState>): number {
   const mountains = state.strips.find((strip) => strip.id === MOUNTAINS);
-  return !mountains || mountains.passed[0] === sight ? 1 : 1 + fares.backdropPerPoint * mountains.fare;
+  return mountains ? 1 + fares.backdropPerPoint * mountains.fare : 1;
 }
 
 function earn(state: SimState, paid: number): void {
@@ -109,7 +123,7 @@ export function countSecond(state: SimState): void {
 export function fareForTimeAway(state: DeepReadonly<SimState>, seconds: number): number {
   const { ignoredBelowSeconds, paidShareOfRecentFares, recentFaresWindowSeconds, mostPaidMinutesOfFullFares } =
     tuning.timeAway;
-  if (seconds < ignoredBelowSeconds) return 0;
+  if (seconds < ignoredBelowSeconds || hasArrived(state)) return 0;
   const perSecond = state.recentFares.reduce((sum, paid) => sum + paid, 0) / recentFaresWindowSeconds;
   return perSecond * Math.min(seconds * paidShareOfRecentFares, mostPaidMinutesOfFullFares * 60);
 }

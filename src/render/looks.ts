@@ -1,5 +1,6 @@
 import { manifest } from '../content/manifest.ts';
 import type { ManifestEntry } from '../content/schema.ts';
+import { hasModel } from '../models/registry.ts';
 import { hasAnimation } from '../techart/animation.ts';
 
 export interface Look {
@@ -12,7 +13,7 @@ export interface Look {
 const NO_MOVEMENT = { animation: null, strikeAt: 0 };
 const TEST_MACHINE: Look = { model: 'test-machine', animation: 'test-machine', strikeAt: 0 };
 
-/** PLACEHOLDER: what stands in until the manifest names a model. Delete once every entry does. */
+/** PLACEHOLDER: what stands in until somebody has made the model. Delete once every entry does. */
 const TEST_LOOKS: Readonly<Record<string, Look>> = {
   'test-machine': TEST_MACHINE,
   tree: { model: 'test-tree', ...NO_MOVEMENT },
@@ -30,13 +31,13 @@ export function lookOf(kind: string, entries: readonly ManifestEntry[] = manifes
   }
   const strikeAt = entry.design && 'strikeAt' in entry.design ? entry.design['strikeAt'] : 0;
   const design = { strikeAt: typeof strikeAt === 'number' ? strikeAt : 0 };
-  if (typeof entry.model !== 'string') {
+  if (typeof entry.model !== 'string' || !hasModel(entry.model)) {
     if (test) return { ...test, ...design };
     throw new Error(`Manifest entry "${kind}" has no model yet`);
   }
   return {
     model: entry.model,
-    animation: typeof entry.animation === 'string' ? entry.animation : null,
+    animation: typeof entry.animation === 'string' && hasAnimation(entry.animation) ? entry.animation : null,
     ...design,
   };
 }
