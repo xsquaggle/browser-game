@@ -216,6 +216,9 @@ outline: a bare platform, then a sign on it with nothing behind, a house, a roof
 
 - **The page lies at the height of the stage.** Above it is day, below it is night. That is the rule inside the shed too, and
   now the player sees why. The hall stands on the page, and the works were under it all along.
+- **The day comes in like a carpet.** Blank paper unrolls through the open doors to the edge of the stage, no wider than the
+  opening, and the daylight comes in with it (`LightRig.openDoors`). The walls beside it stay night, and the hall casts no
+  shadow into the beam, or the paper turns lilac.
 - **The finished strip is the only land there is.** No backdrop, no mountains, no sun. Sky and ground are two creams that
   nearly match. Everything with a colour out there was made by the player or by the Company.
 - **The land passes the windows exactly as before.** The strip lies on an upper sheet, the rails on one 1.8 m lower.
