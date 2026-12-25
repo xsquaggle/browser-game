@@ -85,6 +85,11 @@ export class Feelings {
     if (person) this.#begin(person, mood);
   }
 
+  /** A carriage comes down on its springs, and all the hats in it hop at once. The lowest is 0. */
+  jolt(floor: number): void {
+    for (const person of this.people) if (person.floor === floor) this.#begin(person, 'hop');
+  }
+
   #board(state: ReadonlyState, loaded: boolean): void {
     const storeys = storeysOf(state);
     for (let floor = this.people.length / BENCHES[0]!.length; floor < storeys; floor++) {

@@ -1,6 +1,7 @@
 import { labels } from '../../words/index.ts';
 import { h, press, setAttribute } from '../dom.ts';
 import { percent } from '../figures.ts';
+import { DETAILS } from '../kept.ts';
 import type { Kept } from '../kept.ts';
 import type { MenuLink, Page } from './menu.ts';
 import { sheetPage } from './parts.ts';
@@ -42,10 +43,30 @@ export function settingsPage(link: MenuLink): Page {
   less.setAttribute('aria-label', text.lessMotion);
   setAttribute(less, 'aria-checked', String(kept.lessMotion));
 
+  const levels = DETAILS.map((detail) => {
+    const level = press('tool', () => {
+      kept.detail = detail;
+      link.save();
+      applySettings(link);
+      game.playCue('press');
+      showDetail();
+    }, text.detailLevels[detail]);
+    level.setAttribute('role', 'radio');
+    return level;
+  });
+  const showDetail = () => levels.forEach((level, i) => setAttribute(level, 'aria-checked', String(DETAILS[i] === kept.detail)));
+  showDetail();
+  const choice = h('div', 'choice', ...levels);
+  choice.setAttribute('role', 'radiogroup');
+  choice.setAttribute('aria-label', text.detail);
+
   return {
     root: sheetPage(link, 'settings', text.title, [
-      h('div', 'setting-list', volume('master'), volume('music'), volume('effects'), volume('ambience'),
-        h('div', 'setting', h('span', '', text.lessMotion), less)),
+      h('div', 'setting-list',
+        volume('master'), volume('music'), volume('effects'), volume('ambience'),
+        h('div', 'setting', h('span', '', text.lessMotion), less),
+        h('div', 'setting', h('span', '', text.detail), choice)),
+      h('dl', 'keys', ...text.keys.map(({ key, does }) => h('div', '', h('dt', '', h('kbd', '', key)), h('dd', '', does)))),
     ]),
   };
 }
@@ -53,6 +74,7 @@ export function settingsPage(link: MenuLink): Page {
 /** Puts into effect what is kept. Called once at the start, and after each change. */
 export function applySettings({ kept, game }: Pick<MenuLink, 'kept' | 'game'>): void {
   for (const channel of Object.keys(kept.volumes) as Channel[]) game.setVolume(channel, kept.volumes[channel]);
+  game.view.setDetail(kept.detail);
   game.view.director.calm = kept.lessMotion;
   document.documentElement.classList.toggle('less-motion', kept.lessMotion);
 }

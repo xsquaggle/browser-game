@@ -110,6 +110,9 @@ export const pegs = {
   title: 'Pegs',
   /** All machines together. */
   timetable: 'Timetable',
+  /** The last row: what passed the window. Under it stands the scene that passed last. */
+  window: 'At the window',
+  nothingYet: 'No tickets yet',
   allIn: 'All in',
   allOut: 'All out',
   earlier: 'One section earlier',

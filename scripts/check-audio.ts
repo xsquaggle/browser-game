@@ -16,6 +16,8 @@ import { createServer } from 'vite';
 import type {} from '../src/audio/bench/bench.ts';
 import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
+import { sound as shaker } from '../src/audio/sounds/shaker.sound.ts';
+import { manifest } from '../src/content/manifest.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
@@ -35,6 +37,9 @@ const MAX_BYTES = 1_500_000;
  * limiter looks six milliseconds ahead.
  */
 const DELAY = 1 / TICKS_PER_SECOND + 0.035 + 0.006;
+
+/** Cells that a Shaker covers in a second, before oil. */
+const SHAKER_PACE = ((manifest.find(({ id }) => id === 'shaker')!.design as { paceSectionsPerMinute: number }).paceSectionsPerMinute * CELLS_PER_SECTION) / 60;
 
 const full: Partial<Moment> = { machines: crew(20), undercroft: true, spliced: true, mountains: true };
 const quiet = { music: 0, ambience: 0 } as const;
@@ -132,8 +137,10 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
         const due: number[] = [];
         for (let step = 1 + pace; ; step += pace) {
           const time = (step + strikeAt) * cell + DELAY;
-          if (time > seconds - 0.1) break;
-          if (time > 1) due.push(time);
+          // The Shaker's other beater lands when the machine is half ready for the next strike.
+          const second = kind === 'shaker' ? shaker.second!.charge / SHAKER_PACE : 0;
+          if (time + second > seconds - 0.1) break;
+          if (time > 1) due.push(time, ...(second ? [time + second] : []));
         }
         const landed = await page.evaluate((given) => window.soundChecks!.landings(given.seconds, given.moments, given.without, given.due), {
           seconds,
