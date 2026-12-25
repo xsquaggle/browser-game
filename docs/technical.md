@@ -89,7 +89,8 @@ where they have nothing to add, which is the outcome `spared`. `outcomeAt()` say
 do with a cell.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
-the thing is loose, and falls if the strip turns over.
+the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
+a house and 3 for a sheep, until a machine works there or something stands there again.
 
 **A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
 peg out, on the side that others like it on the same strip have left free.
