@@ -17,6 +17,11 @@ export function pounds(amount: number): string {
   return fill(labels.units.money, { n: coins(amount) });
 }
 
+/** What something costs. */
+export function price(amount: number): string {
+  return amount > 0 ? pounds(amount) : labels.shop.free;
+}
+
 /** As short as possible, for the space under a ticket. */
 export function brief(amount: number): string {
   const size = Math.abs(amount);
