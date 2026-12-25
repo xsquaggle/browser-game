@@ -5,6 +5,7 @@ import type { ModelPart } from '../models/types.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Bay } from './bays.ts';
+import { pointOn } from './route.ts';
 import type { Route } from './route.ts';
 
 const MAX_CELLS = MAX_SECTIONS * CELLS_PER_SECTION;
@@ -168,7 +169,7 @@ export class Headroom {
     for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
 
     const cells = route ? route.points.length - 1 : cellCount(strip);
-    const middle = route ? route.pointOf(bay.place) : bay.place;
+    const middle = route ? Math.round(pointOn(route, bay.place, cellCount(strip))) : bay.place;
     for (let i = 0; i < REACH; i++) {
       let cell = middle + i - MIDDLE;
       if (strip.joined && !route) cell = (cell + cells) % cells;

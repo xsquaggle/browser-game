@@ -2,7 +2,7 @@ import { CELL } from '../models/measures.ts';
 import { CELLS_PER_SECTION, cellCount, placeOf } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { QUALITY } from './quality.ts';
-import { pointsOf } from './route.ts';
+import { pointOn, pointsOf } from './route.ts';
 import type { Routes } from './route.ts';
 
 /** At most this many are drawn in full, the nearest first. */
@@ -61,7 +61,8 @@ export class NearSections {
       const route = routes[index];
       const points = route?.points ?? pointsOf(strip.path);
       for (let section = 0; section < cellCount(strip) / CELLS_PER_SECTION; section++) {
-        const { x, y } = points[placeOf(strip, section * CELLS_PER_SECTION + CELLS_PER_SECTION / 2) + Math.floor(route?.shift ?? 0)]!;
+        const place = placeOf(strip, section * CELLS_PER_SECTION + CELLS_PER_SECTION / 2);
+        const { x, y } = points[route ? Math.floor(pointOn(route, place, cellCount(strip))) : place]!;
         const distance = Math.hypot(x - eye.x, y - eye.y, strip.path.z - eye.z);
         const wasNear = this.#near[index]?.[section] === 1;
         sections.push({ strip: index, section, distance: wasNear ? distance / STAY : distance });

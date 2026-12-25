@@ -312,8 +312,8 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | Field | What it changes |
 |---|---|
 | `state` | Another state is drawn in place of the game's own. Keep one object for as long as it says the same: a new one counts as a loaded game |
-| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, and a `shift` along them. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
-| `amounts`, `hidden` | The `amount` of a fixture, and fixtures that are not there |
+| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
+| `amounts`, `hidden`, `turned` | The `amount` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
 | `train`, `works` | Where each carriage has gone, and the works with the train there, for the camera |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |

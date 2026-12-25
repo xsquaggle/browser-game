@@ -29,6 +29,8 @@ export interface Staging {
   routes?: Routes;
   /** The `amount` of fixtures that the scene moves itself, by model. */
   amounts?: Readonly<Record<string, number>>;
+  /** Cells that the works have turned since the scene began. Below 0 they run backwards. */
+  turned?: number;
   /** Fixtures that are not there. */
   hidden?: ReadonlySet<string>;
   /** Out of doors nothing of the works is drawn, only the land, the train and what the scene brings. */

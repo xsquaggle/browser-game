@@ -64,8 +64,8 @@ describe('what hangs over the strip in a machine', () => {
     const headroom = new Headroom();
     const data = headroom.texture.image.data as Float32Array;
     headroom.begin();
-    headroom.add(0, strip!, bay!, underside, poses, { points, shift: 0, pointOf: (place) => place + 500 });
-    expect(data[(bay!.place + 500) * 4]).toBeCloseTo(2);
+    headroom.add(0, strip!, bay!, underside, poses, { points, start: bay!.place - 20, shift: 300 });
+    expect(data[320 * 4]).toBeCloseTo(2);
     expect(data[bay!.place * 4]).toBeGreaterThan(100);
   });
 });

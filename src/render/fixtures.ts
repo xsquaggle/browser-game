@@ -98,7 +98,7 @@ export class Fixtures {
    * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
    * `staging` is what a scene wants to look different.
    */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, hidden, outside, train }: Staging): void {
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, turned = 0, hidden, outside, train }: Staging): void {
     this.#advance(state, seconds);
     this.#layOut(state, works);
     const main = mainStrip(state);
@@ -118,7 +118,7 @@ export class Fixtures {
       if (hidden?.has(model) || (outside && car === null)) continue;
       const strip = state.strips[index]!;
       input.time = now / TICKS_PER_SECOND;
-      input.travel = travelOf(strip, alpha);
+      input.travel = travelOf(strip, alpha) + (car === null ? turned : 0);
       input.speed = strip.speed;
       input.amount = amounts[model] ?? 0;
       input.working = model === 'regulator' ? lever : 1;
