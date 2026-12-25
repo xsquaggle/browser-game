@@ -177,7 +177,8 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 - What a cell looks like follows from its contents and its `seed`, so it survives saving. Things stand in
   five lanes, picked by the cell's number within its section, so that neighbours never touch.
 - What stands on the land ducks under the tools of the machines, as they are posed in that frame, and springs
-  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts.
+  up again behind them. `src/render/headroom.ts` measures the room under each tool from the model's own parts. A
+  moving part that is narrower than half the strip, such as the Planter's star, leaves alone what stands beside it.
 - The renderer remembers only what is in motion: what has just come up or gone, and where each machine
   is in its stroke. A loaded save starts without that, at rest.
 - What happens at one moment comes in with the events: `view.render(state, alpha, seconds, events)`. Hand over every event
@@ -320,7 +321,7 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `charge` is how ready it is to
   strike again. `working` fades the lamp and anything that runs while the machine is on.
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
-  land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
+  land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/arrivals.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.
 - Contact lies `strikeAt` of a cell after the simulation's step, a design number in the manifest. The
   renderer has worked it in already, and what a machine makes appears at its contact.

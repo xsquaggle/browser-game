@@ -228,14 +228,16 @@ export class Arrivals {
 
   /**
    * The way that a sheep has to go from where the crook lets go of it: how much further along the strip, up
-   * and to the front it starts, and how far the land in between bulges over the straight line. In metres.
+   * and to the front it starts, and how far the land halfway there bulges over the straight line. In metres.
+   * It goes along the strip first and to the front later, so halfway it has a quarter of the one behind it
+   * and three quarters of the other ahead, as in the shader.
    */
   wayOf(strip: ReadonlyStrip, slot: number): readonly [number, number, number, number] {
     const { across, rise } = this.spotOf(strip, slot, SHEEP);
     const { x, z } = letsGoAt(rise);
     const from = inBay(slot, SHEEP, x);
     const { along: to, rise: ends } = this.stand(strip, slot, SHEEP);
-    const middle = landHeight(strip, (from + to) / 2, (z + across) / 2);
+    const middle = landHeight(strip, to + (from - to) / 4, across + ((z - across) * 3) / 4);
     return [(to - from) * CELL_LENGTH, rise - ends, z - across, Math.max(0, middle - (rise + ends) / 2)];
   }
 

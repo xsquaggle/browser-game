@@ -240,14 +240,15 @@ export const hills: Relief = {
       tree: { squeeze: 1, across: 0, size: 1 },
       // Never at the very back, because trees have to fit behind them.
       house: { squeeze: 0.7, across: 0.4, size: 1 },
-      sheep: { squeeze: 1, across: 0, size: 1 },
+      // In front of where the Shepherd lets go of them, so that no sheep is let down onto another.
+      sheep: { squeeze: 0.6, across: 1.05, size: 1 },
     },
     // At the back, so that the slope in front stays open and a hanger does not look like a wood.
     raised: {
       tree: { squeeze: 0.62, across: -1, size: 1 },
       // Smaller, or the top of the carriage window would cut off their roofs.
       house: { squeeze: 0.15, across: -1.45, size: 0.8 },
-      sheep: { squeeze: 1, across: 0, size: 1 },
+      sheep: { squeeze: 0.6, across: 1.05, size: 1 },
     },
   },
   // Next to the sky and next to each other, hills need different inks. Wheat is for the few.

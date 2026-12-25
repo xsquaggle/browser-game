@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ModelPart } from '../models/types.ts';
 import { stateWith } from '../sim/index.ts';
 import { baysOf } from './bays.ts';
-import { Headroom, undersideOf } from './headroom.ts';
+import { Headroom, ROWS, undersideOf } from './headroom.ts';
 
 const box = (name: string, size: [number, number, number], at: [number, number, number]): ModelPart => ({
   name, geometry: new BoxGeometry(...size), material: 'solid', position: new Vector3(...at),
@@ -67,5 +67,26 @@ describe('what hangs over the strip in a machine', () => {
     headroom.add(0, strip!, bay!, underside, poses, { points, start: bay!.place - 20, shift: 300 });
     expect(data[320 * 4]).toBeCloseTo(2);
     expect(data[bay!.place * 4]).toBeGreaterThan(100);
+  });
+
+  it('leaves alone what stands beside a narrow tool, and follows it across', () => {
+    const narrow = undersideOf([box('star', [0.5, 1, 0.4], [0, 2.5, 0])], () => true);
+    expect(narrow.tool).toMatchObject({ height: 1000, narrowHeight: 2 });
+    const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
+    const [strip] = state.strips;
+    const headroom = new Headroom();
+    const data = headroom.texture.image.data as Float32Array;
+    const bay = baysOf(strip!)[1]!;
+    for (const across of [-2, 0, 1.3]) {
+      headroom.begin();
+      headroom.add(0, strip!, bay, narrow, [new Matrix4().makeTranslation(0, 1.5, across).premultiply(bay.matrix)]);
+      const row = data.length / headroom.texture.image.height;
+      const [room, middle, half] = data.subarray(row + bay.place * 4);
+      expect(data[bay.place * 4], 'all across the strip').toBeGreaterThan(100);
+      expect(room, 'under the tool').toBeCloseTo(1);
+      expect(middle).toBeCloseTo(bay.matrix.elements[14]! + across);
+      expect(half).toBeCloseTo(0.2);
+    }
+    expect(headroom.texture.image.height % ROWS).toBe(0);
   });
 });
