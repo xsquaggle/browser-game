@@ -68,7 +68,8 @@ A rule stays only if a player can see it at work. Every one of these has been ch
    a thing holds until it is shaken.
 5. **What falls lands on what is beneath.** From the ceiling it lands on the floor run, where it takes hold if
    there is grass and starts setting again. From the return it lands in the nets, and hoists take it to
-   machines of its kind, the nearest first, which plant it again for free.
+   machines of its kind, the nearest first, which plant it again on top of their own work. A hoist brings a machine
+   no more than its pace, and the rest waits in the nets.
 6. **Passengers pay for scenes.** Each section that passes the window is one scene. Grass alone is one, and so is
    grass with any one or two of hill, trees, sheep and houses. **A third thing makes a muddle**, which pays no
    more than one thing would. Something counts once it covers two of a section's eight cells, and the
@@ -109,10 +110,13 @@ conclude. The last column is what has to put it right. **Watch the bold rows in 
 | 6, setting | Trees lean and wobble. One that turns the bend too soon drops off | The wheel is too steep, or it's chance | Trees planted earlier have clicked straight and go round. The first fall brings a notice |
 | 6, landing | It drops onto grass on the floor run, stands up and wobbles again | Nothing, it reads itself | |
 | **7, speed** | The belt runs faster, lamps go out, and the land gets patchy | Speed was a bad purchase | Tickets are printed only part of the way up. A second machine, or fewer pegs, fills them |
+| 8, shafts | One run of machines works twice as quickly, and its shaft spins faster | The belt runs faster there | The land moves at one speed, and its bald patches fill up on that run alone |
 | 11, press | Houses come down on trees and flatten them | Nothing, it reads itself | |
+| **13, feeler** | A machine reaches ahead and holds back its stroke | It is jammed, or lost its steam | The feeler visibly touches the land first and then the arm stays up. Its lamp stays lit |
 | 13, mountains | A ticket gets a second picture behind the first, and a higher fare | It's only decoration | The same section pays visibly more with a mountain behind it |
 | **Splice, what comes back** | Old trees and houses come round. The Crimper lifts its rollers over them | The Crimper is jammed | It lifts clearly, one group at a time, and presses again in the gaps. The free Shaker hangs right there, always runs, and blank ground comes out behind it |
 | Splice, last lap | "Seen it!", and tickets torn just like those for a repeat | The belt is worn out | They know the torn ticket since minute 1. Now the match is with last lap's ticket, which is shown under it |
+| **After it, felt and plough** | The Shaker with felt leaves green hills behind it. The Crimper with a plough throws trees and houses off the belt | They are always better | The label shows what they add or take away for this machine in this place, and both can cost fares |
 | After it, snow | White land pays more, and the sheep are gone. "Where have the sheep gone?" | Snow is bad | It pays more everywhere else |
 
 Three things a player can't see are left out of every explanation, because nobody goes wrong without them: machines
@@ -132,6 +136,30 @@ saving up work, passing over finished cells for free, and the pattern moving on 
 
 A machine and its load stay under 4.6 m tall. All share a peg drum, and a lamp that is lit only while they work.
 
+## Better machines
+
+An improvement changes what a machine does, can be seen on it, and is right or wrong depending on where the machine
+stands. Only four upgrades raise a number: carriages, boiler, gearing, and how many shafts may run fast.
+
+**Fittings.** A machine has room for one. It can be taken off again for what it cost, so trying one is free, and the
+machine's label shows what each would add or take away. The price rises by 30% with every one of a kind.
+
+| Fitting | Fits | What the machine then does | The question it asks |
+|---|---|---|---|
+| Mallet | Shepherd, Planter, Village Press | knocks things in, so that they set in half the time | which machine stands too late on its run? |
+| Feeler | all but the Crimper | reaches ahead and works only where it finds what it is set to: clear land, taken land, a hill, or flat ground. Its pegs still count | where does this machine spoil what others made? |
+| Felt | Shaker | knocks off what stands, and leaves hills and grass alone | is it the things that have to go, or the land under them as well? |
+| Plough | Crimper | where a peg is, it shoves off whatever stands there and presses a new hill. Where none is, it lifts over the land | who makes flat ground now, and where does all that falls go? |
+
+**Shafts.** A line shaft drives the machines on each run of the shed. A lever sets it slow or fast, for free, and on a fast
+one every machine works at twice its pace. The first step lets one run go fast, the second lets two, out of four.
+It takes hold when the next section begins. The mountains have no shaft. So the question is where the busy machines stand,
+and whether to bring them together on one run.
+
+**Tried and dropped:** oil and paste, which made every machine a little better without asking anything. A flywheel that saves
+up work, because no layout ever gained from it, and one that saves steam, because every layout wanted it everywhere.
+A second star or crook, which is the same as a fast shaft. A fast shaft that costs steam: hardly anybody bought it.
+
 ## Core loop
 
 Watch the land, spot what is thin, fallen or dull, and fix it. Fares buy machines, steam, speed and
@@ -149,16 +177,18 @@ Times are from the scripted players in `tools/design/`.
 | 4 | Planter | a third thing for the land, so now things must take turns |
 | 3 to 5 | Second carriage | lowered by crane onto the roof of the first, ten passengers waving |
 | 5 to 7 | Undercroft, faster gearing | the floor slides open and the roll sinks two storeys. The first things fall |
+| 6 to 9 | Mallet | offered when the first thing falls because it had not set |
+| 8 to 12 | Fast shaft | offered when a machine has missed cells for ten seconds in a row |
 | 10 to 14 | Village Press | the first houses, and the first trees flattened |
-| 12 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again |
-| 13 to 20 | **Splice**, Shaker, nets | see below |
-| 17 to 25 | Weather Loft | the first dust sheet after the splice |
+| 12 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again. A crate of feelers comes with it |
+| 13 to 20 | **Splice**, Shaker, nets | see below. Felt is offered when a Shaker first beats off grass |
+| 17 to 25 | Weather Loft | the first dust sheet after the splice. The plough is offered with it |
 | 17 to 27 | Station, in six parts | a child asks when they will arrive |
 | 24 to 37 | **Arrival** | the regulator gets a Stop notch |
 
 One new thing at a time: until the Undercroft, the belt has one speed and four bays, and steam for exactly
-four machines. Upgrades (two more carriages, boiler, gearing, oil, paste) are offered where the need appears: paste when
-something falls, oil when a machine keeps missing. The train has at most three storeys, and its ten, twenty or thirty
+four machines. Upgrades and fittings are offered where the need appears. The boiler ends at 12 steam: with 16 there were so many
+machines that better ones were worth nothing. The train has at most three storeys, and its ten, twenty or thirty
 passengers are the ones you can count.
 
 ## The first minute
@@ -221,7 +251,7 @@ From Stop to the next shed takes about three minutes, and none of it can be lost
 
 The finished country is laid on the map on the title screen and stays there. Each one adds 10% to all
 later fares. The player picks one keepsake out of three to take along, and keeps it for every run after: peg drums from the
-start, a roll a quarter longer, a second-hand Shepherd, seasoned passengers (a second carriage), quick paste or a spare boiler.
+start, a roll a quarter longer, a second-hand Shepherd, seasoned passengers (a second carriage), a fast shaft or a spare boiler.
 
 Runs differ by their keepsakes and by what the player decides to build. A Coast Line, where flat ground is water, was planned
 and is cut: its numbers were never tested, and the first run is what this game is judged on.
