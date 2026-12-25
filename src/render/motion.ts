@@ -148,7 +148,6 @@ class MachineMotion {
     }
 
     input.time = now / TICKS_PER_SECOND;
-    input.padded = machine.fitting === 'felt' ? 1 : 0;
     input.travel = travel;
     input.speed = perTick * TICKS_PER_SECOND;
     input.beat = travel - strikeAt - Math.floor(travel - strikeAt);

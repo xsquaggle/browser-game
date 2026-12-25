@@ -30,8 +30,8 @@ const FACING = [[0, 0], [0.17, 0.11], [0.33, 0.33], [0.4, 0.58], [0.36, 0.83]] a
 const LIP = [[0.36, 0.83], [0.24, 1], [0.33, 1.02], [0.44, 0.82]] as const;
 const BACK = [[0.44, 0.82], [0.47, 0.56], [0.41, 0.27], [0.26, 0.05], [0, 0]] as const;
 
-/** The outer wing: where it stands across the strip, where its tip is and how low it reaches. */
-const OUTER = { from: 4.16, to: 4.6, tip: -1.98, foot: -0.12 };
+/** The outer wing: where it stands across the strip, where its tip is, and how low it reaches: over the boxes of the line shaft. */
+const OUTER = { from: 4.16, to: 4.6, tip: -1.98, foot: 0.04 };
 /** Its section, from the tip up the hollow face, over the curl, and down the back to the heel. */
 const BOW = [[0, 0], [0.32, 0.1], [0.55, 0.34], [0.62, 0.68], [0.53, 1], [0.27, 1.25]] as const;
 const CREST = [[0.27, 1.25], [0.46, 1.33], [0.78, 1.12]] as const;

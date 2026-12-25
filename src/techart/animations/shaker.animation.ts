@@ -14,6 +14,8 @@ const STRAIN = 17 * DEGREE;
 const BOUNCE = 9 * DEGREE;
 /** In felt it lies this much less flat, with the wool between the canes and the strip. */
 const PADDING = 3.4 * DEGREE;
+/** How large the head still is inside the wool, counted from the end of the handle. */
+const TUCKED = 0.15;
 /** Seconds that the bounce lasts, and that the beater then takes to come up. */
 const BOUNCING = 0.11;
 const RISING = 0.28;
@@ -62,6 +64,8 @@ function swing(pose: PartPose, { falling, since, strength }: Beater, { padded }:
 function whip(pose: PartPose, { falling, since }: Beater, { padded }: AnimationInput): void {
   // Bent back while it falls, straight as it lands, and then it can only spring away from the strip.
   pose.rotation.x = -1.4 * falling * (1 - falling) - (1 - padded) * 0.16 * Math.abs(Math.sin(since * 24)) * Math.exp(-since * 7);
+  // A mitten has a narrower outline than the canes, so they are pressed together in it.
+  pose.scale.setScalar(1 - (1 - TUCKED) * padded);
 }
 
 const animation: Animation = {

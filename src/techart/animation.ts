@@ -41,7 +41,7 @@ export interface AnimationInput {
   across: number;
   rise: number;
 
-  /** Shaker: 1 while its beaters wear felt, or 0. */
+  /** Shaker: 1 while its beaters wear felt, or 0. In between while the mittens are pulled over them. */
   padded: number;
 
   /** Fittings: seconds since the machine got it. Large after loading. */

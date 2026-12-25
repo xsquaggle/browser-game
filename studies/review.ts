@@ -266,7 +266,7 @@ function fittings(machines: string[]): void {
     row('At rest, from the right: go, cocked', WORN_ROW, each(idle, { around: 21, up, light: 'day' }));
     row('At contact, from the left: wait, landed', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
     if (hangsToo(id)) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
-    const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full } }));
+    const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full, padded: fitting === 'felt' ? 1 : 0 } }));
     row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, at: hanging ? -1 : 1, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));
   }
 }

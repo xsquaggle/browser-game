@@ -10,7 +10,7 @@ import type { AnimationInput } from '../techart/animation.ts';
 import { FEELER } from '../techart/animations/feeler.animation.ts';
 import { startOf } from '../techart/animations/mallet.animation.ts';
 import { PLOUGH, heightOf } from '../techart/animations/plough.animation.ts';
-import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, swings, takesIt } from '../techart/fitting-moment.ts';
+import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, pulledOver, swings, takesIt } from '../techart/fitting-moment.ts';
 import type { Bay } from './bays.ts';
 import { FittingBatch } from './fitting-batch.ts';
 import type { Headroom } from './headroom.ts';
@@ -98,6 +98,13 @@ export class Fittings {
     if (since >= OVER) return into.identity();
     const { up, tilt } = takesIt(since);
     return into.makeRotationZ(tilt).setPosition(0, up, 0);
+  }
+
+  /** How far the felt is over a machine's beaters, for its own animation: 1 while it wears them, or 0. */
+  padding(machine: number): number {
+    const worn = this.#worn.get(machine);
+    if (worn?.id === 'felt') return pulledOver(worn.since);
+    return worn?.before === 'felt' ? pulledOver(backwards(worn.sinceTaken)) : 0;
   }
 
   /** Draws what a machine carries. `at` is where it stands on this frame, and `input` its own, which this makes that of the fitting. `row` counts strips, `casts` is false where the sun does not reach, and `route` is where a scene has laid the strip. */
