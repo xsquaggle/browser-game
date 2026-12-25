@@ -388,7 +388,8 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
 one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
 feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
 has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
-them, and `view.act(voice, mood)` moves the one who speaks. Note that
+them, and `view.act(voice, mood)` moves the one who speaks. While the player has a hand on the lever, tell
+`Passengers.watch()` where its knob is, and the two on either side of it are `watching`. Note that
 `fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
