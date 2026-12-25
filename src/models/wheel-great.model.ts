@@ -8,6 +8,7 @@ import type { BuildModel } from './types.ts';
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { turn: 5 },
   parts: [
     {
       name: 'wheel',

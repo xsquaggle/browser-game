@@ -85,6 +85,7 @@ function traces(): BufferGeometry[] {
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { byDay: true },
   parts: [{ name: 'wall', material: 'hall', castsShadow: false, geometry: join(...arcade(), ...cornice(), ...traces()) }],
 });
 
