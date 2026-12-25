@@ -210,8 +210,15 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 - `openDoors(doorway, reach)` is for the last scene: day beyond the great doors, and a beam in the shape of their arch
   that reaches so many metres into the hall. It costs the same whether it is used or not. `closeDoors()` takes it back.
 - `aimSun()` points the one shadow map. Only sunlit land needs it, so aim it at the stage.
-- `setLamps(lamps, levels, left, length)` lights any number of work lamps for one texture lookup. Call it when a lamp
-  changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run.
+- `setLamps(lamps, levels, left, length)` lights any number of work lamps for two texture lookups. Call it when a lamp
+  changes, not on every frame. `levels` are the heights between the runs, so that a lamp lights only its own run:
+  three at most, which is four runs. A lamp with a `pool` fills a ball around that spot as well as its cone, so that
+  it lights the machine and not only the land. The ball opens with the lamp's `power`, like an iris, and a spot
+  belongs to the lamp whose light reaches furthest over it. No shaft of light is drawn. The one cone in the hall
+  is the white one of a lamp that `calls`.
+- `setPools(spray, stretch, stop)` says how those balls end: how wide their edge is sprayed, how much further they
+  reach along each axis, and how far below their middle the light stops in a clean line. The shed stops it under
+  the machines' feet (`src/render/shed-light.ts`), or the rail below would be half lit along its whole length.
 - `setMoonlight(moonlight)` lets the moon in through tall windows that nobody sees. It is described by the
   shapes it throws on the far wall, and the shader works out where the same light meets every other surface of the
   building. The rows below may have windows of their own (`lower`), it stops where `reach` ends, and `dark` is a room
@@ -229,7 +236,7 @@ The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in
 turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
 far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
 reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
-(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`slat` in `ground.ts`):
+(`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`src/models/parts/slats.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
 **Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
@@ -242,6 +249,10 @@ A model is a file `src/models/<id>.model.ts`. Its default export builds a list o
 part is one draw call for all its copies, plus one for its shadow. Merge everything that moves together.
 The gallery, the renderer and the screenshot script find it by its file name. `types.ts` has the exact
 shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks the limits.
+
+The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
+`blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
+They are fixtures that the game never places.
 
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.
@@ -347,9 +358,11 @@ their movement away from rest, from an `AnimationInput` and nothing else.
   rolls on it. `speed` is in cells per second.
 - **What a machine does:** the strip brings a new cell once per beat, and tools touch it at **contact**.
   `beat` counts 0 to 1 up to the next one. `striking` says beforehand whether it will be a strike.
-  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `strikes` counts them, for tools
-  that turn on by one place each time. `charge` is how ready it is to strike again. `working` fades the lamp
-  and anything that runs while the machine is on.
+  `sinceStrike` (seconds) and `cellsSinceStrike` count away from the last. `strikes` counts them, for tools that
+  turn on by one place each time. `charge` is how ready it is to strike again. `working` fades the lamp and
+  anything that runs while the machine is on. It never blinks: it rises in 0.2 s, falls in 0.4 s and changes
+  direction once a second at most, at any belt speed. When a section passes in less than a second it stays on,
+  and machines side by side start a little after one another (`src/render/motion.ts`).
 - **Where it does it:** `across` is the z of the spot where the next tree, house or sheep will stand, and `rise` how high the
   land lies where the tool meets it. Both come from `Arrivals.spotOf()` in `src/render/things.ts`, which also places the
   thing. They are those of the last strike until the beat that ends in the next one, and move on in the first half of it.

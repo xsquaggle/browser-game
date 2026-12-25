@@ -60,6 +60,29 @@ describe.each([
     }
   });
 
+  it('never lets its lamp blink', () => {
+    const second = 80;
+    let turned = -Infinity;
+    let rising = false;
+    let switches = 0;
+    for (const [i, frame] of frames.entries()) {
+      const before = frames[i - 1];
+      if (!before || frame.working === before.working) continue;
+      const change = frame.working - before.working;
+      // It opens in a fifth of a second and closes in two fifths, at an even pace.
+      if (frame.working > 0 && frame.working < 1) expect(change * second, `frame ${i}`).toBeCloseTo(change > 0 ? 5 : -2.5, 5);
+      if (turned > -Infinity && change > 0 === rising) continue;
+      if (turned > -Infinity) expect(i - turned, `frame ${i}`).toBeGreaterThanOrEqual(second);
+      turned = i;
+      rising = change > 0;
+      switches += 1;
+    }
+    // A section passes in 8 cells. A lamp that cannot follow the pegs at that pace stays on.
+    if (speed > 8) expect(switches).toBe(0);
+    else expect(switches).toBeGreaterThan(1);
+    if (speed > 8) for (const frame of frames) expect(frame.working).toBe(1);
+  });
+
   it('touches the land exactly at its fraction of a cell', () => {
     for (const { travel, cellsSinceStrike } of frames) {
       const contact = travel - cellsSinceStrike;
