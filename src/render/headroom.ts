@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Sphere, Vector3 } from 'three';
+import { Box3, DataTexture, FloatType, Matrix4, NearestFilter, RGBAFormat, Sphere, Vector3 } from 'three';
 import { restMatrices } from '../models/bounds.ts';
 import { LAND_TOP, STRIP_WIDTH } from '../models/measures.ts';
 import type { ModelPart } from '../models/types.ts';
@@ -14,6 +14,8 @@ const REACH = 16;
 const MIDDLE = REACH / 2;
 /** Only what hangs over this part of the strip can touch something that stands on it. */
 const ACROSS = STRIP_WIDTH / 2 - 0.4;
+/** A moving part that is narrower than this hangs over some things and beside others. Only those below it duck. */
+const NARROW = ACROSS;
 /** Whatever is lower than this belongs to the counterpart below the strip. */
 const LEAST_HEIGHT = 0.3;
 /** Things begin to duck before the tool: headroom grows by this many metres per cell beside it. */
@@ -22,6 +24,8 @@ const SLOPE = 1.1;
 const RECOVERY = 6;
 /** Metres. More room than anything needs. */
 const PLENTY = 1e3;
+/** Rows of the texture for each strip. */
+export const ROWS = 2;
 
 const placed = new Sphere();
 
@@ -30,15 +34,25 @@ export interface Underside {
   /** Lowest point of the parts that never move, for each cell of the reach. */
   still: Float32Array;
   /** Outlines of the parts that do, in their own space: x, y, z, x, y, z… And a ball around each. */
-  moving: { part: number; outline: Float32Array; ball: Sphere }[];
-  /** Where the tool hangs lowest while it rests, and how high. Null if nothing ever has to duck. */
-  tool: { cell: number; height: number } | null;
+  moving: { part: number; outline: Float32Array; ball: Sphere; narrow: Narrow | null }[];
+  /**
+   * Where the tool hangs lowest while it rests, and how high: all that reaches across the strip, and all that
+   * is narrow. Null if nothing ever has to duck.
+   */
+  tool: { cell: number; height: number; narrowHeight: number } | null;
+}
+
+/** Where a narrow part hangs lowest: the middle of that in its own space, and how far it reaches to the front and to the back. */
+interface Narrow {
+  middle: Vector3;
+  half: number;
 }
 
 /** `moves` tells which parts have an animation. Parts attached to one of those move too. */
 export function undersideOf(parts: readonly ModelPart[], moves: (part: string) => boolean): Underside {
   const still = new Float32Array(REACH).fill(PLENTY);
   const resting = new Float32Array(REACH).fill(PLENTY);
+  const narrowResting = new Float32Array(REACH).fill(PLENTY);
   const moving: Underside['moving'] = [];
   const carried = new Set<string>();
   const rest = restMatrices(parts);
@@ -46,25 +60,39 @@ export function undersideOf(parts: readonly ModelPart[], moves: (part: string) =
     const moved = moves(part.name) || (part.parent !== undefined && carried.has(part.parent));
     if (moved) carried.add(part.name);
     const edges = overLand(part, rest[index]!);
-    for (const { x, y } of edges) lower(moved ? resting : still, x, y);
+    const { min, max } = new Box3().setFromPoints(edges);
+    const isNarrow = moved && max.z - min.z < NARROW;
+    for (const { x, y } of edges) lower(isNarrow ? narrowResting : moved ? resting : still, x, y);
     if (!moved || edges.length === 0) continue;
     const back = rest[index]!.clone().invert();
-    const outline = hull(edges).map((point) => point.applyMatrix4(back));
-    moving.push({ part: index, outline: Float32Array.from(outline.flatMap((point) => point.toArray())), ball: new Sphere().setFromPoints(outline) });
+    const narrow = isNarrow ? lowestThird(edges, min.y, max.y, back) : null;
+    // What is narrow may have gaps, such as those between the points of a star, and things stand up in them.
+    const outline = (isNarrow ? thinned(edges) : hull(edges)).map((point) => point.applyMatrix4(back));
+    moving.push({ part: index, outline: Float32Array.from(outline.flatMap((point) => point.toArray())), ball: new Sphere().setFromPoints(outline), narrow });
   }
   let cell = 0;
-  for (let i = 0; i < REACH; i++) {
-    resting[i] = Math.min(resting[i]!, still[i]!);
-    if (resting[i]! < resting[cell]!) cell = i;
-  }
-  const height = resting[cell]!;
-  return { still, moving, tool: height < LAND_TOP ? { cell, height } : null };
+  const lowest = (i: number) => Math.min(resting[i]!, still[i]!, narrowResting[i]!);
+  for (let i = 1; i < REACH; i++) if (lowest(i) < lowest(cell)) cell = i;
+  if (lowest(cell) >= LAND_TOP) return { still, moving, tool: null };
+  return { still, moving, tool: { cell, height: Math.min(...resting, ...still), narrowHeight: Math.min(...narrowResting) } };
+}
+
+/** A star has a thick hub, but what comes down on the land is the thin tip of a point. */
+function lowestThird(edges: readonly Vector3[], bottom: number, top: number, back: Matrix4): Narrow {
+  const { min, max } = new Box3().setFromPoints(edges.filter(({ y }) => y <= bottom + (top - bottom) / 3));
+  return { middle: new Vector3().lerpVectors(min, max, 0.5).applyMatrix4(back), half: (max.z - min.z) / 2 };
 }
 
 function lower(low: Float32Array, x: number, y: number): void {
   // Machines stand over the middle of the cell that they act on.
   const cell = Math.floor(x / CELL_LENGTH + 0.5) + MIDDLE;
   if (cell >= 0 && cell < REACH && y < low[cell]!) low[cell] = y;
+}
+
+/** Things begin to duck before the tool is over them. */
+function makeWay(low: Float32Array): void {
+  for (let i = 1; i < REACH; i++) low[i] = Math.min(low[i]!, low[i - 1]! + SLOPE);
+  for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
 }
 
 /** Points along the edges of a part, at most half a cell apart, wherever it hangs over the land. */
@@ -101,6 +129,17 @@ function cut(shape: Vector3[], inside: (point: Vector3) => number): Vector3[] {
   });
 }
 
+/** The lowest point out of every square, two of them to a cell, as the audience sees them. */
+function thinned(points: readonly Vector3[]): Vector3[] {
+  const kept = new Map<string, Vector3>();
+  for (const point of points) {
+    const square = `${Math.round((point.x / CELL_LENGTH) * 2)},${Math.round((point.y / CELL_LENGTH) * 2)}`;
+    const other = kept.get(square);
+    if (!other || point.y < other.y) kept.set(square, point);
+  }
+  return [...kept.values()];
+}
+
 /** The outline of a cloud of points as the audience sees it, with points along its edges too. */
 function hull(points: readonly Vector3[]): Vector3[] {
   const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
@@ -132,7 +171,7 @@ function texelAt(row: number, strip: DeepReadonly<Strip>, bay: Bay, from: number
   const cells = route ? route.points.length - 1 : cellCount(strip);
   let cell = (route ? Math.round(pointOn(route, bay.place, cellCount(strip))) : bay.place) + from;
   if (strip.joined && !route) cell = (cell + cells) % cells;
-  return cell < 0 || cell >= cells ? -1 : (row * MAX_CELLS + cell) * 4;
+  return cell < 0 || cell >= cells ? -1 : (row * ROWS * MAX_CELLS + cell) * 4;
 }
 
 /**
@@ -141,15 +180,21 @@ function texelAt(row: number, strip: DeepReadonly<Strip>, bay: Bay, from: number
  */
 export class Headroom {
   /**
-   * One texel per cell and one row per strip.
+   * One texel per cell and two rows per strip. The first is for the whole width of the strip:
    * x  metres from the bare strip to what hangs over it
    * y  metres since the middle of the last tool, for the cell's near end
    * z  how high that tool hangs when it rests
    * w  what a mallet has just given a start here: its slot, plus how many metres it is off the ground
+   * The second is for a tool that is narrower, and leaves alone what stands beside it:
+   * x  metres from the bare strip to the tool
+   * y  world z of its middle
+   * z  how far it reaches to the front and to the back of that
+   * w  how high it hangs when it rests
    */
-  readonly texture = new DataTexture(new Float32Array(MAX_CELLS * MAX_STRIPS * 4), MAX_CELLS, MAX_STRIPS, RGBAFormat, FloatType);
+  readonly texture = new DataTexture(new Float32Array(MAX_CELLS * MAX_STRIPS * ROWS * 4), MAX_CELLS, MAX_STRIPS * ROWS, RGBAFormat, FloatType);
   readonly #data = this.texture.image.data as Float32Array;
   readonly #low = new Float32Array(REACH);
+  readonly #narrow = new Float32Array(REACH);
 
   constructor() {
     this.texture.minFilter = this.texture.magFilter = NearestFilter;
@@ -165,28 +210,43 @@ export class Headroom {
     if (!tool) return;
     const low = this.#low;
     low.set(still);
+    const lowNarrow = this.#narrow.fill(PLENTY);
+    let [from, to] = [Infinity, -Infinity];
     const [x, y] = [bay.matrix.elements[12]!, bay.matrix.elements[13]!];
     const way = bay.hanging ? -1 : 1;
-    for (const { part, outline, ball } of moving) {
+    for (const { part, outline, ball, narrow } of moving) {
       const pose = poses[part]!;
       const { center, radius } = placed.copy(ball).applyMatrix4(pose);
       // Nothing on the land reaches up to a part that is this high, which most are most of the time.
       if ((center.y - y) * way - radius > LAND_TOP) continue;
       const m = pose.elements;
+      if (narrow) {
+        const middle = m[2]! * narrow.middle.x + m[6]! * narrow.middle.y + m[10]! * narrow.middle.z + m[14]!;
+        from = Math.min(from, middle - narrow.half);
+        to = Math.max(to, middle + narrow.half);
+      }
       for (let i = 0; i < outline.length; i += 3) {
         const px = outline[i]!, py = outline[i + 1]!, pz = outline[i + 2]!;
         const along = m[0]! * px + m[4]! * py + m[8]! * pz + m[12]! - x;
         const up = m[1]! * px + m[5]! * py + m[9]! * pz + m[13]! - y;
-        lower(low, along * way, up * way);
+        lower(narrow ? lowNarrow : low, along * way, up * way);
       }
     }
-    for (let i = 1; i < REACH; i++) low[i] = Math.min(low[i]!, low[i - 1]! + SLOPE);
-    for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
+    makeWay(low);
+    makeWay(lowNarrow);
 
     for (let i = 0; i < REACH; i++) {
       const at = texelAt(row, strip, bay, i - MIDDLE, route);
       if (at < 0) continue;
+      const beside = at + MAX_CELLS * 4;
       this.#data[at] = Math.min(this.#data[at]!, low[i]!);
+      // Where the tools of two machines meet, the lower one counts.
+      if (lowNarrow[i]! < this.#data[beside]!) {
+        this.#data[beside] = lowNarrow[i]!;
+        this.#data[beside + 1] = (from + to) / 2;
+        this.#data[beside + 2] = (to - from) / 2;
+        this.#data[beside + 3] = tool.narrowHeight;
+      }
       // The middle of the tool's own cell is where the way back up begins.
       const since = (i - tool.cell - 0.5) * CELL_LENGTH;
       if (i < tool.cell || i > tool.cell + RECOVERY || since >= this.#data[at + 1]!) continue;

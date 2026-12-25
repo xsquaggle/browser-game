@@ -1,7 +1,15 @@
 /** What check-playing.ts does with the paper: a machine's label, turned over, and the parts on its back. */
 import type { Page } from 'playwright-core';
 import type {} from '../../src/dev/test-interface.ts';
-import { stateWith, writeSave } from '../../src/sim/index.ts';
+import { Simulation, stateWith, writeSave } from '../../src/sim/index.ts';
+import type { SimState } from '../../src/sim/index.ts';
+
+/** A game in which nothing has moved yet opens on the bench, so this one has moved a little. */
+export function underWay(state: SimState): SimState {
+  const simulation = new Simulation(state);
+  for (let i = 0; i < 20; i++) simulation.step();
+  return state;
+}
 
 type Expect = (what: string, held: boolean, detail?: unknown) => void;
 
@@ -30,23 +38,23 @@ export async function fittings(page: Page, expect: Expect): Promise<void> {
   }
   expect('every part says what it would add', await isReckoned(page), { frames });
 
-  await page.locator('.part').first().click();
+  await page.locator('.part').last().click();
   const bought = await look();
   expect('a click fits a part, for its price', bought.fitting === 'feeler' && bought.money < before.money, bought);
   await page.locator('.feel').nth(2).click();
   expect('a click sets the feeler, for nothing', (await look()).feels === 'hill' && (await look()).money === bought.money);
 
-  await page.locator('.part').last().hover();
+  await page.locator('.part').first().hover();
   await wait(0.1);
   const thought = await page.locator('.pictures .place').evaluate((place) => ({ id: place.dataset['id'], isThought: place.classList.contains('only-thought') }));
-  expect('pointing at another part only shows it', thought.id === 'flywheel' && thought.isThought && (await look()).fitting === 'feeler', thought);
+  expect('pointing at another part only shows it', thought.id === 'mallet' && thought.isThought && (await look()).fitting === 'feeler', thought);
 
   await page.keyboard.press('f');
   expect('F turns the label to its front', (await look()).isOver === false);
   expect('which names the part that it carries', (await page.locator('.turn').innerText()).includes('Feeler'));
   await page.keyboard.press('f');
   await look();
-  await page.locator('.part').first().click();
+  await page.locator('.part').last().click();
   const after = await look();
   expect('a second click takes the part off and pays all of it back', after.fitting === null && after.money === before.money, { before, after });
   await page.keyboard.press('Escape');
@@ -96,7 +104,7 @@ export async function firstView(page: Page, expect: Expect): Promise<void> {
         const drums = game.drums();
         const height = drums[1]!.x - drums[0]!.x;
         return drums.filter(({ x, y }) => [0, 0.5, 1].some((down) => !(document.elementFromPoint(x, y + down * height) instanceof HTMLCanvasElement)));
-      }, writeSave(stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: {}, machines })));
+      }, writeSave(underWay(stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: {}, machines }))));
       expect(`with ${count} machines at ${size.width}x${size.height} no paper lies on a machine`, covered.length === 0, covered);
     }
   }

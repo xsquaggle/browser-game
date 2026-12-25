@@ -150,11 +150,16 @@ interface SheetVertex {
   across: number;
   normal: readonly [number, number, number];
   tone: number;
+  fold: number;
   cutEdge: boolean;
 }
 
 const ACROSS = 8;
-const FURROW = [0.1, -0.42, 0.1];
+const FURROW = [0.1, -0.42, -0.42, 0.1];
+const INTO = [0, 0.5, 0.5, 1];
+/** Blank paper has a fold across it every so many cells. Without it nobody sees empty land move. */
+const FOLD_EVERY = 4;
+const FOLD = [0, 0, -0.9, 0];
 /** Bare land that is brown is no brighter than its cut edge, or the two are a beam of wood on the horizon. */
 const DULL = -0.25;
 
@@ -174,12 +179,13 @@ function sheetCell(): { vertices: SheetVertex[]; index: number[] } {
       }
     }
   };
-  grid(2, ACROSS, (column, row) => ({
-    into: column / 2,
+  grid(3, ACROSS, (column, row) => ({
+    into: INTO[column]!,
     height: 0,
     across: (row / ACROSS) * STRIP_WIDTH - HALF,
     normal: [0, 1, 0],
     tone: FURROW[column]!,
+    fold: FOLD[column]!,
     cutEdge: false,
   }));
   for (const side of [1, -1]) {
@@ -189,6 +195,7 @@ function sheetCell(): { vertices: SheetVertex[]; index: number[] } {
       across: side * HALF,
       normal: [0, 0, side],
       tone: 0,
+      fold: 0,
       cutEdge: true,
     }));
   }
@@ -267,10 +274,11 @@ class Sheet {
     const dull = inkNumber('kraft');
     const edge = inkNumber(grass[slot]! > 0 ? 'plum' : paper);
     const start = this.#starts[number]! + slot * CELL.length;
-    for (const [i, { tone, cutEdge }] of CELL.entries()) {
+    const folded = grass[slot] === 0 && slot % FOLD_EVERY === 0;
+    for (const [i, { tone, fold, cutEdge }] of CELL.entries()) {
       const chosen = cutEdge ? edge : top;
-      const lift = !printed ? (chosen === dull ? DULL : 0) : field.furrowed ? tone : 0;
-      attribute.setXYZW(start + i, chosen, 128 + Math.round((cutEdge ? 0 : lift) * 127), chosen, 0);
+      const shade = cutEdge ? 0 : printed ? (field.furrowed ? tone : 0) : chosen === dull ? DULL : folded ? fold : 0;
+      attribute.setXYZW(start + i, chosen, 128 + Math.round(shade * 127), chosen, 0);
     }
   }
 }

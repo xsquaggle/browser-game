@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -73,6 +73,14 @@ function wait(page: Page, seconds: number): Promise<void> {
   return page.evaluate((s) => window.testInterface!.advanceCamera(s), seconds);
 }
 
+/** Plays on as the running game does, frame by frame. */
+function play(page: Page, seconds: number): Promise<void> {
+  return page.evaluate((frames) => {
+    for (let i = 0; i < frames; i++) window.testInterface!.advanceTicks(1);
+  }, Math.round(seconds * 20));
+}
+
+const cursor = (page: Page) => page.evaluate(() => document.querySelector('canvas')!.style.cursor);
 const camera = (page: Page) => page.evaluate(() => window.testInterface!.camera());
 const tools = (page: Page) => page.evaluate(() => window.testInterface!.building());
 const machines = (page: Page) => page.evaluate(() => window.testInterface!.state().machines);
@@ -119,7 +127,8 @@ async function building(page: Page): Promise<void> {
   await wait(page, 0.05);
   expect('Escape puts the tool away', (await tools(page)).tool === 'hand');
 
-  await page.keyboard.press('1');
+  // The Shaker, because it takes no steam.
+  await page.keyboard.press('7');
   await page.keyboard.down('Shift');
   for (const bay of [6, 7]) {
     await moveTo(page, await at(page, 'ceiling', bay));
@@ -255,14 +264,30 @@ async function carriage(page: Page): Promise<void> {
   expect('C sits down in the carriage', seated.mode === 'carriage' && seated.inside === 1, seated);
   expect('on the way in, the camera never jumps', longest < 12, longest);
 
+  // The lever stands on its axle, and follows a hand that takes hold of it.
+  const speed = () => page.evaluate(() => window.testInterface!.state().regulator);
+  const { x, y } = await page.evaluate(() => window.testInterface!.lever());
+  const speeds: number[] = [];
+  await moveTo(page, { x, y: y - 40 });
+  expect('the regulator can be taken hold of', (await cursor(page)) === 'grab');
+  await page.mouse.down();
+  for (const [right, up] of [[-90, 20], [0, 80], [90, 20]] as const) {
+    await moveTo(page, { x: x + right, y: y - up });
+    speeds.push(await speed());
+  }
+  await page.mouse.up();
+  expect('dragging it from left to right goes faster', speeds[0]! < speeds[1]! && speeds[1]! < speeds[2]!, speeds);
+  await moveTo(page, { x: x - 90, y: y - 20 });
+  expect('and it stays where it was let go', (await speed()) === speeds[2]);
+
   await page.keyboard.press('Escape');
   await wait(page, 4);
   const out = await camera(page);
   expect('Escape goes back out to the shed', out.mode === 'shed' && out.inside === 0 && out.clearance >= -0.01, out);
 
   // Clicking the carriage is the other way in.
-  const window = await at(page, 'stage', 8);
-  await moveTo(page, window);
+  const door = await at(page, 'stage', 8);
+  await moveTo(page, door);
   await page.mouse.down();
   await page.mouse.up();
   await wait(page, 4);
@@ -270,6 +295,40 @@ async function carriage(page: Page): Promise<void> {
   await page.mouse.wheel(0, 240);
   await wait(page, 4);
   expect('scrolling back leaves it', (await camera(page)).mode === 'shed');
+}
+
+/** From an empty factory: turn the crank, come out, and take the first machine from the crane. */
+async function firstMinute(page: Page): Promise<void> {
+  await page.evaluate(() => window.testInterface!.reset(1));
+  await wait(page, 0.1);
+  expect('a new game opens in the carriage', (await camera(page)).mode === 'carriage');
+
+  const steps = () => page.evaluate(() => window.testInterface!.state().strips[0]!.steps);
+  const still = await steps();
+  await play(page, 2);
+  expect('nothing moves until somebody turns the crank', (await steps()) === still);
+  await moveTo(page, await page.evaluate(() => window.testInterface!.lever()));
+  expect('the crank can be taken hold of', (await cursor(page)) === 'grab');
+  await page.mouse.down();
+  await play(page, 2);
+  await page.mouse.up();
+  const cranked = await steps();
+  expect('holding it turns the belt', cranked > still, cranked);
+
+  // The camera draws back by itself, and the crane holds out the first machine.
+  const inHand = () => page.evaluate(() => window.testInterface!.building().tool === 'place');
+  for (let i = 0; i < 80 && !(await inHand()); i++) await play(page, 0.25);
+  const offered = await tools(page);
+  expect('the first machine is held out', offered.kind === 'crimper' && (await camera(page)).mode === 'shed', offered);
+  expect('it waits over its own bay while the pointer rests', offered.spot === null, offered.spot);
+  expect('the child goes on turning the crank', (await steps()) > cranked + 8);
+  await moveTo(page, await at(page, 'stage', 0));
+  const { spot } = await tools(page);
+  expect('it follows the pointer once that moves', spot?.run === 'stage' && spot.bay === 0 && spot.fits, spot);
+  await page.mouse.down();
+  await page.mouse.up();
+  await play(page, 1);
+  expect('a click lets it down', (await machines(page)).length === 1);
 }
 
 /** Shoves the camera about at random. It must never lose the works or go into them. */

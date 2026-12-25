@@ -13,3 +13,8 @@ export const placeable: readonly MachineFacts[] = manifest
     const { steam } = design as unknown as { steam: number };
     return { id, steam };
   });
+
+/** The steam that a machine of a kind takes. */
+export function steamOf(kind: string): number {
+  return placeable.find(({ id }) => id === kind)!.steam;
+}

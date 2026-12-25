@@ -45,7 +45,7 @@ export function idleInput(): AnimationInput {
     beat: 0, striking: 0, sinceStrike: 1e6, cellsSinceStrike: 1e6, charge: 1, working: 0,
     across: 0, rise: 0, amount: 0,
     sinceFitted: 1e6, under: 0, found: 0, seeks: 0,
-    mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1,
+    mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1, toLever: 0.7,
   };
 }
 

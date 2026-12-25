@@ -5,7 +5,7 @@ import type { Layout, SimState } from './index.ts';
 /** Machines as "kind run bay", all with every peg in. */
 function works(phase: Layout['phase'], machines: string[], sectionsPerMinute = 16): SimState {
   return stateWith({
-    phase, sectionsPerMinute, levels: { boiler: 5, gearing: 3 },
+    phase, sectionsPerMinute, levels: { boiler: 4, gearing: 3 },
     machines: machines.map((text) => {
       const [kind, run, bay] = text.split(' ') as [string, string, string];
       return { kind, run, bay: Number(bay) };

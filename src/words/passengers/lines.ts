@@ -444,6 +444,13 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     'wide-brim': ['Those people again.'],
   },
 
+  'house-ploughed': {
+    bowler: ['A hill, where there were houses.'],
+    topper: ['Progress, I suppose.'],
+    cap: ["That's one way to plough."],
+    sailor: ['Did anybody live there?'],
+  },
+
   changed: {
     pillbox: ["They've redecorated."],
     topper: ['An improvement.'],

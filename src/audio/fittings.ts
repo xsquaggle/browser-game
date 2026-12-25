@@ -1,9 +1,7 @@
 /**
- * What the fittings of machines add to the sound of the works, worked out from the state and
- * from every machine's beat. Knows no browser, so it can be tested.
+ * What the fittings of machines add to the sound of the works, worked out from every machine's
+ * beat. Knows no browser, so it can be tested.
  */
-import { manifest } from '../content/manifest.ts';
-import { CELLS_PER_SECTION } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState } from '../sim/index.ts';
 import { fittingSounds } from './catalogue.ts';
 import type { FittingSound } from './sound.ts';
@@ -20,13 +18,6 @@ export interface FittingBlow {
 
 /** The signal arm starts to move half a cell before the contact, and takes this many seconds to its stop. */
 const ARM = { cells: -0.5, seconds: 0.12 } as const;
-
-/** Cells of work that a machine can save up with a flywheel. */
-const STORE = new Map(
-  manifest
-    .filter(({ kind }) => kind === 'fitting')
-    .map(({ id, design }) => [id, ((design as { savesUpSections?: number } | null)?.savesUpSections ?? 0) * CELLS_PER_SECTION]),
-);
 
 export class Fittings {
   /** Machines whose signal arm is down, which lets them work. */
@@ -49,26 +40,5 @@ export class Fittings {
       return { sound, ...ARM, gain: down ? 1 : 0.55, rate: down ? 1 : 1.2 };
     }
     return undefined;
-  }
-
-  /**
-   * All flywheels together. `full` runs from 0 to 1 and says how fast they turn. Many of them are
-   * louder than one, but not by much.
-   */
-  turning(state: ReadonlyState): { sound: FittingSound; level: number; full: number } | undefined {
-    let sum = 0;
-    let squares = 0;
-    let found: FittingSound | undefined;
-    for (const { fitting, charge } of state.machines) {
-      const sound = fitting ? fittingSounds.get(fitting) : undefined;
-      if (sound?.when !== 'stored') continue;
-      found = sound;
-      const full = Math.min(1, charge / STORE.get(fitting!)!);
-      sum += full;
-      squares += full * full;
-    }
-    if (!found || sum === 0) return undefined;
-    const full = squares / sum;
-    return { sound: found, level: found.level * Math.min(1.6, squares ** 0.3), full };
   }
 }
