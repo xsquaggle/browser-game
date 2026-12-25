@@ -29,7 +29,7 @@ import {
 } from './plan.ts';
 import { EndingSet } from './set.ts';
 import { SHEARS, overShears } from './silence.ts';
-import { BEST, crossingShots } from './shots.ts';
+import { BEST, SEATED, crossingShots } from './shots.ts';
 
 /** The colour of the day behind the page. */
 const DAY = new Color(inks.signal.day[1]);
@@ -130,6 +130,8 @@ export class Crossing implements Scene {
       amounts: { 'shed-doors': doorsAt(t), chain: share(t, BEATS.chains, BEATS.chains + 0.8), jack: ease(share(t, BEATS.lower - 1.4, BEATS.lower + 0.3)), 'roller-bed': ease(share(t, BEATS.lower - 1.2, BEATS.lower - 0.1)), shears: shearsAfter(t) },
       working: { till: 0 },
       outside,
+      // Nobody sees it go. The camera looks out of the window then.
+      cleared: t >= SEATED,
       train,
       works: moved,
       ...(outside && { background: DAY }),

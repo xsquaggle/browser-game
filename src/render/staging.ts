@@ -49,6 +49,8 @@ export interface Staging {
   hidden?: ReadonlySet<string>;
   /** Out of doors nothing of the works is drawn, only the land, the train and what the scene brings. */
   outside?: boolean;
+  /** The stage has been cleared for the train: its line shaft and what its machines are fitted with are not drawn. */
+  cleared?: boolean;
   train?: TrainMove;
   /** The works with the train where it is now, for the camera and the light. */
   works?: Works;

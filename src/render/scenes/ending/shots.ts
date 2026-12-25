@@ -15,6 +15,9 @@ const OUT = BEATS.run + 4.4;
 /** The best of the land may pass the window from and until then, and else about there. */
 export const BEST = { from: BEATS.go + 26.4, to: BEATS.go + 31.6, else: BEATS.go + 28 } as const;
 
+/** The camera sits down in the carriage, and the train is about to go. */
+export const SEATED = BEATS.go - 1.2;
+
 /** `whole` is how many metres of land go out through the doors, and at `best` its best passes the window. */
 export function crossingShots(origin: Vector3, seat: CarriageCamera, whole: number, best: number): SceneShot[] {
   const still = (from: number, framing: Framing, outside = false): SceneShot => ({ from, frame: move(origin, framing), calm: 0, outside });
@@ -45,7 +48,7 @@ export function crossingShots(origin: Vector3, seat: CarriageCamera, whole: numb
     // The chains fall, and the locomotive comes down off its rollers.
     still(BEATS.laid + 0.8, { eye: [19.5, -0.9, 12.5], target: [25, -1.5, 5.3], fov: 29 }),
     still(BEATS.lower + 1.2, { eye: [11, -0.2, 15.5], target: [23, 0, 5.3], fov: 36 }),
-    window(BEATS.go - 1.2, false),
+    window(SEATED, false),
     // The tower turns into a line.
     still(BEATS.go + 7, { eye: [55, 3.6, 28], target: [10, 2.6, 1.4], fov: 42 }),
     moving(BEATS.go + 18, { eye: [-104, 11, 28], target: [-46, 3.4, 1.5], fov: 33 }, { eye: [-104, 10, 26], target: [-50, 3, 2], fov: 33 }, 0.5, true),
