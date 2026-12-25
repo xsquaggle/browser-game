@@ -7,6 +7,9 @@ const PLACES: readonly Place[] = ['shed', 'carriage', 'page'];
 const COMPRESSOR_LIFT_DB = 4.2;
 /** Seconds for the mix to follow the camera through the carriage window. */
 const WALL_GLIDE = 0.12;
+/** How much of the shed's own sound comes back from its roof, and how much of music that is not in the world. */
+const ECHO = 0.32;
+const PAGE_ECHO = 0.14;
 
 /**
  * Where all sound comes together:
@@ -26,6 +29,7 @@ export class Mixer {
   readonly #master: GainNode;
   readonly #volumes: Record<Channel, number> = { music: 1, effects: 1, ambience: 1 };
   #inside = -1;
+  #outdoors = 0;
 
   constructor(context: BaseAudioContext) {
     this.#context = context;
@@ -56,7 +60,7 @@ export class Mixer {
     carriage.connect(this.#walls.carriage.filters[0]!);
     page.connect(this.#master);
 
-    this.#echo = gain(0.32);
+    this.#echo = gain(ECHO);
     const hall = new ConvolverNode(context, { buffer: hallEcho(context, 2.3) });
     shed.connect(this.#echo).connect(hall).connect(this.#walls.shed.filters[0]!);
     const cabin = new ConvolverNode(context, { buffer: hallEcho(context, 0.28) });
@@ -71,6 +75,8 @@ export class Mixer {
         const input = gain(1);
         // Music in the shed steps back for a moment when something important happens.
         input.connect(channel === 'music' && place === 'shed' ? this.#dip : buses[place]);
+        // Instruments without any room around them sound like a toy.
+        if (channel === 'music' && place === 'page') input.connect(gain(PAGE_ECHO)).connect(hall);
         this.#inputs.set(`${channel}/${place}`, input);
       }
     }
@@ -104,6 +110,14 @@ export class Mixer {
     set(shed.gain.gain, 10 ** ((-5 * amount) / 20));
     for (const node of carriage.filters) set(node.frequency, 2400 * (20_000 / 2400) ** amount);
     set(carriage.gain.gain, 10 ** ((-7 * (1 - amount)) / 20));
+  }
+
+  /** 0 under the roof, which rings, and 1 under the sky, which does not. */
+  setOutdoors(outdoors: number): void {
+    const amount = Math.min(1, Math.max(0, outdoors));
+    if (Math.abs(amount - this.#outdoors) < 0.002) return;
+    this.#outdoors = amount;
+    this.#glide(this.#echo.gain, ECHO * (1 - amount), WALL_GLIDE);
   }
 
   /** Lowers the shed's music for a moment, so that a sound which matters is heard. */
