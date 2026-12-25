@@ -4,6 +4,7 @@ import { block, ink } from '../models/kit.ts';
 import { MOUNTAIN_WIDTH, STRIP_THICKNESS, STRIP_WIDTH } from '../models/measures.ts';
 import { FIELDS, fieldLine, hedgerow } from '../models/parts/fields.ts';
 import { hills } from '../models/parts/hills.ts';
+import { mountains } from '../models/parts/mountains.ts';
 import type { Detail, Landform } from '../models/parts/relief.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
@@ -37,9 +38,16 @@ export class Ground {
       return new LandPool(parent, ink(slat, 'timber'), materialFor('solid', placement));
     };
     this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
-    const pool = (geometry: BufferGeometry) => new LandPool(parent, geometry, materialFor('solid', placement.bent));
-    const land = (shape: (detail: Detail) => BufferGeometry): ByDetail => ({ near: pool(shape('near')), far: pool(shape('far')) });
-    for (const landform of hills.landforms) this.#hills.set(landform, { bare: land(landform.bare), grassed: land(landform.grassed) });
+    const land = (shape: (detail: Detail) => BufferGeometry, castsShadow?: boolean): ByDetail => {
+      const pool = (geometry: BufferGeometry) => new LandPool(parent, geometry, materialFor('solid', placement.bent), castsShadow);
+      const geometries = { near: shape('near'), far: shape('far') };
+      const near = pool(geometries.near);
+      return { near, far: geometries.far === geometries.near ? near : pool(geometries.far) };
+    };
+    for (const landform of [...hills.landforms, ...mountains.landforms]) {
+      const { bare, grassed, castsShadow } = landform;
+      this.#hills.set(landform, { bare: land(bare, castsShadow), grassed: land(grassed, castsShadow) });
+    }
     this.#hedges = land(hedgerow);
   }
 
@@ -66,7 +74,7 @@ export class Ground {
     if (!this.#near.update(strips, eye) && !this.#stirred) return;
     this.#stirred = false;
     this.#near.beginCount(strips);
-    const pools = [this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])].flatMap(({ near, far }) => [near, far]);
+    const pools = new Set([this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])].flatMap(({ near, far }) => [near, far]));
     for (const pool of pools) pool.begin();
     for (const [index, strip] of strips.entries()) {
       const { landforms } = reliefOf(strip.id);
@@ -109,10 +117,10 @@ class LandPool {
   readonly #geometry = new InstancedBufferGeometry();
   readonly #mesh: Mesh;
 
-  constructor(parent: Object3D, geometry: BufferGeometry, materials: DrawMaterials) {
+  constructor(parent: Object3D, geometry: BufferGeometry, materials: DrawMaterials, castsShadow = true) {
     this.#geometry.setIndex(geometry.index);
     for (const [name, attribute] of Object.entries(geometry.attributes)) this.#geometry.setAttribute(name, attribute);
-    this.#mesh = addToStrip(parent, this.#geometry, materials);
+    this.#mesh = addToStrip(parent, this.#geometry, materials, castsShadow);
   }
 
   begin(): void {

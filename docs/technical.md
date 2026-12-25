@@ -136,11 +136,12 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 
 **Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
 section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
-ones is seen to be flat. `hills.ts` is the relief so far, and another strip can have its own (`reliefOf` in
-`src/render/land.ts`). Every shape comes bare and with grass, near and far. `landHeight(strip, at, across)` in `land.ts`
-gives the height of the land under anything that stands on it, and a hill reaches at most `HILL_REACH` cells. Fields and hedges
-on flat land are in `fields.ts`. Hills and slats bend with the wheels (`bent` in `strip-placement.ts`), and everything else
-stays rigid.
+ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.
+The main strip has `hills.ts`, and the far one has `mountains.ts` (`reliefOf` in `src/render/land.ts`): six ranges dealt out in
+turn, which join up at the edges of their sections, with small hills in front. Every shape comes bare and with grass, near and
+far. `landHeight(strip, at, across)` in `land.ts` gives the height of the land under anything that stands on it, and a hill
+reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `fields.ts`. Hills and slats bend with the wheels
+(`bent` in `strip-placement.ts`), and everything else stays rigid.
 
 ## Models
 

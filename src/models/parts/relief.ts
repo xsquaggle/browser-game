@@ -9,10 +9,12 @@ export type Detail = 'near' | 'far';
 export interface Landform {
   /** Metres above flat ground at a spot measured from its middle, or 0 beside it. */
   height(x: number, z: number): number;
-  /** As the Crimper leaves it, blank. */
+  /** As the Crimper leaves it, blank. One geometry for both details means that it is drawn in one go. */
   bare(detail: Detail): BufferGeometry;
   /** The same outline once grass is on it. `liveryA` and `liveryB` are the inks of its fields. */
   grassed(detail: Detail): BufferGeometry;
+  /** False if its faces are so flat to the light that its own shadow would leave specks on them. */
+  castsShadow?: false;
 }
 
 /** A place for a landform. It belongs to one cell of the section, and is there if that cell is raised. */
@@ -23,12 +25,26 @@ export interface Rise {
   across: number;
   /** Which landforms may stand here. A copy may be turned half round. */
   shapes: readonly number[];
+  /** Taken in turn from section to section instead of at random, so that no two neighbours are alike, and all in one line. */
+  dealt?: true;
   /** The two inks of its fields, one pair picked for each copy. */
   fields: readonly (readonly [InkName, InkName])[];
 }
 
-/** How one strip is raised. Nothing reaches further than HILL_REACH in render/land.ts. */
+/** Where one kind of thing stands across the strip, and how large. */
+export interface Stand {
+  /** How close together, compared with lanes that fill the strip from edge to edge. */
+  squeeze: number;
+  /** Metres towards the audience. */
+  across: number;
+  /** Compared with the model. */
+  size: number;
+}
+
+/** How one strip is raised, and what stands where on it. Nothing reaches further than HILL_REACH in render/land.ts. */
 export interface Relief {
   landforms: readonly Landform[];
   rises: readonly Rise[];
+  /** Where things stand on flat ground and on raised ground. */
+  stands: Record<'flat' | 'raised', Record<'tree' | 'house' | 'sheep', Stand>>;
 }

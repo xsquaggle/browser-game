@@ -3,6 +3,7 @@ import { Mesh } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
 import { MOUNTAIN_WIDTH, STRIP_WIDTH } from '../models/measures.ts';
 import { hills } from '../models/parts/hills.ts';
+import { mountains } from '../models/parts/mountains.ts';
 import type { Relief } from '../models/parts/relief.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, cellCount, nextRandom, placeOf } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
@@ -17,8 +18,8 @@ export function stripWidth(id: string): number {
 }
 
 /** What raised ground looks like on a strip. */
-export function reliefOf(_id: string): Relief {
-  return hills;
+export function reliefOf(id: string): Relief {
+  return id === 'far' ? mountains : hills;
 }
 
 /** Cells from the middle of a hill to where it certainly ends. */
@@ -46,9 +47,11 @@ export function hillsOn(strip: ReadonlyStrip, slot: number): readonly Hill[] {
   if (rises.length === 0) return NO_HILLS;
   const random = { random: strip.land.seed[slot]! * 8 + 5 };
   const pick = <T>(list: readonly T[]): T => list[Math.floor(nextRandom(random) * list.length)]!;
-  return rises.map(({ across, shapes, fields }) => ({
-    shape: pick(shapes),
-    across: across + (nextRandom(random) - 0.5) * 0.3,
+  const section = Math.floor(slot / CELLS_PER_SECTION);
+  return rises.map(({ across, shapes, dealt, fields }) => ({
+    shape: dealt ? shapes[section % shapes.length]! : pick(shapes),
+    // Those that are dealt out in turn join up with their neighbours.
+    across: dealt ? across : across + (nextRandom(random) - 0.5) * 0.3,
     size: raised / 100,
     turned: nextRandom(random) < 0.5,
     inks: pick(fields),
@@ -84,10 +87,11 @@ export function isHidden(strip: ReadonlyStrip, slot: number): boolean {
   return !strip.joined && placeOf(strip, slot) >= cellCount(strip) - 1;
 }
 
-export function addToStrip(parent: Object3D, geometry: BufferGeometry, { surface, shadow }: DrawMaterials): Mesh {
+export function addToStrip(parent: Object3D, geometry: BufferGeometry, { surface, shadow }: DrawMaterials, castsShadow = true): Mesh {
   const mesh = new Mesh(geometry, surface);
   if (shadow) mesh.customDepthMaterial = shadow;
-  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.castShadow = castsShadow;
+  mesh.receiveShadow = true;
   // The shader decides where this is, so three.js cannot know whether it is in view.
   mesh.frustumCulled = false;
   parent.add(mesh);

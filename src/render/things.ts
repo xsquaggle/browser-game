@@ -8,7 +8,7 @@ import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { MaterialKey } from '../techart/materials.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
-import { HILL_REACH, addToStrip, isHidden, landHeight, stripWidth } from './land.ts';
+import { HILL_REACH, addToStrip, isHidden, landHeight, reliefOf, stripWidth } from './land.ts';
 import { lookOf } from './looks.ts';
 import type { Moment } from './motion.ts';
 import { NearSections } from './near-sections.ts';
@@ -24,6 +24,9 @@ const KINDS = [
   { field: 'sheep', sets: 'sheepSetAt', comes: 2, lane: 4, turn: 0.6, flip: true, maker: 'shepherd' },
 ] as const;
 
+export const TREE = 0;
+export const HOUSE = 1;
+
 /** Things stand in lanes along the strip, laid out so that neighbouring cells never touch. */
 const LANES = 5;
 /** Seconds that a thing takes to go. Matches the shader. */
@@ -32,6 +35,10 @@ const LONG_AGO = -1e3;
 const NEVER = 1e6;
 /** More ticks than this between two frames is a jump in time, and nothing plays its entrance. */
 const JUMP = 5;
+
+/** A tree this many cells or fewer from a house stands behind it, by so many metres, and never hides it. */
+const BESIDE_HOUSE = 2;
+const BEHIND_HOUSE = 1;
 
 /** What is random about a thing: into its cell, across its lane, turn, scale, variety, tone. */
 const TRAITS = 6;
@@ -52,8 +59,11 @@ function drawTraits(traits: Float32Array, at: number, seed: number, k: number): 
   traits[at + 5] = nextRandom(random);
 }
 
+const standOf = (strip: ReadonlyStrip, slot: number, kind: (typeof KINDS)[number]['field']) =>
+  reliefOf(strip.id).stands[strip.land.ground[slot]! > 0 ? 'raised' : 'flat'][kind];
+
 /** Remembers when each thing on a strip came up, so that it can be shown arriving and going. */
-class Arrivals {
+export class Arrivals {
   readonly path: ReadonlyStrip['path'];
   readonly was: Uint8Array;
   /** The tick on which it came up, for each cell and kind. */
@@ -65,6 +75,11 @@ class Arrivals {
   readonly seeds: Int32Array;
   /** Height of the land under each thing, or NaN until it is needed. */
   readonly rises: Float32Array;
+  /**
+   * How far to the front each thing may stand, in metres from the middle of the strip. A tree that
+   * once made room for a house keeps to its place even if the house goes.
+   */
+  readonly limits: Float32Array;
   /** The land that the heights were worked out from. */
   readonly #ground: Int32Array;
   readonly #seeds: Int32Array;
@@ -78,8 +93,44 @@ class Arrivals {
     this.traits = new Float32Array(size * TRAITS);
     this.seeds = new Int32Array(size).fill(-1);
     this.rises = new Float32Array(size).fill(NaN);
+    this.limits = new Float32Array(size).fill(Infinity);
     this.#ground = Int32Array.from(strip.land.ground);
     this.#seeds = Int32Array.from(strip.land.seed);
+  }
+
+  /** How far to the front a thing stands, in metres from the middle of the strip. */
+  acrossOf(strip: ReadonlyStrip, slot: number, k: number): number {
+    const { seed } = strip.land;
+    const i = slot * KINDS.length + k;
+    if (this.seeds[i] !== seed[slot]) {
+      this.seeds[i] = seed[slot]!;
+      drawTraits(this.traits, i * TRAITS, this.seeds[i]!, k);
+      this.limits[i] = Infinity;
+      this.rises[i] = NaN;
+    }
+    const inSection = slot % CELLS_PER_SECTION;
+    const mirrored = seed[slot - inSection]! % 2 === 0 ? 1 : -1;
+    const lane = mirrored * (((inSection * 2 + KINDS[k]!.lane) % LANES) - (LANES - 1) / 2) + this.traits[i * TRAITS + 1]!;
+    const { squeeze, across } = standOf(strip, slot, KINDS[k]!.field);
+    return Math.min((lane * (stripWidth(strip.id) - 1) * squeeze) / LANES + across, this.limits[i]!);
+  }
+
+  /** Sends the trees around every house behind it. */
+  makeRoom(strip: ReadonlyStrip): void {
+    const { house } = strip.land;
+    const cells = house.length;
+    const back = 0.5 - stripWidth(strip.id) / 2;
+    for (let slot = 0; slot < cells; slot++) {
+      if (house[slot] === 0) continue;
+      const behind = this.acrossOf(strip, slot, HOUSE) - BEHIND_HOUSE * standOf(strip, slot, 'house').size;
+      for (let near = slot - BESIDE_HOUSE; near <= slot + BESIDE_HOUSE; near++) {
+        const tree = (near + cells) % cells;
+        const i = tree * KINDS.length + TREE;
+        if (this.acrossOf(strip, tree, TREE) <= behind) continue;
+        this.limits[i] = Math.max(behind, back);
+        this.rises[i] = NaN;
+      }
+    }
   }
 
   /** Forgets the heights around every cell whose hills have changed. */
@@ -142,7 +193,11 @@ export class Things {
           const is = values[slot] === 0 ? 0 : 1;
           if (is === arrivals.was[i]) continue;
           arrivals.was[i] = is;
-          if (is) arrivals.born[i] = quiet ? -Infinity : now + wait;
+          if (is) {
+            arrivals.born[i] = quiet ? -Infinity : now + wait;
+            arrivals.limits[i] = Infinity;
+            arrivals.rises[i] = NaN;
+          }
           else if (!quiet && !isHidden(strip, slot)) {
             arrivals.gone[i] = now;
             this.#goingUntil = now + GOING * TICKS_PER_SECOND;
@@ -164,12 +219,11 @@ export class Things {
   #fillStrip(index: number, strip: ReadonlyStrip, now: number): void {
     const { land, path } = strip;
     const cells = cellCount(strip);
-    const { born, gone, traits, seeds, rises } = this.#arrivals[index]!;
-    const lane = (stripWidth(strip.id) - 1) / LANES;
+    const arrivals = this.#arrivals[index]!;
+    const { born, gone, traits, rises } = arrivals;
+    arrivals.makeRoom(strip);
     for (let slot = 0; slot < cells; slot++) {
       if (isHidden(strip, slot)) continue;
-      const inSection = slot % CELLS_PER_SECTION;
-      const mirrored = land.seed[slot - inSection]! % 2 === 0 ? 1 : -1;
       for (const [k, kind] of KINDS.entries()) {
         const i = slot * KINDS.length + k;
         const stands = land[kind.field][slot] !== 0;
@@ -177,22 +231,16 @@ export class Things {
         if (!stands && wentAt <= -GOING) continue;
 
         const at = i * TRAITS;
-        if (seeds[i] !== land.seed[slot]) {
-          seeds[i] = land.seed[slot]!;
-          drawTraits(traits, at, seeds[i]!, k);
-          rises[i] = NaN;
-        }
+        const across = arrivals.acrossOf(strip, slot, k);
         const into = traits[at]!;
-        let across = (mirrored * (((inSection * 2 + kind.lane) % LANES) - (LANES - 1) / 2) + traits[at + 1]!) * lane;
-        // On a hill, whatever is tall keeps to the back and the slope in front stays open.
-        if (kind.field !== 'sheep' && land.ground[slot]! > 0) across = across * 0.62 - 1.0;
         if (Number.isNaN(rises[i])) rises[i] = landHeight(strip, slot - into, across);
 
         const pools = this.#poolsOf(kind.field);
         const pool = pools[Math.floor(traits[at + 4]! * pools.length)]!;
         const shape = this.#near.isNear(index, slot) ? pool.near : pool.far;
-        shape.onStrip.push(slot - into, path.z + across, traits[at + 2]!, traits[at + 3]!);
-        shape.stripBase.push(index, rises[i]!, pool.height * traits[at + 3]!);
+        const size = traits[at + 3]! * standOf(strip, slot, kind.field).size;
+        shape.onStrip.push(slot - into, path.z + across, traits[at + 2]!, size);
+        shape.stripBase.push(index, rises[i]!, pool.height * size);
         shape.thingLife.push(
           Math.max(LONG_AGO, (born[i]! - now) / TICKS_PER_SECOND),
           stands ? Math.max(LONG_AGO, (land[kind.sets][slot]! - now) / TICKS_PER_SECOND) : LONG_AGO,
