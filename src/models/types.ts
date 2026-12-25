@@ -55,7 +55,16 @@ export interface FixtureModel {
   far?: BufferGeometry;
 }
 
-export type Model = MachineModel | SceneryModel | FixtureModel;
+/**
+ * Something the player bolts onto a machine to change what it does. Its origin is the machine's, so
+ * one model fits all of them. A part's `parent` may name a part of the machine it is made for.
+ */
+export interface FittingModel {
+  class: 'fitting';
+  parts: readonly ModelPart[];
+}
+
+export type Model = MachineModel | SceneryModel | FixtureModel | FittingModel;
 
 /**
  * A model is a file `src/models/<id>.model.ts` whose default export builds it. The file

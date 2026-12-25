@@ -22,9 +22,11 @@ export class Rig {
   /** Where each part of the last copy is in the world, in the order of the parts. */
   readonly poses: readonly Matrix4[];
   readonly #joints: readonly Joint[];
+  readonly #byName: ReadonlyMap<string, Joint>;
 
-  constructor(parts: readonly ModelPart[], animation: Animation | null) {
-    const byName = new Map<string, Joint>();
+  /** With a `carrier`, parts may hang from its parts too. Pose the carrier first. */
+  constructor(parts: readonly ModelPart[], animation: Animation | null, carrier: Rig | null = null) {
+    const byName = new Map(carrier ? carrier.#byName : []);
     this.#joints = parts.map((part) => {
       const joint: Joint = {
         rest: restMatrix(part),
@@ -35,6 +37,7 @@ export class Rig {
       byName.set(part.name, joint);
       return joint;
     });
+    this.#byName = byName;
     this.poses = this.#joints.map(({ world }) => world);
     for (const name of Object.keys(animation ?? {})) {
       if (!byName.has(name)) throw new Error(`Animation moves "${name}", which its model lacks`);
