@@ -26,7 +26,7 @@ export function price(amount: number): string {
 export function brief(amount: number): string {
   const size = Math.abs(amount);
   if (size < 9.95) return size.toFixed(1).replace(/\.0$/, '');
-  if (size < 9999.5) return size.toFixed(0);
+  if (size < 9999.5) return whole.format(size);
   return `${(size / 1000).toFixed(size < 99_950 ? 1 : 0)}k`;
 }
 
