@@ -703,8 +703,8 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 233 |
-| Triangles | 2,500,000 | 2,100,921 |
+| Draw calls | 250 | 229 |
+| Triangles | 2,500,000 | 2,234,165 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -716,25 +716,30 @@ Preparing a frame is the slowest one in twenty, in a container without a graphic
 
 **Shadows** are drawn only for what stands in the sun, which is the run past the windows. Whatever lies more than about
 3.5 m below it casts none (`isSunny()` in `near-sections.ts`, `casts` in `InstancePool.add()`). Things on the land cast the
-shadow of their far shape, and all looks of a hill share one. The upper carriages cast none either, or each new one would put
+shadow of their far shape. All trees do so in one draw call, all houses in another and all sheep in a third: `ThingShadows` in
+`things.ts` holds every variety, and each copy keeps its own. All looks of a hill share one shadow. The upper carriages cast none either, or each new one would put
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 229 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
 | Plough and felt | 6 | 600 each, about 20,000 | Machines' upgrades |
-| Shears, their case, and the splicer | 4 | 10,000 | Shed, staging |
-| Lamps, bags and wires that swing in the hall | 5 | 10,000 | Graphics |
+| The splicer, parked | 1 | 6,000 | Staging |
 | Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
-| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -6 | | Who models them |
-| All of it | 12 | 80,000 | |
+| Night carriage: the car | 3 | 40,000 | Train |
+| Night carriage: ten sleepers | 1 | 40,000 | Train |
+| Night carriage: its rail, in the shape of `return-frame` | 0 | 3,000 | Shed |
+| Night carriage: hanging and dragging it | 4 | 17,000 | Rendering |
+| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -3 | | Who models them |
+| All of it | 15 | 166,000 | |
 
-That makes 245 and about 2.2 million, which leaves five. Houses and sheep in the nets could be of one kind each, which would
-save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place of land and
-machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
+That makes 244 and 2.4 million, which leaves six. If it gets tight: the six shadows of the hills could be one, as those of
+the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
+would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
+of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
 shadows is the first place to look: the bill says how many each model draws, and `NO_SHADOW` in `fixtures.ts` names those that do without.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
