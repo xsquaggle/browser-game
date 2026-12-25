@@ -444,6 +444,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   click for `busy`, nothing for `spared` and `off`. The blow falls `strikeAt` of a cell after the cell
   arrives. Animations must make contact at the same moment. While a kind of machine is striking, its
   instrument plays in the band.
+  A second blow, or the end of a breath, comes when the machine has charged so far again: `second` and `breathesUntil`
+  in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.

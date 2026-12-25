@@ -6,6 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
+import { manifest } from '../content/manifest.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, pathPoints } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent } from '../sim/index.ts';
 import { BeltClock, sameMoment } from './beat/clock.ts';
@@ -16,6 +17,7 @@ import type { Bank } from './engine/bank.ts';
 import { Loop } from './engine/loop.ts';
 import { Mixer } from './engine/mixer.ts';
 import { Player } from './engine/player.ts';
+import type { Play } from './engine/player.ts';
 import type { Listener } from './index.ts';
 import { Journey } from './journey.ts';
 import { JUBILEE_LIFT, LEVELS, playBar } from './music/conductor.ts';
@@ -39,6 +41,11 @@ const AHEAD = 0.14;
 /** A machine that has not struck for this many sections has left the band. */
 const LEFT_AFTER_SECTIONS = 10;
 
+const design = (id: string) => manifest.find((entry) => entry.id === id)?.design as Record<string, unknown> | undefined;
+/** Cells per second that each kind of machine can cover, and how much faster it gets with each step of oil. */
+const PACE = new Map([...machineSounds.keys()].map((kind) => [kind, ((design(kind)?.['paceSectionsPerMinute'] as number) * CELLS_PER_SECTION) / 60]));
+const OIL = design('oil')?.['paceMultiplier'] as readonly number[];
+
 export class Soundscape {
   readonly mixer: Mixer;
   readonly player: Player;
@@ -61,6 +68,8 @@ export class Soundscape {
   /** Per kind of machine: when each one last struck, in cells of the main strip. */
   readonly #struck = new Map<string, Map<number, number>>();
   readonly #strikes = new Map<number, number>();
+  /** Per machine: when its last strike will be over, and the second blow that it may still bring. */
+  readonly #after = new Map<number, { over: number; blow?: Play }>();
   /** Per kind of machine: the last cell that clicked because nothing was ready for it. */
   readonly #missed = new Map<string, number>();
   /** Blows per second lately. The more there are, the softer each one gets. */
@@ -107,6 +116,7 @@ export class Soundscape {
     this.#density *= Math.exp(-(now - this.#lastHeard) / 0.6);
     this.#lastHeard = now;
     for (const event of events) if (event.type === 'machine-beat') this.#hearMachine(event, state);
+    this.#hearSecondBlows(now);
     this.#reactions.hear(events, state, now);
 
     this.#journey.hear(listener.rolling, listener.outdoors ?? 0, now);
@@ -297,15 +307,22 @@ export class Soundscape {
     const count = (this.#strikes.get(event.machineId) ?? 0) + 1;
     this.#strikes.set(event.machineId, count);
 
-    if (sound.breathes) {
-      if (event.step % CELLS_PER_SECTION !== 0) return;
+    const time = this.#timeOf(mainCell + sound.strikeAt);
+    const pace = PACE.get(event.kind)! * OIL[state.levels.oil]!;
+    // A machine that has rested can strike again before its last strike is over.
+    const before = this.#after.get(event.machineId);
+
+    if (sound.breathesUntil) {
+      if (before && time < before.over) return;
+      const seconds = sound.breathesUntil / pace;
+      this.#after.set(event.machineId, { over: time + seconds });
       const breath = this.#bank.recording(sound.recording, count);
-      if (!breath) return;
-      const section = CELLS_PER_SECTION / Math.max(1, this.#clock.rate);
-      const rate = Math.min(1.5, Math.max(0.7, breath.duration / section));
-      this.player.play({ ...common, buffer: breath, rate, time: this.#timeOf(mainCell), gain: sound.level * distance, weight: 1 });
+      if (breath) this.player.play({ ...common, buffer: breath, time, gain: sound.level * distance * crowd, hold: { seconds, release: 0.18 }, weight: 1 });
       return;
     }
+
+    this.#after.delete(event.machineId);
+    if (before?.blow && before.over < time) this.player.play(before.blow);
 
     this.#density += 1 / 0.6;
     const cell = mainCell + sound.strikeAt;
@@ -313,17 +330,31 @@ export class Soundscape {
     const change = scatter(event.machineId, event.step);
     const gain = distance * crowd * (0.9 + 0.2 * change);
     const buffer = this.#bank.recording(sound.recording, event.step + event.bay);
-    for (const [cells, strength] of [[0, 1] as const, ...(sound.ripple ?? [])]) {
-      if (!buffer) break;
-      this.player.play({ ...common, buffer, time: this.#timeOf(cell + cells), gain: sound.level * gain * strength, rate: 0.96 + 0.08 * change, hold: damped(buffer) });
+    const rate = 0.96 + 0.08 * change;
+    if (buffer) this.player.play({ ...common, buffer, time, gain: sound.level * gain, rate, hold: damped(buffer) });
+    const { second } = sound;
+    const other = second && this.#bank.recording(sound.recording, event.step + event.bay + 1);
+    if (other) {
+      const over = time + second.charge / pace;
+      const blow = { ...common, buffer: other, time: over, gain: sound.level * gain * second.strength, rate: rate * second.rate, hold: damped(other) };
+      this.#after.set(event.machineId, { over, blow });
     }
     // A strike that took nothing, such as a tree on boards, is only a thud.
     if (sound.note && event.took) this.#playTuned(sound.note, cell, event.bay, gain, common);
 
     const extra = sound.occasionally;
     if (extra && (count + event.machineId * 5) % extra.every === 0) {
-      const other = this.#bank.recording(extra.recording, count);
-      if (other) this.player.play({ ...common, buffer: other, time: this.#timeOf(cell), gain: extra.level * distance, rate: 0.92 + 0.16 * change });
+      const voice = this.#bank.recording(extra.recording, count);
+      if (voice) this.player.play({ ...common, buffer: voice, time, gain: extra.level * distance, rate: 0.92 + 0.16 * change });
+    }
+  }
+
+  /** They are played at the last moment, because the machine may strike again first. */
+  #hearSecondBlows(now: number): void {
+    for (const [machine, { over, blow }] of this.#after) {
+      if (!blow || over > now + LAG) continue;
+      this.player.play(blow);
+      this.#after.delete(machine);
     }
   }
 
