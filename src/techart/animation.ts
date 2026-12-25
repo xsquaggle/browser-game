@@ -41,6 +41,15 @@ export interface AnimationInput {
   across: number;
   rise: number;
 
+  /** Fittings: seconds since the machine got it. Large after loading. */
+  sinceFitted: number;
+  /** Feeler: how high the land under its roller reaches, with what stands there. In metres. */
+  under: number;
+  /** Feeler: 1 once it has found what it seeks, easing back to 0. */
+  found: number;
+  /** Feeler: what it looks for, as a number from 0 to 3. In between while the player changes it. */
+  seeks: number;
+
   /** Fixtures: 0 to 1. What it means is listed per fixture in docs/technical.md. */
   amount: number;
 

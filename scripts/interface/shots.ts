@@ -75,6 +75,17 @@ const loop: Layout = {
 };
 /** Every part of the station is built, and there is somewhere to stop. */
 const finished: Layout = { ...loop, sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3, boiler: 5, carriage: 2, oil: 1, paste: 1 } };
+/** More machines than the timetable has room for. */
+const crowd: Layout = {
+  phase: 'loop', sectionsPerMinute: 30, levels: { gearing: 2, boiler: 5, carriage: 2, oil: 1 },
+  machines: [
+    { kind: 'flocker', run: 'stage', bay: 1 }, { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110' }, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
+    { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' }, { kind: 'flocker', run: 'floor', bay: 2 }, { kind: 'flocker', run: 'floor', bay: 3 },
+    { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101' }, { kind: 'village-press', run: 'floor', bay: 6, pegs: '01000010' },
+    { kind: 'shaker', run: 'return', bay: 2, pegs: '10010001' },
+  ],
+  mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
+};
 const lock = (...kept: string[]) => (state: SimState) => {
   state.unlocked = state.unlocked.filter((id) => kept.includes(id));
 };
@@ -88,6 +99,7 @@ function country(run: number): SimState['countries'][number] {
 
 /** Cranks for a while, and drops what the crane holds out into the bay that glows. */
 const cranking = (seconds: number, bays: number) => async (page: Page) => {
+  await page.evaluate(() => window.testInterface!.setDrawing(false));
   for (let passed = 0; passed < seconds; passed += 2) {
     const target = await page.evaluate(() => {
       const game = window.testInterface!;
@@ -105,18 +117,23 @@ const cranking = (seconds: number, bays: number) => async (page: Page) => {
     await page.mouse.click(target.x, target.y);
     await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
   }
+  await page.evaluate(() => window.testInterface!.setDrawing(true));
 };
+
+/** Waits until the works have been run ahead. Each look gives that a few milliseconds, so looks have to be quick. */
+async function reckon(page: Page, isDone: () => boolean): Promise<void> {
+  await page.evaluate(() => window.testInterface!.setDrawing(false));
+  for (let i = 0; i < 1000 && !(await page.evaluate(isDone)); i++) await page.evaluate(() => window.testInterface!.advanceCamera(0.05));
+  await page.evaluate(() => window.testInterface!.setDrawing(true));
+}
 
 /** Opens a machine at the place of its fitting, waits until every part has been reckoned, and does something. */
 const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (page: Page) => {
   await page.locator('.rows .row', { hasText: name }).first().locator('.place').click();
-  // Each look gives the reckoning a few milliseconds, so looks have to be quick.
-  await page.evaluate(() => window.testInterface!.setDrawing(false));
-  await page.waitForFunction(() => {
-    window.testInterface!.advanceCamera(0.1);
-    return [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')].every(({ textContent }) => textContent !== '');
+  await reckon(page, () => {
+    const gains = [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')];
+    return gains.length > 0 && gains.every(({ textContent }) => textContent !== '');
   });
-  await page.evaluate(() => window.testInterface!.setDrawing(true));
   await then(page);
 };
 
@@ -160,6 +177,23 @@ const scenes: Record<string, Scene> = {
     seconds: 60,
     act: (page) => page.locator('.rows .row', { hasText: 'Shepherd' }).locator('.stop').click(),
   },
+  // One run is fast, and the lever of another one is pointed at.
+  shafts: {
+    layout: { ...late, levels: { ...late.levels, shafts: 2 }, fast: ['floor'] },
+    change: (state) => { state.money = 48_210; },
+    seconds: 120,
+    act: async (page) => {
+      await page.locator('.gear[aria-checked="false"]').first().hover();
+      await reckon(page, () => /£/.test(document.querySelector('.line')!.textContent));
+    },
+  },
+  // Every shaft and every machine there is, and the most tickets.
+  full: {
+    layout: { ...crowd, levels: { ...late.levels, shafts: 1 }, fast: ['floor'] },
+    change: (state) => { state.money = 90_000; },
+    seconds: 60,
+    act: (page) => page.locator('.gear[aria-checked="false"]').first().hover(),
+  },
   // Under the right end of the works, where the label would hang over the machine.
   'fitting-left': {
     layout: { ...loop, machines: [...loop.machines, { kind: 'weather-loft', run: 'floor', bay: 7, pegs: '10100000', fitting: 'feeler', feels: 'hill' }] },
@@ -183,16 +217,7 @@ const scenes: Record<string, Scene> = {
   },
   // More machines than the timetable has room for.
   many: {
-    layout: {
-      phase: 'loop', sectionsPerMinute: 30, levels: { gearing: 2, boiler: 5, carriage: 2, oil: 1 },
-      machines: [
-        { kind: 'flocker', run: 'stage', bay: 1 }, { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110' }, { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
-        { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' }, { kind: 'flocker', run: 'floor', bay: 2 }, { kind: 'flocker', run: 'floor', bay: 3 },
-        { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101' }, { kind: 'village-press', run: 'floor', bay: 6, pegs: '01000010' },
-        { kind: 'shaker', run: 'return', bay: 2, pegs: '10010001' },
-      ],
-      mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
-    },
+    layout: crowd,
     change: (state) => { state.money = 90_000; },
     seconds: 60,
     act: (page) => page.evaluate(() => document.querySelector('.rows')!.scrollTo(0, 60)),
@@ -294,7 +319,7 @@ async function shoot(name: string): Promise<void> {
   // The interface follows the picture, so what it changes in the picture shows one frame later.
   for (let i = 0; i < 2; i++) await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
   // Paper lies still in a picture.
-  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
+  await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).forEach((animation) => animation.finish()));
   const file = join(out, `interface-${name}-${options.size}.png`);
   await page.screenshot({ path: file });
   console.log(relative(ROOT, file));
