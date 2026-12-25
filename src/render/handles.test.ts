@@ -1,5 +1,6 @@
 import { Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { REGULATOR } from '../models/parts/train-parts.ts';
 import { Simulation, speedLimits, stateWith } from '../sim/index.ts';
 import { regulatorAt } from './fixtures.ts';
 import { crank, regulator } from './handles.ts';
@@ -51,6 +52,15 @@ describe('the regulator', () => {
     handle.hold(game.state, works, towards(axle, right, up));
     return game.state.regulator;
   };
+
+  it('says where the hand is on it', () => {
+    const arm = REGULATOR.arm * axle.size;
+    for (const lean of [-0.6, 0, 0.6]) {
+      const right = arm * Math.sin(lean);
+      pull(right, arm * Math.cos(lean));
+      expect(handle.grip!(game.state, works).x - axle.x).toBeCloseTo(right, 1.5);
+    }
+  });
 
   it('goes from the slowest speed on the left to the fastest on the right, and never past them', () => {
     const { slowest, fastest } = speedLimits(game.state);

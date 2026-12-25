@@ -9,20 +9,26 @@ import { RUN, SHED } from './shed-measures.ts';
 export const POSTS = [0, 8, 16, 24, 32, 40] as const;
 export const POST_Z = -4.25;
 
-/** A rail in front of the strip and one behind. `up` is 1 for upright land and -1 for hanging. */
+/**
+ * A rail in front of the strip and one behind. `up` is 1 for upright land and -1 for hanging. Over
+ * hanging land the shaker's beaters stand behind the front rail, so that one is only as tall as its flange.
+ */
 export function rails(level: number, up: 1 | -1, from = 0, to = RUN, z = RAIL.z, middle = 0): BufferGeometry[] {
   const top = level + up * RAIL.foot;
   const pieces: BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     const at = middle + side * (z + 0.2);
+    const slim = up < 0 && side > 0;
+    const web = (x: number, long: number) => ink(block(long, 0.3, 0.2, { bevel: 0.03 }).translate(x, up > 0 ? top - 0.42 : top + 0.12, at), 'bottle', { tone: -0.1 });
     // A beam with a flange on top, where the machines stand.
     pieces.push(
       ink(block(to - from + 0.5, 0.13, 0.42, { bevel: 0.03 }).translate((from + to) / 2, up > 0 ? top - 0.13 : top, at), 'bottle', { tone: 0.2 }),
-      ink(block(to - from + 0.4, 0.3, 0.2, { bevel: 0.03 }).translate((from + to) / 2, up > 0 ? top - 0.42 : top + 0.12, at), 'bottle', { tone: -0.1 }),
+      // A slim rail hangs from the cross beams instead.
+      ...(slim ? POSTS.filter((x) => x >= from && x <= to).map((x) => web(x, 0.3)) : [web((from + to) / 2, to - from + 0.4)]),
     );
     // Brass studs mark where one bay ends and the next begins.
     for (let x = from; x <= to + 0.01; x += BAY) {
-      pieces.push(ink(turned([[0.13, 0], [0.13, 0.05], [0.07, 0.1], [0, 0.1]], 10).rotateX((side * Math.PI) / 2).translate(x, top - up * 0.27, at + side * 0.1), 'brass'));
+      pieces.push(ink(turned([[0.13, 0], [0.13, 0.05], [0.07, 0.1], [0, 0.1]], 10).rotateX((side * Math.PI) / 2).translate(x, top - up * (slim ? 0.065 : 0.27), at + side * (slim ? 0.2 : 0.1)), 'brass'));
     }
   }
   return pieces;

@@ -148,6 +148,8 @@ export async function speech(page: Page, expect: Expect): Promise<void> {
   const said = await page.evaluate(() => {
     const game = window.testInterface!;
     game.reset(1);
+    // As a player begins again: with passengers who have not said anything yet.
+    game.dispatch({ type: 'begin-again' });
     const slip = document.querySelector<HTMLElement>('.says')!;
     for (let i = 0; i < 100 && slip.hidden; i++) {
       game.dispatch({ type: 'crank' });

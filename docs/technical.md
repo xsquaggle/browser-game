@@ -275,6 +275,11 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places.
 
+**The model room** starts a machine from the left, over its drum, and everything else with its front to the player. A model that
+looks better from another side says so itself, with `firstLook`: the Shaker, for one, starts hanging. "Hanging" turns the piece over
+and keeps the same side in view (`turnedOver()` in `src/render/turntable.ts`), by moonlight unless the player has switched the night
+off or the piece says that it is too dark for that (`byDay`). The pictures of `shots:model` and `shots:review` do not use `firstLook`, so that they stay comparable.
+
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.
 
@@ -357,6 +362,7 @@ follow from the path. A new one needs a line here first.
 | `line-shaft`, one to a bay | Its left end, on its axle. `travel` is what it has turned | not used |
 | `shaft-hanger`, one to a bay | On the strip, at the start of the bay | not used |
 | `machine-foot`, two at each machine: on the shaft and on its upright | Where the two axles meet | not used |
+| `run-flywheel`, at the far end of a line shaft, and its three `flywheel-weight` | Where its axle meets the shaft, and each weight turned to its spoke. `travel` is what the shaft has turned | how far the weight has gone from the hub, 0 slow, to the rim, 1 fast |
 | `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
@@ -377,7 +383,8 @@ and those turn the line shaft in front of the run, which every machine stands on
 - `src/render/drive.ts` places all of it. Everything follows `travel`, so it stands still, runs backwards and is skipped
   along with the strip. Only four things need real time: the needle, a governor that rises, a boiler that lands, and lids.
 - A line shaft changes speed when its gap in the pegs comes round, at most a section after `set-shaft`. The sliding gear moves
-  from the ring of 9 pegs to that of 18 then, and never between two pegs.
+  from the ring of 9 pegs to that of 18 then, and never between two pegs. The weights of the flywheel at the other end go to
+  the rim with it, which shows from across the hall which run is fast.
 - Stripes wind so that they run away from the drive, at the speed of the strip on a slow shaft.
 - `ORGAN.pipes` needs one place for each size of the boiler, and `TEETH.gearing` one wheel for each step of gearing.
 
@@ -489,6 +496,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
 | `amounts`, `working`, `hidden`, `turned` | The `amount` and the `working` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
+| `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
@@ -542,6 +550,7 @@ roughly at random and fails if the works are ever out of view.
 | `machine-placed`, `machine-moved`, `machine-removed`, `pegs-set` | machine, kind. A swap sends `machine-moved` twice |
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
+| `thing-hoisted` | one for each tree, house or sheep that leaves a net: which, strip, the net's bay, and the machine it went to |
 | `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
@@ -683,8 +692,9 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
@@ -701,8 +711,8 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 206 |
-| Triangles | 2,500,000 | 1,969,164 |
+| Draw calls | 250 | 233 |
+| Triangles | 2,500,000 | 2,100,921 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -718,21 +728,22 @@ shadow of their far shape, and all looks of a hill share one. The upper carriage
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 206 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Fittings on machines | 12 | 600 each, about 30,000 | Machines' upgrades |
-| Engine room and drive shafts | 17 | 80,000 | Engine room |
-| Frames under the return runs and the mountains | 3 | 10,000 | Shed, rendering |
+| Plough and felt | 6 | 600 each, about 20,000 | Machines' upgrades |
 | Shears, their case, and the splicer | 4 | 10,000 | Shed, staging |
 | Lamps, bags and wires that swing in the hall | 5 | 10,000 | Graphics |
-| Torn holes | 3 | 10,000 | Scenery |
-| All of it | 44 | 150,000 | |
+| Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
+| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -6 | | Who models them |
+| All of it | 12 | 80,000 | |
 
-That makes 250 and about 2.1 million, so nothing is left over. The station needs nothing extra, since it takes the place of land and
-machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer shadows is the first place to look: the locomotive casts seven.
+That makes 245 and about 2.2 million, which leaves five. Houses and sheep in the nets could be of one kind each, which would
+save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place of land and
+machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
+shadows is the first place to look: the bill says how many each model draws, and `NO_SHADOW` in `fixtures.ts` names those that do without.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:
 

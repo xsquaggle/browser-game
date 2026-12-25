@@ -4,10 +4,12 @@
  */
 import { MathUtils, Matrix4 } from 'three';
 import type { Object3D } from 'three';
+import { manifest } from '../content/manifest.ts';
 import { hasModel } from '../models/registry.ts';
 import { MAIN } from '../sim/index.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { EYE, raised } from '../techart/animations/crane.animation.ts';
+import { strapsFor } from '../techart/animations/sling.animation.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { Bay } from './bays.ts';
 import { Builder } from './builder.ts';
@@ -35,8 +37,16 @@ const ON_SHOW = 8;
 /** How fast the hook goes up and down, and the crane along the stage. Per second. */
 const HOIST = 7;
 const DRIVE = 6;
+/** How fast the straps are taken up for another machine. Per second. */
+const STRAPS = 15;
 /** How the load swings: how fast, how soon it hangs still, how far at most. */
 const SWING = { speed: 3, damping: 1.7, most: 0.13, push: 0.09 };
+
+/** Machines that only work upside down never stand on the stage, so they do not hang in the crane either. */
+const ONLY_HANGS: ReadonlySet<string> = new Set(manifest.flatMap(({ id, design }) => {
+  const runs = design && 'worksOnRuns' in design ? (design.worksOnRuns as readonly string[]) : null;
+  return runs && !runs.includes('upright') ? [id] : [];
+}));
 
 const sheetFor = (kind: string): string => `dust-sheet-${kind}`;
 
@@ -97,6 +107,9 @@ export class Crane {
   #sheet: { kind: string; off: number; at: Matrix4 } | null = null;
   #down: Descent | null = null;
   #letGo = 0;
+  /** The machine that the straps are around, and how far up they are taken for it. */
+  #holds: string | null = null;
+  #straps = strapsFor(null);
   #strips: ReadonlyState['strips'] | null = null;
 
   static get isThere(): boolean {
@@ -107,7 +120,7 @@ export class Crane {
   constructor(parent: Object3D, draw: (kind: string, at: Matrix4) => void) {
     this.#parent = parent;
     this.#crane = new ModelBatch(parent, 'crane', getAnimation('crane'));
-    this.#sling = new ModelBatch(parent, 'sling', null);
+    this.#sling = new ModelBatch(parent, 'sling', getAnimation('sling'));
     this.#draw = draw;
   }
 
@@ -127,6 +140,7 @@ export class Crane {
     // It takes what it holds, or whatever the player has picked up elsewhere.
     this.#down = { machine, x, fromX: this.#x, fromHook: this.#hook, seconds: 0, lasts };
     if (!brought) this.#sheet = null;
+    this.#holds = kind;
     this.#load = null;
     return lasts;
   }
@@ -154,6 +168,11 @@ export class Crane {
     this.#crane.add(at, input, undefined, false);
     // Whatever hangs in the hook swings around it.
     hung.copy(at).multiply(turned.makeTranslation(0, raised(this.#hook) + EYE, 0)).multiply(turned.makeRotationZ(this.#sway)).multiply(turned.makeTranslation(0, -EYE, 0));
+    // Until it has let go of a machine the straps stay as long as that one needs them.
+    if (this.#load) this.#holds = this.#load.kind;
+    else if (!this.#down && this.#letGo <= 0) this.#holds = null;
+    this.#straps += (strapsFor(this.#holds) - this.#straps) * (1 - Math.exp(-STRAPS * step));
+    input.amount = this.#straps;
     this.#sling.add(hung, input, undefined, false);
     this.#showLoad(state, orders.watched, step);
     for (const batch of [this.#crane, this.#sling, ...this.#sheets.values()]) batch.end();
@@ -167,6 +186,8 @@ export class Crane {
     this.#down = this.#sheet = null;
     const next = nextMachine(state);
     this.#load = next === null ? null : { kind: next, first: true, grown: 1, shown: 0 };
+    this.#holds = next;
+    this.#straps = strapsFor(next);
   }
 
   #comeDown(down: Descent, seconds: number): void {
@@ -184,7 +205,8 @@ export class Crane {
 
   #goOn(state: ReadonlyState, stage: Works['stage'], { kind, over, free, pointed, away }: CraneOrders, seconds: number): void {
     if ((this.#letGo -= seconds) > 0) return;
-    const wanted = away ? null : (kind ?? this.#onShow(state) ?? nextMachine(state));
+    const inHand = kind !== null && !ONLY_HANGS.has(kind) ? kind : null;
+    const wanted = away ? null : (inHand ?? this.#onShow(state) ?? nextMachine(state));
     const holds = this.#load?.kind ?? null;
     const waits = over && free ? (pointed ? POINTED : LOW) : CLEAR;
     let hook = away ? -1 : waits;
@@ -257,6 +279,6 @@ export class Crane {
 
 /** The next machine that the player can buy, if it has a sheet to hang under. */
 function nextMachine({ unlocked }: ReadonlyState): string | null {
-  const next = Builder.kinds().find((kind) => !unlocked.includes(kind));
+  const next = Builder.kinds().find((kind) => !unlocked.includes(kind) && !ONLY_HANGS.has(kind));
   return next !== undefined && hasModel(sheetFor(next)) ? next : null;
 }

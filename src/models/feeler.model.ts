@@ -87,6 +87,7 @@ function clock(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fitting',
+  firstLook: { turn: 0 },
   parts: [
     { name: 'masts', material: 'solid', castsShadow: false, geometry: masts() },
     { name: 'roller', material: 'solid', position: new Vector3(ROLLER_X, REST, 0), geometry: roller() },

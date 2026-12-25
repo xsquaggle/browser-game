@@ -4,7 +4,7 @@ import type { BufferGeometry, Object3D } from 'three';
 import { BAY } from '../models/measures.ts';
 import { NET } from '../models/parts/shed-measures.ts';
 import { hasModel } from '../models/registry.ts';
-import { MOUNTAINS, THINGS, TICKS_PER_SECOND, nextRandom } from '../sim/index.ts';
+import { MOUNTAINS, THINGS, TICKS_PER_SECOND, nextRandom, pieceStart } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip, Thing, ThingFell } from '../sim/index.ts';
 import { fallLasts, fallPose } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
@@ -12,11 +12,14 @@ import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
 import { InstancePool } from './instance-pool.ts';
 import { stripWidth } from './land.ts';
+import { pointsOf } from './route.ts';
 import { pickVariety } from './varieties.ts';
 import { SHED } from './works.ts';
 
-/** The height at which things lie in the nets. Their posts stand on the cellar's floor. */
-export const NET_FLOOR = SHED.cellar + NET.floor;
+/** The height at which things lie in the nets under a strip. Their posts stand on the cellar's floor, which is measured from the stage. */
+export function netFloor({ path }: DeepReadonly<Strip>): number {
+  return pointsOf(path)[pieceStart(path, 'stage')!]!.y + SHED.cellar + NET.floor;
+}
 /** Of each kind in each net, no more than these are drawn. */
 const MOST = 4;
 
@@ -35,7 +38,7 @@ export function overNet(strip: DeepReadonly<Strip>, bay: number, x: number, z: n
   const { matrix } = baysOf(strip).find(({ run, bay: number }) => run === 'return' && number === bay)!;
   place.setFromMatrixPosition(matrix);
   const aside = Math.max(-BAY / 3, Math.min(BAY / 3, x - place.x));
-  return out.compose(place.set(place.x + aside, NET_FLOOR, z), turned.setFromAxisAngle(UP, turn), size.setScalar(scale));
+  return out.compose(place.set(place.x + aside, netFloor(strip), z), turned.setFromAxisAngle(UP, turn), size.setScalar(scale));
 }
 
 export class NetLoads {

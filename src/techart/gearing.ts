@@ -72,6 +72,9 @@ export function governorLift(turnsPerSecond: number): number {
   return ((turns / (turns + HALF)) * (GOVERNOR_TOP + HALF)) / GOVERNOR_TOP;
 }
 
+/** How far from its axle a flywheel's weights lie while its shaft is slow, and while it is fast. */
+export const WEIGHTS = { hub: 0.27, rim: 0.78 } as const;
+
 /** Cells in a section. Whenever one begins at the machines, every line shaft stands as it stood at first, slow or fast. */
 const SECTION = 8;
 /** Cells from the moment that a line shaft lets go of one ring of pegs until the other ring has it. */
