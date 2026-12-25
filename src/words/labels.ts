@@ -221,6 +221,8 @@ export const shop = {
   after: 'After: {name}',
   /** In place of the price, for something that is not delivered before the splice, whatever the player can pay. */
   afterSplice: 'After the splice',
+  /** The same for what is not delivered before the land has come round so many times. */
+  lapsToGo: 'Laps to go: {n}',
   carriage: 'Seats for {n}',
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
