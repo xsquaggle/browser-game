@@ -35,7 +35,7 @@ export class Ground {
 
   constructor(parent: Object3D, placement: StripPlacement) {
     this.#sheet = new Sheet(parent, materialFor('solid', placement.bent));
-    // The sheet on top of the boards casts the shadow for both.
+    // The sheet on top of them casts the shadow for both.
     const slats = (width: number) => new LandPool(parent, 'slats', slat(width), materialFor('solid', placement), 'none');
     this.#slats = new Map([STRIP_WIDTH, MOUNTAIN_WIDTH].map((width) => [width, slats(width)]));
     const land = (name: string, shape: (detail: Detail) => BufferGeometry, shadow: Shadow = 'none'): ByDetail => {
