@@ -45,10 +45,6 @@ const MELODY_KEPT = 8;
 /** A machine that has not struck for this many sections has left the band. */
 const LEFT_AFTER_SECTIONS = 10;
 
-/** Turns a second of a flywheel that is full, and the brass weights on it, which can be heard going round. */
-const TURNS = 1.5;
-const WEIGHTS = 3;
-
 export class Soundscape {
   readonly mixer: Mixer;
   readonly player: Player;
@@ -90,8 +86,6 @@ export class Soundscape {
   readonly #fittings = new Fittings();
   readonly #journey: Journey;
   readonly #loops = new Map<string, Loop>();
-  /** The recording for flywheels, once there has been one. */
-  #flywheel = '';
   readonly #paths = new Map<string, { key: string; points: Spot[] }>();
   #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
 
@@ -131,7 +125,6 @@ export class Soundscape {
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
       this.#setLoops(hasArrived(state));
-      this.#turnFlywheels(main, state);
     }
   }
 
@@ -457,7 +450,7 @@ export class Soundscape {
     }
     if (isWindingDown(state)) {
       // The band packs up one by one, until only the music box of the first minute is left.
-      const share = speedLeft(strip, state);
+      const share = (strip.speed * 60) / CELLS_PER_SECTION / state.regulator;
       const staying = [...working].slice(0, Math.floor(working.size * share));
       return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false };
     }
@@ -476,17 +469,6 @@ export class Soundscape {
     // Once the train has arrived, even the air falls silent.
     this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);
     this.#loop('carriage', 'ambience', 'carriage')?.set(silent ? 0 : 0.2, 1, silent ? 0.5 : 0.4);
-  }
-
-  #turnFlywheels(strip: Strip, state: ReadonlyState): void {
-    const { sound, level, full } = this.#fittings.turning(state) ?? { sound: undefined, level: 0, full: 0 };
-    if (sound) this.#flywheel = sound.recording;
-    if (!this.#flywheel) return;
-    const loop = this.#loop(this.#flywheel, 'effects', 'shed');
-    // They run down with the belt, and at the station nothing at all is heard.
-    const heard = hasArrived(state) ? 0 : level * (isWindingDown(state) ? speedLeft(strip, state) : 1);
-    loop?.set(heard, 0.45 + 0.6 * full);
-    loop?.flutter(WEIGHTS * TURNS * full, heard * 0.3);
   }
 
   #loop(recording: string, channel: Channel, place: 'shed' | 'carriage'): Loop | undefined {
@@ -538,11 +520,6 @@ function drawnCell({ steps, phase, moved }: Strip, alpha: number): number {
 /** From the first touch of the brake until the belt stands at the station. */
 function isWindingDown({ arrival }: ReadonlyState): boolean {
   return arrival === 'braking' || arrival === 'letting-go';
-}
-
-/** While the brake is on: how much is left of the speed that the regulator asks for. */
-function speedLeft({ speed }: Strip, { regulator }: ReadonlyState): number {
-  return (speed * 60) / CELLS_PER_SECTION / regulator;
 }
 
 /** A number from 0 to 1 that looks random but is the same every time. */

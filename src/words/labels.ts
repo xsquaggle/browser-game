@@ -227,6 +227,7 @@ export const settings = {
     { key: 'Arrows', does: 'Choose a bay' },
     { key: 'Enter', does: 'Place it there' },
     { key: 'M', does: 'Move it' },
+    { key: 'F', does: 'Turn its label over' },
     { key: 'V', does: 'Another of the same kind' },
     { key: 'X', does: 'Sell it' },
     { key: 'Escape', does: 'Put it away' },

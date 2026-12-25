@@ -90,7 +90,7 @@ do with a cell.
 
 **Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
 comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `setSecondsMultiplier`,
-`feels`, `shovesOff` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+`feels`, `shovesAhead` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
 `Fitting` in `numbers.ts` and one place in `land.ts`.
 
 | To | Use |
@@ -103,8 +103,12 @@ comes from the entries of kind `fitting`: which machines it `fits`, and its effe
 
 Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
 machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
-stays with the machine while it carries something else. What a plough shoves off lands where a Shaker in that bay would drop it, with
-the same event `thing-fell`, whose cause is `shaken`.
+stays with the machine while it carries something else.
+
+A plough's blade stands `shovesAhead` cells ahead of its Crimper. Where the peg is in, it shoves off whatever stands there, on every
+step and without a stroke, and the Crimper finds the land bare when it arrives. A Crimper that is too busy leaves the cell cleared
+but not pressed. What stands behind the blade already, or lands there, is lifted over as ever. The event is `thing-fell`, as under a
+Shaker: its cause is `shaken` and its `place` is the blade's.
 
 **Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
 has twice the pace. The upgrade `shafts` says how many runs may be fast.
@@ -280,26 +284,39 @@ follow from the path. A new one needs a line here first.
 | `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | 0 while the train is bolted down, 1 when it travels |
 | `carriage-saddle`, four under each upper carriage | That of the upper carriage, at each of `CARRIAGE_SIZE.saddles` along it | not used |
 | `coupling` | Halfway between two vehicles, at the height of the buffers | not used |
-| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| `chain`, both that hold the locomotive back | On the deck, in the middle of the track, between their rings | 0 while they hold, 1 when they have fallen to the deck |
+| `till`, where fares land | The middle of its mouth, at `TILL` from the middle of the lowest carriage | 1 the moment a coin lands, then fading to 0. `working` from 1 to 0 draws the arm in and leaves the porthole shut |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1. Then it slides aside along `slideAt()` |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
-| Net, one under each bay of the return run | Lowest point of its cloth, `NET_DROP` below the strip | 0 to 1 as it drops open at the splice |
-| Splicer, shears, station | On the strip or floor below them | how far the work has got |
+| Station, `station-1` to `station-6` | On the land, in the middle of its section. All six share it. `station-1` is one cell of the platform: lay eight, 0.5 m apart, each square to the strip | not used |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
 | Shed doors | The house | how far they are open |
 | Undercroft wall, with the yard on top of it | The house | how far it has sunk |
+| Undercroft frame | The house. Stands from the Undercroft's opening on, and hangs from the stage frame's posts | not used |
+| Return frame | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
+| Mountain frame, `wheel-mountain` | The house; on the axle. The strip arrives with its frame, wheels, nets and land in one: move all of it to the right by `beside(amount)` from `src/techart/animations/mountains.ts` | not used |
+| `net`, `net-mountain`, one for each bay of a return run | Lowest point of the net, in the middle of the bay: 0.35 m over the cellar floor, `NET` in `shed-measures.ts` | from rolled up at the back, 0, to hanging open, 1 |
 | Wheel stand | On the Great Wheel's axle | not used |
-| Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it |
+| Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it. `sinceStrike` is how many seconds ago the bell on its stand began to ring, with the cue `warning` or `alarm` |
+| Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
 | Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
 | Crane | On the strip of the stage, in the middle of a bay | how far the hook is let down |
 | Sling, and the machine and dust sheet in it | Same as the machine. While it hangs, lift all three by `raised(amount)` from the crane's animation | not used |
 | Dust sheet, `dust-sheet-<machine>` | Same as its machine | how far it has come off |
+| Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
+| `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
+| `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
+The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the
+two ends of the strip meet after `ENDS_MEET` seconds, which is when the effect starts and the strip takes its new path. Meanwhile
+the roll goes down by `rollSunk(amount)`, and the loop's last wheel stands `behind(amount)` to the left of its place, on the trolley.
 A dust sheet is worked out from its machine: `sheeted()` in `src/models/parts/drape.ts`. A new machine needs two files of two lines, as the crimper has.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
-entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+entered, so the storeys above it show the `far` shape of `carriage-inside`. Passengers have none: a carriage full of them
+is one draw call (`src/render/crowd.ts`), and from across the shed their hats and arms are all that one sees of a mood.
 Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
@@ -544,8 +561,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
-  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
-  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher

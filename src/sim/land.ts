@@ -101,6 +101,7 @@ function stand(state: SimState, strip: Strip, slot: number, thing: Thing, setMul
 function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void {
   const { id: machineId, kind, run, bay } = machine;
   const place = bayPlace(strip.path, run, bay)!;
+  shove(state, strip, machine, place, emit);
   const outcome = outcomeAt(strip, machine, place, machine.charge);
   let took = false;
   if (outcome === 'struck') {
@@ -110,6 +111,20 @@ function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void
     took = strike(state, strip, machine, place, emit);
   }
   emit({ type: 'machine-beat', outcome, took, machineId, kind, strip: strip.id, run, bay, place, step: strip.steps });
+}
+
+/** The blade of a plough stands ahead of its machine and needs no stroke. The machine then finds the land bare. */
+function shove(state: SimState, strip: Strip, machine: Machine, place: number, emit: Emit): void {
+  const ahead = fittingOf(machine)?.shovesAhead;
+  if (!ahead || (!strip.joined && place < ahead)) return;
+  const slot = slotAt(strip, place - ahead);
+  if (machine.pegs[pegAt(strip, place - ahead)] && strip.land.station[slot] === 0) takeOff(state, strip, machine, place - ahead, ahead, emit);
+}
+
+/** Takes off whatever stands on a cell. */
+function takeOff(state: SimState, strip: Strip, { run, bay }: Machine, place: number, ahead: number, emit: Emit): void {
+  const landing = shakenLanding(strip.path, run, bay, ahead);
+  for (const thing of THINGS) if (strip.land[thing][slotAt(strip, place)] !== 0) fall(state, strip, place, thing, 'shaken', landing, emit);
 }
 
 /** Lifts things out of the nets, each to the nearest machine that has a use and room for it. */
@@ -153,7 +168,7 @@ export function outcomeAt(strip: DeepReadonly<Strip>, machine: DeepReadonly<Mach
 
 /** Whether a machine works where its peg is out as well. A Crimper presses the ground flat there, unless it has a plough. */
 export function worksWithoutPeg(machine: DeepReadonly<Pick<Machine, 'kind' | 'fitting'>>): boolean {
-  return machine.kind === 'crimper' && !fittingOf(machine)?.shovesOff;
+  return machine.kind === 'crimper' && !fittingOf(machine)?.shovesAhead;
 }
 
 /** What a feeler finds on a cell, just before the stroke. */
@@ -176,7 +191,7 @@ function hasWork({ land }: DeepReadonly<Strip>, machine: DeepReadonly<Machine>, 
   const stands = land.tree[slot] !== 0 || land.house[slot] !== 0 || land.sheep[slot] !== 0;
   switch (machine.kind) {
     case 'crimper':
-      return !stands || fittingOf(machine)?.shovesOff === true;
+      return !stands;
     case 'flocker':
       return land.grass[slot] === 0;
     case 'weather-loft':
@@ -196,16 +211,11 @@ function flattens(seed: number): boolean {
 /** Does the work. Returns whether it took. */
 function strike(state: SimState, strip: Strip, machine: Machine, place: number, emit: Emit): boolean {
   const { land } = strip;
-  const { kind, run, bay, pegs } = machine;
+  const { kind, pegs } = machine;
   const fitting = fittingOf(machine);
   const slot = slotAt(strip, place);
-  const clear = () => {
-    const landing = shakenLanding(strip.path, run, bay);
-    for (const thing of THINGS) if (land[thing][slot] !== 0) fall(state, strip, place, thing, 'shaken', landing, emit);
-  };
   switch (kind) {
     case 'crimper':
-      if (fitting?.shovesOff) clear();
       land.ground[slot] = pegs[pegAt(strip, place)] ? HILL[cellNumber(strip, place) % CELLS_PER_SECTION]! : 0;
       land.grass[slot] = land.snow[slot] = 0;
       return true;
@@ -216,7 +226,7 @@ function strike(state: SimState, strip: Strip, machine: Machine, place: number, 
       land.snow[slot] = 1;
       return true;
     case 'shaker':
-      clear();
+      takeOff(state, strip, machine, place, 0, emit);
       if (!fitting?.keepsGround) land.ground[slot] = land.grass[slot] = land.snow[slot] = 0;
       return true;
     case 'village-press':

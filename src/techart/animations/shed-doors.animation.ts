@@ -17,7 +17,7 @@ const animation: Animation = {
   },
   // Once there is something to see outside, the light in the gap has done its work.
   daylight(pose, { amount }) {
-    pose.position.y = amount > 0.01 ? -60 : 0;
+    if (amount > 0.01) pose.scale.setScalar(0);
   },
 };
 

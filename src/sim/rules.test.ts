@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { manifest } from '../content/manifest.ts';
 import {
   CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, cellNumber, createState, fastRuns, fittingPrice, fittingsFor,
-  lookAt, machinePace, machinePrice, machineRefund, mainStrip, nextUnlock, pegAt, rollCells, sectionOf, slotAt, speedLimits, stateWith,
-  steam, worksWithoutPeg,
+  lookAt, machinePace, machinePrice, machineRefund, mainStrip, nextUnlock, pathPoints, pegAt, rollCells, sectionOf, slotAt, speedLimits,
+  stateWith, steam, worksWithoutPeg,
 } from './index.ts';
 import { FITTINGS, SNOW_MULTIPLIER } from './numbers.ts';
 import type { Command, Feel, Layout, LandField, Placed, SimEvent, SimState } from './index.ts';
@@ -606,27 +606,56 @@ describe('fittings', () => {
     expect(fallen('mallet')).toBe(0);
   });
 
-  it('let a Crimper with a plough shove off what stands and press a hill, only where its peg is in', () => {
+  describe('with a plough', () => {
+    const ahead = FITTINGS.get('plough')!.shovesAhead;
     const stood = [at('flocker', 0), at('planter', 1, { pegs: '10101010' })];
-    const sim = floor([...stood, at('crimper', 2, { pegs: '11000000', fitting: 'plough' })]);
-    const [, , crimper] = sim.state.machines;
-    expect(worksWithoutPeg(crimper!)).toBe(false);
-    expect(worksWithoutPeg({ kind: 'crimper', fitting: null })).toBe(true);
-    // What sets on the way to it stays with the nets and is not lost.
-    const events = roll(sim, 16);
-    const fell = of(events, 'thing-fell');
-    expect(fell.length).toBeGreaterThan(0);
-    for (const event of fell) expect(event).toMatchObject({ thing: 'tree', cause: 'shaken', onto: 'net', at: 2 });
-    const { land } = mainStrip(sim.state);
-    const place = bayPlace(mainStrip(sim.state).path, 'floor', 2)!;
-    for (let back = 0; back < 64; back++) {
-      const slot = slotAt(mainStrip(sim.state), place + back);
-      const peg = pegAt(mainStrip(sim.state), place + back);
-      // A hill and nothing else under the two pegs, and trees and grass as they were elsewhere.
-      const { ground, grass, tree } = { ground: land.ground[slot]! > 0, grass: land.grass[slot], tree: land.tree[slot] };
-      expect({ ground, grass, tree }).toEqual(peg < 2 ? { ground: true, grass: 0, tree: 0 } : { ground: false, grass: 1, tree: peg % 2 === 0 ? 1 : 0 });
-    }
-    expect(new Set(beatsOf(events, 'crimper').map((beat) => beat.outcome))).toEqual(new Set(['struck', 'off']));
+    const ploughed = (pace: number) => floor([...stood, at('crimper', 2, { pegs: '11000000', fitting: 'plough' })], pace);
+
+    it('let a Crimper press hills only where its peg is in, and shove off what stands there ahead of itself', () => {
+      const sim = ploughed(10);
+      const [, , crimper] = sim.state.machines;
+      expect(worksWithoutPeg(crimper!)).toBe(false);
+      expect(worksWithoutPeg({ kind: 'crimper', fitting: null })).toBe(true);
+      const place = bayPlace(mainStrip(sim.state).path, 'floor', 2)!;
+      const events = roll(sim, 16);
+      const fell = of(events, 'thing-fell');
+      expect(fell.length).toBeGreaterThan(0);
+      for (const event of fell) expect(event).toMatchObject({ thing: 'tree', cause: 'shaken', place: place - ahead, onto: 'net', at: 2 });
+      const strip = mainStrip(sim.state);
+      for (let back = 0; back < 64; back++) {
+        const slot = slotAt(strip, place + back);
+        const peg = pegAt(strip, place + back);
+        // A hill and nothing else under the two pegs, and trees and grass as they were elsewhere.
+        const { ground, grass, tree } = { ground: strip.land.ground[slot]! > 0, grass: strip.land.grass[slot], tree: strip.land.tree[slot] };
+        expect({ ground, grass, tree }).toEqual(peg < 2 ? { ground: true, grass: 0, tree: 0 } : { ground: false, grass: 1, tree: peg % 2 === 0 ? 1 : 0 });
+      }
+      expect(new Set(beatsOf(events, 'crimper').map((beat) => beat.outcome))).toEqual(new Set(['struck', 'off']));
+    });
+
+    it('clear the land without a stroke, and lift over what stands behind the blade already', () => {
+      const sim = running({ phase: 'loop', sectionsPerMinute: 32, machines: [on('crimper', 2, '11111111', 'ceiling')], levels: { gearing: 3 } }, (state) => {
+        const { land } = mainStrip(state);
+        land.grass.fill(1);
+        land.house.fill(1);
+        state.money = 1e6;
+      });
+      const [crimper] = sim.state.machines;
+      expect(sim.dispatch({ type: 'fit', machineId: crimper!.id, id: 'plough' })).toEqual({ ok: true });
+      const strip = mainStrip(sim.state);
+      const place = bayPlace(strip.path, 'ceiling', 2)!;
+      // What it drops falls onto land where houses stand already, straight below the blade.
+      const { x } = pathPoints(strip.path)[place - ahead]!;
+      const events = roll(sim, 6);
+      const fell = of(events, 'thing-fell');
+      const [first] = fell;
+      expect(first).toMatchObject({ thing: 'house', place: place - ahead, onto: 'boards' });
+      expect(pathPoints(strip.path)[first!.at + 1]!.x).toBeCloseTo(x);
+      const beats = beatsOf(events, 'crimper').map((beat) => beat.outcome);
+      expect(fell).toHaveLength(beats.length);
+      expect(beats.slice(0, ahead)).toEqual(Array(ahead).fill('spared'));
+      // The belt is faster than the Crimper, so some cells stay as they are, but bare.
+      expect(new Set(beats.slice(ahead))).toEqual(new Set(['struck', 'busy']));
+    });
   });
 
   it('let a Shaker with a felt take off what stands, and leave hill, grass and snow', () => {

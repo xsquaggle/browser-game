@@ -13,7 +13,7 @@ const build: BuildModel = () => ({
       name: 'wheel',
       material: 'solid',
       // The game begins with the weight to the right, where the train does not cover it.
-      geometry: drivingWheel({ radius: WHEEL_RADIUS.great, half: 3.18, spokes: 15, dogs: 2, rim: 0.62, hub: 1.15, hidden: 'far' }).rotateZ(-Math.PI / 2),
+      geometry: drivingWheel({ radius: WHEEL_RADIUS.great, half: 3.18, spokes: 15, dogs: 2, dog: { high: 0.34, deep: 0.28 }, rim: 0.62, hub: 1.15, hidden: 'far' }).rotateZ(-Math.PI / 2),
     },
   ],
 });

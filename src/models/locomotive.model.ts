@@ -82,11 +82,11 @@ const build: BuildModel = () => ({
   class: 'fixture',
   parts: [
     { name: 'body', material: 'solid', geometry: locomotiveBody() },
-    ...driver.places.map((x, i) => ({ name: `driver-${i + 1}`, material: 'solid' as const, position: new Vector3(x, driver.radius, 0), geometry: drivers() })),
-    { name: 'coupling', material: 'solid', position: new Vector3(driver.places[1], driver.radius, 0), geometry: couplingRods() },
-    { name: 'connecting', material: 'solid', position: new Vector3(driver.places[1], driver.radius, 0), geometry: connectingRods() },
-    { name: 'pistons', material: 'solid', position: new Vector3(driver.places[1]! - connecting, cylinder.y, 0), geometry: pistons() },
-    { name: 'rear', material: 'solid', position: new Vector3(rear, TRAIN.wheel, 0), geometry: wheelset(TRAIN.wheel) },
+    ...driver.places.map((x, i) => ({ name: `driver-${i + 1}`, material: 'solid' as const, castsShadow: false, position: new Vector3(x, driver.radius, 0), geometry: drivers() })),
+    { name: 'coupling', material: 'solid', castsShadow: false, position: new Vector3(driver.places[1], driver.radius, 0), geometry: couplingRods() },
+    { name: 'connecting', material: 'solid', castsShadow: false, position: new Vector3(driver.places[1], driver.radius, 0), geometry: connectingRods() },
+    { name: 'pistons', material: 'solid', castsShadow: false, position: new Vector3(driver.places[1]! - connecting, cylinder.y, 0), geometry: pistons() },
+    { name: 'rear', material: 'solid', castsShadow: false, position: new Vector3(rear, TRAIN.wheel, 0), geometry: wheelset(TRAIN.wheel) },
   ],
 });
 

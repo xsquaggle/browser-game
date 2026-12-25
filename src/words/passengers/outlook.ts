@@ -59,6 +59,8 @@ export interface Outlook {
   readonly secondsHere: number;
   /** Pegs are to be had, so the land can vary. Before that, sameness is nobody's fault. */
   readonly canVary: boolean;
+  /** A plough is at work, so a hill where a house stood is its doing. */
+  readonly ploughed: boolean;
   /** The land has been spliced and comes round again. */
   readonly looped: boolean;
   /** Two laps after the splice, passengers want to arrive. */
