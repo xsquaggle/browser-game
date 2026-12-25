@@ -45,6 +45,15 @@ export const CARRIAGE_SIZE = {
   sill: { height: 0.94, z: -1.2 },
 } as const;
 
+/**
+ * The cap that the fares drop into, held out of a porthole in the side of the lowest carriage: the middle of its mouth
+ * from the middle of that carriage and above its floor, and the porthole from there.
+ */
+export const TILL = {
+  x: -6.45, y: 0.88, z: 2.02, mouth: 0.32,
+  porthole: { x: 1.13, y: -0.32, z: CARRIAGE_SIZE.width / 2 - 2.02 },
+} as const;
+
 /** From one floor to the next, where carriages stand on top of each other. */
 export const STOREY = 3.6;
 
@@ -117,3 +126,23 @@ export function moulding(length: number, height: number, out: number): BufferGeo
 
 /** The crank and the regulator, one thing: from its axle down to the ledge, out to the rim of its disc, along its arm, and out to the notches. */
 export const REGULATOR = { ledge: 0.4, disc: 0.155, arm: 0.3, arc: 0.36 } as const;
+
+/**
+ * The way that it goes along the ledge once it is the regulator, on two little rails: from the middle of the window to the
+ * post on the right, and out from under the curtain. `z` is counted from where it started, and it ends up at `size`.
+ */
+export const SLIDE = { x: 1.3, z: 0.22, bend: [0.3, 0.95], size: 0.8 } as const;
+
+/** Where it is on that way, `share` of 0 to 1 along it. On the ledge all the while, though its axle comes down as it shrinks. */
+export function slideAt(share: number): { x: number; y: number; z: number; size: number } {
+  const x = SLIDE.x * share;
+  const size = 1 - (1 - SLIDE.size) * share;
+  return { x, y: REGULATOR.ledge * (size - 1), z: slideZ(x), size };
+}
+
+/** How far out the rails are at this place, on their bend from the back of the ledge to its edge. */
+export function slideZ(x: number): number {
+  const [from, to] = SLIDE.bend;
+  const t = Math.max(0, Math.min(1, (x - from) / (to - from)));
+  return SLIDE.z * t * t * (3 - 2 * t);
+}

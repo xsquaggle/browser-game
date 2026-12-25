@@ -42,6 +42,8 @@ export const inks = {
   glow: { day: ['#fff0b0', '#ffe08a', '#ffd062'], night: ['#fff0b0', '#ffe08a', '#ffd062', '#ffe08a'] },
   /** A work lamp that is off. It turns into glow while its machine works. */
   bulb: { day: ['#c9d4d2', '#8fa6ad', '#3a4a74'], night: ['#c9d4d2', '#4a6392', '#243a70', '#7f9ac6'] },
+  /** The glass of a lamp in the carriage while it is out. It turns into glow, too. */
+  globe: { day: ['#fff4da', '#d8cfd6', '#a99ccd'], night: ['#ffeabf', '#6f82c6', '#37478d', '#c3d4fa'] },
   /** Window glass, dark and lit. By day both show the sky. */
   pane: { day: ['#7fc0cf', '#3f86a8', '#2a4f86'], night: ['#6fa9bd', '#274a86', '#162c62', '#5f8dc0'] },
   litPane: { day: ['#7fc0cf', '#3f86a8', '#2a4f86'], night: ['#ffd062', '#ffc24a', '#f2a63a', '#ffd062'] },

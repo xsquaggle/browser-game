@@ -4,7 +4,7 @@
  * What the silhouette says: a stout red kettle that wears the hats of its passengers. The chimney is a
  * top hat, and the dome behind it a bowler.
  */
-import { Shape, Vector2 } from 'three';
+import { Path, Shape, Vector2 } from 'three';
 import type { BufferGeometry } from 'three';
 import { DRIVE } from '../../techart/drive.ts';
 import { block, curve, ink, join, plate, turned } from '../kit.ts';
@@ -22,6 +22,8 @@ export const LOCOMOTIVE = {
   /** Middle of the coupling rods, and of everything that the cylinders move. */
   side: { coupling: 1.36, drive: 1.5 },
   cylinder: { x: -3.5, y: DRIVE.radius, radius: 0.4, length: 1.06 },
+  /** What the chains hold it by, on both ends of its rear beam. `z` is where a chain runs. */
+  pin: { x: 4.79, y: 0.8, z: 1.6 },
 } as const;
 
 const AXIS = 2.62;
@@ -84,14 +86,21 @@ function footplate(): BufferGeometry {
   };
   const from = places[0]! - HILL;
   const to = places[1]! + HILL;
-  const top: [number, number][] = [[-5.0, LEVEL], ...Array.from({ length: 37 }, (_, i): [number, number] => {
-    const x = from + ((to - from) * i) / 36;
-    return [x, height(x)];
-  }), [5.12, LEVEL]];
-  const outline = [...top, ...top.map(([x, y]) => [x, y - 0.13] as [number, number]).reverse()].reverse();
+  // As many points on the steep sides of a hill as on its top.
+  const line = new Path().setFromPoints([new Vector2(-5.0, LEVEL), ...Array.from({ length: 400 }, (_, i) => {
+    const x = from + ((to - from) * i) / 399;
+    return new Vector2(x, height(x));
+  }), new Vector2(5.12, LEVEL)]).getSpacedPoints(39);
+  // `below` is measured square to the plate, so that it is as thick on a slope as on the level.
+  const lowered = (below: number) => line.map(({ x, y }, i) => {
+    const before = line[Math.max(0, i - 1)]!, after = line[Math.min(line.length - 1, i + 1)]!;
+    const long = Math.hypot(after.x - before.x, after.y - before.y);
+    return [x + (below * (after.y - before.y)) / long, y - (below * (after.x - before.x)) / long] as [number, number];
+  });
+  const between = (above: number, below: number) => [...lowered(below), ...lowered(above).reverse()];
   return join(
-    ink(plate(outline, 3.0, { bevel: 0.03 }), 'bottle', { tone: 0.1 }),
-    ...[-1, 1].map((side) => ink(plate(top.map(([x, y]) => [x, y + 0.015] as [number, number]).concat(top.map(([x, y]) => [x, y - 0.075] as [number, number]).reverse()).reverse(), 0.06, { bevel: 0.015 }).translate(0, 0, side * 1.52), 'brass')),
+    ink(plate(between(0, 0.13), 3.0, { bevel: 0.03 }), 'bottle', { tone: 0.1 }),
+    ...[-1, 1].map((side) => ink(plate(between(-0.015, 0.075), 0.06, { bevel: 0.015 }).translate(0, 0, side * 1.52), 'brass')),
   );
 }
 
@@ -159,6 +168,8 @@ function underframe(): BufferGeometry[] {
     ink(block(0.2, 0.5, 2.9, { bevel: 0.05 }).translate(-beam + 0.1, 1.02, 0), 'vermilion'),
     ink(block(0.2, 0.46, 1.9, { bevel: 0.05 }).translate(-beam + 0.1, 0.64, 0), 'vermilion'),
     ink(block(0.2, 0.76, 2.7, { bevel: 0.05 }).translate(beam - 0.1, 0.68, 0), 'bottle'),
+    // Pins at its sides, for the chains that hold it.
+    ...[-1, 1].map((side) => ink(turned([[0.045, 0], [0.045, 0.34], [0.085, 0.35], [0.085, 0.39], [0, 0.4]], 8).rotateX((side * Math.PI) / 2).translate(LOCOMOTIVE.pin.x, LOCOMOTIVE.pin.y, side * 1.35), 'brass')),
     ...([-1, 1] as const).flatMap((end) => [-1, 1].map((z) => buffer(end).translate(end * (beam - 0.02), TRAIN.buffer, z * 0.76))),
     ...[-1, 1].flatMap((z) => {
       const place = (piece: BufferGeometry) => piece.rotateZ(Math.PI / 2).translate(cylinder.x + cylinder.length / 2, cylinder.y, z * side.drive);
