@@ -15,7 +15,8 @@ it before you make anything visible. The palette is in `src/techart/style/inks.t
 4. **Smooth curves, crisp folds.** This is not low-poly. A round thing has a round outline, and a fold is one
    sharp line. Every cut edge has a bevel that catches the light.
 5. **Day above, night below.** The stage is sunlit. Everything else is deep blue, with a pool of true colour
-   under every lamp that is lit. Land that hangs is lit from below by moonlight.
+   under every lamp that is lit. Land that hangs is lit from below by moonlight. The moon also falls through the
+   windows, but onto the building alone: never on the sky cloth, the train, the works or the land.
 6. **Colour is a code.** Bottle green stands still. Vermilion moves. Brass touches the land. The land has all
    the other colours, and red only on its roofs. The train is the one big red thing that does not move.
 7. **One idea per silhouette.** If the black outline does not say what it is, detail will not help.
@@ -207,7 +208,8 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
   mesh, and speeds follow from the sizes. Far wheels are `plum` with one red mark that turns, and belts are dark with one
   pale seam that travels. Pressure shows as a needle, a hopping lid or a climbing weight, never as steam.
 - **The hall may move and may be lit, but only quietly.** Moonlight from the windows is one step lighter than the wall it falls
-  on. What hangs swings with the belt, starts late and settles late, and goes still when the belt stops.
+  on, flat inside, with grain only along its edge. A wall that it only grazes stays dark, or it turns into a cloud of dots.
+  What hangs swings with the belt, starts late and settles late, and goes still when the belt stops.
 - **The great door** stands in the left end wall, about 12 m high, with leaves that swing outwards and a thin line of daylight
   between them from the first minute. One day a train has to fit through it. Its shape returns in the last scene.
 - **Nothing in the window gives the trick away.** What holds up the sun has the sun's own ink, so it only shows from the shed.
@@ -319,9 +321,6 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 ## Not settled yet
 
 - Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
-- **Tall things on hills run into a resting tool.** A tree on a hilltop reaches about 3.2 m, and the Crimper's roller rests at
-  2.1 m. It cannot go higher, because machines above and below share the space. Sheep and flat ground are fine. Rendering is
-  building the way out: trees and roofs duck as they pass under, and spring back up.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
 - Many of these pictures are older than the models, and show stand-ins from `studies/`. Where a picture and the running game
