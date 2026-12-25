@@ -286,7 +286,7 @@ export function play(player: Player, seed: number): Run {
     const sheet = nextUnlock(state);
     const part = stationPartPrice(state);
     // Whatever is under the next dust sheet is always tempting, and so is the way to the end.
-    if (sheet && !('needs' in sheet && sheet.needs)) offers.push({
+    if (sheet?.delivered) offers.push({
       what: `UNLOCK ${sheet.id}`, price: sheet.price, gain: paid * 0.35, buy: () => issue({ type: 'unlock', id: sheet.id }),
     });
     if (isStationOffered(state) && part !== null) offers.push({

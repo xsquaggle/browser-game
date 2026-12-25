@@ -320,7 +320,7 @@ export const entries = [
   {
     id: 'station',
     kind: 'unlock',
-    design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], fare: 2, farePerPart: 1 },
+    design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], afterLaps: 2, fare: 2, farePerPart: 1 },
     introducedBy: 'Two laps after the splice, a child asks when they will arrive. The first part is offered then.',
   },
   {
