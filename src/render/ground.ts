@@ -13,6 +13,7 @@ import { inkNumber } from '../techart/style/inks.ts';
 import { GrowingAttribute } from './growing-attribute.ts';
 import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth } from './land.ts';
 import { NearSections } from './near-sections.ts';
+import type { Quality } from './quality.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -59,6 +60,10 @@ export class Ground {
     this.#sheet.update(strips, changes);
     // On an open strip a hill disappears into the roll at every step, changed or not.
     if (changes.some((slots) => slots.length > 0) || strips.some((strip) => !strip.joined)) this.#stirred = true;
+  }
+
+  setQuality({ nearDistance }: Quality): void {
+    this.#near.setReach(nearDistance);
   }
 
   /** Puts the hills in place again if land has changed, or if some came near to `eye` or went. */

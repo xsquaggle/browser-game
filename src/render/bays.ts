@@ -1,7 +1,8 @@
 import { Matrix4, Plane, Ray, Vector3 } from 'three';
 import { BAY, MACHINE_SPACE } from '../models/measures.ts';
-import { CELL_LENGTH, bayPlace, pathPoints } from '../sim/index.ts';
+import { CELL_LENGTH, bayPlace } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip, StripPath } from '../sim/index.ts';
+import { pointsOf } from './route.ts';
 
 /** A place for one machine, as the simulation names it, and where that is. */
 export interface Bay {
@@ -34,7 +35,7 @@ export function findBay(state: ReadonlyState, at: { strip: string; run: string; 
 }
 
 function layOut(strip: string, path: DeepReadonly<StripPath>): Bay[] {
-  const points = pathPoints(path);
+  const points = pointsOf(path);
   const bays: Bay[] = [];
   for (const piece of path.pieces) {
     if (piece.kind !== 'run') continue;

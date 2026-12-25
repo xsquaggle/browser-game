@@ -1,7 +1,8 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
-import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, PEGS, cellCount, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, PEGS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Placement } from '../techart/materials.ts';
+import { pointsOf } from './route.ts';
 
 /** One point more than there are cells, because an open strip does not end where it starts. */
 const MAX_POINTS = MAX_SECTIONS * CELLS_PER_SECTION + 1;
@@ -53,10 +54,14 @@ const LOOKUP = /* glsl */ `
     }
 `;
 
+/** A tree is planted at this share of its height. The young trees on the Planter are as tall. */
+const SAPLING = 0.55;
+
 /**
  * thingLife.x  when it came up, in seconds on thingClock
  * thingLife.y  when it sets. Until then it wobbles, because turning it over would drop it.
- * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from a hand's breadth above
+ * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from a hand's breadth above,
+ *              3 fell there from higher up, and simply stands from then on
  * thingLife.w  when it goes. Far in the future for all but the few that are going.
  */
 const LIFE = /* glsl */ `
@@ -93,9 +98,11 @@ const LIFE = /* glsl */ `
     void live(inout vec3 position, inout vec3 normal) {
       float age = thingClock - thingLife.x;
       // A tree starts at the size of the sapling in the Planter's hand.
-      vec2 size = vec2(mix(0.3, 1.0, springUp(age / 0.35)));
+      vec2 size = vec2(mix(${SAPLING}, 1.0, springUp(age / 0.35)));
       float lift = 0.0;
-      if (thingLife.z > 1.5) {
+      if (thingLife.z > 2.5) {
+        size = vec2(1.0);
+      } else if (thingLife.z > 1.5) {
         // The Shepherd's crook lets go this far above the land.
         float fall = clamp(age / 0.16, 0.0, 1.0);
         lift = 0.35 * (1.0 - fall * fall);
@@ -194,7 +201,7 @@ export class StripPlacement implements Placement {
     if (this.#paths[index] === strip.path) return;
     this.#paths[index] = strip.path;
     const data = this.#texture.image.data as Float32Array;
-    for (const [i, { x, y, angle }] of pathPoints(strip.path).entries()) {
+    for (const [i, { x, y, angle }] of pointsOf(strip.path).entries()) {
       data.set([x, y, Math.cos(angle), Math.sin(angle)], (index * MAX_POINTS + i) * 4);
     }
     this.#texture.needsUpdate = true;

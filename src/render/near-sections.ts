@@ -1,9 +1,9 @@
 import { CELL } from '../models/measures.ts';
-import { CELLS_PER_SECTION, cellCount, pathPoints, placeOf } from '../sim/index.ts';
-import type { DeepReadonly, PathPoint, Strip } from '../sim/index.ts';
+import { CELLS_PER_SECTION, cellCount, placeOf } from '../sim/index.ts';
+import type { DeepReadonly, Strip } from '../sim/index.ts';
+import { QUALITY } from './quality.ts';
+import { pointsOf } from './route.ts';
 
-/** Beyond this many metres a thing on the land is drawn in its far shape. */
-export const NEAR_DISTANCE = 26;
 /** At most this many are drawn in full, the nearest first. */
 export const MAX_NEAR_THINGS = 500;
 /** A section that is near stays so until it is this much further away, so that it cannot flicker. */
@@ -22,6 +22,8 @@ interface Section {
 
 /** Decides, section by section, what is near enough to the camera to be drawn in full. */
 export class NearSections {
+  /** Beyond this many metres a thing on the land is drawn in its far shape. */
+  #reach = QUALITY.high.nearDistance;
   /** Per strip, one flag per section of land. Sections are counted by slot. */
   #near: Uint8Array[] = [];
   /** Things standing on each section, as last counted by the caller. */
@@ -29,7 +31,12 @@ export class NearSections {
   #total = 0;
   /** How things were when the choice was last made. */
   #last: { paths: object[]; eye: { x: number; y: number; z: number }; steps: number[]; total: number } | null = null;
-  readonly #points = new WeakMap<object, PathPoint[]>();
+
+  setReach(metres: number): void {
+    if (metres === this.#reach) return;
+    this.#reach = metres;
+    this.#last = null;
+  }
 
   isNear(strip: number, slot: number): boolean {
     return this.#near[strip]?.[Math.floor(slot / CELLS_PER_SECTION)] === 1;
@@ -50,7 +57,7 @@ export class NearSections {
     if (!this.#isDue(strips, eye)) return false;
     const sections: Section[] = [];
     for (const [index, strip] of strips.entries()) {
-      const points = this.#pointsOf(strip);
+      const points = pointsOf(strip.path);
       for (let section = 0; section < cellCount(strip) / CELLS_PER_SECTION; section++) {
         const { x, y } = points[placeOf(strip, section * CELLS_PER_SECTION + CELLS_PER_SECTION / 2)]!;
         const distance = Math.hypot(x - eye.x, y - eye.y, strip.path.z - eye.z);
@@ -63,7 +70,7 @@ export class NearSections {
     const next = strips.map((strip) => new Uint8Array(cellCount(strip) / CELLS_PER_SECTION));
     let left = MAX_NEAR_THINGS;
     for (const { strip, section, distance } of sections) {
-      if (distance > NEAR_DISTANCE) break;
+      if (distance > this.#reach) break;
       left -= this.#things[strip]?.[section] ?? 0;
       if (left < 0) break;
       next[strip]![section] = 1;
@@ -89,14 +96,5 @@ export class NearSections {
       this.#last = { paths, eye: { x, y, z }, steps: strips.map(({ steps }) => steps), total: this.#total };
     }
     return due;
-  }
-
-  #pointsOf(strip: DeepReadonly<Strip>): PathPoint[] {
-    let points = this.#points.get(strip.path);
-    if (!points) {
-      points = pathPoints(strip.path);
-      this.#points.set(strip.path, points);
-    }
-    return points;
   }
 }

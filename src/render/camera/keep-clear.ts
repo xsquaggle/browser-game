@@ -24,6 +24,10 @@ export function clearDepth(works: Works, x: number, y: number): number {
 
 /** Moves a camera position out of whatever it is in, towards the audience. */
 export function keepClear(works: Works, eye: { x: number; y: number; z: number }): void {
+  const { hall } = works;
   eye.y = Math.max(eye.y, HEAD_HEIGHT);
+  // Between the side walls, or in front of them.
+  const beyond = Math.max(0, eye.z - hall.front) * 2 - MARGIN;
+  eye.x = Math.max(hall.left - beyond, Math.min(hall.right + beyond, eye.x));
   eye.z = Math.max(eye.z, clearDepth(works, eye.x, eye.y));
 }
