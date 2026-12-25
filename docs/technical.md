@@ -252,6 +252,14 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 
 `src/render/shed-light.ts` sets all of these for the real shed, from `worksOf(state)` and the machines at work.
 
+**What hangs, swings.** A model says so with `hung(piece, pivot, length)` from the kit, after `ink()` and once the
+piece is where it belongs: the piece hangs from `pivot`, and swings like a pendulum of that length. Every piece
+of one hanging thing gets the same two values. The vertex shader does the swinging, so it costs no part, no draw
+call and no animation, and copies of one model swing each at their own moment. Its shadow does not follow, which
+is fine for a few degrees. It does not work on anything that a `Placement` puts down. `src/render/hall-life.ts`
+says how hard things swing: with the belt's speed, late to start and late to settle, through
+`setSway(shake, seconds)` in `src/techart/style/sway.ts`. So far the work lamps and the sandbags of the sky hang.
+
 **Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
 section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
 ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.
