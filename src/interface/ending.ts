@@ -1,6 +1,6 @@
 /**
- * The last minutes of a run, as far as they are paper: the five things that are said, and the card
- * at the end with the keepsakes. The scene itself belongs to rendering, and `stage` says how far it is.
+ * The last minutes of a run, as far as they are paper: the few things that are said, and the card
+ * at the end with the keepsakes. The scene itself is played in the picture, which says what is on.
  */
 import type { Command, CommandResult, ReadonlyState } from '../sim/index.ts';
 import { CELLS_PER_SECTION, cellCount, cellsTravelled, mainStrip } from '../sim/index.ts';
@@ -11,54 +11,46 @@ import { h, press, setAttribute, setClass } from './dom.ts';
 import { drawIcon } from './icon.ts';
 import { descriptionOf, nameOf } from './names.ts';
 
-/** How far the last scene has got. */
-export type EndingStage = 'silence' | 'shears' | 'leaving' | 'crossing' | 'next-shed';
+/** What the last scene asks of the paper right now. */
+export interface EndingStage {
+  /** Which of `endingLines` is being said. */
+  readonly line: number | null;
+  /** The arrival card lies on the picture. */
+  readonly card: boolean;
+}
 
 export interface EndingLink {
   dispatch(command: Command): CommandResult;
   playCue(name: string): void;
-  say(line: EndingLine, seconds: number): void;
+  /** Says a line until the next one, or until null. */
+  say(line: EndingLine | null): void;
 }
 
-/** When each line is said: seconds into a stage. The first silence of the game is left alone for a while. */
-const CUES: readonly { stage: EndingStage | 'braking'; after: number; stays: number }[] = [
-  { stage: 'braking', after: 3, stays: 4 },
-  { stage: 'silence', after: 5, stays: 3.5 },
-  { stage: 'leaving', after: 1.2, stays: 3.5 },
-  { stage: 'crossing', after: 7, stays: 3.5 },
-  { stage: 'next-shed', after: 1.5, stays: 3 },
-  { stage: 'next-shed', after: 5.5, stays: 4 },
-];
-/** Seconds after the last word until the card comes. */
-const CARD_AFTER = 11;
+/** Sections of the country in one row of the card, which makes each about as large as a ticket. */
+const IN_A_ROW = 12;
 
 export class Ending {
   readonly #root: HTMLElement;
   readonly #link: EndingLink;
-  #stage: EndingStage | 'braking' | null = null;
-  #since = 0;
+  #line: number | null = null;
   #card: HTMLDialogElement | null = null;
+  #taken: string | null = null;
 
   constructor(root: HTMLElement, link: EndingLink) {
     this.#root = root;
     this.#link = link;
   }
 
-  /** `staged` is undefined where nobody plays the last scene. Then the card comes by itself. */
-  update(state: ReadonlyState, seconds: number, staged: EndingStage | null | undefined): void {
-    const stage = stageOf(state, staged);
-    if (stage !== this.#stage) {
-      this.#stage = stage;
-      this.#since = 0;
-      if (stage !== 'next-shed') this.#putAway();
+  /** `stage` is undefined where nobody plays the last scene. Then the card comes with the cut. */
+  update(state: ReadonlyState, stage: EndingStage | null | undefined): void {
+    const line = stage?.line ?? null;
+    if (line !== this.#line) {
+      this.#line = line;
+      this.#link.say(line === null ? null : (endingLines[line] ?? null));
     }
-    if (stage === null) return;
-    const before = this.#since;
-    this.#since += seconds;
-    for (const [i, cue] of CUES.entries()) {
-      if (cue.stage === stage && before < cue.after && this.#since >= cue.after) this.#link.say(endingLines[i]!, cue.stays);
-    }
-    if (stage === 'next-shed' && this.#since >= CARD_AFTER && !this.#card) this.#lay(state);
+    const due = stage === undefined ? state.arrival === 'cut' : stage?.card === true;
+    if (due && !this.#card) this.#lay(state);
+    else if (!due) this.#putAway();
   }
 
   /** The card: how far everything went, and one thing to take along. */
@@ -79,14 +71,15 @@ export class Ending {
     this.#taken = null;
     setClass(goOn, 'waiting', keepsakes.length > 0);
 
+    const land = landNow(state);
     const card = h('dialog', 'letter arrival',
       h('div', 'letter-paper',
         h('h2', '', words.title),
-        drawCountry(landNow(state), 3),
+        drawCountry(land, Math.max(1, Math.round(land.length / IN_A_ROW))),
         h('div', 'distances',
           h('p', '', fill(words.byCountry, { n: miles(cellsTravelled(main)) })),
-          h('p', '', fill(words.byTrain, { n: yards(cellCount(main) + CELLS_PER_SECTION) }))),
-        h('p', 'thanks', words.thanks),
+          h('p', '', fill(words.byTrain, { n: yards(cellCount(main) + CELLS_PER_SECTION) })),
+          h('p', 'thanks', words.thanks)),
         keepsakes.length > 0 && h('h3', '', words.keepsake),
         keepsakes.length > 0 && h('div', 'keepsakes', ...keepsakes),
         goOn,
@@ -99,22 +92,13 @@ export class Ending {
     (keepsakes[0] ?? goOn).focus({ preventScroll: true });
     this.#link.playCue('arrival');
   }
-  #taken: string | null = null;
 
   #goOn(): void {
-    if (this.#link.dispatch({ type: 'next-run', keepsake: this.#taken }).ok) this.#putAway();
-    else this.#link.playCue('refuse');
+    if (!this.#link.dispatch({ type: 'next-run', keepsake: this.#taken }).ok) this.#link.playCue('refuse');
   }
 
   #putAway(): void {
     this.#card?.remove();
     this.#card = null;
   }
-}
-
-function stageOf(state: ReadonlyState, staged: EndingStage | null | undefined): EndingStage | 'braking' | null {
-  if (state.arrival === 'running' || state.arrival === 'stopping') return null;
-  if (state.arrival === 'braking' || state.arrival === 'letting-go') return 'braking';
-  if (staged !== undefined) return staged;
-  return state.arrival === 'arrived' ? 'silence' : 'next-shed';
 }

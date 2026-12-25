@@ -1,10 +1,10 @@
 /** Tells a good bay from a poor one, for whoever is choosing. Nothing here decides what is allowed. */
 import { STANDS } from './land.ts';
-import { MACHINES, UPGRADE_NUMBERS } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { shedOf } from './shed.ts';
 import { cellCount } from './strip.ts';
 import type { DeepReadonly, Machine, ReadonlyState, Spot } from './types.ts';
+import { machinePace } from './works.ts';
 
 /** Machines after which there is something for a Shaker to take off. */
 const ADDS: ReadonlySet<string> = new Set(['crimper', 'flocker', ...Object.keys(STANDS)]);
@@ -48,8 +48,7 @@ export function isIdleSpot(state: ReadonlyState, kind: string, spot: Spot, leave
     case 'crimper':
       return false;
     case 'flocker': {
-      const pace = MACHINES.get(kind)!.sectionsPerMinute * UPGRADE_NUMBERS.oil.levels[state.levels.oil]!;
-      if (last?.kind === 'flocker' && last.pegs.every(Boolean) && pace >= state.regulator) return true;
+      if (last?.kind === 'flocker' && last.pegs.every(Boolean) && machinePace(state, kind, last) >= state.regulator) return true;
       // Before a machine that takes it off again, grass is only good for what is planted on it in between.
       const next = beforeWindow.find(({ machine }) => clears(machine) || STANDS[machine.kind])?.machine;
       return next !== undefined && clears(next);

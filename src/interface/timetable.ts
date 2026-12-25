@@ -2,9 +2,10 @@
  * The timetable in the bottom left corner. Its last row holds the tickets, one for each of the
  * last eight sections that passed the window. Once there are peg drums, every machine is a
  * row above it, in the order in which the strip calls at them, and a peg says that a section
- * stops there. So a poor ticket is explained by looking up its column.
+ * stops there. So a poor ticket is explained by looking up its column. The machines behind the
+ * mountains come first and keep columns of their own, because their land is another land.
  */
-import { BARE, MAIN, MUDDLE, PEGS, bayPlace, mainStrip, pegAt } from '../sim/index.ts';
+import { BARE, MAIN, MOUNTAINS, MUDDLE, PEGS, bayPlace, pegAt } from '../sim/index.ts';
 import type { Command, CommandResult, DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
 import { h, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
@@ -26,14 +27,21 @@ export interface TimetableLink {
   dispatch(command: Command): CommandResult;
   playCue(name: string): void;
   select(machineId: number): void;
-  /** Lights up the sections of land that a peg belongs to, or none. */
-  markPeg(peg: number | null): void;
+  /** Lights up the sections of land that a column belongs to, or none. */
+  markPeg(column: Column | null): void;
+}
+
+/** One peg of eight, on the land of one strip. */
+export interface Column {
+  readonly strip: string;
+  readonly peg: number;
 }
 
 type ReadonlyMachine = DeepReadonly<Machine>;
 
 interface Row {
   kind: string;
+  strip: string;
   root: HTMLElement;
   where: HTMLElement;
   pegs: HTMLElement[];
@@ -50,58 +58,59 @@ export class Timetable {
   readonly #sign = h('i', 'sign');
   readonly #line = h('div', 'line', this.#sign, this.#lead, this.#sentence);
   #signed: Cause | null = null;
-  readonly #seen = h('b', 'name');
+  readonly #seen = h('small');
+  readonly #more = { above: h('span', 'above'), below: h('span', 'below') };
+  readonly #scroll = h('button', 'beyond', this.#more.above, this.#more.below);
   /** The machine of the peg under the pointer, and nothing for a ticket. */
-  #pointed: { column: number; machine: number | null } | null = null;
+  #pointed: { column: Column; machine: number | null } | null = null;
   #machines: readonly ReadonlyMachine[] = [];
   #printed: (number | null)[] = new Array<number | null>(PEGS).fill(null);
   /** While the pointer is held down, every peg it crosses is turned to this. */
   #painting: boolean | null = null;
-  #column: number | null = null;
-  #sceneColumn: number | null = null;
+  #column: Column | null = null;
+  #sceneColumn: Column | null = null;
   #order = '';
 
   constructor(link: TimetableLink) {
     this.#link = link;
-    const strip = h('div', 'row tickets', h('span', 'stop', drawShapes(carriageWindow, 'icon'), this.#seen));
+    const strip = h('div', 'row tickets', h('span', 'stop', drawShapes(carriageWindow, 'icon'), h('b', 'name', labels.pegs.window), this.#seen));
     for (let column = 0; column < PEGS; column++) {
-      const slot = h('div', 'slot');
+      const slot = h('div', 'slot', h('i', 'no-ticket'));
       slot.dataset['column'] = String(column);
       this.#slots.push(slot);
       strip.append(slot);
     }
     this.#line.setAttribute('role', 'status');
-    this.root = h('section', 'timetable sheet', this.#grid, strip, this.#line);
+    this.root = h('section', 'timetable sheet', this.#grid, this.#scroll, strip, this.#line);
     this.root.setAttribute('aria-label', labels.pegs.timetable);
     this.root.hidden = true;
     this.#listen();
   }
 
   /** `chosen` is the machine whose label is open. `lit` is a column pointed at in the scene. */
-  update(state: ReadonlyState, journal: Journal, chosen: number | null, lit: number | null): void {
+  update(state: ReadonlyState, journal: Journal, chosen: number | null, lit: Column | null): void {
     show(this.root, journal.tickets.some((ticket) => ticket !== null && ticket.scene !== 'bare') || state.locomotive);
     this.#showRows(state, journal, chosen);
     this.#showTickets(journal);
     this.#showLine(state, journal);
-    if (lit !== this.#sceneColumn) {
+    if (!isSame(lit, this.#sceneColumn)) {
       this.#sceneColumn = lit;
       this.#lightColumn(lit, false);
     }
   }
 
   #showRows(state: ReadonlyState, journal: Journal, chosen: number | null): void {
-    const strip = mainStrip(state);
-    const place = (machine: ReadonlyMachine) => bayPlace(strip.path, machine.run, machine.bay) ?? 0;
-    this.#machines = state.unlocked.includes('peg-drums')
-      ? state.machines.filter((machine) => machine.strip === MAIN).sort((a, b) => place(a) - place(b))
-      : [];
+    const stripOf = (machine: ReadonlyMachine) => state.strips.find(({ id }) => id === machine.strip)!;
+    const place = (machine: ReadonlyMachine) => bayPlace(stripOf(machine).path, machine.run, machine.bay) ?? 0;
+    const on = (id: string) => state.machines.filter(({ strip }) => strip === id).sort((a, b) => place(a) - place(b));
+    this.#machines = state.unlocked.includes('peg-drums') ? [...on(MOUNTAINS), ...on(MAIN)] : [];
 
     // The kind is part of it, because another game can use the same id for another machine.
-    const order = this.#machines.map(({ id, kind }) => `${id} ${kind}`).join();
+    const order = this.#machines.map(({ id, kind, strip }) => `${id} ${kind} ${strip}`).join();
     if (order !== this.#order) {
       this.#order = order;
-      for (const [id, { root, kind }] of this.#rows) {
-        if (this.#machines.some((machine) => machine.id === id && machine.kind === kind)) continue;
+      for (const [id, { root, kind, strip }] of this.#rows) {
+        if (this.#machines.some((machine) => machine.id === id && machine.kind === kind && machine.strip === strip)) continue;
         root.remove();
         this.#rows.delete(id);
       }
@@ -110,19 +119,21 @@ export class Timetable {
         if (!row) this.#rows.set(machine.id, (row = this.#makeRow(machine)));
         this.#grid.append(row.root);
       }
+      this.#light();
+      this.#countHidden();
     }
 
     for (const machine of this.#machines) {
       const row = this.#rows.get(machine.id)!;
-      const now = pegAt(strip, place(machine));
+      const now = pegAt(stripOf(machine), place(machine));
       const marks = journal.marksOf(machine.id);
       setClass(row.root, 'chosen', machine.id === chosen);
       setText(row.where, bayName(machine));
       for (const [column, peg] of row.pegs.entries()) {
-        const on = machine.pegs[column]!;
-        setAttribute(peg, 'aria-checked', String(on));
+        const isIn = machine.pegs[column]!;
+        setAttribute(peg, 'aria-checked', String(isIn));
         setClass(peg, 'now', column === now);
-        showMark(peg, on ? (marks[column] ?? null) : null);
+        showMark(peg, isIn ? (marks[column] ?? null) : null);
       }
     }
   }
@@ -147,7 +158,8 @@ export class Timetable {
       peg.tabIndex = column === 0 ? 0 : -1;
       return peg;
     });
-    return { kind: machine.kind, root: h('div', 'row', stop, ...pegs), where, pegs };
+    const { kind, strip } = machine;
+    return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, ...pegs), where, pegs };
   }
 
   #showTickets(journal: Journal): void {
@@ -157,7 +169,7 @@ export class Timetable {
       if (this.#printed[column] === (ticket?.serial ?? null)) continue;
       const first = this.#printed[column] === null;
       this.#printed[column] = ticket?.serial ?? null;
-      slot.replaceChildren(...(ticket ? [drawTicket(ticket)] : []));
+      slot.replaceChildren(ticket ? drawTicket(ticket) : h('i', 'no-ticket'));
       if (ticket && !first) replay(slot, 'fresh');
       if (ticket?.because === 'first') this.#link.playCue('stamp');
     }
@@ -172,8 +184,9 @@ export class Timetable {
       this.#signed = loss;
       this.#sign.replaceChildren(...(loss ? [drawShapes(signOf(loss), 'icon', '0 0 16 20')] : []));
     }
-    const ticket = journal.tickets[this.#pointed?.column ?? journal.latest];
-    setText(this.#seen, ticket ? sceneName(ticket.scene) : '');
+    const pointed = this.#pointed?.column;
+    const ticket = journal.tickets[pointed?.strip === MAIN ? pointed.peg : journal.latest];
+    setText(this.#seen, ticket ? sceneName(ticket.scene) : labels.pegs.nothingYet);
   }
 
   #lineFor(state: ReadonlyState, journal: Journal): { lead: string; sentence: string; loss?: Cause } {
@@ -181,12 +194,12 @@ export class Timetable {
       const { column, machine: id } = this.#pointed;
       const machine = this.#machines.find((each) => each.id === id);
       if (machine) {
-        const on = machine.pegs[column]!;
+        const on = machine.pegs[column.peg]!;
         const words = labels.pegs[machine.kind as 'crimper'];
-        const mark = journal.marksOf(machine.id)[column] ?? null;
+        const mark = journal.marksOf(machine.id)[column.peg] ?? null;
         return { lead: on ? words.peg : words.gap, sentence: labels.machineStatus[on ? statusOf(mark) : 'off'] };
       }
-      const ticket = journal.tickets[column];
+      const ticket = journal.tickets[column.peg];
       if (id === null && ticket) return { lead: '', sentence: labels.ticketReasons[reasonFor(ticket)] };
     }
     const losses = journal.losses(state);
@@ -196,16 +209,41 @@ export class Timetable {
     return { lead: '', sentence: fill(labels.losses[worst.cause], { n: fine(worst.perMinute) }), loss: worst.cause };
   }
 
+  /** Rows that do not fit are counted at the edge that they lie behind. */
+  #countHidden(): void {
+    const { scrollTop, clientHeight, scrollHeight } = this.#grid;
+    const rows = this.#machines.length;
+    const height = scrollHeight / Math.max(1, rows);
+    const above = rows && clientHeight ? Math.round(scrollTop / height) : 0;
+    const below = rows && clientHeight ? Math.round((scrollHeight - clientHeight - scrollTop) / height) : 0;
+    show(this.#scroll, above + below > 0);
+    setText(this.#more.above, above > 0 ? String(above) : '');
+    setText(this.#more.below, below > 0 ? String(below) : '');
+  }
+
   #listen(): void {
+    this.#scroll.type = 'button';
+    this.#scroll.tabIndex = -1;
+    this.#scroll.addEventListener('click', () => {
+      const { scrollTop, clientHeight, scrollHeight } = this.#grid;
+      this.#grid.scrollTo({ top: scrollTop + clientHeight >= scrollHeight - 2 ? 0 : scrollHeight });
+      this.#scroll.blur();
+    });
+    this.#grid.addEventListener('scroll', () => this.#countHidden());
+    // The line changes the height of the sheet, which no observer may do while others are being told.
+    new ResizeObserver(() => requestAnimationFrame(() => this.#countHidden())).observe(this.#grid);
+
     const pegOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('.peg') : null);
     const columnOf = (target: EventTarget | null) => {
       const column = target instanceof Element ? target.closest<HTMLElement>('[data-column]')?.dataset['column'] : undefined;
       return column === undefined ? null : Number(column);
     };
     const point = (target: EventTarget | null) => {
-      const column = columnOf(target);
+      const peg = columnOf(target);
       const machine = pegOf(target)?.dataset['machine'];
-      this.#pointed = column === null ? null : { column, machine: machine === undefined ? null : Number(machine) };
+      const id = machine === undefined ? null : Number(machine);
+      const column = peg === null ? null : { strip: (id !== null && this.#rows.get(id)?.strip) || MAIN, peg };
+      this.#pointed = column && { column, machine: id };
       this.#lightColumn(column, true);
     };
 
@@ -286,12 +324,22 @@ export class Timetable {
   }
 
   /** `tell` passes it on to the scene, unless the scene is where it came from. */
-  #lightColumn(column: number | null, tell: boolean): void {
-    if (column === this.#column) return;
+  #lightColumn(column: Column | null, tell: boolean): void {
+    if (isSame(column, this.#column)) return;
     this.#column = column;
-    setAttribute(this.root, 'data-lit', column === null ? null : String(column));
+    this.#light();
     if (tell) this.#link.markPeg(column);
   }
+
+  #light(): void {
+    const isLit = (strip: string, peg: number) => isSame({ strip, peg }, this.#column);
+    for (const { strip, pegs } of this.#rows.values()) pegs.forEach((peg, i) => setClass(peg, 'lit', isLit(strip, i)));
+    this.#slots.forEach((slot, i) => setClass(slot, 'lit', isLit(MAIN, i)));
+  }
+}
+
+function isSame(a: Column | null, b: Column | null): boolean {
+  return a?.strip === b?.strip && a?.peg === b?.peg;
 }
 
 /** What a machine mostly did to a section where its peg was in. What went wrong comes first. */

@@ -73,20 +73,54 @@ one is missing, so tuning the game never means editing the simulation.
 | `rules.ts` | What each command does, and the order of a tick |
 | `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
-| `works.ts` | Prices, unlocks, upgrades, steam, speed limits |
+| `works.ts` | Prices, unlocks, upgrades, fittings, pace, steam, speed limits |
 | `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
 | `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
 | `strip.ts`, `path.ts` | How land is stored and moved, and geometry. No rules |
 
 **A tick:** machines charge up. The strips move on. At each step of a strip, land at the turning places turns
-over (snow slides off, whatever has not set falls), hoists empty the nets into the nearest machines that have a use for
-what lies there, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
+over (snow slides off, whatever has not set falls), hoists bring what lies in the nets to the nearest machines that have a
+use for it, shafts change gear if a section begins, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
-**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
+**Machines** save up strokes in `charge`, for at most two sections unless a fitting allows more, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
+
+**Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
+comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `savesUpSections`,
+`setSecondsMultiplier` and `feels`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+`Fitting` in `numbers.ts` and one place in `land.ts`.
+
+| To | Use |
+|---|---|
+| list what a kind of machine can carry, with prices | `fittingsFor()` |
+| fit, swap or take off (`id: null`) | the command `fit`, then the event `fitted` |
+| know what comes back for it | `fittingRefund()`. `machineRefund()` includes it |
+| set a feeler, for free | the command `set-feeler`, then the event `feeler-set` |
+
+Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
+machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
+stays with the machine while it carries something else.
+
+**Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
+has twice the pace and draws twice the steam. The upgrade `shafts` says how many runs may be fast.
+
+| To | Use |
+|---|---|
+| set a run fast or slow, for free | the command `set-shaft`, then the event `shaft-set` |
+| see the setting, and what steam is counted by | `state.shafts[run].setFast` |
+| see how it turns now, and what pace follows | `state.shafts[run].fast`, and the event `shaft-changed` |
+| ask what a machine does or draws on a run | `machinePace()` and `machineSteam()` |
+| show how many may still be fast | `fastRuns()` |
+
+A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
+is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
+machines that are placed on a fast run or moved to one.
+
+**Hoists** bring a machine at most as much as its own pace: `machine.lift` fills up like `charge`, and every stroke that comes out of
+the nets takes one from it. What nobody can use yet waits in the nets.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
 the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for

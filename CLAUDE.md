@@ -99,9 +99,9 @@ Anything named `test-…` or marked `PLACEHOLDER` is neutral filler. Replace it,
 
 ## Landing work
 
-Work on your own branch from the latest `main` and open a pull request. **Wait for the `check` and `firefox`
-jobs to pass before you merge.** `main` has no branch protection, so nothing on GitHub stops a broken merge. The
-job keeps its screenshots for a week, under Artifacts on its page.
+Work on your own branch from the latest `main` and open a pull request. **Wait for all four
+jobs to pass before you merge:** `check`, `pictures`, `models` and `firefox`. `main` has no branch protection, so nothing on
+GitHub stops a broken merge. The pictures are kept for a week, under Artifacts on the page of the run.
 
 Anything visible needs art direction's approval first. Before you ask for it, have the `art-reviewer` agent look at your
 work, and act on what it says.
