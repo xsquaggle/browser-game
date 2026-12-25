@@ -48,10 +48,12 @@ const animation: Animation = {
     pose.rotation.z = turnOf(input);
     pose.scale.y = 1 + 0.2 * snap((working - 0.55) / 0.45);
   },
-  handle(pose, { working }) {
-    // Folds up to stand on the end of the arm, as its knob.
-    pose.rotation.x = (-Math.PI / 2) * smooth((working - 0.35) / 0.4);
-    pose.position.z = -0.025 * smooth((working - 0.35) / 0.4);
+  handle(pose, input) {
+    // Folds up to stand on the end of the arm, as its knob. It turns on its pin, so that its light stays at the upper left.
+    const folded = smooth((input.working - 0.35) / 0.4);
+    pose.rotation.x = (-Math.PI / 2) * folded;
+    pose.rotation.z = (-turnOf(input) % (Math.PI * 2)) * (1 - folded) + 1.8 * folded;
+    pose.position.z = -0.025 * folded;
   },
   arc(pose, { working }) {
     const out = working <= 0.4 ? 0.0001 : snap((working - 0.4) / 0.6);

@@ -58,7 +58,9 @@ function arm(): BufferGeometry {
 function handle(): BufferGeometry {
   return join(
     ink(facing(turned([[0.028, 0], [0.028, 0.05]], 12)), 'brass'),
-    ink(facing(turned(curve([[0.034, 0.03], [0.062, 0.05], [0.09, 0.1], [0.086, 0.15], [0.05, 0.185], [0, 0.193]], 3), 22)), 'vermilion', { tone: 0.55 }),
+    ink(facing(turned(curve([[0.034, 0.03], [0.062, 0.05], [0.09, 0.1], [0.086, 0.15], [0.05, 0.185], [0, 0.193]], 3), 22)), 'vermilion'),
+    // One flat patch of light at its upper left, so that red stands off red roofs. The animation keeps it there.
+    ink(facing(turned(curve([[0.0935, 0.112], [0.0885, 0.15], [0.07, 0.174], [0.052, 0.187]], 2), 8, 1.5)).rotateZ(-Math.PI * 0.75), 'vermilion', { tone: 1 }),
   );
 }
 
