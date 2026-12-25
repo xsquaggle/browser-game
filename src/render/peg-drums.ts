@@ -51,6 +51,7 @@ export class PegDrums {
     if (!modelIds().includes(MODEL)) return;
     for (const part of getModel(MODEL).parts) {
       const pool = new InstancePool(parent, part.geometry, materialFor(part.material).surface, part.castsShadow !== false);
+      pool.name = MODEL;
       this.#parts.push({ name: part.name, pool, rest: restMatrix(part) });
     }
   }
@@ -59,8 +60,8 @@ export class PegDrums {
     for (const { pool } of this.#parts) pool.begin();
   }
 
-  /** `at` is where the machine is drawn, and `seconds` the time since the last frame. */
-  add(machine: DeepReadonly<Machine>, bay: Bay, at: Matrix4, travel: number, seconds: number, working: number, pointed: number | null): void {
+  /** `at` is where the machine is drawn, `seconds` the time since the last frame, and `casts` whether the sun reaches it. */
+  add(machine: DeepReadonly<Machine>, bay: Bay, at: Matrix4, travel: number, seconds: number, working: number, pointed: number | null, casts: boolean): void {
     const turn = turnAt(travel, bay.place);
     let out = this.#out.get(machine.id);
     if (!out) this.#out.set(machine.id, (out = machine.pegs.map((on) => (on ? 1 : 0))));
@@ -71,7 +72,7 @@ export class PegDrums {
         look.highlight = 0;
         matrix.makeTranslation(this.#at);
         if (name === 'drum') matrix.multiply(turned.makeRotationZ(-turn * STEP));
-        pool.add(matrix.multiply(rest), look);
+        pool.add(matrix.multiply(rest), look, casts);
         continue;
       }
       for (const [peg, on] of machine.pegs.entries()) {
@@ -80,7 +81,7 @@ export class PegDrums {
         look.highlight = peg === pointed ? 1 : 0;
         matrix.makeTranslation(this.#at.x, this.#at.y, this.#at.z - SUNK * (1 - out[peg]!));
         matrix.multiply(turned.makeRotationZ((peg - turn) * STEP)).multiply(rest);
-        pool.add(matrix, look);
+        pool.add(matrix, look, casts);
       }
     }
   }

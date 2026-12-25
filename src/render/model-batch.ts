@@ -18,17 +18,21 @@ export class ModelBatch {
     const { parts } = getModel(modelId);
     this.#rig = new Rig(parts, animation);
     this.poses = this.#rig.poses;
-    this.#pools = parts.map(({ geometry, material, castsShadow }) =>
-      new InstancePool(parent, geometry, instead ?? materialFor(material).surface, !instead && castsShadow !== false));
+    this.#pools = parts.map(({ geometry, material, castsShadow }) => {
+      const pool = new InstancePool(parent, geometry, instead ?? materialFor(material).surface, !instead && castsShadow !== false);
+      pool.name = instead ? 'preview' : modelId;
+      return pool;
+    });
   }
 
   begin(): void {
     for (const pool of this.#pools) pool.begin();
   }
 
-  add(world: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK): void {
+  /** `casts` is false where the sun does not reach. */
+  add(world: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
     this.#rig.pose(world, input);
-    for (let i = 0; i < this.#pools.length; i++) this.#pools[i]!.add(this.poses[i]!, look);
+    for (let i = 0; i < this.#pools.length; i++) this.#pools[i]!.add(this.poses[i]!, look, casts);
   }
 
   end(): void {
