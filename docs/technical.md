@@ -84,13 +84,13 @@ over (snow slides off, whatever has not set falls), hoists bring what lies in th
 use for it, shafts change gear if a section begins, then every machine works on the cell that has arrived under it, in the order the machines were bought. When the last cell of a section reaches the bay beside the passengers (`tuning.shed.windowBay`),
 passengers look at that section and pay.
 
-**Machines** save up strokes in `charge`, for at most two sections unless a fitting allows more, and spend one per cell. They keep the stroke
+**Machines** save up strokes in `charge`, for at most two sections, and spend one per cell. They keep the stroke
 where they have nothing to add, which is the outcome `spared`. `outcomeAt()` says beforehand what a machine will
 do with a cell.
 
 **Fittings** change what one machine does. A machine carries one at a time, in `machine.fitting`, or null. What there is
-comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `savesUpSections`,
-`setSecondsMultiplier` and `feels`. A new fitting made of these is a new entry and no code. A new effect needs a field in
+comes from the entries of kind `fitting`: which machines it `fits`, and its effects, which are `setSecondsMultiplier`,
+`feels`, `shovesOff` and `keepsGround`. A new fitting made of these is a new entry and no code. A new effect needs a field in
 `Fitting` in `numbers.ts` and one place in `land.ts`.
 
 | To | Use |
@@ -99,25 +99,26 @@ comes from the entries of kind `fitting`: which machines it `fits`, and its effe
 | fit, swap or take off (`id: null`) | the command `fit`, then the event `fitted` |
 | know what comes back for it | `fittingRefund()`. `machineRefund()` includes it |
 | set a feeler, for free | the command `set-feeler`, then the event `feeler-set` |
+| know what an empty peg means | `worksWithoutPeg()`: true for a Crimper, which then presses flat, unless it has a plough |
 
 Prices go up for every one of a kind, like those of machines. A feeler looks at each cell just before the stroke, at what earlier
 machines have left there. A cell that `machine.feels` does not allow has the outcome `held`, and the stroke is saved. The setting
-stays with the machine while it carries something else.
+stays with the machine while it carries something else. What a plough shoves off lands where a Shaker in that bay would drop it, with
+the same event `thing-fell`, whose cause is `shaken`.
 
 **Shafts.** Each run of the main strip has a shaft, in `state.shafts`, and the mountains have none. On a fast one every machine
-has twice the pace and draws twice the steam. The upgrade `shafts` says how many runs may be fast.
+has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 | To | Use |
 |---|---|
 | set a run fast or slow, for free | the command `set-shaft`, then the event `shaft-set` |
-| see the setting, and what steam is counted by | `state.shafts[run].setFast` |
+| see the setting | `state.shafts[run].setFast` |
 | see how it turns now, and what pace follows | `state.shafts[run].fast`, and the event `shaft-changed` |
-| ask what a machine does or draws on a run | `machinePace()` and `machineSteam()` |
+| ask how much a machine does on a run | `machinePace()` |
 | show how many may still be fast | `fastRuns()` |
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
-is refused for `shafts` if no more runs may be fast, and for `steam` if the machines there would draw too much. So are
-machines that are placed on a fast run or moved to one.
+is refused for `shafts` if no more runs may be fast.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -545,6 +546,10 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
   and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
   hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+- **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
+  comes with those that divide by 8, and is louder. That is on the beat at every speed.
+- **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher
+  if the run is now fast. After that the run is heard to be fast, because its machines strike twice as often.
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
@@ -571,8 +576,8 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 
 | Played by | Cues |
 |---|---|
-| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `place` (also for a move), `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `warning` and `alarm`, `splice` with `nets` and `ovation`, `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `crank` (each click of the ratchet), `crane`, `glass`, `shears`, `doors`, `settle`, `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.

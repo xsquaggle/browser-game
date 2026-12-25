@@ -89,7 +89,7 @@ const speedName = (speed: number, max: number) =>
 const bits = (mask: number) => mask.toString(2).replaceAll('0', '').length;
 
 export function fits(rules: Rules, s: Situation, l: Layout): boolean {
-  if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l, pathOf(s.phase)) > s.steam) return false;
+  if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l) > s.steam) return false;
   if (l.far.length && !s.far) return false;
   if (bits(l.fast ?? 0) > s.fastRuns) return false;
   let fitted = 0;

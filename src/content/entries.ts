@@ -264,7 +264,7 @@ export const entries = [
   {
     id: 'shafts',
     kind: 'upgrade',
-    design: { prices: [1500, 4000], fastRuns: [0, 1, 2], paceMultiplier: 2, steamMultiplier: 1, needs: ['undercroft'] },
+    design: { prices: [1500, 4000], fastRuns: [0, 1, 2], paceMultiplier: 2, needs: ['undercroft'] },
     introducedBy: 'Offered the first time a machine misses cells for ten seconds in a row, at about minute 8.',
   },
   // Fittings. A machine carries one at a time.

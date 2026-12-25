@@ -30,8 +30,8 @@ export interface Rules {
   store: number;
   /** Share of the setting time that is left under a mallet. */
   mallet: number;
-  /** What a fast shaft does to the pace and the steam of every machine on its run. */
-  fast: { pace: number; steam: number };
+  /** How much faster every machine on a run works when its shaft is fast. */
+  fast: number;
   /** Fare for each scene. The key lists what stands on the grass, in FEATURES order. */
   scenes: Record<string, number>;
   /** Fare for a mixture that is not a scene. */
@@ -65,7 +65,8 @@ export const RULES: Rules = {
   },
   store: machines.chargeMaxSections,
   mallet: number('mallet', 'setSecondsMultiplier'),
-  fast: { pace: number('shafts', 'paceMultiplier'), steam: number('shafts', 'steamMultiplier') },
+  /** How much more a machine does on a fast shaft. */
+  fast: number('shafts', 'paceMultiplier'),
   scenes: sceneFares(),
   muddle: fares.muddle,
   bare: number('blank-ground', 'fare'),
@@ -204,9 +205,9 @@ export function canStand(kind: Kind, place: Place): boolean {
 
 const isFast = (fast: number | undefined, place: Place) => fast !== undefined && place.run >= 0 && ((fast >> place.run) & 1) === 1;
 
-export function steamUsed(rules: Rules, layout: Layout, path: Path): number {
+export function steamUsed(rules: Rules, layout: Layout): number {
   let total = 0;
-  for (const m of layout.machines) total += rules.steam[m.kind] * (isFast(layout.fast, path.places[m.at]!) ? rules.fast.steam : 1);
+  for (const m of layout.machines) total += rules.steam[m.kind];
   for (const m of layout.far) total += rules.steam[m.kind];
   return total;
 }
@@ -294,7 +295,7 @@ export class Strip {
     this.#turnsOver = path.places.flatMap((p, i) =>
       !p.upright && path.places[(i + n - 1) % n]!.upright ? [i] : []);
     this.#charge = machines.map(() => 1);
-    this.#pace = machines.map((m) => rules.pace[m.kind] * (isFast(fast, path.places[m.at]!) ? rules.fast.pace : 1));
+    this.#pace = machines.map((m) => rules.pace[m.kind] * (isFast(fast, path.places[m.at]!) ? rules.fast : 1));
     this.#lift = machines.map(() => 0);
     // The mountains come second-hand, with old hills on them.
     if (path.phase === 'far') for (let p = 0; p < n; p++) this.#land[p * F + HILL] = Number(WORN_HILLS[p]);

@@ -28,6 +28,14 @@ const MIGRATIONS: Migrations = {
     const machines = state.machines.map((machine) => ({ ...machine, lift: 0 }));
     return { ...state, machines, levels: { ...state.levels, shafts: 0 }, shafts: slowShafts() };
   },
+  // Boiler and shafts had a step more, and there was a flywheel.
+  8: (old) => {
+    const state = old as Pick<SimState, 'machines' | 'levels' | 'shafts'>;
+    const machines = state.machines.map((machine) => (machine.fitting === 'flywheel' ? { ...machine, fitting: null } : machine));
+    const boiler = Math.min(state.levels.boiler, 4);
+    const shafts = Math.min(state.levels.shafts, 2);
+    return { ...state, machines, levels: { ...state.levels, boiler, shafts }, shafts: shafts < state.levels.shafts ? slowShafts() : state.shafts };
+  },
 };
 
 export function writeSave(state: DeepReadonly<SimState>): string {

@@ -126,7 +126,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   shafts: {
     name: 'Line shafts',
-    description: 'One shaft drives each row of machines. This lets one more of them turn at twice the pace.',
+    description: 'Each row of machines has a shaft. This lets one more row work twice as fast, on the same steam.',
   },
   paste: {
     name: 'Paste',
@@ -140,6 +140,14 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   mallet: {
     name: 'Mallet',
     description: 'Knocks in whatever was put down, so it sets in half the time. The sheep are used to it.',
+  },
+  felt: {
+    name: 'Felt',
+    description: 'Soft pads for the beaters. They knock off what stands, and leave hills and grass as they were.',
+  },
+  plough: {
+    name: 'Plough',
+    description: 'Where a peg is, it shoves off whatever stands and presses a new hill. It has never asked first.',
   },
   // Unlocks.
   undercroft: {

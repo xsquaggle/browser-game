@@ -20,6 +20,9 @@ export const BELT: Track = {
   knocks: [{ cell: 0, strength: 1 }, { cell: 1, strength: 0.62, second: true }, { cell: 4, strength: 0.85 }, { cell: 5, strength: 0.5, second: true }],
 };
 
+/** The locomotive that turns the works. Its wheels go round once in 16 cells, with two pistons a quarter turn apart. */
+export const ENGINE = { recording: 'stroke', level: 0.3, every: 4 } as const;
+
 /** Rails eight metres long. At full steam this sounds as fast as the belt ever did. */
 export const RAILS: Track = {
   recording: 'rail',
