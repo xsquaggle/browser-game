@@ -212,13 +212,21 @@ follow from the path. A new one needs a line here first.
 |---|---|---|
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
-| Roll | On its axle | what is left on it, 1 to 0 |
 | Locomotive | On the rails, under the middle | not used |
 | Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
 | `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+| Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
+| Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
+| Shed doors | The house | how far they are open |
+| Undercroft wall, with the yard on top of it | The house | how far it has sunk |
+| Wheel stand | On the Great Wheel's axle | not used |
+| Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it |
+| Pit | On the cellar floor, under the strip that hangs into it | how much of the roll it has swallowed |
+
+The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
 
 A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
 entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
