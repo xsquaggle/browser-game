@@ -178,6 +178,10 @@ reaches at most `HILL_REACH` cells. Fields and hedges on flat land are in `field
 (`bent` in `strip-placement.ts`), and everything else stays rigid. A slat is solid only at its two ends (`slat` in `ground.ts`):
 seen edge-on, a board that is solid all the way shows through the land in specks. Slats cast no shadow of their own.
 
+**Holes** in torn land are the models `torn-tree`, `torn-house` and `torn-sheep`, one to a cell, for the numbers in `torn`.
+Never turn or mirror one: its rim is flat towards the audience and high at the back, so that a passenger sees the boards
+of the strip inside. They go up and down with the land but do not lean with it, so a steep hill would swallow the rim.
+
 ## Models
 
 A model is a file `src/models/<id>.model.ts`. Its default export builds a list of rigid **parts**, and a
