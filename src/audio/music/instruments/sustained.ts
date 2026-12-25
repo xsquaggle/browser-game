@@ -103,7 +103,7 @@ export const accordion: Instrument = {
 
 /** A small string section: six players, none quite together. */
 export const strings: Instrument = {
-  roots: spread(50, 82, 4),
+  roots: spread(50, 86, 4),
   release: 0.45,
   render(frequency, random) {
     const side = () => {

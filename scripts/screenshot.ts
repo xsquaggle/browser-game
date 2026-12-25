@@ -45,9 +45,9 @@ const TURNS = [0, 90, 180, 270];
 const TILTS = { side: 12, high: 50 };
 /**
  * Below this share of the frame, whatever is there is too small to be the subject. A machine that only hangs casts
- * no shadow on the floor, and much of it is air.
+ * no shadow on the floor, and much of it is air. So is much of a fixture, such as a ring or a trestle.
  */
-const MIN_COVERAGE = { world: 0.01, model: 0.04, hanging: 0.01 };
+const MIN_COVERAGE = { world: 0.01, model: 0.04, airy: 0.01 };
 
 const failures: string[] = [];
 
@@ -71,6 +71,9 @@ async function main(): Promise<void> {
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 }).catch(() => {
       throw new Error(`The game did not start.\n  ${problems.join('\n  ')}`);
     });
+
+    // Only the scene. scripts/interface/shots.ts takes the pictures with the interface in them.
+    await page.addStyleTag({ content: '#interface { display: none }' });
 
     if (options.model) await photographModels(page, out, positionals);
     else await photographWorld(page, out);
@@ -116,7 +119,8 @@ async function photographModels(page: Page, out: string, wanted: string[]): Prom
     const sheet: string[] = [];
     for (const [name, pose] of modelPoses(id, classes[id]!)) {
       await page.evaluate(({ id, pose }) => window.testInterface!.showModel(id, pose), { id, pose });
-      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), onlyHangs(id) ? MIN_COVERAGE.hanging : MIN_COVERAGE.model, true));
+      const least = classes[id] === 'fixture' || onlyHangs(id) ? MIN_COVERAGE.airy : MIN_COVERAGE.model;
+      sheet.push(await photograph(page, join(out, `model-${id}-${name}.png`), least, true));
     }
     const file = join(out, `model-${id}.png`);
     await writeFile(file, Buffer.from(await contactSheet(page, sheet), 'base64'));

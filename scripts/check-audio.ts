@@ -19,7 +19,7 @@ import type { Moment } from '../src/audio/bench/render.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
-import { EXCERPTS, SPEEDS, TOP_SPEED, approach, lateFactory } from './audio/excerpts.ts';
+import { EXCERPTS, SPEEDS, TOP_SPEED, approach, lastJourney, lateFactory } from './audio/excerpts.ts';
 import { recipes } from './audio/recipes.ts';
 
 const { values: options } = parseArgs({ options: { save: { type: 'string' }, only: { type: 'string' } } });
@@ -158,10 +158,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
   }],
 
   ['a stopped loop is silent', async (page) => {
-    const levels = await page.evaluate(
-      (moments) => window.soundChecks!.levels(12, moments, 1),
-      [{ at: 0, speed: 60, ...full }, { at: 5, speed: 0 }] as Moment[],
-    );
+    const levels = await perSecond(page, 12, [{ at: 0, speed: 60, ...full }, { at: 5, speed: 0 }]);
     const [playing, after] = [levels[4]!, levels.at(-1)!];
     if (after > -75) fail(`six seconds after the belt stops there is still sound at ${db(after)} dB`);
     return `from ${db(playing)} dB to ${Number.isFinite(after) ? `${db(after)} dB` : 'nothing at all'} within six seconds`;
@@ -171,14 +168,30 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     // Joins the train at the end of its braking.
     const { from, near } = approach(-12);
     const letGo = near + 2;
-    const levels = await page.evaluate(
-      ({ seconds, moments }) => window.soundChecks!.levels(seconds, moments, 1),
-      { seconds: Math.ceil(letGo + 16), moments: [from, { at: letGo, commands: [{ type: 'let-go' }] }] as Moment[] },
-    );
+    const levels = await perSecond(page, Math.ceil(letGo + 16), [from, { at: letGo, commands: [{ type: 'let-go' }] }]);
     const [crawling, arrived] = [levels[Math.floor(letGo)]!, levels.at(-1)!];
     if (crawling < -50) fail(`the belt crawls into the station at only ${db(crawling)} dB`);
     if (arrived > -75) fail(`at the station there is still sound at ${db(arrived)} dB`);
     return `from ${db(crawling)} dB on the last few metres to ${Number.isFinite(arrived) ? `${db(arrived)} dB` : 'nothing at all'}`;
+  }],
+
+  ['the last journey', async (page) => {
+    const moments = lastJourney(0);
+    const everyone = await measure(page, 60, moments);
+    const levels = await perSecond(page, 70, moments);
+    const train = await perSecond(page, 45, [{ ...moments[0]!, volumes: { music: 0 } }, ...moments.slice(1)]);
+    /** Out through the doors, up in the hills, and the last metres to the platform. */
+    const [doors, hills, platform] = [mean(levels.slice(20, 34)), mean(levels.slice(37, 45)), mean(levels.slice(53, 56))];
+    const [, high] = LOUDNESS.full;
+    if (everyone.peak > HEADROOM) fail(`the last journey peaks at ${db(everyone.peak)} dB, over the headroom of ${HEADROOM} dB`);
+    if (everyone.loudness > high) fail(`the last journey is too loud: ${db(everyone.loudness)} LUFS`);
+    if (hills < doors + 1 || platform > hills - 4) fail(`the last journey does not rise and fall: ${db(doors)}, ${db(hills)}, ${db(platform)} dB`);
+    if (mean(train.slice(37, 45)) > hills - 5) fail(`the train drowns the tune: ${db(mean(train.slice(37, 45)))} of ${db(hills)} dB`);
+    if (levels.at(-1)! > -75) fail(`the train stands, and there is still sound at ${db(levels.at(-1)!)} dB`);
+
+    const skipped = await perSecond(page, 36, [...moments.filter(({ at }) => at < 30), { at: 30, rolls: null, outdoors: 0 }]);
+    if (skipped.at(-1)! > -75) fail(`five seconds after the scene is skipped there is still sound at ${db(skipped.at(-1)!)} dB`);
+    return `${db(everyone.loudness)} LUFS with peaks of ${db(everyone.peak)} dB; ${db(doors)} dB at the doors, ${db(hills)} in the hills, ${db(platform)} at the platform, then nothing`;
   }],
 
   ['a change of speed is smooth', async (page) => {
@@ -191,6 +204,15 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
 async function measure(page: Page, seconds: number, moments: Moment[], without?: Moment[]) {
   return page.evaluate((given) => window.soundChecks!.measure(given.seconds, given.moments, given.without), { seconds, moments, without });
+}
+
+/** Loudness of every second, in decibels. */
+async function perSecond(page: Page, seconds: number, moments: Moment[]): Promise<number[]> {
+  return page.evaluate((given) => window.soundChecks!.levels(given.seconds, given.moments, 1), { seconds, moments });
+}
+
+function mean(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
 async function brightness(page: Page, seconds: number, moments: Moment[]) {
