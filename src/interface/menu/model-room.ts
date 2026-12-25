@@ -10,7 +10,11 @@ import type { MenuLink, Page } from './menu.ts';
 const text = labels.gallery;
 /** Degrees a second that the table turns by itself, until somebody takes hold of it. */
 const TURNING = 14;
-const START = { turn: -24, tilt: 14 };
+const TILT = 14;
+/** Machines are best seen from the left, over their drum. Everything else has its good side in front. */
+const startOf = (exhibit: Exhibit) => ({ turn: exhibit.machine ? -24 : 44, tilt: TILT });
+/** What hangs is looked up at, or the boards that it hangs from would hide it. */
+const HANGING_TILT = -20;
 const DRAG = 0.4;
 const KEY_TURN = 15;
 
@@ -47,7 +51,7 @@ export class ModelRoom implements Page {
   #pose: ((pose: TurntablePose) => void) | null = null;
   #at = 0;
   #variety = 0;
-  #view = { ...START, seconds: 0, night: false, hanging: false, atWork: true };
+  #view = { turn: 0, tilt: TILT, seconds: 0, night: false, hanging: false, atWork: true };
   #turning = true;
   #holding = false;
 
@@ -60,6 +64,7 @@ export class ModelRoom implements Page {
     const flip = (key: 'night' | 'hanging' | 'atWork', name: string) => {
       const button = press('tool words', () => {
         this.#view[key] = !this.#view[key];
+        if (key === 'hanging') this.#view.tilt = this.#view.hanging ? HANGING_TILT : TILT;
         link.game.playCue('press');
         this.#showSwitches();
       }, name);
@@ -113,7 +118,7 @@ export class ModelRoom implements Page {
   #show(at: number, variety = 0): void {
     const exhibit = this.#exhibits[at];
     if (!exhibit) return;
-    if (at !== this.#at) Object.assign(this.#view, START);
+    if (at !== this.#at || !this.#pose) Object.assign(this.#view, startOf(exhibit), this.#view.hanging && { tilt: HANGING_TILT });
     this.#turning = true;
     this.#at = at;
     this.#variety = variety;
