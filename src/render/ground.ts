@@ -6,7 +6,7 @@ import { hills } from '../models/parts/hills.ts';
 import { mountains } from '../models/parts/mountains.ts';
 import type { Detail, Landform } from '../models/parts/relief.ts';
 import { slat } from '../models/parts/slats.ts';
-import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount, nextRandom } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, cellCount, nextRandom, placeOf, slotAt } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { DrawMaterials } from '../techart/materials.ts';
@@ -202,6 +202,23 @@ function sheetCell(): { vertices: SheetVertex[]; index: number[] } {
   return { vertices, index };
 }
 
+/**
+ * Up to so many cells before its end the strip has stripes across it, to say that this is the last of
+ * the roll. The very last ones are plain, so that nothing is as red there as the stitches will be.
+ */
+const STRIPED = 8 * CELLS_PER_SECTION;
+const PLAIN = CELLS_PER_SECTION;
+/** Cells to a stripe, and as many in between. */
+const STRIPE = 2;
+/** As many cells as can come off the roll from one frame to the next, at the most. */
+const FRESH = 8;
+
+function isStriped(strip: ReadonlyStrip, slot: number): boolean {
+  if (strip.joined) return false;
+  const left = strip.roll + placeOf(strip, slot);
+  return left >= PLAIN && left < STRIPED && Math.floor(left / STRIPE) % 2 === 1;
+}
+
 /** One mesh for the flat ground of all strips. After a tick only changed cells are written. */
 class Sheet {
   readonly #geometry = new BufferGeometry();
@@ -255,7 +272,9 @@ class Sheet {
     const attribute = this.#geometry.getAttribute('ink') as BufferAttribute;
     attribute.clearUpdateRanges();
     for (const [number, strip] of strips.entries()) {
-      for (const slot of changes[number]!) {
+      // What comes off the end of the roll is new, also where the rules see no change.
+      const fresh = !strip.joined && strip.roll < STRIPED ? Array.from({ length: FRESH }, (_, place) => slotAt(strip, place)) : [];
+      for (const slot of new Set([...changes[number]!, ...fresh])) {
         this.#print(number, strip, slot);
         attribute.addUpdateRange((this.#starts[number]! + slot * CELL.length) * 4, CELL.length * 4);
         attribute.needsUpdate = true;
@@ -263,14 +282,14 @@ class Sheet {
     }
   }
 
-  /** The shape of the sheet never changes, only what is printed on it. */
+  /** The shape of the sheet never changes, only what is printed on it. The last sections of the roll come striped. */
   #print(number: number, strip: ReadonlyStrip, slot: number): void {
     const attribute = this.#geometry.getAttribute('ink') as BufferAttribute;
     const { grass, snow } = strip.land;
     const field = FIELDS[Math.floor(slot / CELLS_PER_SECTION) % FIELDS.length]!;
     const printed = grass[slot]! > 0 && snow[slot] === 0;
     const paper = reliefOf(strip.id).paper[0];
-    const top = inkNumber(printed ? field.ink : snow[slot]! > 0 ? 'paper' : paper);
+    const top = inkNumber(printed ? field.ink : isStriped(strip, slot) ? 'vermilion' : snow[slot]! > 0 ? 'paper' : paper);
     const dull = inkNumber('kraft');
     const edge = inkNumber(grass[slot]! > 0 ? 'plum' : paper);
     const start = this.#starts[number]! + slot * CELL.length;

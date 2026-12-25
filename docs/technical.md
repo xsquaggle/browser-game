@@ -74,6 +74,7 @@ one is missing, so tuning the game never means editing the simulation.
 | `land.ts` | What happens to the land at each step: turning over, falling, hoists, machines |
 | `fares.ts` | Scenes, fares, repeats, what passengers remember, time away |
 | `works.ts` | Prices, unlocks, upgrades, fittings, pace, steam, speed limits |
+| `night.ts` | Where the night carriage can hang |
 | `advice.ts` | Which bays would be no use for a machine. Advice only, nothing is refused for it |
 | `ending.ts` | The station, the arrival, finished countries, keepsakes |
 | `shed.ts` | The paths, which bays hold machines, where falling things land |
@@ -123,6 +124,21 @@ has twice the pace. The upgrade `shafts` says how many runs may be fast.
 
 A shaft follows its setting when the next section begins to pass the machines, which happens at every bay at the same moment. It
 is refused for `shafts` if no more runs may be fast.
+
+**The night carriage** hangs upside down under the return run, once the belt is a loop. Its passengers look at a section in the same
+moment as those at the window, and pay by the same rules, with three differences: they pay `berthMultiplier` fares a head, the
+mountains do not count, and neither does the double fare of the first lap. Day and night share one memory of each place,
+`strip.seenLast`, so a place that looks different at night is new again by day. A repeat is measured against the section that the same
+passengers saw before, which is `state.nightPassed` at night.
+
+| To | Use |
+|---|---|
+| know where it hangs | `state.night`: the bay at its middle, or null before there is one |
+| know which bays it takes | `nightBays(state.night)`. A machine is refused there, for `train` |
+| move it, for free | the command `hang-night`, then the event `night-hung` |
+| show what its passengers saw and paid | the event `night-seen`, with the same fields as `section-seen` |
+
+It is not on sale yet, because it has no model. Until then only `stateWith({ night: 4 })` hangs one.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -235,6 +251,14 @@ ink up in a small palette texture and picks one of seven plates by light and by 
 - `use(canvasHeight)` makes this the light to draw in. Call it before each render, because all scenes share the material.
 
 `src/render/shed-light.ts` sets all of these for the real shed, from `worksOf(state)` and the machines at work.
+
+**What hangs, swings.** A model says so with `hung(piece, pivot, length)` from the kit, after `ink()` and once the
+piece is where it belongs: the piece hangs from `pivot`, and swings like a pendulum of that length. Every piece
+of one hanging thing gets the same two values. The vertex shader does the swinging, so it costs no part, no draw
+call and no animation, and copies of one model swing each at their own moment. Its shadow does not follow, which
+is fine for a few degrees. It does not work on anything that a `Placement` puts down. `src/render/hall-life.ts`
+says how hard things swing: with the belt's speed, late to start and late to settle, through
+`setSway(shake, seconds)` in `src/techart/style/sway.ts`. So far the work lamps and the sandbags of the sky hang.
 
 **Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
 section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
@@ -370,6 +394,7 @@ follow from the path. A new one needs a line here first.
 | `organ-pipe`, one for each size of the boiler | Middle of its top edge | how far its lid is up |
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
+| `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
 | `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
@@ -485,7 +510,8 @@ are still drawn in full. `'auto'`, the default, starts high and takes away only 
 says what is drawn now.
 
 `view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it. While some scenes are on it also
-says how many metres the train or the works have `rolling`, and how far `outdoors` the picture is, from 0 to 1.
+says how many metres the train or the works have `rolling`, how far `outdoors` the picture is, from 0 to 1, and whether the
+works stand `still` in the picture while they run on in the rules.
 
 ## Scenes
 
@@ -499,11 +525,13 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | Field | What it changes |
 |---|---|
 | `state` | Another state is drawn in place of the game's own. Keep one object for as long as it says the same: a new one counts as a loaded game |
-| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
+| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, the place at which a loop has been cut open, whether its ends are `closed`, and a `shift` along the points. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
 | `amounts`, `working`, `hidden`, `turned` | The `amount` and the `working` of a fixture, fixtures that are not there, and how far the wheels have turned by themselves |
 | `outside` | Draws only the land, the train and what the scene has brought |
 | `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
+| `cleared` | The stage has been cleared for the train: its line shaft and what its machines are fitted with are not drawn |
+| `splice` | When the needle came down, for the effect on the seam, and whether the passengers applaud yet |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
 What a scene leaves out is drawn as always. It may not cost a draw call while it is not on. Its `cues` are sounds at a
@@ -516,6 +544,14 @@ carriage is at any second. `lay.ts` lays the player's own strip out through the 
 `shots.ts` is the camera's list, each shot with a `calm` picture. Two things are worked out from the land: when the
 best of it passes the window, and when the first sheep does. `view.ending` tells the interface which line is said, when the
 card lies on the picture, and that nothing else does. `view.skipEnding()` goes straight to the card.
+
+**The splice** is in `scenes/splice`. For the rules it takes no time, so the scene draws a copy of the game in which the belt
+stands and the strip is still open, and gives the game back at the cut to the whole loop (`BEATS.loop`). `loose-end.ts` works
+out the way of the end out of the Pit, along the return run and round the last wheel. The strip is as long as the loop from
+the first moment, and what there is no room for lies in the Pit. It is sewn 1 m to the left of its place, where the needle
+comes down. For a player who never opened the Undercroft, that opens first, and everything is `OPENS_FIRST` seconds later. A
+game that is opened in the middle of it shows the finished loop. `view.bare` asks the interface to take all paper off the
+picture, and Escape ends the scene from the first second on.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.
@@ -557,7 +593,9 @@ roughly at random and fails if the works are ever out of view.
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
 | `thing-hoisted` | one for each tree, house or sheep that leaves a net: which, strip, the net's bay, and the machine it went to |
-| `section-seen` | strip, its peg, sight, what covers it, `because`, the `share` of the fare that is left, and what was paid |
+| `section-seen` | strip, its peg, sight, `last`: what this place looked like when passengers last saw it, what covers it now, `because`, the `share` of the fare that is left, and what was paid |
+| `night-seen` | the same, for passengers of the night carriage |
+| `night-hung` | the bay at the middle of the night carriage, after a move |
 | `first-movement`, `locomotive-started` | the tip for the first |
 | `unlocked`, `upgraded` | manifest id, and the new level |
 | `roll-low` | `warning` 1 at a quarter of the roll, 2 when it will not stop ringing |
@@ -568,7 +606,7 @@ roughly at random and fails if the works are ever out of view.
 
 A **sight** is `bare`, `muddle`, `station` or the id of a scene, with `+snow` at the end if it is snowy. `because` says why the
 fare was what it was: `first` (never seen before in this game, a new postcard), `fresh`, `repeat` (like the section before
-it) or `seen-last-lap`, which may be a repeat as well. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
+it) or `seen-last-lap`, which may be a repeat as well. At night `seen-last-lap` means that the place has not changed since `last`, and nothing is `first`. Snow makes no scene new: `sceneOf(sight)` is the sight without it. The mountains send sights too, and pay nothing themselves. The station is always
 `fresh`, and has no postcard.
 
 ## Commands
@@ -581,10 +619,11 @@ machine that fits in a bay would achieve nothing there.
 |---|---|
 | `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
 | `set-pegs` | All eight at once |
+| `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
-| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first |
-| `splice`, `build-station-part` | From the first bell on, and two laps after the splice |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice, if its entry has `afterLaps`. It is `delivered` once only the money is missing |
+| `splice`, `build-station-part` | From the first bell on, and once `isStationOffered()`. What the station waits for is in its entry |
 | `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |
 
@@ -700,7 +739,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 |---|---|
 | audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
@@ -717,8 +756,8 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 233 |
-| Triangles | 2,500,000 | 2,100,921 |
+| Draw calls | 250 | 229 |
+| Triangles | 2,500,000 | 2,234,165 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -730,25 +769,30 @@ Preparing a frame is the slowest one in twenty, in a container without a graphic
 
 **Shadows** are drawn only for what stands in the sun, which is the run past the windows. Whatever lies more than about
 3.5 m below it casts none (`isSunny()` in `near-sections.ts`, `casts` in `InstancePool.add()`). Things on the land cast the
-shadow of their far shape, and all looks of a hill share one. The upper carriages cast none either, or each new one would put
+shadow of their far shape. All trees do so in one draw call, all houses in another and all sheep in a third: `ThingShadows` in
+`things.ts` holds every variety, and each copy keeps its own. All looks of a hill share one shadow. The upper carriages cast none either, or each new one would put
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 229 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
 | Plough and felt | 6 | 600 each, about 20,000 | Machines' upgrades |
-| Shears, their case, and the splicer | 4 | 10,000 | Shed, staging |
-| Lamps, bags and wires that swing in the hall | 5 | 10,000 | Graphics |
+| The splicer, parked | 1 | 6,000 | Staging |
 | Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
-| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -6 | | Who models them |
-| All of it | 12 | 80,000 | |
+| Night carriage: the car | 3 | 40,000 | Train |
+| Night carriage: ten sleepers | 1 | 40,000 | Train |
+| Night carriage: its rail, in the shape of `return-frame` | 0 | 3,000 | Shed |
+| Night carriage: hanging and dragging it | 4 | 17,000 | Rendering |
+| Left and right halves of one shape, turned instead of mirrored: `roller-bed`, `shepherd`, `shaker` | -3 | | Who models them |
+| All of it | 15 | 166,000 | |
 
-That makes 245 and about 2.2 million, which leaves five. Houses and sheep in the nets could be of one kind each, which would
-save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place of land and
-machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
+That makes 244 and 2.4 million, which leaves six. If it gets tight: the six shadows of the hills could be one, as those of
+the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
+would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
+of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
 shadows is the first place to look: the bill says how many each model draws, and `NO_SHADOW` in `fixtures.ts` names those that do without.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:

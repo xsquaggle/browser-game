@@ -126,17 +126,27 @@ export const UPGRADE_NUMBERS = Object.fromEntries(
 /** How much more every machine on a run does when its shaft turns fast. */
 export const FAST_SHAFT_PACE = number('shafts', 'paceMultiplier');
 
-/**
- * What the player unlocks by paying, one after the other, each under a sheet with its price. What
- * it needs must have been unlocked before its turn comes.
- */
-export const PAID_UNLOCKS: readonly { id: string; price: number; needs: string | null }[] = manifest
+/** What has to happen before something is offered: another unlock, and so many whole laps since the splice. */
+export interface Wait {
+  needs: string | null;
+  afterLaps: number;
+}
+
+const waitOf = (id: string): Wait => ({
+  needs: 'needs' in design(id) ? (list<string>(id, 'needs')[0] ?? null) : null,
+  afterLaps: 'afterLaps' in design(id) ? number(id, 'afterLaps') : 0,
+});
+
+export const STATION_WAIT = waitOf('station');
+
+/** What the player unlocks by paying, one after the other, each under a sheet with its price. */
+export const PAID_UNLOCKS: readonly ({ id: string; price: number } & Wait)[] = manifest
   .filter(({ design: d }) => d && 'unlockPrice' in d && (d.unlockPrice as number) > 0)
   .map(({ id }) => ({
     id,
     price: number(id, 'unlockPrice'),
     order: number(id, 'unlockOrder'),
-    needs: 'needs' in design(id) ? (list<string>(id, 'needs')[0] ?? null) : null,
+    ...waitOf(id),
   }))
   .sort((a, b) => a.order - b.order);
 
@@ -181,6 +191,12 @@ export const MOUNTAIN_SPEED_SHARE = number('mountain-strip', 'speedShare');
 /** Whether each section of the mountains arrives with a hill on it. */
 export const WORN_HILLS: readonly boolean[] = Array.from(String(design('mountain-strip')['wornHills']), (hill) => hill === '1');
 export const HOIST_REACH = number('nets', 'hoistReachBays');
+export const NIGHT = {
+  passengers: number('night-carriage', 'passengers'),
+  /** How many fares each of them pays for one view. */
+  berthMultiplier: number('night-carriage', 'berthMultiplier'),
+  bays: number('night-carriage', 'bays'),
+};
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 
 export interface Keepsake {

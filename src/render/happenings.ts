@@ -75,15 +75,17 @@ export class Happenings {
   }
 
   /** Call it last. */
-  end(state: ReadonlyState, alpha: number, { now, passed }: Moment, events: readonly SimEvent[], { routes, outside }: Staging): void {
+  end(state: ReadonlyState, alpha: number, { now, passed }: Moment, events: readonly SimEvent[], { routes, outside, splice }: Staging): void {
     const seconds = now / TICKS_PER_SECOND;
     const main = mainStrip(state);
     for (const event of events) {
       if (event.type === 'spliced') this.#effects.splice.close(this.#seam, passed > JUMP ? -Infinity : seconds);
       if (event.type === 'section-seen' && passed <= JUMP) this.#pay(state, event, seconds);
     }
+    if (splice?.met === null) this.#effects.splice.clear();
+    else if (splice) this.#effects.splice.close(this.#seam, splice.met / TICKS_PER_SECOND);
     // The seam is the edge that lay at the start of the strip when it was closed.
-    if (main.joined) {
+    if (main.joined || splice) {
       const cells = cellCount(main);
       const place = (travelOf(main, alpha) - state.splicedAt) % cells;
       const route = routes?.[0];

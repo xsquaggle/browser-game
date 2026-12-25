@@ -27,7 +27,7 @@ function journey(started = true) {
 }
 
 const section = (because: SectionSeen['because'], change: Partial<SectionSeen> = {}): SectionSeen => ({
-  type: 'section-seen', strip: 'near', peg: 0, sight: 'scene-meadow', because, share: 1, paid: 5,
+  type: 'section-seen', strip: 'near', peg: 0, sight: 'scene-meadow', last: '', because, share: 1, paid: 5,
   cover: { grass: 1, hill: 0, trees: 0, houses: 0, sheep: 0, snow: 0 }, ...change,
 });
 

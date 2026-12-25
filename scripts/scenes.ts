@@ -64,9 +64,19 @@ try {
     const loaded = game.load(save);
     if (!loaded.ok) throw new Error(`${loaded.reason}: ${loaded.detail}`);
   }, writeSave(start()));
+  if (scene.begins) {
+    await page.evaluate((command) => {
+      const game = window.testInterface!;
+      // The scene has to see how it was before.
+      game.advanceCamera(1 / 60);
+      const done = game.dispatch(command);
+      if (!done.ok) throw new Error(`${command.type}: ${done.reason}`);
+      game.advanceTicks(1);
+    }, scene.begins);
+  }
 
   const pictures: string[] = [];
-  let ticks = 0;
+  let ticks = scene.begins ? 1 : 0;
   let most = { drawCalls: 0, triangles: 0 };
   for (const t of times) {
     const goal = Math.round(t * TICKS_PER_SECOND) + 1;

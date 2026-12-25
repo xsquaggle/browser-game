@@ -1,6 +1,7 @@
 import { bayPlace, pathSections } from './path.ts';
 import { isCountryLand } from './ending.ts';
 import { FITTINGS, KEEPSAKES, MACHINES, STATION_PRICES, UPGRADE_NUMBERS, tuning } from './numbers.ts';
+import { canHangAt, hasRoomForNight } from './night.ts';
 import { isPegs, slowShafts } from './rules.ts';
 import { MAIN, MOUNTAINS, emptyNets, pathsOf } from './shed.ts';
 import { ARRIVALS, CELLS_PER_SECTION, FEELS, LAND_FIELDS, SHAFT_RUNS, STATE_VERSION, THINGS, UPGRADES } from './types.ts';
@@ -44,6 +45,8 @@ const MIGRATIONS: Migrations = {
     const lent = state.keepsakes.includes('keepsake-paste') ? 1 : 0;
     return { ...state, levels: { carriage, boiler, gearing, shafts: Math.min(2, shafts + lent) }, keepsakes, offered };
   },
+  // Nobody travelled by night.
+  10: (old) => ({ ...(old as object), night: null, nightPassed: '' }),
 };
 
 export function writeSave(state: DeepReadonly<SimState>): string {
@@ -133,6 +136,10 @@ function findFault(state: unknown): string | null {
       strips.some((strip) => strip.id === m['strip'] && bayPlace(strip.path, m['run'] as string, m['bay'] as number) !== null);
     if (!sound) return `state.machines[${i}]`;
   }
+
+  const { night } = state as unknown as SimState;
+  if (typeof state['nightPassed'] !== 'string') return 'state.nightPassed';
+  if (night !== null && !(strips[0].joined && canHangAt(night) && hasRoomForNight(state as unknown as SimState, night))) return 'state.night';
   return null;
 }
 

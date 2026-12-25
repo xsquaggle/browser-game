@@ -5,7 +5,7 @@ import { EffectPool, chance } from './pool.ts';
 import { crisp, cutOut, star } from './shapes.ts';
 
 /** Across the strip, from the edge towards the audience to the far one. */
-const STITCHES = 9;
+export const STITCHES = 9;
 const WIDTH = 5.4;
 /** Seconds after the ends meet. */
 const FLASH = 0.34;
@@ -96,7 +96,7 @@ export class Splice {
       if (t >= 0 && t < FLASH) {
         // Full size at once, then it shrinks away: the opposite of an explosion, and so of smoke.
         const u = t / FLASH;
-        local.compose(at.set(0, 1.1, 0), turn.setFromEuler(euler.set(0, 0, u * 0.35)), size.set(1, 1, 1).multiplyScalar(Math.min(1, t * 30) * (1 - u * u * u)));
+        local.compose(at.set(0, 0.6, 2.9), turn.setFromEuler(euler.set(0, 0, u * 0.35)), size.set(1, 1, 1).multiplyScalar(Math.min(1, t * 30) * (1 - u * u * u)));
         this.#flash.add(matrix.multiplyMatrices(place, local));
       }
       for (let i = 0; i < SCRAPS; i++) if (scrapPose(i, t, local)) this.#scraps.add(matrix.multiplyMatrices(place, local));

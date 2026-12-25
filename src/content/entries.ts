@@ -310,10 +310,17 @@ export const entries = [
     design: { atRollShare: 0, freeShakers: 1, opensRuns: ['return'] },
     introducedBy: 'It happens when the roll is empty, at 13 to 23 minutes. The player pulls the lever, and may pull it early.',
   },
+  // Not on sale before it can be seen. Until then only a layout can hang it.
+  {
+    id: 'night-carriage',
+    kind: 'unlock',
+    design: { passengers: 10, berthMultiplier: 2, bays: 3 },
+    introducedBy: 'The first dust sheet after the splice, while the first lap is still going round.',
+  },
   {
     id: 'station',
     kind: 'unlock',
-    design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], fare: 2, farePerPart: 1 },
+    design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], afterLaps: 2, fare: 2, farePerPart: 1 },
     introducedBy: 'Two laps after the splice, a child asks when they will arrive. The first part is offered then.',
   },
   {

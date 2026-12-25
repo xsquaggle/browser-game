@@ -152,7 +152,7 @@ export class Journal {
     }
   }
 
-  #print(state: ReadonlyState, seen: Omit<SectionSeen, 'cover'> & { cover?: Cover }): void {
+  #print(state: ReadonlyState, seen: Omit<SectionSeen, 'cover' | 'last'> & { cover?: Cover }): void {
     const { peg: column, sight, because, share, paid } = seen;
     const cover = seen.cover ?? null;
     const scene = sceneOf(sight);

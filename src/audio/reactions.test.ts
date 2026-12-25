@@ -7,7 +7,7 @@ import type { CueChange } from './reactions.ts';
 
 const cover = { grass: 1, hill: 0, trees: 0, houses: 0, sheep: 0, snow: 0 };
 const seen = (change: Partial<SectionSeen>): SectionSeen => ({
-  type: 'section-seen', strip: MAIN, peg: 0, sight: 'meadow', cover, because: 'fresh', share: 1, paid: 10, ...change,
+  type: 'section-seen', strip: MAIN, peg: 0, sight: 'meadow', last: '', cover, because: 'fresh', share: 1, paid: 10, ...change,
 });
 const fell = (change: Partial<ThingFell>): ThingFell => ({
   type: 'thing-fell', thing: 'tree', cause: 'unset', strip: MAIN, place: 100, onto: 'pit', at: 0, ...change,
@@ -39,7 +39,7 @@ describe('reactions', () => {
     expect(hear(0, { type: 'first-movement', paid: 4 })).toEqual(['jolt']);
     expect(hear(1, { type: 'unlocked', id: 'undercroft' })).toEqual(['undercroft']);
     expect(hear(2, { type: 'unlocked', id: 'planter' }, { type: 'upgraded', id: 'shafts', level: 1 })).toEqual(['unlock', 'buy']);
-    expect(hear(3, { type: 'unlocked', id: 'splice' }, { type: 'spliced' })).toEqual(['splice']);
+    expect(hear(3, { type: 'unlocked', id: 'splice' }, { type: 'spliced' })).toEqual([]);
   });
 
   it('bolts a part on, and takes it off again', () => {
