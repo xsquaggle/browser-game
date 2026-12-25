@@ -8,7 +8,7 @@ import { Euler, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { WHEEL_RADIUS } from '../models/measures.ts';
 import { getModel, modelIds } from '../models/registry.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
 import { getAnimation, hasAnimation } from '../techart/animation.ts';
 import type { AnimationInput, PartPose } from '../techart/animation.ts';
@@ -18,6 +18,7 @@ import type { InstanceLook } from './instance-pool.ts';
 import { ModelBatch } from './model-batch.ts';
 import { idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
+import type { Staging } from './staging.ts';
 import { pointsOf } from './route.ts';
 import { CARRIAGE, SHED, carriagesOf } from './works.ts';
 import type { Works } from './works.ts';
@@ -36,6 +37,8 @@ interface Spot {
   at: Matrix4;
   /** Which strip it turns with. */
   strip: number;
+  /** The carriage that it rides on, or null. */
+  car: number | null;
   input: AnimationInput;
   look: InstanceLook;
 }
@@ -46,6 +49,8 @@ interface Shape {
   add(at: Matrix4, input: AnimationInput, look: InstanceLook): void;
   end(): void;
 }
+
+const moved = new Matrix4();
 
 const WALL = 'undercroft-wall';
 const wallInput = idleInput();
@@ -89,8 +94,11 @@ export class Fixtures {
     this.#parent = parent;
   }
 
-  /** `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame. */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number): void {
+  /**
+   * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
+   * `staging` is what a scene wants to look different.
+   */
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, hidden, outside, train }: Staging): void {
     this.#advance(state, seconds);
     this.#layOut(state, works);
     const main = mainStrip(state);
@@ -102,10 +110,12 @@ export class Fixtures {
       [WALL]: opened,
       'sky-cloth': 1 - inside,
       regulator: throttle,
+      ...staged,
     };
 
     for (const shape of this.#shapes.values()) shape.begin();
-    for (const { model, far, at, strip: index, input, look } of this.#spots) {
+    for (const { model, far, at, strip: index, car, input, look } of this.#spots) {
+      if (hidden?.has(model) || (outside && car === null)) continue;
       const strip = state.strips[index]!;
       input.time = now / TICKS_PER_SECOND;
       input.travel = travelOf(strip, alpha);
@@ -116,7 +126,15 @@ export class Fixtures {
       if (model === 'roll') at.elements[13] = main.path.y + (works.stage.y - main.path.y) * (1 - sunk(opened));
       look.glow = model.startsWith('carriage') ? lamps : 1;
       look.highlight = model === 'regulator' ? 1 : 0;
-      this.#shapeOf(model, far ?? false).add(at, input, look);
+      if (train && car !== null) {
+        const { x, y } = train.cars[car]!;
+        input.travel += train.rolled / CELL_LENGTH;
+        if (model !== 'regulator') input.amount = train.loose;
+        moved.copy(at);
+        moved.elements[12]! += x;
+        moved.elements[13]! += y;
+        this.#shapeOf(model, far ?? false).add(moved, input, look);
+      } else this.#shapeOf(model, far ?? false).add(at, input, look);
     }
     for (const shape of this.#shapes.values()) shape.end();
   }
@@ -147,7 +165,7 @@ export class Fixtures {
     const known = new Set(modelIds());
     this.#spots = [...houseAt(works), ...state.strips.flatMap(wheelsOf), ...rollAt(state, works), ...trainAt(works, carriages)]
       .filter(({ model }) => known.has(model))
-      .map((spot, i) => ({ strip: 0, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
+      .map((spot, i) => ({ strip: 0, car: null, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
   }
 
   #shapeOf(id: string, far: boolean): Shape {
@@ -169,7 +187,7 @@ export class Fixtures {
   }
 }
 
-type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip'>>;
+type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip' | 'car'>>;
 
 const SIZES = Object.keys(WHEEL_RADIUS) as (keyof typeof WHEEL_RADIUS)[];
 
@@ -214,11 +232,11 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const x = (carriage.min.x + carriage.max.x) / 2;
   const { foot, storey, truck, z, crank } = CARRIAGE;
   return [
-    ...[-truck, truck].map((aside) => ({ model: 'carriage-truck', at: at(x + aside, stage.y + foot, z) })),
-    { model: 'regulator', at: at(x, stage.y + crank.y, crank.z) },
+    ...[-truck, truck].map((aside) => ({ model: 'carriage-truck', at: at(x + aside, stage.y + foot, z), car: 0 })),
+    { model: 'regulator', at: at(x, stage.y + crank.y, crank.z), car: 0 },
     ...Array.from({ length: carriages }, (_, i) => at(x, stage.y + foot + i * storey, z)).flatMap((place, i) => [
-      { model: 'carriage', at: place },
-      { model: 'carriage-inside', at: place, far: i > 0 },
+      { model: 'carriage', at: place, car: i },
+      { model: 'carriage-inside', at: place, far: i > 0, car: i },
     ]),
   ];
 }

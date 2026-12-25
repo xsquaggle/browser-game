@@ -30,6 +30,12 @@ export class ShedLight {
     this.#works = null;
   }
 
+  /** After something else has set the light: the next sync() sets all of it again. */
+  restore(): void {
+    this.#works = null;
+    this.#lamps = [];
+  }
+
   /** Call it on every frame. It does something only when the works or a lamp have changed. */
   sync(works: Works, lamps: readonly Lamp[]): void {
     const moved = works !== this.#works;

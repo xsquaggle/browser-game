@@ -13,6 +13,7 @@ import { lookOf } from './looks.ts';
 import type { Moment } from './motion.ts';
 import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
+import type { Routes } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -176,12 +177,12 @@ export class Things {
   }
 
   /** `stirred` is true if any land has changed since the last call. */
-  sync(strips: ReadonlyState['strips'], eye: { x: number; y: number; z: number }, moment: Moment, stirred: boolean): void {
+  sync(strips: ReadonlyState['strips'], eye: { x: number; y: number; z: number }, moment: Moment, stirred: boolean, routes?: Routes): void {
     this.#clock.value = (moment.now - this.#clockStart) / TICKS_PER_SECOND;
     if (stirred) this.#notice(strips, moment);
     const cleared = moment.now > this.#goingUntil && this.#goingUntil > -Infinity;
     if (cleared) this.#goingUntil = -Infinity;
-    if (this.#near.update(strips, eye) || stirred || cleared) this.#fill(strips, moment.now);
+    if (this.#near.update(strips, eye, routes) || stirred || cleared) this.#fill(strips, moment.now);
   }
 
   /** Compares the land with how it was, and notes what has come up and what has gone. */

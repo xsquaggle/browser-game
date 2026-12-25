@@ -5,6 +5,7 @@ import { Ground } from './ground.ts';
 import { Headroom } from './headroom.ts';
 import type { Moment } from './motion.ts';
 import type { Quality } from './quality.ts';
+import type { Routes } from './route.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
 
@@ -39,16 +40,16 @@ export class Strips {
 
   /**
    * `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. The
-   * land that `marked` stands for lights up.
+   * land that `marked` stands for lights up. `routes` are for strips that a scene lays elsewhere.
    */
-  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null): void {
+  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null, routes: Routes = []): void {
     const { strips } = state;
     for (const [index, strip] of strips.entries()) {
-      this.#placement.sync(index, strip, alpha, marked?.strip === strip.id ? marked.peg : null);
+      this.#placement.sync(index, strip, alpha, marked?.strip === strip.id ? marked.peg : null, routes[index]);
     }
     const stirred = this.#syncGround(state);
-    this.#ground.raise(strips, eye);
-    this.#things.sync(strips, eye, moment, stirred);
+    this.#ground.raise(strips, eye, routes);
+    this.#things.sync(strips, eye, moment, stirred, routes);
   }
 
   /** Returns true if any land has changed since the last frame. */

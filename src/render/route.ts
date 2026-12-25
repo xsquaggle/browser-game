@@ -3,6 +3,20 @@ import { Matrix4 } from 'three';
 import { pathPoints } from '../sim/index.ts';
 import type { DeepReadonly, PathPoint, StripPath } from '../sim/index.ts';
 
+/**
+ * Where a scene lays a strip instead of on its own path. The land keeps its order, and lies `shift`
+ * cells along these points, one point per cell. A shape that changes is a new list of points.
+ */
+export interface Route {
+  points: readonly PathPoint[];
+  shift: number;
+  /** Which point a place on the strip's own path has become. For the machines that stand there. */
+  pointOf(place: number): number;
+}
+
+/** What each strip is laid on, by its number. Null or missing for its own path. */
+export type Routes = readonly (Route | null)[];
+
 const known = new WeakMap<object, readonly PathPoint[]>();
 
 /** pathPoints(), worked out once per path. */

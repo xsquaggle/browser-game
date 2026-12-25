@@ -15,6 +15,7 @@ import { GrowingAttribute } from './growing-attribute.ts';
 import { addToStrip, hillsOn, isHidden, reliefOf, stripWidth } from './land.ts';
 import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
+import type { Routes } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
@@ -75,8 +76,8 @@ export class Ground {
   }
 
   /** Puts the hills in place again if land has changed, or if some came near to `eye` or went. */
-  raise(strips: readonly ReadonlyStrip[], eye: { x: number; y: number; z: number }): void {
-    if (!this.#near.update(strips, eye) && !this.#stirred) return;
+  raise(strips: readonly ReadonlyStrip[], eye: { x: number; y: number; z: number }, routes?: Routes): void {
+    if (!this.#near.update(strips, eye, routes) && !this.#stirred) return;
     this.#stirred = false;
     this.#near.beginCount(strips);
     const pools = new Set([this.#hedges, ...[...this.#hills.values()].flatMap(({ bare, grassed }) => [bare, grassed])].flatMap(({ near, far }) => [near, far]));

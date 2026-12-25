@@ -1,8 +1,9 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from 'three';
 import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, PEGS, cellCount } from '../sim/index.ts';
-import type { DeepReadonly, Strip } from '../sim/index.ts';
+import type { DeepReadonly, PathPoint, Strip } from '../sim/index.ts';
 import type { Placement } from '../techart/materials.ts';
 import { pointsOf } from './route.ts';
+import type { Route } from './route.ts';
 
 /** One point more than there are cells, because an open strip does not end where it starts. */
 const MAX_POINTS = MAX_SECTIONS * CELLS_PER_SECTION + 1;
@@ -17,6 +18,8 @@ const LOOKUP = /* glsl */ `
     uniform float stripOpen[${MAX_STRIPS}];
     uniform float stripCount[${MAX_STRIPS}];
     uniform float stripPeg[${MAX_STRIPS}];
+    uniform float stripPoints[${MAX_STRIPS}];
+    uniform float stripShift[${MAX_STRIPS}];
     attribute vec4 onStrip;
     attribute vec3 stripBase;
 
@@ -41,7 +44,8 @@ const LOOKUP = /* glsl */ `
         along = stripOpen[row] > 0.5 ? clamp(along, 0.0, cells) : mod(along, cells);
         p.x = 0.0;
       #endif
-      float cell = min(floor(along), cells - 1.0);
+      along += stripShift[row];
+      float cell = min(floor(along), stripPoints[row] - 1.0);
       vec4 frame = mix(
         texelFetch(stripPath, ivec2(int(cell), row), 0),
         texelFetch(stripPath, ivec2(int(cell) + 1, row), 0),
@@ -75,8 +79,8 @@ const LIFE = /* glsl */ `
     float duck() {
       float top = stripBase.z;
       int row = int(stripBase.x + 0.5);
-      int cells = int(stripCells[row] + 0.5);
-      float along = mod(stripTravel[row] - onStrip.x, stripCells[row]);
+      int cells = int(stripPoints[row] + 0.5);
+      float along = mod(stripTravel[row] - onStrip.x, stripCells[row]) + stripShift[row];
       int cell = min(int(along), cells - 1);
       float into = along - float(cell);
       int next = (cell + (into < 0.5 ? cells - 1 : 1)) % cells;
@@ -163,8 +167,12 @@ export class StripPlacement implements Placement {
     stripCount: { value: new Float32Array(MAX_STRIPS) },
     /** The peg whose sections are lit up, or -1. */
     stripPeg: { value: new Float32Array(MAX_STRIPS).fill(-1) },
+    /** Cells that the points stand for. More than the strip has while a scene lays it out. */
+    stripPoints: { value: new Float32Array(MAX_STRIPS).fill(1) },
+    /** Cells from the first point to the start of the strip. */
+    stripShift: { value: new Float32Array(MAX_STRIPS) },
   };
-  readonly #paths: DeepReadonly<Strip['path']>[] = [];
+  readonly #points: (readonly PathPoint[])[] = [];
   /** For what stands on the ground. It also pops up, ducks, wobbles until it has set, and goes. */
   readonly things: Placement;
 
@@ -186,9 +194,9 @@ export class StripPlacement implements Placement {
 
   /**
    * `alpha` is how far the frame lies between the last tick (0) and the next (1). `peg` is the
-   * one whose land lights up.
+   * one whose land lights up, and `route` is where a scene has laid the strip.
    */
-  sync(index: number, strip: DeepReadonly<Strip>, alpha: number, peg: number | null): void {
+  sync(index: number, strip: DeepReadonly<Strip>, alpha: number, peg: number | null, route: Route | null = null): void {
     const cells = cellCount(strip);
     const travelled = strip.steps + strip.phase - strip.moved * (1 - alpha);
     // Wrapped here, in double precision. The full number would run out of digits.
@@ -198,10 +206,14 @@ export class StripPlacement implements Placement {
     this.uniforms.stripCount.value[index] = travelled % PEG_CYCLE;
     this.uniforms.stripPeg.value[index] = peg ?? -1;
 
-    if (this.#paths[index] === strip.path) return;
-    this.#paths[index] = strip.path;
+    const points = route?.points ?? pointsOf(strip.path);
+    this.uniforms.stripPoints.value[index] = points.length - 1;
+    this.uniforms.stripShift.value[index] = route?.shift ?? 0;
+
+    if (this.#points[index] === points) return;
+    this.#points[index] = points;
     const data = this.#texture.image.data as Float32Array;
-    for (const [i, { x, y, angle }] of pointsOf(strip.path).entries()) {
+    for (const [i, { x, y, angle }] of points.entries()) {
       data.set([x, y, Math.cos(angle), Math.sin(angle)], (index * MAX_POINTS + i) * 4);
     }
     this.#texture.needsUpdate = true;

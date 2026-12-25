@@ -282,7 +282,7 @@ director.play(shot, { then: 'hold', onEnd: () => {} });
 `throughKeys()` rests at the first and last stop and passes through the others. Write a `Shot` by hand for
 one that follows something. The camera glides into the first frame, unless `cut` is set. Afterwards the
 player has it back, `then: 'hold'` waits for them to take it, and `skip()` jumps to the end. For players
-who asked their system for less motion, moves become cuts.
+who asked their system for less motion, moves become cuts, unless the shot is `firm`.
 
 `leaveCarriage({ reveal: true })` is the slow first pull-back through the window. Without `reveal` it is
 the short trip, and `enterCarriage()` is the way back in. `worksOf(state)` in `works.ts` says where
@@ -297,7 +297,30 @@ good. The works are fitted into the rest, and the picture glides there when it c
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
 says what is drawn now.
 
-`view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
+`view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it. While some scenes are on it also
+says how many metres the train or the works have `rolling`, and how far `outdoors` the picture is, from 0 to 1.
+
+## Scenes
+
+The big moments, in which the world itself changes, are in `src/render/scenes`. A `Scene` is a pure function of the
+state and of the seconds since it began, counted in the game's own ticks (`arrivalSince` and the like). So a reload,
+a hidden tab or a fast-forward lands in the right moment, and any moment can be drawn and looked at. Nothing about a
+scene is saved, and nothing in it changes the rules.
+
+On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `World` draws accordingly:
+
+| Field | What it changes |
+|---|---|
+| `state` | Another state is drawn in place of the game's own. Keep one object for as long as it says the same: a new one counts as a loaded game |
+| `routes` | Where the strips lie. A `Route` is a list of points, one per cell, and a `shift` along them. The land keeps its order and whatever stands on it, so the player's own strip can go anywhere without being built again |
+| `amounts`, `hidden` | The `amount` of a fixture, and fixtures that are not there |
+| `outside` | Draws only the land, the train and what the scene has brought |
+| `train`, `works` | Where each carriage has gone, and the works with the train there, for the camera |
+| `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
+
+What a scene leaves out is drawn as always. It may not cost a draw call while it is not on. Its `cues` are sounds at a
+moment: `Scenes` hands out each one once, as it passes, and not at all after a jump in time. Camera moves of a scene
+play with `firm`, so they need a calm version of their own for players who asked for less motion.
 
 ## Building
 

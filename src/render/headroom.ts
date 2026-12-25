@@ -5,6 +5,7 @@ import type { ModelPart } from '../models/types.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, MAX_SECTIONS, MAX_STRIPS, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
 import type { Bay } from './bays.ts';
+import type { Route } from './route.ts';
 
 const MAX_CELLS = MAX_SECTIONS * CELLS_PER_SECTION;
 /** Cells around the middle of a machine that its tool can reach over. */
@@ -147,8 +148,8 @@ export class Headroom {
     this.#data.fill(PLENTY);
   }
 
-  /** `poses` holds where each part of the machine is in the world. */
-  add(row: number, strip: DeepReadonly<Strip>, bay: Bay, { still, moving, tool }: Underside, poses: readonly Matrix4[]): void {
+  /** `poses` holds where each part of the machine is in the world, and `route` where a scene has laid the strip. */
+  add(row: number, strip: DeepReadonly<Strip>, bay: Bay, { still, moving, tool }: Underside, poses: readonly Matrix4[], route: Route | null = null): void {
     if (!tool) return;
     const low = this.#low;
     low.set(still);
@@ -166,10 +167,11 @@ export class Headroom {
     for (let i = 1; i < REACH; i++) low[i] = Math.min(low[i]!, low[i - 1]! + SLOPE);
     for (let i = REACH - 2; i >= 0; i--) low[i] = Math.min(low[i]!, low[i + 1]! + SLOPE);
 
-    const cells = cellCount(strip);
+    const cells = route ? route.points.length - 1 : cellCount(strip);
+    const middle = route ? route.pointOf(bay.place) : bay.place;
     for (let i = 0; i < REACH; i++) {
-      let cell = bay.place + i - MIDDLE;
-      if (strip.joined) cell = (cell + cells) % cells;
+      let cell = middle + i - MIDDLE;
+      if (strip.joined && !route) cell = (cell + cells) % cells;
       else if (cell < 0 || cell >= cells) continue;
       const at = (row * MAX_CELLS + cell) * 4;
       this.#data[at] = Math.min(this.#data[at]!, low[i]!);

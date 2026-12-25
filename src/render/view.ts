@@ -12,7 +12,10 @@ import { Controls } from './controls.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
+import { Scenes } from './scenes/scenes.ts';
 import type { Stage } from './stage.ts';
+import { NO_STAGING } from './staging.ts';
+import type { Staging } from './staging.ts';
 import { Turntable } from './turntable.ts';
 import type { TurntablePose } from './turntable.ts';
 import { viewpoints } from './viewpoints.ts';
@@ -34,13 +37,16 @@ export class View {
   /** The player's tools. The interface chooses machines through this. */
   readonly builder: Builder;
   readonly controls: Controls;
+  /** The big moments, which play by themselves. */
+  readonly scenes: Scenes;
   readonly #world = new World();
-  readonly #camera = new PerspectiveCamera(40, 1, 0.1, 600);
+  readonly #camera = new PerspectiveCamera(40, 1, 0.1, 3000);
   #turntable: Turntable | null = null;
   #viewpoint: ViewpointName | null = null;
   /** Seconds since the world was last brought up to date. */
   #passed = 0;
   #state: ReadonlyState | null = null;
+  #staging: Staging = NO_STAGING;
   #margins: Readonly<Margins> = { top: 0, right: 0, bottom: 0, left: 0 };
   readonly #governor = new Governor();
   #detail: Detail | 'auto' = 'auto';
@@ -52,6 +58,7 @@ export class View {
     this.director.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.builder = new Builder(link);
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder);
+    this.scenes = new Scenes(this.#world.stage.content, this.director);
   }
 
   /** Holds a named viewpoint until the player moves the camera. */
@@ -148,13 +155,13 @@ export class View {
   prepare(state: ReadonlyState, alpha: number, seconds: number): void {
     fitToCanvas(this.renderer, this.#quality.pixelRatio);
     if (this.#turntable) return;
-    this.advance(state, seconds);
-    this.#world.sync(state, alpha, this.#camera.position, this.director.inside, this.builder, this.#passed);
+    this.advance(state, seconds, alpha);
+    this.#world.sync(state, alpha, this.#camera.position, this.director.inside, this.builder, this.#passed, this.#staging);
     this.#passed = 0;
   }
 
-  /** Moves the camera and the tools on without drawing. */
-  advance(state: ReadonlyState, seconds: number): void {
+  /** Moves the scenes, the camera and the tools on without drawing. */
+  advance(state: ReadonlyState, seconds: number, alpha = 1): void {
     this.#passed += seconds;
     this.#state = state;
     this.director.free.setMargins(this.#covered());
@@ -162,7 +169,8 @@ export class View {
     if (this.#viewpoint) this.director.hold(viewpoints[this.#viewpoint](state, works, this.#aspect()));
     this.#viewpoint = null;
     this.controls.update(state, works, seconds);
-    this.director.update(works, this.#aspect(), seconds);
+    this.#staging = this.scenes.update(state, works, alpha, this.#aspect());
+    this.director.update(this.#staging.works ?? works, this.#aspect(), seconds);
   }
 
   /** Draws what is already set up once more. */
@@ -171,10 +179,13 @@ export class View {
     this.renderer.render(this.stage.scene, this.#activeCamera());
   }
 
-  /** Where sound is heard from. `inside` is 1 in the carriage and 0 out in the shed. */
-  listener(): { inside: number; position: Vector3; right: Vector3 } {
+  /**
+   * Where sound is heard from. `inside` is 1 in the carriage and 0 out in the shed. In some scenes,
+   * `rolling` says how far something has rolled by itself, and `outdoors` is 1 under the open sky.
+   */
+  listener(): { inside: number; position: Vector3; right: Vector3 } & Scenes['sound'] {
     const right = new Vector3().setFromMatrixColumn(this.#camera.matrixWorld, 0);
-    return { inside: this.director.inside, position: this.#camera.position, right };
+    return { inside: this.director.inside, position: this.#camera.position, right, ...this.scenes.sound };
   }
 
   /** Where a point of the world is on the page, in pixels. */
