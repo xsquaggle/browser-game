@@ -213,6 +213,13 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
 }
 ```
 
+**Passengers** have moods. `src/techart/moods.ts` lists them, and `src/techart/postures.ts` holds the posture that each
+one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
+feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
+has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
+them. Call `sync` once per frame with the events of that frame, and `act(hat, mood)` when somebody speaks. Note that
+`fastForward()` drops events, so passengers sit through it unmoved.
+
 ## The camera
 
 `view.director` owns the camera, and everything that moves it goes through there. It has three modes.

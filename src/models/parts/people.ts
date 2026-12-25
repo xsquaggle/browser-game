@@ -185,6 +185,12 @@ function arm({ coat: name, trim, skin }: Person): BufferGeometry {
   );
 }
 
+/** A handkerchief held at its middle, for coughing into and for waving. It hangs down from a hand that is raised. */
+function handkerchief(): BufferGeometry {
+  const outline = [[-0.03, -0.045], [0.03, -0.045], [0.075, 0.03], [0.1, 0.12], [0.135, 0.21], [0.07, 0.185], [0.015, 0.26], [-0.035, 0.19], [-0.125, 0.23], [-0.1, 0.12], [-0.07, 0.03]] as [number, number][];
+  return ink(plate(outline, 0.05, { bevel: 0.018 }).rotateY(Math.PI / 2).translate(-0.075, 0, 0), 'signal', { tone: 0.5 });
+}
+
 /** The whole person in one small piece, for windows seen from across the shed. */
 function fromAfar(person: Person): BufferGeometry {
   const { coat: name, skin, size = 1, girth = 1 } = person;
@@ -196,7 +202,7 @@ function fromAfar(person: Person): BufferGeometry {
   ).scale(size, size, size);
 }
 
-/** Builds a person as a model of five parts. */
+/** Builds a person as a model of six parts. */
 export function passenger(person: Person): FixtureModel {
   const { size = 1, girth = 1 } = person;
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z).multiplyScalar(size);
@@ -211,6 +217,7 @@ export function passenger(person: Person): FixtureModel {
       ...([['arm-left', -1], ['arm-right', 1]] as const).map(([name, side]) => ({
         ...part, name, parent: 'body', position: at(SHOULDER.x, SHOULDER.y, side * SHOULDER.z * girth), geometry: sized(arm(person)),
       })),
+      { ...part, name: 'handkerchief', parent: 'arm-right', position: at(0, -0.4, 0), geometry: sized(handkerchief()) },
     ],
     far: fromAfar(person),
   };

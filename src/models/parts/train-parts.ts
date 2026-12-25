@@ -33,6 +33,9 @@ export const CARRIAGE_SIZE = {
   sill: { height: 0.94, z: -1.2 },
 } as const;
 
+/** From one floor to the next, where carriages stand on top of each other. */
+export const STOREY = 3.6;
+
 /** Middles of the windows along the carriage. */
 export const windowPlaces: readonly number[] = Array.from(
   { length: CARRIAGE_SIZE.window.count },

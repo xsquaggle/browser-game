@@ -20,9 +20,9 @@ const ball = (radius: number, across = 14, down = 10) => crease(new SphereGeomet
 /** Hats sit a little back on the head, so that the brim shows from behind. */
 const worn = (tilt: number, y: number, x = 0) => (geometry: BufferGeometry) => geometry.rotateZ(tilt).translate(x, y, 0);
 
-/** A brim that curls up by `lift` at its edge, two centimetres thick. */
+/** A brim that curls up by `lift` at its edge, two centimetres thick. It is closed below, for when the hat is raised. */
 function brim(reach: number, lift: number, sides: number): BufferGeometry {
-  return turned([[0.1, -0.012], ...curve([[reach * 0.62, -0.012], [reach * 0.92, lift * 0.5], [reach, lift]], 2), [reach - 0.012, lift + 0.022], ...curve([[reach * 0.9, lift * 0.5 + 0.022], [reach * 0.62, 0.012], [0.12, 0.014]], 1)], sides);
+  return turned([[0, -0.012], ...curve([[reach * 0.62, -0.012], [reach * 0.92, lift * 0.5], [reach, lift]], 2), [reach - 0.012, lift + 0.022], ...curve([[reach * 0.9, lift * 0.5 + 0.022], [reach * 0.62, 0.012], [0.12, 0.014]], 1)], sides);
 }
 
 type MakeHat = (inks: HatInks, far: boolean) => BufferGeometry;
@@ -63,7 +63,7 @@ export const hats = {
       return [Math.cos(angle) * reach, y + wave * ((reach - 0.2) / 0.25), -Math.sin(angle) * reach * 1.06] as const;
     });
     const rows = far ? [[0.44, -0.01], [0.44, 0.015], [0.17, 0.03], [0.14, 0.17], [0.05, 0.2]] : [[0.12, -0.02], [0.3, -0.02], [0.42, -0.012], [0.445, 0], [0.42, 0.014], [0.3, 0.008], [0.17, 0.012]];
-    const cloth = ink(put(loft(rows.map(([r, y]) => sheet(r!, y!)), { caps: far, fold: 60 })), main);
+    const cloth = ink(put(loft(rows.map(([r, y]) => sheet(r!, y!)), { caps: true, fold: 60 })), main);
     if (far) return join(cloth);
     return join(
       cloth,
@@ -153,7 +153,7 @@ export const hats = {
     const n = far ? 10 : 28;
     if (far) return join(ink(put(turned([[0.31, 0], [0.31, 0.03], [0.175, 0.03], [0.175, 0.15], [0, 0.15]], n)), main));
     return join(
-      ink(put(turned([[0.12, -0.01], [0.312, -0.01], [0.32, 0.005], [0.312, 0.02], [0.17, 0.02]], n)), main),
+      ink(put(turned([[0, -0.01], [0.312, -0.01], [0.32, 0.005], [0.312, 0.02], [0.17, 0.02]], n)), main),
       ink(put(turned([[0.174, 0.01], [0.174, 0.14], [0.162, 0.155], [0, 0.157]], n)), main),
       ink(put(turned([[0.176, 0.02], [0.186, 0.024], [0.186, 0.094], [0.176, 0.098]], n)), trim),
       ...[-1, 1].map((side) => ink(put(plate([[0, 0], [0.085, 0.045], [0.085, -0.045]], 0.02, { bevel: 0.005 }).rotateY((side * Math.PI) / 2).translate(-0.02, 0.058, 0.185).rotateY(Math.PI * 0.62)), trim)),

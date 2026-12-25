@@ -41,13 +41,14 @@ export function lookOf(kind: string, entries: readonly ManifestEntry[] = manifes
   };
 }
 
-/** The same, starting from a model id. A model with no use yet moves if an animation has its name. */
+/** The same, starting from a model id. Without an entry it moves if an animation has its name, or that of its first variety. */
 export function lookForModel(model: string): Look {
   const entry = manifest.find((e) => e.model === model);
   if (entry) return lookOf(entry.id);
+  const first = model.replace(/-\d+$/, '');
   return Object.values(TEST_LOOKS).find((look) => look.model === model) ?? {
     model,
-    animation: hasAnimation(model) ? model : null,
+    animation: hasAnimation(model) ? model : hasAnimation(first) ? first : null,
     strikeAt: 0,
   };
 }
