@@ -69,8 +69,14 @@ describe('validateManifest', () => {
     ]);
   });
 
+  it('counts a file that nobody has made yet as empty', () => {
+    const { errors, empty } = validateManifest([finished], { ...assets, icon: [] });
+    expect(errors).toEqual([]);
+    expect(empty).toEqual([{ entry: 'press', field: 'icon', owner: 'Interface' }]);
+  });
+
   it('reports assets that nothing uses', () => {
-    const { unused } = validateManifest([finished], { ...assets, model: ['press', 'orphan'] });
+    const { unused } = validateManifest([finished], { ...assets, model: ['press', 'press-2', 'orphan'] });
     expect(unused).toEqual([{ field: 'model', id: 'orphan' }]);
   });
 });

@@ -16,6 +16,10 @@ export function modelIds(): string[] {
   return [...builders.keys()].sort();
 }
 
+export function hasModel(id: string): boolean {
+  return builders.has(id);
+}
+
 /**
  * A model and its varieties: `tree` finds tree.model.ts, tree-2.model.ts, tree-3.model.ts and
  * so on. The renderer mixes them, so a new variety is only a new file.

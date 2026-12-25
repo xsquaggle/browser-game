@@ -1,6 +1,6 @@
 # Voice
 
-Owned by world and writing. Every text is in `src/words`, names and descriptions are in the manifest, and the
+Owned by world and writing. Every text is in `src/words`, names and descriptions are in `src/content/names.ts`, and the
 checks in `src/words/words.test.ts` enforce the limits below.
 
 The joke is that nobody in the game is joking. The Company is embarrassed and will not say so. The passengers are
