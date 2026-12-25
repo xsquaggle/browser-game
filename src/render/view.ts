@@ -10,6 +10,7 @@ import type { BuildLink } from './builder.ts';
 import { CameraDirector } from './camera/director.ts';
 import type { Margins } from './camera/margins.ts';
 import { Controls } from './controls.ts';
+import type { Note } from './drive.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
@@ -127,6 +128,11 @@ export class View {
    */
   markPeg(strip: string, peg: number | null): void {
     this.#world.markedPeg = peg === null ? null : { strip, peg };
+  }
+
+  /** Tells whatever moves with the melody which note sounded last. Null while there is none. */
+  set note(note: Note) {
+    this.#world.note = note;
   }
 
   /** Puts one bay in the spotlight, for a machine that the player should place there. */

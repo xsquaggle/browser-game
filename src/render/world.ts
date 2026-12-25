@@ -11,6 +11,7 @@ import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
 import { Drive } from './drive.ts';
+import type { Note } from './drive.ts';
 import { Fixtures } from './fixtures.ts';
 import { Happenings } from './happenings.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -63,6 +64,8 @@ export class World {
   markedPeg: MarkedPeg | null = null;
   /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
+  /** The note of the melody that sounded last, for whatever moves with it. */
+  note: Note = null;
   readonly #happenings = new Happenings(this.stage.content);
   readonly #strips = new Strips(this.stage.content, this.#happenings.falling);
   readonly #motions = new MachineMotions(this.#strips);
@@ -115,6 +118,7 @@ export class World {
     if (this.#staged && !staging.light) this.#light.restore();
     this.#happenings.begin(state);
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
+    this.#drive.note = this.note;
     this.#drive.begin(state, worksOf(state), alpha, this.#moment, seconds, staging);
     this.#syncMachines(state, alpha, builder, seconds, staging);
     this.#drive.end(state);

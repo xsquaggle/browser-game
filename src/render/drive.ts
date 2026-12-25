@@ -71,7 +71,12 @@ const foot = new Matrix4().makeTranslation(LINE.foot.x - BAY / 2, LINE.y, LINE.z
 const ON_SHAFT = foot.clone().multiply(turn.makeRotationY(Math.PI / 2));
 const ON_UPRIGHT = foot.clone().multiply(turn.makeRotationX(Math.PI / 2)).multiply(turn.makeRotationZ(Math.PI / TEETH.bevel));
 
+/** A note of the melody: its height, 0 to 1, and how long ago it sounded. Null while there is none. */
+export type Note = { height: number; secondsAgo: number } | null;
+
 export class Drive {
+  /** What the organ's lids play along to. */
+  note: Note = null;
   readonly #parent: Object3D;
   readonly #batches = new Map<string, ModelBatch>();
   readonly #lines = new Map<ShaftRun, Line>();
@@ -229,13 +234,26 @@ export class Drive {
     if (loaded) this.#pipes = Array.from({ length: count }, () => Infinity);
     while (this.#pipes.length < count) this.#pipes.push(0);
     this.#pipes.length = count;
-    const lid = lidAt(travel, speed, count);
+    const restless = this.#used > RESTLESS;
+    const lid = speed > 0 ? this.#lid(travel, speed, count, restless) : null;
     for (const [i, standing] of this.#pipes.entries()) {
       this.#pipes[i] = standing + seconds;
       const { x: aside, top } = ORGAN.pipes[i]!;
-      const open = Math.max(speaking(standing - LANDING), this.#used > RESTLESS && lid.pipe === i ? lid.open : 0);
+      const open = Math.max(speaking(standing - LANDING), lid?.pipe === i ? lid.open : 0);
       this.#add('organ-pipe', at(stage.from + x + aside, stage.y + y + top + falling(standing), z + ORGAN.pipe.z), travel, open);
     }
+  }
+
+  /** The lid that is up. The organ plays the melody under its breath, and out loud once steam gets short. */
+  #lid(travel: number, speed: number, pipes: number, restless: boolean): { pipe: number; open: number } | null {
+    if (this.note) {
+      const { height, secondsAgo } = this.note;
+      return { pipe: Math.min(pipes - 1, Math.floor(height * pipes)), open: hop(secondsAgo) * (restless ? 1 : MURMUR) };
+    }
+    if (!restless) return null;
+    const beat = Math.floor(travel / HOP);
+    const finger = FINGERS[((beat % FINGERS.length) + FINGERS.length) % FINGERS.length]!;
+    return { pipe: finger % pipes, open: hop((travel - beat * HOP) / speed) };
   }
 }
 
@@ -253,16 +271,11 @@ function speaking(since: number): number {
 
 const ease = (from: number, to: number, seconds: number, over: number) => from + (to - from) * (1 - Math.exp((-3 * seconds) / over));
 
-/** The order in which the lids hop when there is no tune to follow, by pipe. */
-const FINGERS = [0, 2, 4, 1, 3, 5, 2, 0, 5, 3, 1, 4];
-/** Cells from one hop to the next, and how many seconds a lid is up. */
+/** The order in which the lids hop when there is no melody to follow, by pipe. */
+const FINGERS = [0, 2, 4, 1, 3, 0, 3, 1, 4, 2];
+/** Cells from one hop to the next, how many seconds a lid is up, and how far while there is steam to spare. */
 const HOP = 2;
 const UP = 0.26;
+const MURMUR = 0.4;
 
-function lidAt(travel: number, speed: number, pipes: number): { pipe: number; open: number } {
-  if (speed <= 0) return { pipe: -1, open: 0 };
-  const beat = Math.floor(travel / HOP);
-  const seconds = (travel - beat * HOP) / speed;
-  const finger = FINGERS[((beat % FINGERS.length) + FINGERS.length) % FINGERS.length]!;
-  return { pipe: finger % pipes, open: seconds < UP ? Math.sin((seconds / UP) * Math.PI) : 0 };
-}
+const hop = (seconds: number) => (seconds < UP ? Math.sin((seconds / UP) * Math.PI) : 0);

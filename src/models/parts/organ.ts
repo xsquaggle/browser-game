@@ -85,12 +85,12 @@ export function organNeedle(): BufferGeometry {
 /** One boiler. Its origin is the middle of its top edge, and it hangs down into its socket. */
 export function organPipe(): BufferGeometry {
   const { radius: r, length } = pipe;
-  // One step lighter than the windows behind it on the left, where the moon comes from, and in shade on the right. Nothing
-  // in between, which would spray grain over the whole pipe.
-  const lit = (_at: unknown, facing: { x: number }) => (facing.x < 0.3 ? 1 : 0);
+  // One clean stripe of moonlight down its left third. The rest is flat, far enough from every edge between two plates to
+  // stay free of grain, which would otherwise cover something as narrow as this from top to bottom.
+  const lit = (_at: unknown, facing: { x: number }) => (facing.x < -0.4 ? 0.5 : -0.25);
   const strap = (y: number) => ink(turned([[r, y - 0.07], [r + 0.04, y - 0.05], [r + 0.04, y + 0.05], [r, y + 0.07]], 20), 'navy', { tone: 0.2 });
   return join(
-    ink(turned([[r, -length], [r, -0.12], [r + 0.02, -0.1]], 24), 'dusk', { to: 'lilac', blend: lit, tone: -0.12 }),
+    ink(turned([[r, -length], [r, -0.12], [r + 0.02, -0.1]], 24), 'lilac', { tone: lit }),
     ink(turned([[r - 0.02, -0.12], [r + 0.07, -0.1], [r + 0.07, 0], [r - 0.06, 0.02], [r - 0.08, -0.3], [0, -0.3]], 24), 'brass'),
     ...[-3, -6, -9].map(strap),
     // The mouth: a brass lip over a dark slot.
