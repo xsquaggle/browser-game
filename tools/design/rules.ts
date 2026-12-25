@@ -445,10 +445,12 @@ export class Strip {
       case 'crimper': {
         // The rollers lift over cells where anything stands, so land must be cleared first.
         const standing = Math.max(land[o + TREES]!, land[o + HOUSES]!, land[o + SHEEP]!);
-        if (m.fit === 'plough' && standing > 0) for (let k = 0; k < STANDING; k++) {
-          const amount = land[o + TREES + k]! * c;
-          land[o + TREES + k]! -= amount;
-          this.#fresh[s * STANDING + k]! *= 1 - c;
+        if (m.fit === 'plough') for (let k = 0; k < STANDING; k++) {
+          // The blade runs ahead of the rollers and clears every cell, also those that the rollers then miss.
+          const amount = land[o + TREES + k]!;
+          if (amount === 0) continue;
+          land[o + TREES + k] = 0;
+          this.#fresh[s * STANDING + k] = 0;
           this.shaken += amount;
           this.#shed(m.at, k, amount);
         }

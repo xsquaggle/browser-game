@@ -142,14 +142,14 @@ An improvement changes what a machine does, can be seen on it, and is right or w
 stands. Only four upgrades raise a number: carriages, boiler, gearing, and how many shafts may run fast.
 
 **Fittings.** A machine has room for one. It can be taken off again for what it cost, so trying one is free, and the
-machine's label shows what each would add or take away. The price rises by 30% with every one of a kind.
+machine's label shows what each would add or take away in fares. The price rises by 30% with every one of a kind.
 
 | Fitting | Fits | What the machine then does | The question it asks |
 |---|---|---|---|
 | Mallet | Shepherd, Planter, Village Press | knocks things in, so that they set in half the time | which machine stands too late on its run? |
 | Feeler | all but the Crimper | reaches ahead and works only where it finds what it is set to: clear land, taken land, a hill, or flat ground. Its pegs still count | where does this machine spoil what others made? |
 | Felt | Shaker | knocks off what stands, and leaves hills and grass alone | is it the things that have to go, or the land under them as well? |
-| Plough | Crimper | where a peg is, it shoves off whatever stands there and presses a new hill. Where none is, it lifts over the land | who makes flat ground now, and where does all that falls go? |
+| Plough | Crimper | where a peg is, a blade ahead of the rollers shoves off whatever stands, and they press a new hill. Where none is, both lift over the land. On a belt that is too fast for the rollers, land is cleared but not pressed | who makes flat ground now, and where does all that falls go? |
 
 **Shafts.** A line shaft drives the machines on each run of the shed. A lever sets it slow or fast, for free, and on a fast
 one every machine works at twice its pace. The first step lets one run go fast, the second lets two, out of four.
@@ -288,6 +288,6 @@ Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits
 
 This was the largest risk, so it was tested before any content was made, with a model of these rules and
 scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice
-seven to twelve clearly different layouts earn within 15% of the best one found. After the splice it is three, on the game's own
-rules, which is enough to choose from but still the narrowest part. The best layout changes at every step. No person has played it yet.
+ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it is four, and
+between the splice and the Weather Loft it is still the narrowest, with two. The best layout changes at every step. No person has played it yet.
 Method, results and limits are in `tools/design/README.md`.

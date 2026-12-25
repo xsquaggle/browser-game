@@ -25,8 +25,8 @@ stand on which run, and which scenes earn the money. A layout counts as **viable
 
 ## What it found
 
-From the run that wrote `reference-layouts.json` (200 thousand tries, seed 1). Each point has the steam, speed, oil and
-paste that the scripted players own by then. The second column is the same layouts on the game's own rules:
+From the run that wrote `reference-layouts.json` (100 thousand tries, seed 1). Each point has the steam, speed, fittings and
+fast shafts that the scripted players own by then. The second column is the same layouts on the game's own rules:
 
 | Point in the game | Viable in the model | Of those, viable in the game | Old best layout, unchanged, against the new best |
 |---|---|---|---|
@@ -72,6 +72,27 @@ The first version of this test found two layouts at point E. These were the caus
 Along the way these rules went, and the late loop did not get narrower for it: memory of the lap before last, repeats
 against two sections, a separate share for each, steam for belt speed and different steam for each machine, grass wear, the
 tension wheel, the reach of hoists, and the exception for mountains that match the land in front.
+
+### Why better machines were worth nothing, and what changed
+
+Oil and paste raised numbers, so they were to be replaced by fittings and shafts. In the first test neither was worth more
+than a few percent to a good layout. These were the causes:
+
+- **Nets fed machines without limit.** Whatever lay there came on top of a machine's own work at once, so pace hardly
+  counted after the splice. Now a hoist brings a machine no more than its own pace.
+- **There was steam for too many machines.** With 16, a slow machine was answered with one more of the same. The boiler now ends at 12.
+- **The model let things set half a section too early.** A Shepherd in the last bay looked safe, and its sheep fell. Players
+  who trusted the model stayed poor for an hour.
+
+What was tried, on the game's own rules with twelve scripted players:
+
+| Idea | What happened | Now |
+|---|---|---|
+| Fast shaft at double steam | 4 of 12 bought one, and it was worth little to them | costs no steam. All buy one, and they pick all four runs |
+| Flywheel, saves up work for six sections | worth 0% every time it was bought | dropped |
+| Flywheel, needs no steam at half the pace | eight or nine bought by every player, on everything | dropped |
+| Second star or crook, twice the pace | in seven of nine good layouts | dropped, it is a fast shaft for one machine |
+| Plough that works on every section | too thin on a fast belt, and the land turned patchy. One player was stuck for an hour | works only where a peg is |
 
 ### Why some players got stuck after the splice
 
