@@ -11,7 +11,7 @@ export const PLOUGH = {
   prow: -2.6,
   below: { down: -1.4, up: -1.9 },
   /** How far it is lifted, and how deep it bites into a hill. */
-  lifts: 0.85,
+  lifts: 0.83,
   bites: 0.55,
 } as const;
 /** Radians that the nose goes up when the blade is off the land. */

@@ -23,15 +23,18 @@ export const UPRIGHT = (76 * Math.PI) / 180;
 const HEEL = 0.05;
 /** The upper side gives way as well, by this share of the lower one. What is squeezed out goes to the sides. */
 const GIVES = 0.5;
-const BULGE = 0.12;
+const BULGE = 0.08;
 
 const beater: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
 const turn = new Quaternion();
 
-/** `aside` is how far the mitten has been turned out of the plane that its beater swings in. */
-function mitten(name: 'first' | 'second', aside: number): (pose: PartPose, input: AnimationInput) => void {
-  const [across, along] = [Math.sin(aside), Math.cos(aside)];
-  const axle = new Vector3(along, 0, across);
+/**
+ * It swings as its beater does, but points to its own side, and the one on the left lies on its back. So everything
+ * is turned into its own directions here.
+ */
+function mitten(name: 'first' | 'second', side: 1 | -1): (pose: PartPose, input: AnimationInput) => void {
+  const [across, along] = [-side * Math.sin(FELT.aside), Math.cos(FELT.aside)];
+  const axle = new Vector3(side * along, 0, across);
   return (pose, input) => {
     shaker[`handle-${name}`]!(beater, input);
     const swing = beater.rotation.x;
@@ -46,13 +49,13 @@ function mitten(name: 'first' | 'second', aside: number): (pose: PartPose, input
     // The head whips about the neck.
     const up = FELT.neck * (Math.sin(swing) - Math.sin(turned)) + middle * Math.cos(turned);
     const back = FELT.neck * (Math.cos(turned) - Math.cos(swing)) + middle * Math.sin(turned);
-    pose.position.set(-back * across, up, back * along);
+    pose.position.set(-side * back * across, side * up, back * along);
     pose.rotation.setFromQuaternion(turn.setFromAxisAngle(axle, turned));
     const wide = 1 + BULGE * (1 - squash);
     pose.scale.set(wide, squash, wide);
   };
 }
 
-const animation: Animation = { ...nuts, 'mitten-first': mitten('first', FELT.aside), 'mitten-second': mitten('second', -FELT.aside) };
+const animation: Animation = { ...nuts, 'mitten-first': mitten('first', -1), 'mitten-second': mitten('second', 1) };
 
 export default animation;

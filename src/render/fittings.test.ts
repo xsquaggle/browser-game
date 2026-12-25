@@ -1,11 +1,12 @@
 import { DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { STRIP_THICKNESS } from '../models/measures.ts';
+import { BAY, STRIP_THICKNESS } from '../models/measures.ts';
 import { getModel } from '../models/registry.ts';
 import { BEATER, NECK } from '../models/shaker.model.ts';
 import { Simulation, pegAt, stateWith } from '../sim/index.ts';
 import type { Feel, MachineBeat, Placed } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
+import type { AnimationInput } from '../techart/animation.ts';
 import { FELT, UPRIGHT } from '../techart/animations/felt.animation.ts';
 import { FITTED, TAKEN_OFF, backwards, hangs, hookHangs, takesIt } from '../techart/fitting-moment.ts';
 import { findBay } from './bays.ts';
@@ -195,6 +196,27 @@ describe('the blade of a plough', () => {
     expect(highest).toBeLessThan(0.05);
   });
 
+  it.each([12, 24, 40])('touches the land on the beat that the sound knocks on, at %i sections a minute', (sectionsPerMinute) => {
+    const watched = new Watched({ ...plough, pegs: '11000000' }, forest);
+    watched.sim.dispatch({ type: 'set-speed', sectionsPerMinute });
+    const [strip] = watched.sim.state.strips;
+    const inUnder = () => watched.machine.pegs[pegAt(strip!, findBay(watched.sim.state, watched.machine)!.place - 5)];
+    const knocks: number[] = [], landed: number[] = [];
+    let before = watched.look(1).found;
+    for (let tick = 0; tick < 3000; tick++) {
+      const was = inUnder();
+      watched.sim.step();
+      if (inUnder() && !was) knocks.push(tick);
+      for (let i = 0; i < FRAMES; i++) {
+        const { found } = watched.look(i / FRAMES);
+        if (found > 0.93 && before <= 0.93 && !(tick - landed.at(-1)! < 8)) landed.push(tick + i / FRAMES);
+        before = found;
+      }
+    }
+    expect(knocks.length).toBeGreaterThan(2);
+    for (const knock of knocks.slice(1, -1)) expect(Math.min(...landed.map((land) => Math.abs(land - knock))), `ticks from ${knock}`).toBeLessThanOrEqual(1.5);
+  });
+
   it('moves the same way however many frames there are', () => {
     const [coarse, fine] = [1, 6].map((frames) => {
       const watched = new Watched(plough, forest);
@@ -221,21 +243,69 @@ describe('the blade of a plough', () => {
   });
 });
 
+describe('the nose of a plough', () => {
+  const CELL = 0.08;
+  /** The furthest that these parts reach along the strip, seen from there, over a grid across it. */
+  const seen = (id: string, side: 1 | -1, wanted: RegExp, inputs: readonly Partial<AnimationInput>[]) => {
+    const { parts } = getModel(id);
+    const rig = new Rig(parts, getAnimation(id));
+    const furthest = new Map<string, number>();
+    const corners = [new Vector3(), new Vector3(), new Vector3()] as const;
+    const at = new Vector3();
+    for (const input of inputs) {
+      rig.pose(new Matrix4(), { ...idleInput(), ...input });
+      for (const [i, { name, geometry }] of parts.entries()) {
+        if (!wanted.test(name)) continue;
+        const position = geometry.getAttribute('position');
+        const count = geometry.index?.count ?? position.count;
+        for (let k = 0; k < count; k += 3) {
+          corners.forEach((corner, n) => corner.fromBufferAttribute(position as never, geometry.index?.getX(k + n) ?? k + n).applyMatrix4(rig.poses[i]!));
+          const [a, b, c] = corners;
+          if (Math.max(side * a.x, side * b.x, side * c.x) < 1) continue;
+          const steps = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
+          for (let u = 0; u <= steps; u++) {
+            for (let v = 0; v <= steps - u; v++) {
+              at.copy(a).multiplyScalar(1 - (u + v) / steps).addScaledVector(b, u / steps).addScaledVector(c, v / steps);
+              const key = `${Math.round(at.y / CELL)} ${Math.round(at.z / CELL)}`;
+              furthest.set(key, Math.max(furthest.get(key) ?? -Infinity, side * at.x));
+            }
+          }
+        }
+      }
+    }
+    return furthest;
+  };
+  const nose = seen('plough', -1, /^(blade|shaft)$/, Array.from({ length: 9 }, (_, i) => ({ found: i / 8 })));
+  const stroke = Array.from({ length: 9 }, (_, i) => i / 8).map((t) => ({ beat: t, charge: t, sinceStrike: t, cellsSinceStrike: t, striking: 1, phase: t, travel: t * 8 }));
+
+  it.each(['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft', 'shaker'])('stays clear of a %s in the next bay, wherever the blade is', (id) => {
+    let gap = Infinity;
+    for (const [key, x] of seen(id, 1, /./, stroke)) gap = Math.min(gap, BAY - x - (nose.get(key) ?? -Infinity));
+    expect(gap).toBeGreaterThan(0.05);
+  });
+});
+
 describe('mittens of felt', () => {
   const [shaker, felt] = ['shaker', 'felt'].map((id) => ({ parts: getModel(id).parts, rig: new Rig(getModel(id).parts, getAnimation(id)) })) as [Skin, Skin];
   interface Skin { parts: ReturnType<typeof getModel>['parts']; rig: Rig }
   /** One stroke of both beaters, from a blow to the next. */
   const stroke = Array.from({ length: 61 }, (_, i) => ({ ...idleInput(), padded: 1, charge: i / 60, sinceStrike: (i / 60) * 1.2, beat: i / 60, striking: 1 }));
   const at = new Vector3();
-  const highest = ({ parts, rig }: Skin, wanted: string) => {
-    let y = -Infinity;
+  const reach = ({ parts, rig }: Skin, wanted: string) => {
+    const y = { min: Infinity, max: -Infinity };
     for (const [i, { name, geometry }] of parts.entries()) {
       if (!name.startsWith(wanted)) continue;
       const position = geometry.getAttribute('position');
-      for (let k = 0; k < position.count; k++) y = Math.max(y, at.fromBufferAttribute(position as never, k).applyMatrix4(rig.poses[i]!).y);
+      for (let k = 0; k < position.count; k++) {
+        at.fromBufferAttribute(position as never, k).applyMatrix4(rig.poses[i]!);
+        y.min = Math.min(y.min, at.y);
+        y.max = Math.max(y.max, at.y);
+      }
     }
     return y;
   };
+  const highest = (skin: Skin, wanted: string) => reach(skin, wanted).max;
+  const lowest = (skin: Skin, wanted: string) => reach(skin, wanted).min;
 
   it('are cut to the measures of the beaters', () => {
     const [x, z] = [NECK[0] - BEATER.hub, NECK[1]];
@@ -255,7 +325,7 @@ describe('mittens of felt', () => {
         const away = new Vector3().setFromMatrixColumn(wool.matrixWorld, 1).normalize();
         const canes = shaker.parts[head]!.geometry.getAttribute('position');
         // Nobody sees the side that lies on the slats.
-        const sides = wool.matrixWorld.getMaxScaleOnAxis() > 1.001 ? [-1] : [1, -1];
+        const sides = wool.matrixWorld.getMaxScaleOnAxis() > 1.001 ? [name === 'first' ? 1 : -1] : [1, -1];
         let bare = 0, looked = 0;
         for (let k = 0; k < canes.count; k += 41, looked += 1) {
           at.fromBufferAttribute(canes as never, k).applyMatrix4(shaker.rig.poses[head]!);
@@ -274,17 +344,18 @@ describe('mittens of felt', () => {
     expect(highest(felt, 'mitten-first')).toBeCloseTo(BEATER.slats, 1);
     for (const input of stroke) {
       felt.rig.pose(new Matrix4(), input);
-      expect(highest(felt, 'mitten')).toBeLessThan(-STRIP_THICKNESS);
+      expect(highest(felt, 'mitten')).toBeLessThan(-STRIP_THICKNESS / 2);
     }
   });
 
   it('take the rattle out of the beaters', () => {
     const after = (padded: number, since: number) => {
-      shaker.rig.pose(new Matrix4(), { ...idleInput(), padded, charge: 0.05, sinceStrike: since });
-      return highest(shaker, 'head-first');
+      shaker.rig.pose(new Matrix4(), { ...idleInput(), padded, charge: 0.02, sinceStrike: since });
+      return lowest(shaker, 'head-first');
     };
-    expect(after(1, 0.05)).toBeCloseTo(BEATER.slats, 1);
-    expect(after(0, 0.05)).toBeLessThan(after(1, 0.05));
+    // The canes stand up while they bounce, and in felt they do not move.
+    expect(after(0, 0.05)).toBeLessThan(after(0, 0) - 0.2);
+    expect(after(1, 0.05)).toBeCloseTo(after(1, 0), 5);
   });
 });
 

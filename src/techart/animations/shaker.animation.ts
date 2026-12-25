@@ -12,6 +12,8 @@ const SLAP = 76 * DEGREE;
 /** The part of it that only the last of the strength wins back. */
 const STRAIN = 17 * DEGREE;
 const BOUNCE = 9 * DEGREE;
+/** In felt it lies this much less flat, with the wool between the canes and the strip. */
+const PADDING = 3.4 * DEGREE;
 /** Seconds that the bounce lasts, and that the beater then takes to come up. */
 const BOUNCING = 0.11;
 const RISING = 0.28;
@@ -52,8 +54,9 @@ function swing(pose: PartPose, { falling, since, strength }: Beater, { padded }:
   // On a fast belt it is ready again before it had the time to come up.
   const up = Math.max(smooth((since - BOUNCING) / RISING), rested);
   const bounce = since < BOUNCING ? (1 - padded) * BOUNCE * Math.sin((since / BOUNCING) * Math.PI) : 0;
-  const back = SLAP - (SLAP - STRAIN * (1 - rested)) * up - bounce * (1 - up);
-  pose.rotation.x = back + (SLAP - back) * falling;
+  const flat = SLAP - PADDING * padded;
+  const back = flat - (flat - STRAIN * (1 - rested)) * up - bounce * (1 - up);
+  pose.rotation.x = back + (flat - back) * falling;
 }
 
 function whip(pose: PartPose, { falling, since }: Beater, { padded }: AnimationInput): void {

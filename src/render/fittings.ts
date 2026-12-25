@@ -43,8 +43,8 @@ const AHEAD = (manifest.find(({ id }) => id === 'plough')!.design as { shovesAhe
 const FALL = { pull: 34, rebound: 0.24, still: 0.9 };
 /** How hard it is drawn up. It begins and ends softly. */
 const HOIST = 11;
-/** Seconds beforehand that it is let go, to be down in time. */
-const EARLY = 0.24;
+/** Seconds that it needs to be down on the beat that brings a cell with a peg, with a tick to spare. The sound knocks on that beat. */
+const EARLY = Math.sqrt(2 / FALL.pull) + 1 / TICKS_PER_SECOND;
 /** Longer than this between two frames is a jump in time. */
 const AT_ONCE = 0.5;
 /** The roller stays up over the middle of a cell, and is down again this many cells further on. */
@@ -210,8 +210,7 @@ class Worn {
       this.#seeks += clamp(way - Math.round(way / FEELS.length) * FEELS.length, (FEELS.length / 2) * (seconds / CLOCK));
       input.under = this.#under(strip, place, input.travel, FEELER.x, (slot) => tops.topOf(strip, slot));
     } else if (machine.fitting === 'plough') {
-      const ahead = (cells: number) => machine.pegs[pegAt(strip, place - AHEAD - cells)]!;
-      this.#wanted = ahead(0) || ahead(Math.ceil(EARLY * input.speed)) ? 1 : 0;
+      this.#wanted = shoves(machine, strip, place, input) ? 1 : 0;
       if (Number.isNaN(this.#found) || time > AT_ONCE) [this.#found, this.#falls] = [this.#wanted, 0];
       this.#swing(time);
       input.under = this.#under(strip, place, input.travel, PLOUGH.below.up, (slot) => tops.groundOf(strip, slot));
@@ -259,6 +258,14 @@ function topAt(strip: DeepReadonly<Strip>, place: number, step: number, top: (sl
   const ahead = place - (step - strip.steps);
   if (!strip.joined && (ahead < 0 || ahead >= cellCount(strip))) return 0;
   return top(slotAt(strip, ahead));
+}
+
+/** Whether the blade of a plough has to be down for the cell under it, or is on its way down for the next one with a peg. */
+function shoves({ pegs }: DeepReadonly<Machine>, strip: DeepReadonly<Strip>, place: number, { travel, speed }: AnimationInput): boolean {
+  for (let next = 0; next === 0 || strip.steps + next - travel <= EARLY * speed; next++) {
+    if (pegs[pegAt(strip, place - AHEAD - next)]) return true;
+  }
+  return false;
 }
 
 const clamp = (way: number, most: number): number => Math.max(-most, Math.min(most, way));
