@@ -108,6 +108,7 @@ async function building(page: Page): Promise<void> {
 
   // Every run can be pointed at from the view the game opens with.
   await page.keyboard.press('1');
+  await settle(page);
   for (const [run, bay] of [['stage', 0], ['ceiling', 2], ['floor', 0], ['floor', 8], ['return', 5]] as const) {
     await moveTo(page, await at(page, run, bay));
     const { tool, spot } = await tools(page);
