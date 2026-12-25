@@ -129,8 +129,8 @@ export async function letters(page: Page, expect: Expect): Promise<void> {
     for (let i = 0; i < 400 && game.state().arrival !== 'arrived'; i++) game.playSeconds(0.5);
     game.dispatch({ type: 'cut' });
   }, writeSave(stateWith({ phase: 'loop', sectionsPerMinute: 36, stationParts: 6, levels: { gearing: 3 }, machines: [{ kind: 'crimper', run: 'floor', bay: 0 }] })));
-  // The last scene may play first.
-  for (let i = 0; i < 100 && (await page.locator('.arrival').count()) === 0; i++) {
+  // The last scene plays first. It takes about 100 seconds.
+  for (let i = 0; i < 150 && (await page.locator('.arrival').count()) === 0; i++) {
     await page.evaluate(() => window.testInterface!.playSeconds(1));
     await wait(0.1);
   }
@@ -148,6 +148,8 @@ export async function speech(page: Page, expect: Expect): Promise<void> {
   const said = await page.evaluate(() => {
     const game = window.testInterface!;
     game.reset(1);
+    // As a player begins again: with passengers who have not said anything yet.
+    game.dispatch({ type: 'begin-again' });
     const slip = document.querySelector<HTMLElement>('.says')!;
     for (let i = 0; i < 100 && slip.hidden; i++) {
       game.dispatch({ type: 'crank' });

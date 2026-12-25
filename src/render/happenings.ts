@@ -12,7 +12,8 @@ import { Effects, MOST_COINS, coinLands } from '../techart/effects/index.ts';
 import type { SnowSource } from '../techart/effects/index.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
-import { frameAt } from './route.ts';
+import { frameAt, frameOn, pointOn } from './route.ts';
+import type { Staging } from './staging.ts';
 import { CARRIAGE, worksOf } from './works.ts';
 
 /** The machine that lets it snow. */
@@ -74,7 +75,7 @@ export class Happenings {
   }
 
   /** Call it last. */
-  end(state: ReadonlyState, alpha: number, { now, passed }: Moment, events: readonly SimEvent[]): void {
+  end(state: ReadonlyState, alpha: number, { now, passed }: Moment, events: readonly SimEvent[], { routes, outside }: Staging): void {
     const seconds = now / TICKS_PER_SECOND;
     const main = mainStrip(state);
     for (const event of events) {
@@ -82,10 +83,16 @@ export class Happenings {
       if (event.type === 'section-seen' && passed <= JUMP) this.#pay(state, event, seconds);
     }
     // The seam is the edge that lay at the start of the strip when it was closed.
-    if (main.joined) frameAt(main.path, (travelOf(main, alpha) - state.splicedAt) % cellCount(main), this.#seam);
+    if (main.joined) {
+      const cells = cellCount(main);
+      const place = (travelOf(main, alpha) - state.splicedAt) % cells;
+      const route = routes?.[0];
+      if (route) frameOn(route.points, pointOn(route, place, cells), main.path.z, this.#seam);
+      else frameAt(main.path, place, this.#seam);
+    }
 
     for (const id of this.#snow.keys()) if (!state.machines.some((machine) => machine.id === id)) this.#snow.delete(id);
-    this.#effects.update(seconds, [...this.#snow.values()].filter(({ amount }) => amount > 0.01));
+    this.#effects.update(seconds, outside ? [] : [...this.#snow.values()].filter(({ amount }) => amount > 0.01));
   }
 
   /** One coin for each that a single passenger pays, so a rich section is seen to be rich. */

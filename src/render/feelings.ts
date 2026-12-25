@@ -68,13 +68,22 @@ export class Feelings {
   #watching: { seats: readonly number[]; until: number } = { seats: [], until: 0 };
   #now = 0;
 
-  /** Call once per frame. `now` is the moment on screen in ticks. */
-  sync(state: ReadonlyState, events: readonly SimEvent[], now: number): void {
+  /**
+   * Call once per frame. `now` is the moment on screen in ticks. `ridingOn` if another game that begins
+   * now is the next stage of the same journey, so that nobody jumps in their seat.
+   */
+  sync(state: ReadonlyState, events: readonly SimEvent[], now: number, ridingOn = false): void {
+    const passed = now / TICKS_PER_SECOND - this.#now;
     this.#now = now / TICKS_PER_SECOND;
     const loaded = state.strips !== this.#strips;
     if (loaded) {
       this.#strips = state.strips;
-      this.people.length = 0;
+      this.people.length = ridingOn ? Math.min(this.people.length, storeysOf(state) * BENCHES[0]!.length) : 0;
+      // The clock of the new game reads something else.
+      for (const person of this.people) {
+        person.since += passed;
+        person.next = null;
+      }
       const [last, before] = state.strips[0]!.passed;
       this.#dull = last && last === before ? 2 : 0;
       this.#dullSince = this.#now;

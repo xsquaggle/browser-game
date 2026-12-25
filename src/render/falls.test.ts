@@ -6,11 +6,12 @@ import { Simulation, THINGS, cellCount, slotAt, stateWith } from '../sim/index.t
 import type { Layout, Strip, ThingFell } from '../sim/index.ts';
 import { fallLasts, fallPose, fallTime } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
+import { NET } from '../models/parts/shed-measures.ts';
 import { Arrivals, FELL, KINDS, standAt } from './arrivals.ts';
 import { baysOf } from './bays.ts';
 import { drop } from './falls.ts';
 import { travelOf } from './motion.ts';
-import { NET_FLOOR } from './net-loads.ts';
+import { netFloor } from './net-loads.ts';
 import { worksOf } from './works.ts';
 
 const { geometry } = getModel('tree').parts[0]!;
@@ -87,7 +88,19 @@ describe.each([1, 3])('things that fall, with %i ticks to a frame', (ticksPerFra
   it('land in the net under their bay', () => {
     const nets = seen.filter(({ event }) => event.onto === 'net');
     expect(nets.length).toBeGreaterThan(0);
-    for (const { fall } of nets) expect(fall.to.elements[13]).toBeCloseTo(NET_FLOOR);
+    for (const { event, fall } of nets) {
+      const { matrix } = baysOf(strip).find(({ run, bay }) => run === 'return' && bay === event.at)!;
+      const under = matrix.elements[13]! - fall.to.elements[13]!;
+      // As far under the run as a net hangs, and not somewhere under the floor of the cellar.
+      expect(under).toBeGreaterThan(NET.sag);
+      expect(under).toBeLessThan(8);
+    }
+  });
+
+  it('find the nets of both strips at one height', () => {
+    const { strips } = new Simulation(stateWith({ ...shaking, mountains: [] })).state;
+    expect(strips).toHaveLength(2);
+    expect(netFloor(strips[1]!)).toBeCloseTo(netFloor(strips[0]!));
   });
 });
 

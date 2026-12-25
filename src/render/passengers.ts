@@ -103,9 +103,9 @@ export class Passengers {
    */
   sync(
     state: ReadonlyState, events: readonly SimEvent[], works: Works, moment: Moment, travel: number,
-    eye: Eye, carriages: Carriages = STACKED,
+    eye: Eye, carriages: Carriages = STACKED, ridingOn = false,
   ): void {
-    this.#feelings.sync(state, events, moment.now);
+    this.#feelings.sync(state, events, moment.now, ridingOn);
     const lever = this.#knob ?? { x: (works.carriage.min.x + works.carriage.max.x) / 2, z: CARRIAGE.crank.z };
     this.#feelings.watch(this.#held ? beside(works, lever.x) : null);
     const input = this.#input;

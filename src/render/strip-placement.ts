@@ -86,7 +86,8 @@ export const walkedAfter = (metres: number): number => LANDS + Math.floor(2 + me
  * thingLife.x  when it came up, in seconds on thingClock
  * thingLife.y  when it sets. Until then it wobbles, because turning it over would drop it.
  * thingLife.z  how it comes up: 0 grows, 1 rises as the die lifts off it, 2 is let down from a hand's
- *              breadth above and trots to its spot, 3 fell there from higher up, and simply stands from then on
+ *              breadth above and trots to its spot, 3 fell there from higher up, and simply stands from then on,
+ *              4 unfolds out of the ground, as the station does
  * thingLife.w  when it goes. Far in the future for all but the few that are going.
  * thingWay.xyz where it is let down, in metres from its spot: along the strip, up, and to the front
  * thingWay.w   how far the land halfway there bulges over the straight line
@@ -177,7 +178,10 @@ const LIFE = /* glsl */ `
       // A tree starts at the size of the sapling in the Planter's hand.
       vec2 size = vec2(mix(${SAPLING}, 1.0, springUp(age / 0.6)));
       float lift = 0.0;
-      if (thingLife.z > 2.5) {
+      if (thingLife.z > 3.5) {
+        // It unfolds out of the ground.
+        size = vec2(1.0, springUp(age / 0.6));
+      } else if (thingLife.z > 2.5) {
         size = vec2(1.0);
       } else if (thingLife.z > 1.5) {
         // The Shepherd's crook lets go this far above the land.

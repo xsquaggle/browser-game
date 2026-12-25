@@ -57,7 +57,7 @@ function changeGear(state: SimState, main: Strip, emit: Emit): void {
 export function landStep(state: SimState, strip: Strip, emit: Emit): void {
   if (!strip.joined) strip.land.seed[slotAt(strip, 0)] = randomSeed(state);
   for (const { place, landing } of shedOf(strip).turns) turnOver(state, strip, place, landing, emit);
-  hoist(state, strip);
+  hoist(state, strip, emit);
   if (strip.id === MAIN) changeGear(state, strip, emit);
   for (const machine of state.machines) if (machine.strip === strip.id) work(state, strip, machine, emit);
 }
@@ -128,7 +128,7 @@ function takeOff(state: SimState, strip: Strip, { run, bay }: Machine, place: nu
 }
 
 /** Lifts things out of the nets, each to the nearest machine that has a use and room for it. */
-function hoist(state: SimState, strip: Strip): void {
+function hoist(state: SimState, strip: Strip, emit: Emit): void {
   for (const thing of THINGS) {
     for (const [bay, lying] of strip.nets[thing].entries()) {
       for (let left = lying; left > 0; left--) {
@@ -137,6 +137,7 @@ function hoist(state: SimState, strip: Strip): void {
         strip.nets[thing][bay]! -= 1;
         machine.charge += 1;
         machine.lift -= 1;
+        emit({ type: 'thing-hoisted', thing, strip: strip.id, bay, machineId: machine.id });
       }
     }
   }

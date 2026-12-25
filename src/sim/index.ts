@@ -56,6 +56,7 @@ export type {
   Strip,
   Thing,
   ThingFell,
+  ThingHoisted,
   Upgrade,
 } from './types.ts';
 export {

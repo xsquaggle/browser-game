@@ -6,11 +6,13 @@ import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
-import { writeSave } from '../src/sim/index.ts';
+import { nameOf } from '../src/interface/names.ts';
+import { mainStrip, rollCells, writeSave } from '../src/sim/index.ts';
 import { firstView, fittings, letters, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
+import { sceneStarts } from './lib/scene-starts.ts';
 
 const SIZE = { width: 1280, height: 720 };
 const failures: string[] = [];
@@ -31,7 +33,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, wildInput, firstMinute, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -340,6 +342,64 @@ async function firstMinute(page: Page): Promise<void> {
   await page.mouse.up();
   await play(page, 1);
   expect('a click lets it down', (await machines(page)).length === 1);
+}
+
+/** Joins the ends of the land. Between two ticks the strip lies along another path, and all that stands on it with it. */
+async function splice(page: Page): Promise<void> {
+  const start = structuredClone(scenarios['undercroft']!.start);
+  mainStrip(start).roll = Math.floor(rollCells(start) / 5);
+  await page.evaluate((save) => window.testInterface!.load(save), writeSave(start));
+  // A game in which nothing has moved yet opens in the carriage.
+  await page.keyboard.press('Escape');
+  await play(page, 4);
+  const joined = () => page.evaluate(() => window.testInterface!.state().strips[0]!.joined);
+  expect('the land is open before the splice', !(await joined()));
+  await page.locator('.offer', { hasText: nameOf('splice') }).click();
+  expect('a click on its ticket joins the ends', await joined());
+  await drawOne(page);
+  await play(page, 4);
+  await drawOne(page);
+}
+
+/** The belt stands, and the shears come down over the strip. A click or the space bar cuts it, but not before they hang there. */
+async function cutting(page: Page): Promise<void> {
+  const arrival = () => page.evaluate(() => window.testInterface!.state().arrival);
+  const save = writeSave(sceneStarts['silence']!.starts['poor']!());
+  const again = async () => {
+    await page.evaluate((save) => void window.testInterface!.load(save), save);
+    await play(page, 0.1);
+  };
+  /** Where they hang in the picture of the scene. */
+  const shears = { x: SIZE.width * 0.37, y: SIZE.height * 0.52 };
+
+  await again();
+  await moveTo(page, shears);
+  await play(page, 12);
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  await page.keyboard.down('Space');
+  await play(page, 10);
+  await page.keyboard.up('Space');
+  expect('nothing that is pressed before the shears hang there cuts the strip', (await arrival()) === 'arrived');
+  expect('the shears can be taken hold of', (await cursor(page)) === 'grab');
+  await moveTo(page, { x: SIZE.width * 0.8, y: SIZE.height * 0.2 });
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  expect('a click beside them does nothing', (await arrival()) === 'arrived');
+  await moveTo(page, shears);
+  await page.mouse.down();
+  await play(page, 0.1);
+  await page.mouse.up();
+  expect('a click on the shears cuts the strip', (await arrival()) === 'cut');
+
+  await again();
+  await play(page, 22);
+  await page.keyboard.down('Space');
+  await play(page, 0.1);
+  await page.keyboard.up('Space');
+  expect('and so does the space bar', (await arrival()) === 'cut');
 }
 
 /** Shoves the camera about at random. It must never lose the works or go into them. */

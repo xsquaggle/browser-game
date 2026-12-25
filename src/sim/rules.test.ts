@@ -223,7 +223,8 @@ describe('setting and falling', () => {
     const step = () => roll(sim, 1 / CELLS_PER_SECTION);
     for (const machine of state.machines) [machine.charge, machine.lift] = [0, 4];
     nets.tree[9] = 3;
-    step();
+    const lifted = of(step(), 'thing-hoisted');
+    expect(lifted).toEqual(Array(3).fill({ type: 'thing-hoisted', thing: 'tree', strip: 'near', bay: 9, machineId: state.machines[2]!.id }));
     // Both Planters have room for them, and bay 3 is nearer than bay 1.
     const [, near, far, sheep] = [charges()[0], charges()[2]!, charges()[1]!, charges()[3]!];
     expect(near).toBeGreaterThan(far + 1);
@@ -244,7 +245,8 @@ describe('setting and falling', () => {
     const planters = sim.state.machines.filter(({ kind }) => kind === 'planter');
     const { nets } = mainStrip(sim.state as SimState);
     nets.tree[4] = 1000;
-    sim.fastForward(60 * TICKS_PER_SECOND);
+    for (let tick = 0; tick < 60 * TICKS_PER_SECOND; tick++) sim.step();
+    expect(of(sim.takeEvents(), 'thing-hoisted')).toHaveLength(1000 - nets.tree[4]!);
     const own = planters.length * machinePace(sim.state, 'planter', planters[0]!) * CELLS_PER_SECTION;
     expect(1000 - nets.tree[4]!).toBeGreaterThan(own * 0.9);
     expect(1000 - nets.tree[4]!).toBeLessThanOrEqual(own);

@@ -1,4 +1,7 @@
-/** What the player can take hold of with the hand itself, not with a tool: the crank, and the regulator that it becomes. */
+/**
+ * What the player can take hold of with the hand itself, not with a tool: the crank, and the regulator that it becomes.
+ * A scene may have a handle as well, as the shears do.
+ */
 import { Box3, Plane, Vector3 } from 'three';
 import type { Ray } from 'three';
 import { REGULATOR } from '../models/parts/train-parts.ts';
@@ -6,18 +9,21 @@ import { speedLimits } from '../sim/index.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { LEVER } from '../techart/animations/train/regulator.animation.ts';
 import type { BuildLink } from './builder.ts';
+import type { CameraMode } from './camera/director.ts';
 import { regulatorAt } from './fixtures.ts';
 import type { Works } from './works.ts';
 
 export interface Handle {
-  /** Where the camera has to be for a hand to reach it. */
-  from: 'carriage' | 'shed';
+  /** Where the camera has to be for a hand to reach it. In a `shot`, it belongs to a scene. */
+  from: CameraMode;
   /** Whether the space bar works it too. */
   onSpace: boolean;
   /** Where it can be taken hold of. Null while there is nothing to take hold of. */
   reach(state: ReadonlyState, works: Works): Box3 | null;
   /** Called on every frame while it is held. `ray` is what the hand points along, or null for the space bar. */
   hold(state: ReadonlyState, works: Works, ray: Ray | null): void;
+  /** Where the hand is while it is held, for whoever sits beside it and looks. */
+  grip?(state: ReadonlyState, works: Works): { x: number; z: number };
 }
 
 /** Cells that are left of a pull when the next one follows, so that the belt does not stand still in between. */
@@ -57,6 +63,11 @@ export function regulator(link: BuildLink, clicks: () => void): Handle {
       const { slowest, fastest } = speedLimits(state);
       const sectionsPerMinute = Math.max(slowest, Math.min(fastest, Math.round(open * fastest)));
       if (sectionsPerMinute !== Math.round(state.regulator) && link.dispatch({ type: 'set-speed', sectionsPerMinute }).ok) clicks();
+    },
+    grip(state, works) {
+      const { x, z, size } = regulatorAt(works, 1);
+      const lean = LEVER.shut + (LEVER.open - LEVER.shut) * Math.min(1, state.regulator / speedLimits(state).fastest);
+      return { x: x - Math.sin(lean) * REGULATOR.arm * size, z };
     },
   };
 }
