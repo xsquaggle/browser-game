@@ -495,17 +495,18 @@ describe('buying', () => {
     });
     expect(sim.dispatch({ type: 'unlock', id: 'planter' })).toEqual({ ok: false, reason: 'locked' });
     const order: string[] = [];
-    for (let next = nextUnlock(sim.state); next && !next.needs; next = nextUnlock(sim.state)) {
+    for (let next = nextUnlock(sim.state); next?.delivered; next = nextUnlock(sim.state)) {
       expect(sim.dispatch({ type: 'unlock', id: next.id })).toEqual({ ok: true });
       order.push(next.id);
     }
     expect(order).toEqual(['shepherd', 'peg-drums', 'planter', 'undercroft', 'village-press', 'mountain-strip']);
     expect(sim.state.strips.map((strip) => strip.id)).toEqual(['near', 'far']);
     // The last sheet stays on until the splice.
-    expect(nextUnlock(sim.state)).toMatchObject({ id: 'weather-loft', needs: 'splice' });
+    expect(nextUnlock(sim.state)).toMatchObject({ id: 'weather-loft', needs: 'splice', laps: 0, delivered: false });
     expect(sim.dispatch({ type: 'unlock', id: 'weather-loft' })).toEqual({ ok: false, reason: 'locked' });
     mainStrip(sim.state as SimState).roll = 0;
     expect(sim.dispatch({ type: 'splice' })).toEqual({ ok: true });
+    expect(nextUnlock(sim.state)).toMatchObject({ needs: null, delivered: true });
     expect(sim.dispatch({ type: 'unlock', id: 'weather-loft' })).toEqual({ ok: true });
     expect(nextUnlock(sim.state)).toBeNull();
   });

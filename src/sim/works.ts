@@ -1,7 +1,8 @@
 /** What things cost, what the player can have next, and how steam and speed limit it. */
 import {
-  FAST_SHAFT_PACE, FITTINGS, FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, UPGRADE_NUMBERS, tuning,
+  FAST_SHAFT_PACE, FITTINGS, FREE_SHAKERS, KEEPSAKES, MACHINES, PAID_UNLOCKS, ROLL_CELLS, SLOWEST, STATION_PRICES, STATION_WAIT, UPGRADE_NUMBERS, tuning,
 } from './numbers.ts';
+import type { Wait } from './numbers.ts';
 import { MAIN, lapsSince } from './shed.ts';
 import { CELLS_PER_SECTION } from './types.ts';
 import type { Feel, Machine, ReadonlyState, ShaftRun, Upgrade } from './types.ts';
@@ -67,11 +68,29 @@ export function upgradeLevel(state: ReadonlyState, id: Upgrade): number {
   return UPGRADE_NUMBERS[id].levels[state.levels[id]]!;
 }
 
-/** The unlock that lies under the next dust sheet, or null after the last. `needs` if something must happen first. */
-export function nextUnlock(state: ReadonlyState): { id: string; price: number; needs: string | null } | null {
+export interface NextUnlock {
+  id: string;
+  price: number;
+  /** What must be unlocked first, or null. */
+  needs: string | null;
+  /** Laps still to go before it is delivered. */
+  laps: number;
+  /** Whether it can be had for its price now. */
+  delivered: boolean;
+}
+
+/** The unlock that lies under the next dust sheet, or null after the last. */
+export function nextUnlock(state: ReadonlyState): NextUnlock | null {
   const next = PAID_UNLOCKS.find(({ id }) => !state.unlocked.includes(id));
   if (!next) return null;
-  return { ...next, needs: next.needs && !state.unlocked.includes(next.needs) ? next.needs : null };
+  const { needs, laps } = stillWaiting(state, next);
+  return { id: next.id, price: next.price, needs, laps, delivered: !needs && laps === 0 };
+}
+
+function stillWaiting(state: ReadonlyState, { needs, afterLaps }: Wait): { needs: string | null; laps: number } {
+  const main = mainStrip(state);
+  const laps = main.joined ? lapsSince(main, state.splicedAt) : 0;
+  return { needs: needs && !state.unlocked.includes(needs) ? needs : null, laps: Math.max(0, afterLaps - laps) };
 }
 
 /** Price of the next part of the station. Null before it is offered and once it is built. */
@@ -79,10 +98,10 @@ export function stationPartPrice(state: ReadonlyState): number | null {
   return isStationOffered(state) ? (STATION_PRICES[state.stationParts] ?? null) : null;
 }
 
-/** Two laps after the splice, someone asks when they will arrive. */
+/** Whether someone has asked by now when they will arrive. */
 export function isStationOffered(state: ReadonlyState): boolean {
-  const main = mainStrip(state);
-  return main.joined && lapsSince(main, state.splicedAt) >= 2;
+  const { needs, laps } = stillWaiting(state, STATION_WAIT);
+  return !needs && laps === 0;
 }
 
 /** Sections a minute that a kind of machine covers on a run, as its shaft turns now. The mountains have no shafts. */
