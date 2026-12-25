@@ -62,19 +62,29 @@ export class Hud {
       dispatch,
       playCue,
       select: (id) => builder.select(builder.status.selected === id ? null : id),
+      openPlace: (id) => {
+        builder.select(id);
+        this.#label.turn(true);
+      },
       markPeg: (column) => link.view.markPeg(column?.strip ?? MAIN, column?.peg ?? null),
     });
     this.#rack = new Rack({ dispatch, playCue, tell, choose: (kind) => builder.choose(kind) });
     this.#regulator = new Regulator({ dispatch, playCue, tell });
     this.#offers = new Offers({ dispatch, playCue, tell });
     this.#label = new MachineLabel({
+      dispatch,
+      playCue,
+      tell,
       machineOnScreen: (id) => link.view.machineOnScreen(id),
       move: (id) => this.#state && builder.pickUp(this.#state, id),
       sell: (id) => void dispatch({ type: 'remove', machineId: id }),
       another: (kind) => builder.choose(kind),
       shift: (id, by) => this.#timetable.shift(id, by),
       setAll: (id, on) => this.#timetable.setAll(id, on),
-      close: () => builder.select(null),
+      freeOnLeft: (bottom) => {
+        const { top, left, right } = this.#timetable.root.getBoundingClientRect();
+        return top < bottom ? right + left : left;
+      },
     });
     this.#seat = press('pass', () => this.#changePlace(),
       h('span', 'picture', drawShapes(carriageWindow, 'icon to-carriage'), drawShapes(shedArch, 'icon to-shed')), this.#seatName, h('kbd', '', 'C'));
@@ -105,6 +115,10 @@ export class Hud {
     window.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !this.root.classList.contains('bare') || document.querySelector('dialog[open]')) return;
       if (!this.root.inert && link.view.skipEnding?.()) event.stopImmediatePropagation();
+    }, { capture: true });
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'KeyF' || event.repeat || event.ctrlKey || event.metaKey || event.altKey || this.root.inert) return;
+      if (this.#label.useKey()) event.stopImmediatePropagation();
     }, { capture: true });
     // P takes all paper off the picture, and puts it back. So does Escape, before it does anything else.
     window.addEventListener('keydown', (event) => {

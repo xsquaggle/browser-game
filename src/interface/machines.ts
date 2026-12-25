@@ -3,8 +3,6 @@ import { manifest } from '../content/manifest.ts';
 
 export interface MachineFacts {
   id: string;
-  /** Sections a minute, before oil. */
-  pace: number;
   steam: number;
 }
 
@@ -12,6 +10,6 @@ export interface MachineFacts {
 export const placeable: readonly MachineFacts[] = manifest
   .filter(({ kind, design }) => kind === 'machine' && design !== null && 'placeable' in design && design.placeable === true)
   .map(({ id, design }) => {
-    const { paceSectionsPerMinute: pace, steam } = design as unknown as { paceSectionsPerMinute: number; steam: number };
-    return { id, pace, steam };
+    const { steam } = design as unknown as { steam: number };
+    return { id, steam };
   });
