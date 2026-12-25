@@ -106,13 +106,12 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const planter: PretendMachine = { kind: 'planter', pace: 1, pegs: ALL_PEGS.map((_, i) => i < 4) };
     const works = (machines: PretendMachine[]): Moment[] => [{ at: 0, speed: 60, volumes: quiet, machines }];
     const belt = await measure(page, 5, works([]));
-    for (const [fitting, charge] of [['feeler', 1], ['mallet', 1], ['flywheel', 48], ['flywheel', 24]] as const) {
-      const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting, charge }]), works([planter]));
-      const name = `${fitting}${fitting === 'flywheel' ? ` with ${charge} cells` : ''}`;
-      heard.push(`${name} ${db(loudness)} LUFS and ${db(peak)} dB`);
+    for (const fitting of ['feeler', 'mallet']) {
+      const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting }]), works([planter]));
+      heard.push(`${fitting} ${db(loudness)} LUFS and ${db(peak)} dB`);
       // Clacks are far apart, so their peaks say more than their loudness.
-      if (peak < belt.peak - 12) fail(`the ${name} is lost in the noise of the belt: ${db(peak)} dB against ${db(belt.peak)} dB`);
-      if (loudness > belt.loudness) fail(`the ${name} is too loud for a part of a machine: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
+      if (peak < belt.peak - 12) fail(`the ${fitting} is lost in the noise of the belt: ${db(peak)} dB against ${db(belt.peak)} dB`);
+      if (loudness > belt.loudness) fail(`the ${fitting} is too loud for a part of a machine: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
     }
     return `${heard.join(', ')}. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
   }],

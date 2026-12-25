@@ -544,8 +544,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   in its `.sound.ts` hold the same numbers as `TURN` in the Shaker's animation and `SNOWS_UNTIL` in the Weather Loft's.
 - **Fittings** add to their machine's sound, from the same `machine-beat`. The feeler's arm clacks only when it moves:
   down before `struck`, `busy` and `spared`, up, and softer, for `held` and `off`. It starts half a cell before the contact
-  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns. Flywheels
-  hum together in one loop, louder and higher with `charge`, at 1.5 turns a second when full, and run down with the belt.
+  and is there 0.12 s later. The mallet knocks half a cell after a `struck`, so blow and knock take turns.
 - **The locomotive** strokes with every cell of the main strip that divides by 4, once it turns the belt. The near side
   comes with those that divide by 8, and is louder. That is on the beat at every speed.
 - **A change of gear** is `gear-out` with the cell in which `shaft-changed` comes, and `gear-in` two cells later, higher
