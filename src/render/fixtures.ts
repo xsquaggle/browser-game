@@ -4,11 +4,11 @@
  *
  * Each is placed as soon as a model with its name exists, so models can arrive in any order.
  */
-import { Euler, Matrix4, Vector3 } from 'three';
+import { Euler, MathUtils, Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
 import { WHEEL_RADIUS } from '../models/measures.ts';
 import { LOCOMOTIVE } from '../models/parts/locomotive-body.ts';
-import { CARRIAGE_SIZE, TILL, TRAIN } from '../models/parts/train-parts.ts';
+import { CARRIAGE_SIZE, TILL, TRAIN, slideAt } from '../models/parts/train-parts.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, cellCount, mainStrip, rollShare, speedLimits, wheelRadius } from '../sim/index.ts';
 import type { DeepReadonly, ReadonlyState, Strip } from '../sim/index.ts';
@@ -23,7 +23,7 @@ import type { InstanceLook } from './instance-pool.ts';
 import { ModelBatch } from './model-batch.ts';
 import { idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
-import { NET_DROP } from './net-loads.ts';
+import { NET_FLOOR } from './net-loads.ts';
 import type { Staging } from './staging.ts';
 import { pointsOf } from './route.ts';
 import { CARRIAGE, SHED } from './works.ts';
@@ -35,6 +35,10 @@ const OPENING = 6;
 const NETS_OPEN = 1.1;
 /** Seconds in which the crank turns into the lever, and in which a lamp or a lever follows. */
 const LEVER = 1.1;
+/** Seconds after the locomotive starts, in which everybody cheers. One thing after the other. */
+const CHEER = 2.2;
+/** Seconds in which that slides along the ledge to its post. */
+const SLIDE = 1;
 const FOLLOW = 0.25;
 
 /** How far in front of the train's middle the clack wheel stands, where the player hears it. */
@@ -66,6 +70,8 @@ const moved = new Matrix4();
 const WALL = 'undercroft-wall';
 /** The building. It fills every picture, whether there is anything else in it or not. */
 export const HOUSE: readonly string[] = ['shed', 'sky-cloth', 'stage-frame', WALL, 'shed-doors'];
+/** The train stands over these, so nobody would see a shadow of theirs. */
+const UNDER_THE_TRAIN: ReadonlySet<string> = new Set(['roller-bed', 'jack', 'clack-wheel', 'carriage-truck']);
 const wallInput = idleInput();
 const wallPose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
 let wallDrop = 0;
@@ -89,9 +95,13 @@ interface Progress {
   opened: number;
   /** 1 once the nets hang under the return run. */
   nets: number;
+  /** How much of the cheering is over. */
+  cheered: number;
   /** 0 while there is a crank, 1 when it has become the regulator. */
   lever: number;
   throttle: number;
+  /** 1 when it has slid from the middle of the ledge to its post. */
+  parked: number;
   /** The lamps in the carriage, which come on with the first movement. */
   lamps: number;
 }
@@ -99,14 +109,22 @@ interface Progress {
 export class Fixtures {
   readonly #parent: Object3D;
   readonly #shapes = new Map<string, Shape>();
-  readonly #progress: Progress = { opened: 0, nets: 0, lever: 0, throttle: 0, lamps: 0 };
+  readonly #progress: Progress = { opened: 0, nets: 0, cheered: 0, lever: 0, throttle: 0, parked: 0, lamps: 0 };
+  /** 1 at the moment when a coin drops into the till, and then 0 again. */
+  coin = 0;
   #spots: Spot[] = [];
+  readonly #cues: string[] = [];
   /** What the spots were worked out for. */
   #laidOut: { paths: object[]; carriages: number } = { paths: [], carriages: 0 };
   #strips: ReadonlyState['strips'] | null = null;
 
   constructor(parent: Object3D) {
     this.#parent = parent;
+  }
+
+  /** The sounds that have come due since the last call. */
+  takeCues(): string[] {
+    return this.#cues.splice(0);
   }
 
   /**
@@ -117,7 +135,7 @@ export class Fixtures {
     this.#advance(state, seconds);
     this.#layOut(state, works);
     const main = mainStrip(state);
-    const { opened, nets, lever, throttle, lamps } = this.#progress;
+    const { opened, nets, lever, throttle, parked, lamps } = this.#progress;
     const left = main.roll === 0 ? 0 : (rollShare(state) * (main.roll - main.phase + main.moved * (1 - alpha))) / main.roll;
     const amounts: Readonly<Record<string, number>> = {
       roll: left,
@@ -125,6 +143,7 @@ export class Fixtures {
       [WALL]: opened,
       'sky-cloth': 1 - inside,
       regulator: throttle,
+      till: this.coin,
       net: nets,
       'net-mountain': nets,
       ...staged,
@@ -141,6 +160,10 @@ export class Fixtures {
       input.working = model === 'regulator' ? lever : 1;
       // The roll stands on the yard, and goes down with it.
       if (model === 'roll') at.elements[13] = main.path.y + (works.stage.y - main.path.y) * (1 - sunk(opened));
+      if (model === 'regulator') {
+        const { x, y, z, size } = regulatorAt(works, MathUtils.smootherstep(parked, 0, 1));
+        at.makeScale(size, size, size).setPosition(x, y, z);
+      }
       look.glow = model.startsWith('carriage') ? lamps : 1;
       look.highlight = model === 'regulator' ? 1 : 0;
       if (train && car !== null) {
@@ -153,7 +176,7 @@ export class Fixtures {
         this.#shapeOf(model, far ?? false).add(moved, input, look);
       } else {
         // The storeys above would put the land at the player's window in the shade.
-        const casts = car === null || car === 0;
+        const casts = (car === null || car === 0) && !UNDER_THE_TRAIN.has(model);
         this.#shapeOf(model, far ?? false).add(at, input, look, casts);
       }
     }
@@ -165,17 +188,24 @@ export class Fixtures {
     const goal: Progress = {
       opened: main.path.pieces.some(({ id }) => id === 'floor') ? 1 : 0,
       nets: main.joined ? 1 : 0,
+      cheered: state.locomotive ? 1 : 0,
       lever: state.locomotive ? 1 : 0,
       throttle: Math.min(1, state.regulator / speedLimits(state).fastest),
+      parked: state.locomotive ? 1 : 0,
       lamps: hasMoved(state) ? 1 : 0,
     };
     const loaded = state.strips !== this.#strips;
     this.#strips = state.strips;
     if (loaded) Object.assign(this.#progress, goal);
-    const { opened, nets, lever } = this.#progress;
+    const { opened, nets, cheered, lever, parked } = this.#progress;
     this.#progress.opened = Math.min(goal.opened, opened + seconds / OPENING);
     this.#progress.nets = Math.min(goal.nets, nets + seconds / NETS_OPEN);
-    this.#progress.lever = Math.min(goal.lever, lever + seconds / LEVER);
+    this.#progress.cheered = Math.min(goal.cheered, cheered + seconds / CHEER);
+    if (this.#progress.cheered === 1) this.#progress.lever = Math.min(goal.lever, lever + seconds / LEVER);
+    if (this.#progress.lever === 1 && parked < 1) {
+      this.#progress.parked = Math.min(goal.parked, parked + seconds / SLIDE);
+      if (this.#progress.parked === 1) this.#cues.push('lever');
+    }
     const share = 1 - Math.exp(-seconds / FOLLOW);
     for (const key of ['throttle', 'lamps'] as const) this.#progress[key] += (goal[key] - this.#progress[key]) * share;
   }
@@ -245,7 +275,7 @@ function netsOf(strip: DeepReadonly<Strip>): Placing[] {
   const model = strip.path.z === 0 ? 'net' : 'net-mountain';
   return baysOf(strip).filter(({ run }) => run === 'return').map(({ matrix: { elements } }) => ({
     model,
-    at: at(elements[12]!, elements[13]! - NET_DROP, elements[14]!),
+    at: at(elements[12]!, NET_FLOOR, elements[14]!),
   }));
 }
 
@@ -259,13 +289,20 @@ function rollAt(state: ReadonlyState, { stage }: Works): Placing[] {
   ];
 }
 
+/** The axle of the crank in the middle of the ledge, and on its way to where it stands as the regulator, 0 to 1. */
+export function regulatorAt({ stage, carriage }: Works, parked: number): { x: number; y: number; z: number; size: number } {
+  const { crank } = CARRIAGE;
+  const { x, y, z, size } = slideAt(parked);
+  return { x: (carriage.min.x + carriage.max.x) / 2 + x, y: stage.y + crank.y + y, z: crank.z + z, size };
+}
+
 /**
  * One carriage stands on the rails, and every further one on the roof of the last. The locomotive is
  * coupled to the lowest. None of them touches the rails: jacks and rollers hold the train up.
  */
 function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
   const x = (carriage.min.x + carriage.max.x) / 2;
-  const { foot, storey, truck, z, crank } = CARRIAGE;
+  const { foot, storey, truck, z } = CARRIAGE;
   const y = stage.y + foot;
   const hook = x - CARRIAGE_SIZE.reach;
   const engine = hook - LOCOMOTIVE.reach;
@@ -280,7 +317,7 @@ function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
     ...[engine + LOCOMOTIVE.truck, x - truck, x + truck].map((middle) => ({ model: 'carriage-truck', at: at(middle, y, z), car: 0 })),
     ...along.flatMap((from) => [-aside, aside].map((side) => ({ model: 'jack', at: at(x + from, sleepers, z + side) }))),
     { model: 'clack-wheel', at: at(x, sleepers, z + CLACK_WHEEL) },
-    { model: 'regulator', at: at(x, stage.y + crank.y, crank.z), car: 0 },
+    { model: 'regulator', at: new Matrix4(), car: 0 },
     { model: 'till', at: at(x + TILL.x, y + TRAIN.floor + TILL.y, z + TILL.z), car: 0 },
     ...Array.from({ length: carriages }, (_, i) => at(x, y + i * storey, z)).flatMap((place, i) => [
       { model: 'carriage', at: place, car: i },

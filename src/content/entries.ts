@@ -321,7 +321,7 @@ export const entries = [
     id: 'splice',
     kind: 'unlock',
     design: { atRollShare: 0, freeShakers: 1, opensRuns: ['return'] },
-    introducedBy: 'It happens when the roll is empty, at 13 to 20 minutes. The player pulls the lever, and may pull it early.',
+    introducedBy: 'It happens when the roll is empty, at 13 to 23 minutes. The player pulls the lever, and may pull it early.',
   },
   {
     id: 'station',
@@ -339,7 +339,7 @@ export const entries = [
       pulledInFaster: 2,
       fareBonusPerCountry: 0.1,
     },
-    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 24 to 37 minutes.',
+    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 23 to 40 minutes.',
   },
   {
     id: 'next-run',

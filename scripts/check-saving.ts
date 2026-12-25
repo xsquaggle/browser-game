@@ -9,7 +9,7 @@ import type { BrowserContext, Page } from 'playwright-core';
 import { createServer } from 'vite';
 // Brings in the type of window.testInterface.
 import type {} from '../src/dev/test-interface.ts';
-import { STATE_VERSION, hashState, readSave } from '../src/sim/index.ts';
+import { STATE_VERSION, hashState, readSave, stateWith, writeSave } from '../src/sim/index.ts';
 import type { SimState } from '../src/sim/index.ts';
 import { KEYS } from '../src/storage/save-store.ts';
 import { collectProblems, launchChromeProfile } from './lib/browser.ts';
@@ -20,6 +20,13 @@ function expect(what: string, holds: boolean, detail?: unknown): void {
   console.log(`${holds ? 'ok  ' : 'FAIL'} ${what}`);
   if (!holds) failures.push(detail === undefined ? what : `${what}: ${JSON.stringify(detail)}`);
 }
+
+/** Something to lose. A new game is empty. */
+const factory = stateWith({
+  phase: 'stage',
+  sectionsPerMinute: 10,
+  machines: [{ kind: 'crimper', run: 'stage', bay: 0 }, { kind: 'flocker', run: 'stage', bay: 1 }],
+});
 
 const shots = join(ROOT, 'screenshots');
 mkdirSync(shots, { recursive: true });
@@ -33,8 +40,10 @@ try {
   // Close the whole browser. A closing tab gets very little time, so what counts is what the
   // game has stored by itself by then.
   let page = await openGame(context);
-  const moved = await page.evaluate(() =>
-    window.testInterface!.dispatch({ type: 'move', machineId: 2, strip: 'near', run: 'stage', bay: 3 }));
+  const moved = await page.evaluate((save) => {
+    window.testInterface!.load(save);
+    return window.testInterface!.dispatch({ type: 'move', machineId: 2, strip: 'near', run: 'stage', bay: 3 });
+  }, writeSave(factory));
   const saved = await page.waitForFunction(
     (key) => /"bay":3\b/.test(localStorage.getItem(key) ?? ''),
     KEYS.current,

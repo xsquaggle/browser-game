@@ -8,7 +8,7 @@ import { TILL } from '../models/parts/train-parts.ts';
 import { MAIN, TICKS_PER_SECOND, cellCount, mainStrip } from '../sim/index.ts';
 import type { ReadonlyState, SectionSeen, SimEvent } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
-import { Effects, MOST_COINS } from '../techart/effects/index.ts';
+import { Effects, MOST_COINS, coinLands } from '../techart/effects/index.ts';
 import type { SnowSource } from '../techart/effects/index.ts';
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
@@ -20,6 +20,8 @@ const SNOWS = 'weather-loft';
 /** Cells after a stroke for which snow goes on falling, and seconds in which it starts and stops. */
 const LINGERS = 1.2;
 const SNOW_EASE = 0.25;
+/** Seconds for which the till lights up when a coin drops into it. */
+const COIN_SHINES = 0.25;
 
 const from = new Vector3(), to = new Vector3();
 
@@ -28,6 +30,8 @@ export class Happenings {
   /** The machines that let it snow, by id. */
   readonly #snow = new Map<number, SnowSource>();
   readonly #seam = new Matrix4();
+  /** When the coins that are in the air drop into the till, in seconds. */
+  #landings: number[] = [];
   #strips: ReadonlyState['strips'] | null = null;
 
   constructor(parent: Object3D) {
@@ -48,7 +52,15 @@ export class Happenings {
     this.#strips = state.strips;
     this.#effects.clear();
     this.#snow.clear();
+    this.#landings = [];
     if (mainStrip(state).joined) this.#effects.splice.close(this.#seam, -Infinity);
+  }
+
+  /** 1 at the moment when a coin drops into the till, and 0 when its light has gone out. */
+  coinAt(now: number): number {
+    const seconds = now / TICKS_PER_SECOND;
+    this.#landings = this.#landings.filter((at) => seconds - at < COIN_SHINES);
+    return Math.max(0, ...this.#landings.map((at) => (seconds < at ? 0 : 1 - (seconds - at) / COIN_SHINES)));
   }
 
   /** Call it for every machine that stands, on every frame. */
@@ -84,5 +96,6 @@ export class Happenings {
     from.set((min.x + max.x) / 2, min.y + CARRIAGE.window.height, max.z);
     to.set((min.x + max.x) / 2 + TILL.x, min.y + TILL.y, CARRIAGE.z + TILL.z);
     this.#effects.fares.add({ from, spread: CARRIAGE.length * 0.4, to, coins, at });
+    for (let coin = 0; coin < coins; coin++) this.#landings.push(at + coinLands(coin));
   }
 }

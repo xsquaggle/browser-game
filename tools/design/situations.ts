@@ -1,5 +1,5 @@
 import type { Kind } from './content.ts';
-import { FITTINGS } from './rules.ts';
+import { FEELERS, FITTINGS, type Fitting } from './rules.ts';
 import { ANY_PEGS, PLAIN_PEGS, type Situation } from './search.ts';
 
 /**
@@ -12,11 +12,12 @@ export function situations(patterns: 'plain' | 'any'): Situation[] {
   const middle: Kind[] = [...early, 'village-press'];
   const spliced: Kind[] = [...middle, 'shaker'];
   const late: Kind[] = [...spliced, 'weather-loft'];
+  const crate: Fitting[] = ['mallet', ...FEELERS];
   return [
-    { name: 'A stage, minute 5', phase: 'stage', steam: 4, maxSpeed: 24, kinds: early, pegs, far: false, parts: FITTINGS, fittings: 0, fastRuns: 0 },
-    { name: 'B undercroft, minute 11', phase: 'undercroft', steam: 8, maxSpeed: 36, kinds: middle, pegs, far: false, parts: FITTINGS, fittings: 1, fastRuns: 1 },
-    { name: 'C mountains, minute 17', phase: 'undercroft', steam: 10, maxSpeed: 36, kinds: middle, pegs, far: true, parts: FITTINGS, fittings: 3, fastRuns: 1 },
-    { name: 'D spliced, minute 21', phase: 'loop', steam: 10, maxSpeed: 54, kinds: spliced, pegs, far: true, parts: FITTINGS, fittings: 4, fastRuns: 1 },
+    { name: 'A stage, minute 5', phase: 'stage', steam: 4, maxSpeed: 24, kinds: early, pegs, far: false, parts: [], fittings: 0, fastRuns: 0 },
+    { name: 'B undercroft, minute 11', phase: 'undercroft', steam: 8, maxSpeed: 36, kinds: middle, pegs, far: false, parts: ['mallet'], fittings: 1, fastRuns: 1 },
+    { name: 'C mountains, minute 17', phase: 'undercroft', steam: 10, maxSpeed: 36, kinds: middle, pegs, far: true, parts: crate, fittings: 3, fastRuns: 1 },
+    { name: 'D spliced, minute 21', phase: 'loop', steam: 10, maxSpeed: 54, kinds: spliced, pegs, far: true, parts: [...crate, 'felt'], fittings: 4, fastRuns: 1 },
     { name: 'E late loop, minute 30', phase: 'loop', steam: 12, maxSpeed: 54, kinds: late, pegs, far: true, parts: FITTINGS, fittings: 7, fastRuns: 2 },
   ];
 }

@@ -17,6 +17,7 @@ import { createState, stateWith, writeSave } from '../../src/sim/index.ts';
 import type { Layout, SimState } from '../../src/sim/index.ts';
 import { collectProblems, launchBrowser } from '../lib/browser.ts';
 import { ROOT } from '../lib/paths.ts';
+import { underWay } from './playing.ts';
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -303,7 +304,7 @@ async function shoot(name: string): Promise<void> {
   ]);
   await page.evaluate(() => window.testInterface!.pause());
   await page.setViewportSize({ width, height });
-  const state = scene.layout ? stateWith(scene.layout) : createState(5);
+  const state = scene.layout ? underWay(stateWith(scene.layout)) : createState(5);
   scene.change?.(state);
   await page.evaluate(({ save, seconds, view, sit, menu }) => {
     const game = window.testInterface!;
