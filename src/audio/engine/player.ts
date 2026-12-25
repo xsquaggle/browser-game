@@ -21,6 +21,8 @@ export interface Play {
   rate?: number;
   /** Ends the sound early, fading over `release`. */
   hold?: { seconds: number; release: number };
+  /** With `hold`: runs down meanwhile, to this share of its speed and loudness. */
+  slowsTo?: number;
   /** How much it matters when voices run out. Its gain, if not given. */
   weight?: number;
 }
@@ -47,7 +49,7 @@ export class Player {
     };
   }
 
-  play({ buffer, time, gain, group, channel, place, pan = 0, rate = 1, hold, weight = gain }: Play): void {
+  play({ buffer, time, gain, group, channel, place, pan = 0, rate = 1, hold, slowsTo, weight = gain }: Play): void {
     if (gain <= 0.0005) return;
     const start = Math.max(time, this.#context.currentTime);
     const natural = buffer.duration / rate;
@@ -72,6 +74,12 @@ export class Player {
     source.addEventListener('ended', () => last.disconnect(), { once: true });
 
     source.start(start);
+    if (hold && slowsTo !== undefined) {
+      for (const [param, value] of [[source.playbackRate, rate], [level.gain, gain]] as const) {
+        param.setValueAtTime(value, start);
+        param.linearRampToValueAtTime(value * slowsTo, start + hold.seconds);
+      }
+    }
     if (hold && start + hold.seconds < start + natural) {
       level.gain.setTargetAtTime(0, start + hold.seconds, hold.release / 2.5);
       source.stop(end);

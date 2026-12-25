@@ -28,6 +28,8 @@ export interface Moment extends Partial<Settings> {
   skip?: number;
   /** 0 under a roof, 1 under the sky. */
   outdoors?: number;
+  /** The belt stands in the picture, whatever the rules do. */
+  still?: boolean;
   /** Something that sets off by itself. `null` ends the scene. */
   rolls?: Ride | null;
 }
@@ -70,6 +72,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const waiting = moments.toSorted((a, b) => a.at - b.at);
   let inside = 0;
   let outdoors = 0;
+  let still = false;
   let ride: { rolls: Ride; since: number } | undefined;
   let last = 0;
   const tune: (TuneNote | null)[] = [];
@@ -77,13 +80,14 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const frame = (time: number) => {
     const cues: string[] = [];
     while (waiting[0] && waiting[0].at <= time + 1e-6) {
-      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, outdoors: nowOutdoors, rolls, ...settings } = waiting.shift()!;
+      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, outdoors: nowOutdoors, still: nowStill, rolls, ...settings } = waiting.shift()!;
       pretend.change(settings);
       if (rules) real = new RealFactory(rules);
       for (const command of commands ?? []) real?.dispatch(command);
       if (skip) real?.advance(skip);
       inside = nowInside ?? inside;
       outdoors = nowOutdoors ?? outdoors;
+      still = nowStill ?? still;
       if (rolls !== undefined) ride = rolls ? { rolls, since: time } : undefined;
       if (cue) cues.push(cue);
       for (const [channel, volume] of Object.entries(volumes ?? {})) {
@@ -94,7 +98,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
     const { events, alpha } = factory.advance(time - last);
     last = time;
     const rolling = ride && { on: ride.rolls.on, metres: metresAfter(ride.rolls, time - ride.since) };
-    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, rolling });
+    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, still, rolling });
     for (const cue of cues) soundscape.playCue(cue);
     tune.push(soundscape.tune);
   };
