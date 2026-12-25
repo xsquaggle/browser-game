@@ -60,14 +60,17 @@ const SAPLING = 0.55;
 /**
  * thingLife.x  when it came up, in seconds on thingClock
  * thingLife.y  when it sets. Until then it wobbles, because turning it over would drop it.
- * thingLife.z  how it comes up: 0 grows, 1 unfolds upwards, 2 is let down from a hand's breadth above,
- *              3 fell there from higher up, and simply stands from then on
+ * thingLife.z  how it comes up: 0 grows, 1 rises as the die lifts off it, 2 is let down from a hand's
+ *              breadth above and trots to its spot, 3 fell there from higher up, and simply stands from then on
  * thingLife.w  when it goes. Far in the future for all but the few that are going.
+ * thingWay.xyz where it is let down, in metres from its spot: along the strip, up, and to the front
+ * thingWay.w   how far the land on the way bulges over the straight line
  */
 const LIFE = /* glsl */ `
     /** Metres between a thing and the tool that it ducks under. */
     const float GAP = 0.06;
     attribute vec4 thingLife;
+    attribute vec4 thingWay;
     uniform float thingClock;
     uniform highp sampler2D stripHeadroom;
 
@@ -95,6 +98,33 @@ const LIFE = /* glsl */ `
       return 1.0 + t * t * (2.6 * t + 1.6);
     }
 
+    /** From one angle to another, the short way round. */
+    float turnTo(float from, float to, float t) {
+      return from + (mod(to - from + 3.1416, 6.2832) - 3.1416) * t;
+    }
+
+    /** A sheep on its way. It turns to where it is going, hops there, and turns to stand. */
+    void trot(inout vec3 position, inout vec3 normal, float age) {
+      float far = length(thingWay.xz);
+      float hops = floor(2.0 + far * 0.7);
+      float walk = clamp((age - 0.2) / (hops * 0.2), 0.0, 1.0);
+      if (far == 0.0 || walk >= 1.0) return;
+      float left = 1.0 - walk * walk * (3.0 - 2.0 * walk);
+      vec3 away = thingWay.xyz * left;
+      away.y += thingWay.w * 4.0 * left * (1.0 - left) + 0.14 * abs(sin(walk * hops * 3.1416));
+      // It hung in its sling turned by 0.2.
+      float turn = turnTo(0.2, atan(thingWay.z, -thingWay.x), smoothstep(0.08, 0.35, age));
+      turn = turnTo(turn, onStrip.z, smoothstep(0.7, 1.0, walk)) - onStrip.z;
+      float c = cos(turn);
+      float s = sin(turn);
+      position.xz = vec2(c * position.x + s * position.z, c * position.z - s * position.x);
+      normal.xz = vec2(c * normal.x + s * normal.z, c * normal.z - s * normal.x);
+      // placeOnStrip() turns and scales all of this, but the way there is in metres along the strip.
+      c = cos(onStrip.z);
+      s = sin(onStrip.z);
+      position += vec3(c * away.x - s * away.z, away.y, c * away.z + s * away.x) / onStrip.w;
+    }
+
     void live(inout vec3 position, inout vec3 normal) {
       float age = thingClock - thingLife.x;
       // A tree starts at the size of the sapling in the Planter's hand.
@@ -110,7 +140,9 @@ const LIFE = /* glsl */ `
         float squash = 0.25 * sin(land * 3.1416) * (1.0 - land);
         size = vec2(1.0 + squash, 1.0 - squash);
       } else if (thingLife.z > 0.5) {
-        size = vec2(springUp(age / 0.2), springUp((age - 0.08) / 0.3));
+        // The die is what holds it down, see below. Once free it settles on its foundations.
+        float settles = clamp((age - 0.7) / 0.35, 0.0, 1.0);
+        size = vec2(1.0, 1.0 + 0.08 * sin(settles * 6.2832) * (1.0 - settles));
       }
 
       // The moment it sets, it stamps its foot.
@@ -121,9 +153,13 @@ const LIFE = /* glsl */ `
       size *= vec2(1.0 + 0.4 * gone, 1.0 - gone);
       if (age < 0.0 || gone >= 1.0) size = vec2(0.0);
 
-      // A machine has only just let go of what is new, and is still in its place.
-      float free = mix(1.0, duck(), smoothstep(0.4, 0.7, age));
-      size *= vec2(1.0 + 0.4 * (1.0 - free), free);
+      // A machine has only just let go of what is new, and is still in its place. A house comes up under the
+      // die and as wide as it will be, and a sheep takes longer to get out from under the crook.
+      bool house = thingLife.z > 0.5 && thingLife.z < 1.5;
+      bool sheep = thingLife.z > 1.5 && thingLife.z < 2.5;
+      float old = smoothstep(0.0, 0.3, age - (sheep ? 0.7 : 0.4));
+      float free = mix(1.0, duck(), house ? 1.0 : old);
+      size *= vec2(1.0 + 0.4 * (1.0 - free) * old, free);
 
       position = vec3(position.x * size.x, position.y * size.y + lift, position.z * size.x);
 
@@ -133,6 +169,7 @@ const LIFE = /* glsl */ `
       float s = sin(sway);
       position.xy = vec2(c * position.x + s * position.y, c * position.y - s * position.x);
       normal.xy = vec2(c * normal.x + s * normal.y, c * normal.y - s * normal.x);
+      if (sheep) trot(position, normal, age);
     }
 `;
 
