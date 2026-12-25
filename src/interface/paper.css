@@ -26,6 +26,9 @@
   --bottle-dark: #123a55;
   --vermilion: #e2402b;
   --vermilion-dark: #8c1f42;
+  --night: #2b3a7c;
+  /* Tickets before anything is printed on them. */
+  --blank: #fffaf0;
   --brass: #eda52f;
   --brass-dark: #9c5230;
   --navy: #1d3768;
@@ -143,6 +146,7 @@
 .rows .stop small { white-space: nowrap; line-height: 1rem; overflow: hidden; text-overflow: ellipsis; }
 .rows .far .stop small { font-size: 0.82rem; }
 .row.chosen .stop { background: var(--sheet-shade); box-shadow: inset 0.3rem 0 0 var(--red); }
+.has-night .rows { max-height: 20.8rem; }
 
 .peg { background: var(--ink) !important; display: grid; place-items: center; position: relative; touch-action: none; }
 .peg i { position: relative; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
@@ -173,13 +177,42 @@
 .slot { height: 5.35rem; padding: 1.1rem 0.16rem 0; position: relative; }
 .printed-ticket { display: grid; justify-items: center; position: relative; }
 .ticket-paper { width: 2.4rem; height: 2.7rem; position: relative; filter: drop-shadow(0.12rem 0.14rem 0 var(--rule)); }
+/* The other half of the same tickets, on night paper: what the night carriage sees of the land on its way home. */
+.has-night .slot { box-sizing: border-box; height: 5.55rem; }
+.tickets.night { background: var(--night); color: var(--sheet); border-top: 0.16rem dotted var(--sheet); }
+.has-night .night .slot { height: 4.75rem; padding-top: 0.95rem; }
+.night :is(.ticket-paper, .no-ticket) { height: 2.25rem; }
+.night .ticket-paper { filter: drop-shadow(0.12rem 0.14rem 0 #18235a); }
+.night .no-ticket { border-color: #5b69ad; }
+.night .slot.lit, .night .stop:hover, .row.night.chosen .stop { background: #3c4d94 !important; }
+.night small { color: var(--sheet-lilac); }
+.by-night { --blank: #dfe3f7; --sky: #33498f; --wheat: #fff4da; --lime: #7fa3cf; --meadow: #4d74ad; --pine: #1c3c66; --paper: #dfe3f7; --paper-dark: #9fa9d3; --lilac-light: #a9b0de; --vermilion: #d0506a; --navy: #0f1c47; }
+.by-night .face { background: #dfe3f7; box-shadow: none; }
 /* Where a ticket will be. */
 .no-ticket { display: block; width: 2.4rem; height: 2.7rem; margin: 0 auto; box-sizing: border-box; border: 0.12rem dashed var(--rule); }
 .face { position: absolute; inset: 0; background: #fffaf0; box-shadow: inset 0 0 0 0.12rem #fffaf0; overflow: hidden; }
 .face svg { position: absolute; inset: 0.14rem; width: calc(100% - 0.28rem); height: calc(100% - 0.28rem); }
+/* A ticket pulled out of its row, with the half that it is compared with. */
+.timetable { position: relative; }
+.pulled-out { position: absolute; bottom: 6.75rem; right: calc((7.5 - var(--at)) * var(--column)); translate: 50% 0; z-index: 2; pointer-events: none; filter: drop-shadow(var(--shadow)); }
+.pulled-out.of-day { bottom: 11.6rem; }
+.return-ticket { display: grid; grid-template-columns: 1fr 1fr; width: max-content; }
+.half { padding: 0.45rem 0.9rem 0.4rem; display: grid; gap: 0.35rem; justify-items: center; align-content: start; background: var(--sheet); color: var(--ink); }
+.half + .half { border-left: 0.16rem dotted var(--sheet); }
+.half small { font-weight: 600; }
+.half.night { background: var(--night); color: var(--sheet); }
+.half :is(.ticket-paper, .no-ticket) { width: 5.6rem; height: 5.4rem; }
+.half .punched { width: 1.7rem; height: 1.7rem; }
+.half .paid { font-size: 1.1rem; line-height: 1.5rem; }
+.halves { margin: 0.7rem -0.2rem 0; }
+.halves .return-ticket { width: auto; }
+.halves .half.day { background: var(--sheet-shade); }
+.verdict { margin: 0.6rem 0 0; min-height: 2.5rem; text-wrap: balance; }
 /* Seen here last time round: the ink has faded to two lilacs, and there is a hole in it. */
 .used { --sky: #e2d8ec; --paper: #e2d8ec; --paper-dark: #e2d8ec; --lilac-light: #e2d8ec; --wheat: var(--sheet-lilac); --lime: var(--sheet-lilac); --meadow: var(--sheet-lilac); --pine: #7f74ab; --vermilion: #7f74ab; --navy: #7f74ab; --bottle: #7f74ab; --brass: #7f74ab; }
 .used .face { background: #f3ebee; box-shadow: none; }
+.by-night.used { --blank: #8d9ad0; --sky: #5a69ab; --paper: #5a69ab; --paper-dark: #5a69ab; --lilac-light: #5a69ab; --wheat: #7887c2; --lime: #7887c2; --meadow: #7887c2; --pine: #435196; --vermilion: #435196; --navy: #435196; --bottle: #435196; --brass: #435196; }
+.by-night.used .face { background: #6b79b8; }
 .punched { position: absolute; left: 50%; top: 54%; width: 0.92rem; height: 0.92rem; translate: -50% -50%; border-radius: 50%; background: var(--ink); }
 .punched.aside { left: 27%; }
 .face.muddle svg { mix-blend-mode: multiply; }
@@ -366,6 +399,11 @@
 .proof .punched { width: 0.5rem; height: 0.5rem; }
 .proof .change { padding: 0 0.08rem; letter-spacing: -0.03em; top: -1.12rem; line-height: 1.05rem; }
 .proof :is(.paid, .postmark) { display: none; }
+/* Day over night. */
+.proofs.return { height: 3.35rem; }
+.return .proof :is(.ticket-paper, .no-ticket) { height: 1.6rem; }
+.return .proof .face svg { height: 2.05rem; top: -0.3rem; }
+.proof .by-night .face { background: var(--night); }
 .string { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .string path { fill: none; stroke: var(--sheet-shade); stroke-width: 0.14rem; }
 

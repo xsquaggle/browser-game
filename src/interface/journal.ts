@@ -1,7 +1,8 @@
 /**
  * What the last eight sections looked like and paid, and what each machine did to them. The
  * ticket strip and the timetable show it. Eight columns, one for each peg, because every
- * machine and the window read the same number off the same section of land.
+ * machine and the window read the same number off the same section of land. So does the night
+ * carriage, which has eight tickets of its own.
  */
 import { manifest } from '../content/manifest.ts';
 import { tuning } from '../content/tuning.ts';
@@ -16,8 +17,14 @@ import type { Cover, MachineBeat, ReadonlyState, SectionSeen, SimEvent, Sight } 
 export type Cause = Exclude<keyof typeof labels.losses, 'none'>;
 export const CAUSES = (Object.keys(labels.losses) as (keyof typeof labels.losses)[]).filter((cause) => cause !== 'none');
 
+/** Land is seen at the window by day, and on its way home from the night carriage. */
+export type Time = 'day' | 'night';
+
 export interface Ticket {
+  time: Time;
   sight: Sight;
+  /** What passengers saw here before, and when that was. Null if nobody has, or if it is only known from a save. */
+  last: { sight: Sight; time: Time } | null;
   /** The scene without its snow, as the manifest names it. */
   scene: string;
   snowy: boolean;
@@ -27,7 +34,7 @@ export interface Ticket {
   paid: number;
   /** Like the section before it. */
   repeated: boolean;
-  /** Like the same place last time round. */
+  /** Like the same place when it was seen last. */
   seen: boolean;
   /** Parts of the station on it. */
   station: number;
@@ -57,6 +64,8 @@ export const scenes: readonly { id: string; fare: number; shows: readonly Shown[
   .map(({ id, design }) => ({ id, ...(design as unknown as { fare: number; shows: readonly Shown[] }) }));
 const bareFare = (manifest.find(({ id }) => id === 'blank-ground')!.design as unknown as { fare: number }).fare;
 const station = manifest.find(({ id }) => id === 'station')!.design as unknown as { fare: number; farePerPart: number };
+const night = manifest.find(({ id }) => id === 'night-carriage')!.design as unknown as { passengers: number; berthMultiplier: number };
+const bonusPerCountry = (manifest.find(({ id }) => id === 'arrival')!.design as unknown as { fareBonusPerCountry: number }).fareBonusPerCountry;
 const snowPays = (manifest.find(({ id }) => id === 'snow')!.design as unknown as { fareMultiplier: number }).fareMultiplier;
 
 /** What covers enough of a section to be part of its scene. */
@@ -70,24 +79,42 @@ export function bestWithin(parts: readonly Shown[]): { id: string; fare: number 
   return within.reduce<{ id: string; fare: number } | null>((best, scene) => (best && best.fare >= scene.fare ? best : scene), null);
 }
 
+type Seen = 'seen-last-lap' | 'seen-by-day' | 'seen-by-night';
+
+/** Under which name a ticket has seen its view before. */
+function seenAs({ time, last }: Pick<Ticket, 'time' | 'last'>): Seen {
+  if (time === 'night') return 'seen-by-day';
+  return last?.time === 'night' ? 'seen-by-night' : 'seen-last-lap';
+}
+
+const BOTH = {
+  'seen-last-lap': 'seen-and-repeated', 'seen-by-day': 'seen-by-day-and-repeated', 'seen-by-night': 'seen-by-night-and-repeated',
+} as const satisfies Record<Seen, keyof typeof labels.ticketReasons>;
+
 /** The sentence that a ticket is explained with: what cost it the most, or else what became of it. */
 export function reasonFor(ticket: Ticket): keyof typeof labels.ticketReasons {
   const dearest = CAUSES.reduce<Cause | null>((best, cause) => {
     return (ticket.lost[cause] ?? 0) > (best ? ticket.lost[best]! : ticket.paid * NOTICED) ? cause : best;
   }, null);
-  if (ticket.seen && ticket.repeated && (dearest === 'repeat' || dearest === 'seen-last-lap')) return 'seen-and-repeated';
-  return dearest ?? (ticket.scene === BARE ? 'bare' : ticket.because);
+  const seen = seenAs(ticket);
+  if (ticket.seen && ticket.repeated && (dearest === 'repeat' || dearest === seen)) return BOTH[seen];
+  return dearest ?? (ticket.scene === BARE ? 'bare' : ticket.because === 'seen-last-lap' ? seen : ticket.because);
 }
 
 export class Journal {
   readonly tickets: (Ticket | null)[] = new Array<Ticket | null>(PEGS).fill(null);
+  /** From the night carriage. All null until it hangs there. */
+  readonly nights: (Ticket | null)[] = new Array<Ticket | null>(PEGS).fill(null);
   /** Column of the ticket printed last. */
   latest = -1;
+  latestNight = -1;
   #marks = new Map<number, (Mark | null)[]>();
   /** The section each mark is about, to know when the next one begins. */
   #numbers = new Map<number, number[]>();
   #serial = 0;
   #steps = 0;
+  /** Number of the first section that the night carriage has seen, or null. */
+  #nightFrom: number | null = null;
   #strip: unknown = null;
 
   /** Call once per frame with what happened since the last one. */
@@ -100,7 +127,11 @@ export class Journal {
 
     for (const event of events) {
       if (event.type === 'machine-beat') this.#mark(event);
-      if (event.type === 'section-seen' && event.strip === MAIN) this.#print(state, event);
+      if (event.type === 'section-seen' && event.strip === MAIN) this.#print(state, event, 'day', this.#lastOf(state, event.last));
+      if (event.type === 'night-seen') {
+        this.#nightFrom ??= sectionNumber(state, nightPlace(state)!);
+        this.#print(state, event, 'night', event.last ? { sight: event.last, time: 'day' } : null);
+      }
       if (event.type === 'machine-removed') this.#marks.delete(event.machineId);
     }
   }
@@ -114,6 +145,11 @@ export class Journal {
     return this.#perMinute(state, (ticket) => ticket.paid);
   }
 
+  /** The part of it that comes from the night carriage. */
+  nightRate(state: ReadonlyState): number {
+    return perMinute(state, this.nights, (ticket) => ticket.paid);
+  }
+
   /** What each cause costs, in coins a minute, the dearest first. */
   losses(state: ReadonlyState): { cause: Cause; perMinute: number }[] {
     return CAUSES.map((cause) => ({ cause, perMinute: this.#perMinute(state, (ticket) => ticket.lost[cause] ?? 0) }))
@@ -122,22 +158,36 @@ export class Journal {
   }
 
   #perMinute(state: ReadonlyState, value: (ticket: Ticket) => number): number {
-    const printed = this.tickets.filter((ticket) => ticket !== null);
-    if (printed.length === 0) return 0;
-    const sectionsPerMinute = (mainStrip(state).speed * 60) / CELLS_PER_SECTION;
-    return (printed.reduce((sum, ticket) => sum + value(ticket), 0) / printed.length) * sectionsPerMinute;
+    return perMinute(state, this.tickets, value) + perMinute(state, this.nights, value);
+  }
+
+  /** The night carriage has seen a place since, if it hung there when the place went by. */
+  #lastOf(state: ReadonlyState, sight: Sight): Ticket['last'] {
+    if (!sight) return null;
+    const lapAgo = sectionNumber(state, windowPlace(state)) - cellCount(mainStrip(state)) / CELLS_PER_SECTION;
+    return { sight, time: this.#nightFrom !== null && lapAgo >= this.#nightFrom ? 'night' : 'day' };
   }
 
   /** Starts over. The tickets come back from what passengers remember of the sections past the window. */
   #open(state: ReadonlyState): void {
     this.tickets.fill(null);
+    this.nights.fill(null);
     this.latest = -1;
+    this.latestNight = -1;
     this.#marks.clear();
     this.#numbers.clear();
+    this.#recall(state, windowPlace(state), 'day');
+    const berth = nightPlace(state);
+    this.#nightFrom = berth === null ? null : 0;
+    if (berth !== null) this.#recall(state, berth, 'night');
+  }
+
+  /** Prints what was seen from a place, as far as anybody remembers. */
+  #recall(state: ReadonlyState, from: number, time: Time): void {
     const main = mainStrip(state);
-    const window = windowPlace(state);
-    // The last cell of the section that was seen last lies somewhere between the window and a section past it.
-    const past = window + ((cellNumber(main, window) + 1) % CELLS_PER_SECTION);
+    // The last cell of the section that was seen last lies somewhere between here and a section further on.
+    const past = from + ((cellNumber(main, from) + 1) % CELLS_PER_SECTION);
+    const worth = time === 'day' ? perPassenger(state) : perNight(state);
     let before: Sight | undefined;
     for (let back = PEGS - 1; back >= 0; back--) {
       const place = past + back * CELLS_PER_SECTION;
@@ -146,19 +196,19 @@ export class Journal {
       if (!sight) continue;
       const because = sight !== BARE && sight === before ? 'repeat' : 'fresh';
       const share = because === 'repeat' ? tuning.fares.alreadySeenShare : 1;
-      const paid = fullFare(state, sight) * share * perPassenger(state);
-      this.#print(state, { type: 'section-seen', strip: MAIN, peg: pegAt(main, place), sight, because, share, paid });
+      this.#print(state, { peg: pegAt(main, place), sight, because, share, paid: fullFare(state, sight) * share * worth }, time, null);
       before = sight;
     }
   }
 
-  #print(state: ReadonlyState, seen: Omit<SectionSeen, 'cover' | 'last'> & { cover?: Cover }): void {
+  #print(state: ReadonlyState, seen: Pick<SectionSeen, 'peg' | 'sight' | 'because' | 'share' | 'paid'> & { cover?: Cover }, time: Time, last: Ticket['last']): void {
     const { peg: column, sight, because, share, paid } = seen;
     const cover = seen.cover ?? null;
     const scene = sceneOf(sight);
     const parts = cover ? partsOf(cover) : [];
     const fullness = cover && scene !== BARE && parts.length > 0 ? parts.reduce((sum, part) => sum + cover[part], 0) / parts.length : 1;
-    const worth = perPassenger(state);
+    const worth = time === 'day' ? perPassenger(state) : perNight(state);
+    const tickets = time === 'day' ? this.tickets : this.nights;
     const full = fullFare(state, sight) * worth;
 
     const lost: Partial<Record<Cause, number>> = {};
@@ -168,30 +218,23 @@ export class Journal {
       // Both can be true of one section. Then the repeat is what would be left if it had not been seen before.
       const seen = because === 'seen-last-lap';
       const repeated = seen ? share / tuning.fares.alreadySeenShare : share;
-      if (seen) lost[because] = full * fullness * (repeated - share);
+      if (seen) lost[seenAs({ time, last })] = full * fullness * (repeated - share);
       if (repeated < 0.99) lost.repeat = full * fullness * (1 - repeated);
     }
     if (scene === MUDDLE) lost.muddle = Math.max(0, (bestWithin(parts)?.fare ?? 0) * worth - full);
     // Bare land could have been what its neighbours are.
-    if (scene === BARE) lost.bare = Math.max(0, this.#usual() - paid);
+    if (scene === BARE) lost.bare = Math.max(0, usual(tickets) - paid);
 
-    const before = this.tickets[column];
-    this.tickets[column] = {
-      sight, scene, snowy: sight.endsWith(SNOW), cover, because, paid, fullness, lost,
+    const before = tickets[column];
+    tickets[column] = {
+      time, sight, last, scene, snowy: sight.endsWith(SNOW), cover, because, paid, fullness, lost,
       station: scene === STATION ? state.stationParts : 0,
       repeated: (lost.repeat ?? 0) > 0, seen: because === 'seen-last-lap',
       change: before ? paid - before.paid : null,
       serial: ++this.#serial,
     };
-    this.latest = column;
-  }
-
-  /** What a ticket that is not bare could pay, on average. */
-  #usual(): number {
-    const printed = this.tickets.filter((ticket) => ticket !== null && ticket.scene !== BARE) as Ticket[];
-    if (printed.length === 0) return 0;
-    const could = (ticket: Ticket) => ticket.paid + CAUSES.reduce((sum, cause) => sum + (ticket.lost[cause] ?? 0), 0);
-    return printed.reduce((sum, ticket) => sum + could(ticket), 0) / printed.length;
+    if (time === 'day') this.latest = column;
+    else this.latestNight = column;
   }
 
   #mark(beat: MachineBeat): void {
@@ -214,6 +257,31 @@ export class Journal {
   }
 }
 
+/** What a ticket that is not bare could pay, on average. */
+function usual(tickets: readonly (Ticket | null)[]): number {
+  const printed = tickets.filter((ticket) => ticket !== null && ticket.scene !== BARE) as Ticket[];
+  if (printed.length === 0) return 0;
+  const could = (ticket: Ticket) => ticket.paid + CAUSES.reduce((sum, cause) => sum + (ticket.lost[cause] ?? 0), 0);
+  return printed.reduce((sum, ticket) => sum + could(ticket), 0) / printed.length;
+}
+
+function perMinute(state: ReadonlyState, tickets: readonly (Ticket | null)[], value: (ticket: Ticket) => number): number {
+  const printed = tickets.filter((ticket) => ticket !== null);
+  if (printed.length === 0) return 0;
+  const sectionsPerMinute = (mainStrip(state).speed * 60) / CELLS_PER_SECTION;
+  return (printed.reduce((sum, ticket) => sum + value(ticket), 0) / printed.length) * sectionsPerMinute;
+}
+
+/** Counts the sections of land that have come to a place. */
+function sectionNumber(state: ReadonlyState, place: number): number {
+  return Math.floor(cellNumber(mainStrip(state), place) / CELLS_PER_SECTION);
+}
+
+/** The place where those in the night carriage judge the land, or null while there is none. */
+function nightPlace(state: ReadonlyState): number | null {
+  return state.night === null ? null : bayPlace(mainStrip(state).path, 'return', state.night);
+}
+
 /** The place where passengers judge the land. */
 function windowPlace(state: ReadonlyState): number {
   return bayPlace(mainStrip(state).path, 'stage', tuning.shed.windowBay - 1)!;
@@ -228,9 +296,16 @@ function fullFare(state: ReadonlyState, sight: Sight): number {
   return sight.endsWith(SNOW) ? fare * snowPays : fare;
 }
 
-/** Everything that multiplies the fare of one passenger. */
+/** Everything that multiplies the fare of one passenger at the window. */
 function perPassenger(state: ReadonlyState): number {
   const main = mainStrip(state);
   const firstLap = main.joined && main.steps - state.splicedAt < cellCount(main);
-  return upgradeLevel(state, 'carriage') * backdrop(state) * (firstLap ? tuning.fares.firstLapMultiplier : 1);
+  return upgradeLevel(state, 'carriage') * backdrop(state) * (firstLap ? tuning.fares.firstLapMultiplier : 1) * forCountries(state);
 }
+
+/** The same in the night carriage, from which nobody sees mountains. */
+function perNight(state: ReadonlyState): number {
+  return night.passengers * night.berthMultiplier * forCountries(state);
+}
+
+const forCountries = (state: ReadonlyState): number => 1 + bonusPerCountry * state.countries.length;

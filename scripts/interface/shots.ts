@@ -272,6 +272,26 @@ const scenes: Record<string, Scene> = {
     change: (state) => { state.money = 48_210; },
     seconds: 280,
   },
+  // The night carriage hangs under the return run: its tickets, and its label.
+  berth: {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: (page) => page.locator('.tickets.night .stop').click(),
+  },
+  'return-ticket': {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: (page) => page.locator('.tickets.night .slot').nth(2).hover(),
+  },
+  // What a part would do for both halves of a ticket.
+  'night-fitting': {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: turnOver('Shaker', (page) => page.locator('.part').first().hover()),
+  },
   stop: { layout: finished, seconds: 100 },
   // Close enough to let go.
   'let-go': {

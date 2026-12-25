@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PEGS, Simulation, stateWith } from '../sim/index.ts';
 import type { Layout, SimState } from '../sim/index.ts';
-import { Journal, bestWithin, scenes } from './journal.ts';
+import { Journal, bestWithin, reasonFor, scenes } from './journal.ts';
+import type { Ticket } from './journal.ts';
 
 function play(layout: Layout, seconds: number) {
   const simulation = new Simulation(stateWith(layout));
@@ -49,6 +50,63 @@ describe('Journal', () => {
     const known = again.tickets.filter((ticket) => ticket !== null);
     expect(known.length).toBeGreaterThan(5);
     for (const [column, ticket] of again.tickets.entries()) if (ticket) expect(ticket.sight).toBe(journal.tickets[column]!.sight);
+  });
+
+  describe('with the night carriage', () => {
+    const meadows = { kind: 'flocker', run: 'floor', bay: 2 };
+    const loop: Layout = { phase: 'loop', sectionsPerMinute: 12, machines: [{ ...crimper, run: 'floor' }, meadows], night: 4 };
+    /** Hangs before the carriage and clears every other section. */
+    const shaker = { kind: 'shaker', run: 'return', bay: 9, pegs: '10101010' };
+    const LAPS = 2.5 * (58 / 12) * 60;
+
+    it('keeps tickets of what they see there, and counts their fares', () => {
+      const { simulation, journal } = play(loop, LAPS);
+      const { state } = simulation;
+      expect(journal.nights.every((ticket) => ticket?.time === 'night')).toBe(true);
+      const paid = journal.nights.reduce((sum, ticket) => sum + ticket!.paid, 0) / PEGS;
+      expect(journal.nightRate(state)).toBeCloseTo(paid * 12, 5);
+      const byDay = journal.tickets.reduce((sum, ticket) => sum + ticket!.paid, 0) / PEGS;
+      expect(journal.rate(state)).toBeCloseTo((paid + byDay) * 12, 5);
+    });
+
+    it('says that land which looks as it did by day pays less by night, and by night less by day', () => {
+      const { simulation, journal } = play(loop, LAPS);
+      for (const { seen, last, sight } of journal.nights as Ticket[]) {
+        expect(seen).toBe(true);
+        expect(last).toEqual({ sight, time: 'day' });
+      }
+      const causes = journal.losses(simulation.state).map(({ cause }) => cause);
+      expect(causes).toContain('seen-by-day');
+      expect(causes).toContain('seen-by-night');
+      expect(causes).not.toContain('seen-last-lap');
+      expect(reasonFor(journal.nights.find((ticket) => !ticket!.repeated)!)).toBe('seen-by-day');
+    });
+
+    it('shows both views of a place that changed on its way', () => {
+      const { journal } = play({ ...loop, machines: [...loop.machines, shaker] }, LAPS);
+      const changed = journal.nights.filter((ticket) => !ticket!.seen) as Ticket[];
+      expect(changed.length).toBeGreaterThan(2);
+      for (const { last, sight, lost } of changed) {
+        expect(last!.sight).not.toBe(sight);
+        expect(lost['seen-by-day']).toBeUndefined();
+      }
+    });
+
+    it('remembers the last lap as such until the carriage has seen it', () => {
+      const { simulation, journal } = play({ ...loop, night: undefined! }, LAPS);
+      expect(journal.nights.every((ticket) => ticket === null)).toBe(true);
+      expect(journal.nightRate(simulation.state)).toBe(0);
+      expect(journal.losses(simulation.state).map(({ cause }) => cause)).toContain('seen-last-lap');
+    });
+
+    it('brings their tickets back after loading', () => {
+      const { simulation, journal } = play(loop, LAPS);
+      const again = new Journal();
+      again.update(simulation.state, []);
+      const known = again.nights.filter((ticket) => ticket !== null);
+      expect(known.length).toBeGreaterThan(5);
+      for (const [column, ticket] of again.nights.entries()) if (ticket) expect(ticket.sight).toBe(journal.nights[column]!.sight);
+    });
   });
 });
 

@@ -1,6 +1,6 @@
 import { machinePace, machinePrice, machineRefund } from '../sim/index.ts';
 import type { ReadonlyState } from '../sim/index.ts';
-import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
+import { h, press, replay, setClass, setText, show } from './dom.ts';
 import { coins, percent } from './figures.ts';
 import { FittingSide, canCarry } from './fitting.ts';
 import type { FittingLink } from './fitting.ts';
@@ -9,12 +9,14 @@ import type { Journal } from './journal.ts';
 import { fill, labels } from '../words/index.ts';
 import { steamOf } from './machines.ts';
 import { bayName, nameOf } from './names.ts';
+import type { Spot } from './slip-place.ts';
+import { Tag } from './tag.ts';
 
 const text = labels.machineLabel;
 
 export interface LabelLink extends FittingLink {
   /** Where a machine is on the page, or null if that is not known. */
-  machineOnScreen(id: number): { x: number; y: number; visible: boolean } | null;
+  machineOnScreen(id: number): Spot | null;
   move(machineId: number): void;
   sell(machineId: number): void;
   another(kind: string): void;
@@ -29,9 +31,7 @@ export interface LabelLink extends FittingLink {
  * facts. Once there are fittings it can be turned over, and it stays on that side for the next machine.
  */
 export class MachineLabel {
-  readonly root: HTMLElement;
-  /** The string. It lies over the whole page, behind all paper. */
-  readonly string: SVGSVGElement;
+  readonly tag: Tag;
   readonly #link: LabelLink;
   readonly #title = h('h2');
   readonly #where = h('small', 'where');
@@ -42,7 +42,6 @@ export class MachineLabel {
   readonly #another = h('span', 'n');
   readonly #anotherButton: HTMLButtonElement;
   readonly #tools: HTMLElement;
-  readonly #line: SVGPathElement;
   readonly #back: FittingSide;
   readonly #turn: HTMLButtonElement;
   readonly #carried = h('span', 'picture');
@@ -77,14 +76,8 @@ export class MachineLabel {
     );
     this.#back = new FittingSide(link);
     this.#turn = press('ticket plain turn', () => this.turn(), this.#carried, this.#carriedName, h('kbd', '', 'F'));
-    this.root = h('section', 'label',
-      h('div', 'label-paper', this.#title, this.#where, h('div', 'front', facts, this.#tools, buttons), this.#back.root, this.#turn), h('i', 'eyelet'));
-    this.root.hidden = true;
-
-    this.string = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.string.setAttribute('class', 'string');
-    this.#line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    this.string.append(this.#line);
+    const paper = h('div', 'label-paper', this.#title, this.#where, h('div', 'front', facts, this.#tools, buttons), this.#back.root, this.#turn);
+    this.tag = new Tag(paper, (bottom) => link.freeOnLeft(bottom));
   }
 
   /** To the other side, or to the one that is asked for. */
@@ -92,12 +85,12 @@ export class MachineLabel {
     if (over === this.#isTurned) return;
     this.#isTurned = over;
     this.#link.playCue('press');
-    replay(this.root, 'turned');
+    replay(this.tag.root, 'turned');
   }
 
   /** F turns it over. Returns whether there was anything to turn. */
   useKey(): boolean {
-    if (this.root.hidden || !this.#canTurn) return false;
+    if (this.tag.root.hidden || !this.#canTurn) return false;
     this.turn();
     return true;
   }
@@ -105,9 +98,11 @@ export class MachineLabel {
   update(state: ReadonlyState, journal: Journal, machineId: number | null): void {
     const machine = machineId === null ? undefined : state.machines.find(({ id }) => id === machineId);
     this.#shown = machine ? { id: machine.id, kind: machine.kind } : null;
-    show(this.root, machine !== undefined);
-    setAttribute(this.string, 'hidden', machine ? null : '');
-    if (!machine) return;
+    show(this.tag.root, machine !== undefined);
+    if (!machine) {
+      this.tag.untie();
+      return;
+    }
 
     setText(this.#title, nameOf(machine.kind));
     setText(this.#where, bayName(machine));
@@ -129,7 +124,7 @@ export class MachineLabel {
 
     this.#canTurn = canCarry(state, machine.kind);
     const isBack = this.#isTurned && this.#canTurn;
-    setClass(this.root, 'over', isBack);
+    setClass(this.tag.root, 'over', isBack);
     show(this.#turn, this.#canTurn);
     if (isBack) this.#back.update(state, machine);
     const carried = isBack ? '' : (machine.fitting ?? 'nothing');
@@ -138,25 +133,6 @@ export class MachineLabel {
       this.#carried.replaceChildren(...(carried && machine.fitting ? [drawIcon(machine.fitting)] : []));
       setText(this.#carriedName, isBack ? labels.fittings.turnOver : machine.fitting ? nameOf(machine.fitting) : labels.fittings.none);
     }
-    this.#tie(machine.id);
-  }
-
-  /** Hangs on the side where the machine is not, and draws the string to it. */
-  #tie(id: number): void {
-    const at = this.#link.machineOnScreen(id);
-    const known = at !== null && at.visible;
-    setAttribute(this.string, 'hidden', known ? null : '');
-    if (!known) return;
-    const { left, right } = this.root.getBoundingClientRect();
-    const wide = right - left;
-    const onLeft = this.root.classList.contains('on-left');
-    const rightEdge = innerWidth - wide * 1.12;
-    if (!onLeft && at.x > rightEdge) this.root.classList.add('on-left');
-    if (onLeft && at.x < wide * 1.3) this.root.classList.remove('on-left');
-    if (onLeft) this.root.style.setProperty('--left', `${this.#link.freeOnLeft(this.root.getBoundingClientRect().bottom)}px`);
-    const eyelet = this.root.querySelector('.eyelet')!.getBoundingClientRect();
-    const [x, y] = [eyelet.left + eyelet.width / 2, eyelet.top + eyelet.height / 2];
-    const sag = Math.max(20, Math.hypot(at.x - x, at.y - y) * 0.18);
-    this.#line.setAttribute('d', `M${x} ${y}Q${(x + at.x) / 2} ${(y + at.y) / 2 + sag} ${at.x} ${at.y}`);
+    this.tag.tie(this.#link.machineOnScreen(machine.id));
   }
 }

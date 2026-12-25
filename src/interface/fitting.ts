@@ -158,9 +158,13 @@ export class FittingSide {
     setClass(this.#proofs, 'unknown', found === null);
     if (!found) return;
     this.#drawn = drawn;
+    const { tickets, nights } = found;
+    setClass(this.#proofs, 'return', nights.some((ticket) => ticket !== null));
     for (const [i, proof] of [...this.#proofs.children].entries()) {
-      const ticket = found.tickets[i];
-      proof.replaceChildren(ticket ? drawTicket(ticket) : h('i', 'no-ticket'));
+      const [day, night] = [tickets[i], nights[i]];
+      // One figure for both halves, because one machine changes both.
+      const whole = day && night ? { ...day, change: (day.change ?? 0) + (night.change ?? 0) } : day;
+      proof.replaceChildren(whole ? drawTicket(whole) : h('i', 'no-ticket'), ...(night ? [drawTicket({ ...night, change: null })] : []));
     }
   }
 

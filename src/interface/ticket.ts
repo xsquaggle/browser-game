@@ -1,4 +1,4 @@
-import { BARE, CELLS_PER_SECTION, MUDDLE } from '../sim/index.ts';
+import { BARE, CELLS_PER_SECTION, MUDDLE, SNOW, STATION, sceneOf } from '../sim/index.ts';
 import { h } from './dom.ts';
 import { brief, signed } from './figures.ts';
 import { addShapes, drawShapes } from './icon.ts';
@@ -13,7 +13,7 @@ import { drawPostmark } from './postmark.ts';
 const THIN = 0.95;
 const VIEW = '0 4 64 60';
 /** Paper that nothing was printed on. */
-const BLANK = '#fffaf0';
+const BLANK = 'var(--blank)';
 const SVG = 'http://www.w3.org/2000/svg';
 let clips = 0;
 
@@ -25,15 +25,10 @@ let clips = 0;
 export function drawTicket(ticket: Ticket): HTMLElement {
   const { scene, repeated, seen, because, change } = ticket;
   const face = h('div', 'face');
-  if (scene === MUDDLE) {
-    const plate = scenePicture(showing(ticket));
-    face.append(drawShapes(plate, 'misprint-a', VIEW), drawShapes(plate, 'misprint-b', VIEW));
-    face.classList.add('muddle');
-  } else if (scene !== BARE) {
-    face.append(print(ticket));
-  }
+  if (scene === MUDDLE) misprint(face, showing(ticket));
+  else if (scene !== BARE) face.append(print(ticket));
 
-  const paper = h('div', 'ticket-paper', face);
+  const paper = h('div', `ticket-paper by-${ticket.time}`, face);
   if (repeated) {
     // The paper tears a little beyond the picture, so that the tear has an edge.
     face.style.clipPath = tear(5);
@@ -52,7 +47,25 @@ export function drawTicket(ticket: Ticket): HTMLElement {
   return root;
 }
 
-function showing({ scene, snowy, cover, station }: Ticket): SceneParts {
+/** Two prints over each other. */
+function misprint(face: HTMLElement, parts: SceneParts): void {
+  const plate = scenePicture(parts);
+  face.append(drawShapes(plate, 'misprint-a', VIEW), drawShapes(plate, 'misprint-b', VIEW));
+  face.classList.add('muddle');
+}
+
+/** The picture of how passengers saw the same place last. Null if nobody has. */
+export function drawBefore({ last, station }: Ticket): HTMLElement | null {
+  if (!last) return null;
+  const scene = sceneOf(last.sight);
+  const face = h('div', 'face');
+  const parts = showing({ scene, snowy: last.sight.endsWith(SNOW), cover: null, station: scene === STATION ? Math.max(1, station) : 0 });
+  if (scene === MUDDLE) misprint(face, parts);
+  else if (scene !== BARE) face.append(drawShapes(scenePicture(parts), '', VIEW));
+  return h('div', `ticket-paper by-${last.time}`, face);
+}
+
+function showing({ scene, snowy, cover, station }: Pick<Ticket, 'scene' | 'snowy' | 'cover' | 'station'>): SceneParts {
   if (station > 0) return { station, snow: snowy };
   const shows = scenes.find(({ id }) => id === scene)?.shows ?? (cover ? partsOf(cover) : ['hill', 'grass', 'trees', 'sheep']);
   const parts: SceneParts = { snow: snowy };

@@ -116,7 +116,7 @@ export class Rack {
   #unveil(): void {
     if (!this.#next) return;
     const result = this.#link.dispatch({ type: 'unlock', id: this.#next });
-    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money }));
+    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money, kind: this.#next }));
   }
 
   #refuse(ticket: HTMLElement, why: string): void {

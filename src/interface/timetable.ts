@@ -3,11 +3,12 @@
  * last eight sections that passed the window. Once there are peg drums, every machine is a
  * row above it, in the order in which the strip calls at them, and a peg says that a section
  * stops there. So a poor ticket is explained by looking up its column. The machines behind the
- * mountains come first and keep columns of their own, because their land is another land.
+ * mountains come first and keep columns of their own, because their land is another land. Under the
+ * tickets hang those of the night carriage, for the same land on its way home.
  */
 import { BARE, MAIN, MOUNTAINS, MUDDLE, PEGS, bayPlace, pegAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
-import { h, replay, setAttribute, setClass, setText, show } from './dom.ts';
+import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
 import { fine } from './figures.ts';
 import { canCarry } from './fitting.ts';
@@ -15,8 +16,9 @@ import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow } from './icons/scene.ts';
 import { signOf } from './icons/signs.ts';
 import { reasonFor } from './journal.ts';
-import type { Cause, Journal, Mark } from './journal.ts';
+import type { Cause, Journal, Mark, Ticket, Time } from './journal.ts';
 import { bayName, nameOf } from './names.ts';
+import { drawReturn, isReturn } from './return-ticket.ts';
 import { ShaftLever, hasShafts } from './shafts.ts';
 import type { ShaftLink } from './shafts.ts';
 import { drawTicket } from './ticket.ts';
@@ -28,6 +30,7 @@ const WORTH_SHOWING = 0.1;
 
 export interface TimetableLink extends ShaftLink {
   select(machineId: number): void;
+  selectNight(): void;
   /** Opens the machine at the place where its fitting sits. */
   openPlace(machineId: number): void;
   /** Lights up the sections of land that a column belongs to, or none. */
@@ -41,6 +44,14 @@ export interface Column {
 }
 
 type ReadonlyMachine = DeepReadonly<Machine>;
+
+/** Eight tickets side by side, and beside them whose they are and the scene that passed last. */
+interface TicketRow {
+  root: HTMLElement;
+  slots: HTMLElement[];
+  scene: HTMLElement;
+  printed: (number | null)[];
+}
 
 interface Row {
   kind: string;
@@ -67,19 +78,21 @@ export class Timetable {
   /** The lever under the pointer, or with the focus. */
   #lever: ShaftLever | null = null;
   readonly #grid = h('div', 'rows');
-  readonly #slots: HTMLElement[] = [];
+  readonly #tickets: Readonly<Record<Time, TicketRow>>;
+  readonly #night: HTMLButtonElement;
+  /** Both halves of the ticket under the pointer. */
+  readonly #return = h('div', 'pulled-out');
+  #pulled: number | null = null;
   readonly #lead = h('b', 'lead');
   readonly #sentence = h('span', 'sentence');
   readonly #sign = h('i', 'sign');
   readonly #line = h('div', 'line', this.#sign, this.#lead, this.#sentence);
   #signed: Cause | null = null;
-  readonly #seen = h('small');
   readonly #more = { above: h('span', 'above'), below: h('span', 'below') };
   readonly #scroll = h('button', 'beyond', this.#more.above, this.#more.below);
   /** The machine of the peg under the pointer, and nothing for a ticket. */
-  #pointed: { column: Column; machine: number | null } | null = null;
+  #pointed: { column: Column; machine: number | null; time: Time } | null = null;
   #machines: readonly ReadonlyMachine[] = [];
-  #printed: (number | null)[] = new Array<number | null>(PEGS).fill(null);
   /** While the pointer is held down, every peg it crosses is turned to this. */
   #painting: boolean | null = null;
   #column: Column | null = null;
@@ -88,25 +101,30 @@ export class Timetable {
 
   constructor(link: TimetableLink) {
     this.#link = link;
-    const strip = h('div', 'row tickets', h('span', 'stop', drawShapes(carriageWindow, 'icon'), h('b', 'name', labels.pegs.window), this.#seen));
-    for (let column = 0; column < PEGS; column++) {
-      const slot = h('div', 'slot', h('i', 'no-ticket'));
-      slot.dataset['column'] = String(column);
-      this.#slots.push(slot);
-      strip.append(slot);
-    }
+    this.#night = press('stop', () => link.selectNight());
+    this.#tickets = {
+      day: makeTickets('day', h('span', 'stop'), drawShapes(carriageWindow, 'icon'), labels.pegs.window),
+      night: makeTickets('night', this.#night, drawIcon('night-carriage'), labels.night.row),
+    };
+    show(this.#tickets.night.root, false);
+    show(this.#return, false);
     this.#line.setAttribute('role', 'status');
-    this.root = h('section', 'timetable sheet', this.#grid, this.#scroll, strip, this.#line);
+    this.root = h('section', 'timetable sheet', this.#grid, this.#scroll, this.#tickets.day.root, this.#tickets.night.root, this.#return, this.#line);
     this.root.setAttribute('aria-label', labels.pegs.timetable);
     this.root.hidden = true;
     this.#listen();
   }
 
   /** `chosen` is the machine whose label is open. `lit` is a column pointed at in the scene. */
-  update(state: ReadonlyState, journal: Journal, chosen: number | null, lit: Column | null): void {
+  update(state: ReadonlyState, journal: Journal, chosen: number | 'night' | null, lit: Column | null): void {
     show(this.root, journal.tickets.some((ticket) => ticket !== null && ticket.scene !== 'bare') || state.locomotive);
     this.#showRows(state, journal, chosen);
-    this.#showTickets(journal);
+    setClass(this.root, 'has-night', state.night !== null);
+    show(this.#tickets.night.root, state.night !== null);
+    setClass(this.#tickets.night.root, 'chosen', chosen === 'night');
+    this.#showTickets(this.#tickets.day, journal.tickets, journal.latest);
+    this.#showTickets(this.#tickets.night, journal.nights, journal.latestNight);
+    this.#showReturn(journal);
     this.#showLine(state, journal);
     if (!isSame(lit, this.#sceneColumn)) {
       this.#sceneColumn = lit;
@@ -114,7 +132,7 @@ export class Timetable {
     }
   }
 
-  #showRows(state: ReadonlyState, journal: Journal, chosen: number | null): void {
+  #showRows(state: ReadonlyState, journal: Journal, chosen: number | 'night' | null): void {
     const stripOf = (machine: ReadonlyMachine) => state.strips.find(({ id }) => id === machine.strip)!;
     const place = (machine: ReadonlyMachine) => bayPlace(stripOf(machine).path, machine.run, machine.bay) ?? 0;
     const on = (id: string) => state.machines.filter(({ strip }) => strip === id).sort((a, b) => place(a) - place(b));
@@ -216,17 +234,43 @@ export class Timetable {
     return { kind, strip, root: h('div', strip === MAIN ? 'row' : 'row far', stop, place, ...pegs), where, place, pegs };
   }
 
-  #showTickets(journal: Journal): void {
-    for (const [column, ticket] of journal.tickets.entries()) {
-      const slot = this.#slots[column]!;
-      setClass(slot, 'latest', column === journal.latest);
-      if (this.#printed[column] === (ticket?.serial ?? null)) continue;
-      const first = this.#printed[column] === null;
-      this.#printed[column] = ticket?.serial ?? null;
+  /** Of the ticket under the pointer: its column, if it is one of this time. */
+  pointedAt(time: Time): number | null {
+    return this.#pointed?.machine === null && this.#pointed.time === time ? this.#pointed.column.peg : null;
+  }
+
+  #showTickets({ slots, scene, printed }: TicketRow, tickets: Journal['tickets'], latest: number): void {
+    for (const [column, ticket] of tickets.entries()) {
+      const slot = slots[column]!;
+      setClass(slot, 'latest', column === latest);
+      if (printed[column] === (ticket?.serial ?? null)) continue;
+      const first = printed[column] === null;
+      printed[column] = ticket?.serial ?? null;
       slot.replaceChildren(ticket ? drawTicket(ticket) : h('i', 'no-ticket'));
       if (ticket && !first) replay(slot, 'fresh');
       if (ticket?.because === 'first') this.#link.playCue('stamp');
     }
+    const shown = tickets[this.pointedAt(slots === this.#tickets.night.slots ? 'night' : 'day') ?? latest];
+    setText(scene, shown ? sceneName(shown.scene) : labels.pegs.nothingYet);
+  }
+
+  /** Pulls the ticket under the pointer out of its row, with the other half to compare it with. */
+  #showReturn(journal: Journal): void {
+    const ticket = this.#ticketUnder(journal);
+    const shown = ticket && isReturn(ticket) ? ticket : null;
+    show(this.#return, shown !== null);
+    if (this.#pulled === (shown?.serial ?? null)) return;
+    this.#pulled = shown?.serial ?? null;
+    if (!shown) return;
+    this.#return.replaceChildren(drawReturn(shown));
+    this.#return.style.setProperty('--at', String(this.#pointed!.column.peg));
+    setClass(this.#return, 'of-day', shown.time === 'day');
+  }
+
+  #ticketUnder({ tickets, nights }: Journal): Ticket | null {
+    if (this.#pointed?.machine !== null) return null;
+    const { column, time } = this.#pointed;
+    return (time === 'day' ? tickets : nights)[column.peg] ?? null;
   }
 
   /** One line under it all: about what is pointed at, or else what costs the most right now. */
@@ -238,9 +282,6 @@ export class Timetable {
       this.#signed = loss;
       this.#sign.replaceChildren(...(loss ? [drawShapes(signOf(loss), 'icon', '0 0 16 20')] : []));
     }
-    const pointed = this.#pointed?.column;
-    const ticket = journal.tickets[pointed?.strip === MAIN ? pointed.peg : journal.latest];
-    setText(this.#seen, ticket ? sceneName(ticket.scene) : labels.pegs.nothingYet);
   }
 
   #lineFor(state: ReadonlyState, journal: Journal): { lead: string; sentence: string; loss?: Cause } {
@@ -254,8 +295,8 @@ export class Timetable {
         const mark = journal.marksOf(machine.id)[column.peg] ?? null;
         return { lead: on ? words.peg : words.gap, sentence: labels.machineStatus[on ? statusOf(mark) : 'off'] };
       }
-      const ticket = journal.tickets[column.peg];
-      if (id === null && ticket) return { lead: '', sentence: labels.ticketReasons[reasonFor(ticket)] };
+      const ticket = this.#ticketUnder(journal);
+      if (ticket) return { lead: '', sentence: labels.ticketReasons[reasonFor(ticket)] };
     }
     const losses = journal.losses(state);
     const [worst] = losses;
@@ -289,16 +330,13 @@ export class Timetable {
     new ResizeObserver(() => requestAnimationFrame(() => this.#countHidden())).observe(this.#grid);
 
     const pegOf = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLElement>('.peg') : null);
-    const columnOf = (target: EventTarget | null) => {
-      const column = target instanceof Element ? target.closest<HTMLElement>('[data-column]')?.dataset['column'] : undefined;
-      return column === undefined ? null : Number(column);
-    };
     const point = (target: EventTarget | null) => {
-      const peg = columnOf(target);
+      const cell = target instanceof Element ? target.closest<HTMLElement>('[data-column]') : null;
+      const peg = cell ? Number(cell.dataset['column']) : null;
       const machine = pegOf(target)?.dataset['machine'];
       const id = machine === undefined ? null : Number(machine);
       const column = peg === null ? null : { strip: (id !== null && this.#rows.get(id)?.strip) || MAIN, peg };
-      this.#pointed = column && { column, machine: id };
+      this.#pointed = column && { column, machine: id, time: cell!.dataset['time'] === 'night' ? 'night' : 'day' };
       this.#lightColumn(column, true);
     };
 
@@ -389,8 +427,20 @@ export class Timetable {
   #light(): void {
     const isLit = (strip: string, peg: number) => isSame({ strip, peg }, this.#column);
     for (const { strip, pegs } of this.#rows.values()) pegs.forEach((peg, i) => setClass(peg, 'lit', isLit(strip, i)));
-    this.#slots.forEach((slot, i) => setClass(slot, 'lit', isLit(MAIN, i)));
+    for (const { slots } of Object.values(this.#tickets)) slots.forEach((slot, i) => setClass(slot, 'lit', isLit(MAIN, i)));
   }
+}
+
+function makeTickets(time: Time, head: HTMLElement, icon: SVGSVGElement, name: string): TicketRow {
+  const scene = h('small');
+  head.append(icon, h('b', 'name', name), scene);
+  const slots = Array.from({ length: PEGS }, (_, column) => {
+    const slot = h('div', 'slot', h('i', 'no-ticket'));
+    slot.dataset['column'] = String(column);
+    slot.dataset['time'] = time;
+    return slot;
+  });
+  return { root: h('div', `row tickets ${time}`, head, ...slots), slots, scene, printed: new Array<number | null>(PEGS).fill(null) };
 }
 
 function isSame(a: Column | null, b: Column | null): boolean {
