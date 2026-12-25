@@ -448,10 +448,10 @@ graphics card.
 
 | | Budget | `large`: 48 machines, 760 cells |
 |---|---|---|
-| Draw calls | 250 | 114 |
-| Triangles | 2,500,000 | 1,758,270 |
+| Draw calls | 250 | 158 |
+| Triangles | 2,500,000 | 1,970,388 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
-| Preparing a frame, on the CPU | 4 ms | 0.7 ms |
+| Preparing a frame, on the CPU | 4 ms | 2.0 ms |
 | Size of a save | 500 kB | 33 kB |
 
 Most models are still test shapes. Preparing a frame is the slowest one in twenty, in a container without a

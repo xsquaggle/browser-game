@@ -75,11 +75,13 @@ export class Arrivals {
   readonly seeds: Int32Array;
   /** Height of the land under each thing, or NaN until it is needed. */
   readonly rises: Float32Array;
+  /** How far to the front each thing stands. Worked out together with the height. */
+  readonly places: Float32Array;
   /**
    * How far to the front each thing may stand, in metres from the middle of the strip. A tree that
    * once made room for a house keeps to its place even if the house goes.
    */
-  readonly limits: Float32Array;
+  readonly limits: Float64Array;
   /** The land that the heights were worked out from. */
   readonly #ground: Int32Array;
   readonly #seeds: Int32Array;
@@ -93,7 +95,8 @@ export class Arrivals {
     this.traits = new Float32Array(size * TRAITS);
     this.seeds = new Int32Array(size).fill(-1);
     this.rises = new Float32Array(size).fill(NaN);
-    this.limits = new Float32Array(size).fill(Infinity);
+    this.places = new Float32Array(size);
+    this.limits = new Float64Array(size).fill(Infinity);
     this.#ground = Int32Array.from(strip.land.ground);
     this.#seeds = Int32Array.from(strip.land.seed);
   }
@@ -122,12 +125,12 @@ export class Arrivals {
     const back = 0.5 - stripWidth(strip.id) / 2;
     for (let slot = 0; slot < cells; slot++) {
       if (house[slot] === 0) continue;
-      const behind = this.acrossOf(strip, slot, HOUSE) - BEHIND_HOUSE * standOf(strip, slot, 'house').size;
+      const behind = Math.max(back, this.acrossOf(strip, slot, HOUSE) - BEHIND_HOUSE * standOf(strip, slot, 'house').size);
       for (let near = slot - BESIDE_HOUSE; near <= slot + BESIDE_HOUSE; near++) {
         const tree = (near + cells) % cells;
         const i = tree * KINDS.length + TREE;
         if (this.acrossOf(strip, tree, TREE) <= behind) continue;
-        this.limits[i] = Math.max(behind, back);
+        this.limits[i] = behind;
         this.rises[i] = NaN;
       }
     }
@@ -197,13 +200,13 @@ export class Things {
             arrivals.born[i] = quiet ? -Infinity : now + wait;
             arrivals.limits[i] = Infinity;
             arrivals.rises[i] = NaN;
-          }
-          else if (!quiet && !isHidden(strip, slot)) {
+          } else if (!quiet && !isHidden(strip, slot)) {
             arrivals.gone[i] = now;
             this.#goingUntil = now + GOING * TICKS_PER_SECOND;
           }
         }
       }
+      arrivals.makeRoom(strip);
     }
   }
 
@@ -220,8 +223,8 @@ export class Things {
     const { land, path } = strip;
     const cells = cellCount(strip);
     const arrivals = this.#arrivals[index]!;
-    const { born, gone, traits, rises } = arrivals;
-    arrivals.makeRoom(strip);
+    const { born, gone, traits, seeds, places, rises } = arrivals;
+    const { stands: standsOn } = reliefOf(strip.id);
     for (let slot = 0; slot < cells; slot++) {
       if (isHidden(strip, slot)) continue;
       for (const [k, kind] of KINDS.entries()) {
@@ -231,15 +234,17 @@ export class Things {
         if (!stands && wentAt <= -GOING) continue;
 
         const at = i * TRAITS;
-        const across = arrivals.acrossOf(strip, slot, k);
+        if (seeds[i] !== land.seed[slot] || Number.isNaN(rises[i])) {
+          places[i] = arrivals.acrossOf(strip, slot, k);
+          rises[i] = landHeight(strip, slot - traits[at]!, places[i]!);
+        }
         const into = traits[at]!;
-        if (Number.isNaN(rises[i])) rises[i] = landHeight(strip, slot - into, across);
 
         const pools = this.#poolsOf(kind.field);
         const pool = pools[Math.floor(traits[at + 4]! * pools.length)]!;
         const shape = this.#near.isNear(index, slot) ? pool.near : pool.far;
-        const size = traits[at + 3]! * standOf(strip, slot, kind.field).size;
-        shape.onStrip.push(slot - into, path.z + across, traits[at + 2]!, size);
+        const size = traits[at + 3]! * standsOn[land.ground[slot]! > 0 ? 'raised' : 'flat'][kind.field].size;
+        shape.onStrip.push(slot - into, path.z + places[i]!, traits[at + 2]!, size);
         shape.stripBase.push(index, rises[i]!, pool.height * size);
         shape.thingLife.push(
           Math.max(LONG_AGO, (born[i]! - now) / TICKS_PER_SECOND),
