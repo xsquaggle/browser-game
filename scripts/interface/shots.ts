@@ -107,6 +107,19 @@ const cranking = (seconds: number, bays: number) => async (page: Page) => {
   }
 };
 
+/** Opens a machine at the place of its fitting, waits until every part has been reckoned, and does something. */
+const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (page: Page) => {
+  await page.locator('.rows .row', { hasText: name }).first().locator('.place').click();
+  // Each look gives the reckoning a few milliseconds, so looks have to be quick.
+  await page.evaluate(() => window.testInterface!.setDrawing(false));
+  await page.waitForFunction(() => {
+    window.testInterface!.advanceCamera(0.1);
+    return [...document.querySelectorAll('.part .change, .feel:not([aria-checked="true"]) .change')].every(({ textContent }) => textContent !== '');
+  });
+  await page.evaluate(() => window.testInterface!.setDrawing(true));
+  await then(page);
+};
+
 const scenes: Record<string, Scene> = {
   // The first minute, from a new game on.
   'minute-0': { layout: null, seconds: 0, sit: true },
@@ -129,6 +142,30 @@ const scenes: Record<string, Scene> = {
       await page.locator('.rows .stop').nth(2).click();
       await page.locator('.rows .row').nth(2).locator('.peg').nth(4).hover();
     },
+  },
+  // The label turned over: what the machine carries, and what it could.
+  fitting: { layout: late, change: (state) => { state.money = 3_100; }, seconds: 120, act: turnOver('Planter', (page) => page.locator('.feel').nth(2).hover()) },
+  unfitted: { layout: late, change: (state) => { state.money = 3_100; }, seconds: 120, act: turnOver('Shepherd', (page) => page.mouse.move(700, 600)) },
+  'fitting-poor': { layout: late, change: (state) => { state.money = 0; }, seconds: 3, act: turnOver('Shepherd', (page) => page.locator('.part').nth(1).hover()) },
+  fitted: {
+    layout: { ...late, machines: late.machines.map((machine) => (machine.kind === 'shepherd' ? { ...machine, fitting: 'feeler', feels: 'flat' } : machine)) },
+    change: (state) => { state.money = 300; },
+    seconds: 120,
+    act: turnOver('Shepherd', async () => {}),
+  },
+  // Its front, with a line for what it carries.
+  carrying: {
+    layout: { ...loop, machines: loop.machines.map((machine) => (machine.kind === 'shepherd' ? { ...machine, fitting: 'mallet' } : machine)) },
+    change: (state) => { state.money = 48_210; state.unlocked.push('mountain-strip'); },
+    seconds: 60,
+    act: (page) => page.locator('.rows .row', { hasText: 'Shepherd' }).locator('.stop').click(),
+  },
+  // Under the right end of the works, where the label would hang over the machine.
+  'fitting-left': {
+    layout: { ...loop, machines: [...loop.machines, { kind: 'weather-loft', run: 'floor', bay: 7, pegs: '10100000', fitting: 'feeler', feels: 'hill' }] },
+    change: (state) => { state.money = 48_210; },
+    seconds: 150,
+    act: turnOver('Weather Loft', (page) => page.locator('.part').nth(1).hover()),
   },
   // The mountains have rows of their own, over the others.
   mountains: {
@@ -208,6 +245,10 @@ const scenes: Record<string, Scene> = {
   night: { layout: pegs, seconds: 10, page: 'gallery', act: async (page) => {
     await page.locator('.exhibit').first().click();
     await page.getByRole('button', { name: 'By night' }).click();
+  } },
+  hanging: { layout: pegs, seconds: 10, page: 'gallery', act: async (page) => {
+    await page.locator('.exhibit', { hasText: 'Mountains' }).or(page.locator('.exhibit', { hasText: 'Tree' })).first().click();
+    await page.getByRole('button', { name: 'Hanging' }).click();
   } },
   settings: { layout: pegs, seconds: 10, page: 'settings' },
   credits: { layout: pegs, seconds: 10, page: 'credits' },
