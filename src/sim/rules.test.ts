@@ -143,6 +143,35 @@ describe('setting and falling', () => {
     expect(fell.some((event) => event.onto === 'land')).toBe(true);
   });
 
+  it('leaves a hole where something fell, until a machine works there', () => {
+    const sim = running({
+      phase: 'undercroft', sectionsPerMinute: 30, levels: { gearing: 3, boiler: 5 },
+      machines: [on('flocker', 0, undefined, 'floor'), on('village-press', 9, undefined, 'floor'), on('planter', 1)],
+    });
+    const strip = mainStrip(sim.state);
+    const planter = bayPlace(strip.path, 'stage', 1)!;
+    const seen = { fell: 0, mended: 0, left: 0 };
+    let before = 0;
+    for (let tick = 0; tick < 90 * TICKS_PER_SECOND; tick++) {
+      sim.step();
+      for (const event of sim.takeEvents()) {
+        if (event.type === 'thing-fell') {
+          expect(strip.land.torn[slotAt(strip, event.place)]).toBe(2);
+          seen.fell++;
+        }
+        if (event.type === 'machine-beat' && event.kind === 'planter' && before !== 0) {
+          expect(strip.land.torn[slotAt(strip, planter)]).toBe(event.outcome === 'struck' ? 0 : 2);
+          seen[event.outcome === 'struck' ? 'mended' : 'left']++;
+        }
+      }
+      // What the Planter meets on the next step.
+      before = strip.land.torn[slotAt(strip, planter - 1)]!;
+    }
+    expect(seen.fell).toBeGreaterThan(20);
+    expect(seen.mended).toBeGreaterThan(5);
+    expect(seen.left).toBeGreaterThan(5);
+  });
+
   it('lets snow slide off when the strip turns over', () => {
     const sim = running({
       phase: 'loop', sectionsPerMinute: 10, levels: { boiler: 5 },

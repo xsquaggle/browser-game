@@ -99,5 +99,6 @@ export class Game {
     this.#lastFrame = now;
     for (let ticks = this.#clock.push(seconds * this.speed); ticks > 0; ticks--) this.simulation.step();
     this.draw(seconds);
+    this.view.pace(seconds);
   };
 }

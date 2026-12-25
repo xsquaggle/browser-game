@@ -89,7 +89,8 @@ where they have nothing to add, which is the outcome `spared`. `outcomeAt()` say
 do with a cell.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
-the thing is loose, and falls if the strip turns over.
+the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
+a house and 3 for a sheep, until a machine works there or something stands there again.
 
 **A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
 peg out, on the side that others like it on the same strip have left free.
@@ -201,16 +202,24 @@ side towards +Z. `far` replaces it from 26 m away and in every shadow: the same 
 no detail. To add a variety, add a file: `tree-2.model.ts` and `tree-3.model.ts` are mixed in with
 `tree.model.ts` at random. Popping up, wobbling, going and size (±10%) come from the renderer.
 
-**Fixtures** are placed by the renderer, once it knows them. A new one needs a line here first.
+**Fixtures** are placed by `src/render/fixtures.ts`, each from the moment that a model with its name exists. The wheels
+follow from the path. A new one needs a line here first.
 
 | Fixture | Origin | `amount` in its animation |
 |---|---|---|
 | Wheels, one model per size in `WHEEL_RADIUS` | On the axle, which lies along Z. The strip rides at the given radius | not used |
 | Peg drum | Middle of its back, face towards +Z. Part `peg` is the one at the top, and the renderer makes eight | not used |
 | Roll | On its axle | what is left on it, 1 to 0 |
-| Locomotive, carriage | On the rails, under the middle | not used |
-| Regulator | Where its lever turns | how far it is open |
+| Locomotive | On the rails, under the middle | not used |
+| Carriage and `carriage-inside` | Under its wheels, at mid-length. While the train is bolted down that is `TRAIN.lift` above the rails | not used |
+| `carriage-truck`, the wheels | Under its wheels, in its middle. A carriage has two, `CARRIAGE_SIZE.truck` from its middle | not used |
+| Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1 |
+| Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
 | Splicer, shears, station, nets | On the strip or floor below them | how far the work has got |
+
+A fixture that comes in numbers, or is seen from afar, may have a `far` shape too. Only the lowest carriage is ever
+entered, so the storeys above it show the `far` shape of `carriage-inside` and of their passengers.
+Storeys are 3.6 m apart, and only the lowest has wheels.
 
 **Look per copy.** Shaders of machines, fixtures and scenery get `attribute vec4 instanceLook`: x glow
 (lamps and windows lit), y snow, z highlight (pointed at or chosen), w a constant for small differences in
@@ -240,6 +249,13 @@ hammer(pose, { beat, striking, sinceStrike, cellsSinceStrike }) {
   pose.position.y = -1.6 * Math.max(fall, 1 - back);
 }
 ```
+
+**Passengers** have moods. `src/techart/moods.ts` lists them, and `src/techart/postures.ts` holds the posture that each
+one is: `mood`, `moodBefore` and `sinceMood` come in, and one fades into the other. `src/render/feelings.ts` decides who
+feels what. Moods that last (waiting, looking, bored, asleep) follow from the state, so they are right as soon as a game
+has loaded. The others are set off by events, and no two people ever start together. `src/render/passengers.ts` draws
+them. Call `sync` once per frame with the events of that frame, and `act(hat, mood)` when somebody speaks. Note that
+`fastForward()` drops events, so passengers sit through it unmoved.
 
 ## The camera
 
@@ -276,6 +292,10 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
 `machineOnScreen()` and `windowOnScreen()` give spots on the page to pin labels to.
 
+`view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
+are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
+says what is drawn now.
+
 `view.listener()` gives `inside`, from 1 in the carriage to 0 three metres outside it.
 
 ## Building
@@ -302,7 +322,7 @@ changes the factory is a command, and the preview asks `check()`, so it never di
 | C | Into the carriage and out. Escape and scrolling back leave it too |
 
 A button that has the focus keeps Tab, Enter and Space for itself. `controls.enabled` belongs to the
-interface, which turns it off while a menu is open. `view.markBay()` puts a bay in the spotlight.
+interface, which turns it off while a menu is open. `view.markBay()` hangs the calling light over a bay.
 
 `npm run check:playing` goes through all of this with a real mouse and keyboard, then handles the camera
 roughly at random and fails if the works are ever out of view.

@@ -51,6 +51,8 @@ export interface SceneryModel {
 export interface FixtureModel {
   class: 'fixture';
   parts: readonly ModelPart[];
+  /** For fixtures that come in numbers, such as people: the same outline, in one cheap piece. */
+  far?: BufferGeometry;
 }
 
 export type Model = MachineModel | SceneryModel | FixtureModel;

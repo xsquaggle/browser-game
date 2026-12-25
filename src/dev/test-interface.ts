@@ -61,6 +61,9 @@ export interface TestInterface {
   /** Lets real time pass for the camera and the tools, but not for the factory. */
   advanceCamera(seconds: number): void;
 
+  /** Draws no pictures until told otherwise. Everything else goes on, and much faster without a graphics card. */
+  setDrawing(on: boolean): void;
+
   /** Pretends that something covers the edges of the canvas, in pixels. The works make room. */
   setMargins(margins: Parameters<View['setMargins']>[0]): void;
   /** Puts a bay in the spotlight, or none. */
@@ -109,6 +112,9 @@ export function installTestInterface(game: Game): void {
   let shown: { id: string; pose: (pose: TurntablePose) => void } | null = null;
 
   let guides: Group | null = null;
+  const draw = game.view.renderer.render;
+  // Scripts run without a graphics card, and would otherwise see detail go away as they watch.
+  if (navigator.webdriver) game.view.setDetail('high');
 
   const api: TestInterface = {
     state: () => structuredClone(game.simulation.state) as SimState,
@@ -153,10 +159,14 @@ export function installTestInterface(game: Game): void {
       const { inside, position } = game.view.listener();
       // Metres to spare in front of the works. Below 0 the camera is too close to something.
       const clearance = position.z - clearDepth(worksOf(game.simulation.state), position.x, position.y);
-      // How many sections of strip are in the picture. With none, the player is lost.
+      // How many spots on the strips and the carriages are in the picture. With none, the player is lost.
       const page = game.view.renderer.domElement.getBoundingClientRect();
+      const { carriage: { min, max }, roof } = worksOf(game.simulation.state);
+      const windows = [0, 0.25, 0.5, 0.75, 1].flatMap((across) =>
+        [0, 0.25, 0.5, 0.75, 1].map((up) => new Vector3(min.x + (max.x - min.x) * across, min.y + (roof - min.y) * up, max.z)));
       const seen = game.simulation.state.strips
         .flatMap((strip) => pathPoints(strip.path).map(({ x, y }) => new Vector3(x, y, strip.path.z)))
+        .concat(windows)
         .map((point) => game.view.toScreen(point))
         .filter(({ x, y }) => x > page.left && x < page.right && y > page.top && y < page.bottom).length;
       return { mode: game.view.director.mode, inside, eye: position.toArray(), clearance, seen };
@@ -172,6 +182,10 @@ export function installTestInterface(game: Game): void {
       const frames = Math.max(1, Math.round(seconds * 60));
       for (let i = 0; i < frames; i++) game.view.advance(game.simulation.state, seconds / frames);
       game.draw();
+    },
+
+    setDrawing: (on) => {
+      game.view.renderer.render = on ? draw : () => {};
     },
 
     setMargins: (margins) => game.view.setMargins(margins),

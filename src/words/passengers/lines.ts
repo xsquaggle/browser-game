@@ -560,36 +560,37 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     turban: ['The last page just says "Nearly".'],
     scarf: ['I only packed one lunch.'],
   },
+  // A platform, then the sign with nothing behind it, the waiting room, its roof, an awning and a clock.
   'station-1': {
     sailor: ['Was that a platform?'],
     'wide-brim': ['And where does one sit?'],
-    bowler: ['Platform, yes. Bench, no.'],
+    bowler: ['Platform, yes. Station, no.'],
   },
   'station-2': {
-    boater: ['Somewhere to sit, at last!'],
-    pillbox: ['Bit dark for a station.'],
-    bowler: ['Bench, yes. Lamps, no.'],
+    sailor: ['It says Nearly!'],
+    bowler: ["Nearly. That's my stop."],
+    pillbox: ['Nearly what?'],
+    topper: ['A sign. Nothing behind it.'],
   },
   'station-3': {
-    sailor: ['It lights up!'],
-    topper: ['No waiting room? One waits.'],
-    bowler: ['Lamps, yes. Waiting room, no.'],
+    'wide-brim': ['A waiting room. How civilised.'],
+    bowler: ['Walls, yes. Roof, no.'],
+    scarf: ['Bit draughty, with no roof.'],
   },
   'station-4': {
-    'wide-brim': ['A waiting room. How civilised.'],
+    sailor: ["It's got a hat now!"],
+    topper: ['A roof. Now one can wait.'],
+    pillbox: ["They've put the lid on."],
+  },
+  'station-5': {
+    'wide-brim': ['Stripes. Quite right too.'],
     bowler: ['No clock. Are we late?'],
     pillbox: ["What's the time there?"],
   },
-  'station-5': {
-    bowler: ['A clock. We are on time.'],
-    sailor: ["What's it called?"],
-    topper: ['Which station was that?'],
-  },
   'station-6': {
-    sailor: ['It says Nearly!'],
-    bowler: ["Nearly. That's my stop."],
+    bowler: ['A clock. We are on time.'],
     boater: ["We're nearly at Nearly!"],
-    'wide-brim': ['Nearly. How very smart.'],
+    sailor: ['Can we get off there?'],
     turban: ['Nearly. Last page of the book.'],
   },
 

@@ -12,7 +12,7 @@ export const TICKS_PER_SECOND = 20;
  * rules. A test fails if the shape changes and this does not. Until the game is released,
  * an old save may simply be refused. After that, add a migration in save.ts.
  */
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 
 /** Length of one cell of land in metres. A cell is the smallest piece that can differ. */
 export const CELL_LENGTH = 0.5;
@@ -38,6 +38,8 @@ export const LAND_FIELDS = [
   'houseSetAt',
   'sheep',
   'sheepSetAt',
+  /** Torn soil where a thing had not set and fell off: 1 for a tree, 2 for a house, 3 for a sheep. Only looks. */
+  'torn',
   /** The number of parts built, on the one section that carries the station. */
   'station',
 ] as const;

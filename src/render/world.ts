@@ -3,10 +3,12 @@ import { FITTINGS } from '../models/measures.ts';
 import { getModel, modelIds } from '../models/registry.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
+import { CALL_HEIGHT, CALL_POWER } from '../techart/style/light-rig.ts';
 import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
+import { Fixtures } from './fixtures.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { undersideOf } from './headroom.ts';
 import type { Underside } from './headroom.ts';
@@ -17,6 +19,7 @@ import { MachineMotions, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
 import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
+import type { Quality } from './quality.ts';
 import { ShedLight } from './shed-light.ts';
 import { Stage } from './stage.ts';
 import { Strips } from './strips.ts';
@@ -33,8 +36,6 @@ const LAMP_AT = new Matrix4().makeTranslation(FITTINGS[LAMP].x, FITTINGS[LAMP].y
 
 /** A lamp warms up and dies down in this many steps, because each one lays out all light anew. */
 const DIMMER = 6;
-/** Power of the lamp over a bay in the spotlight. It lights a wider pool than any other. */
-const SPOTLIGHT = 1.4;
 
 const matrix = new Matrix4();
 const bulb = new Vector3();
@@ -53,13 +54,14 @@ export class World {
   readonly stage = new Stage(120);
   /** The peg whose land is lit up, unless the player points at another. */
   markedPeg: MarkedPeg | null = null;
-  /** A bay in the spotlight. */
+  /** The bay that calls the player. */
   markedBay: Pick<Bay, 'strip' | 'run' | 'bay'> | null = null;
   readonly #strips = new Strips(this.stage.content);
   readonly #motions = new MachineMotions();
   readonly #machines = new Map<string, Machines>();
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
+  readonly #fixtures = new Fixtures(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #preview = new PlacementPreview(this.stage.content);
   readonly #moment: Moment = { now: 0, passed: 0 };
@@ -67,11 +69,21 @@ export class World {
   readonly #standing = new Map<number, { at: string; seconds: number }>();
   #strip: ReadonlyState['strips'] | null = null;
 
+  constructor() {
+    // The building brings a floor of its own.
+    this.stage.backdrop.visible = !modelIds().includes('shed');
+  }
+
+  setQuality(quality: Quality): void {
+    this.#strips.setQuality(quality);
+    this.#light.setQuality(quality);
+  }
+
   /**
    * `alpha` is how far the frame lies between the last tick (0) and the next (1). `seconds` is
-   * the real time since the last frame.
+   * the real time since the last frame, and `inside` 1 while the camera is in the carriage.
    */
-  sync(state: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, builder: Builder, seconds: number): void {
+  sync(state: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, inside: number, builder: Builder, seconds: number): void {
     // Drawn up to one tick behind the simulation, so that both ends of a move are known.
     const now = state.tick - 1 + alpha;
     this.#moment.passed = Math.max(0, now - this.#moment.now);
@@ -79,6 +91,7 @@ export class World {
 
     this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg);
     this.#syncMachines(state, alpha, builder, seconds);
+    this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds);
     this.#preview.sync(state, builder, seconds);
   }
 
@@ -95,6 +108,7 @@ export class World {
     this.#lamps?.begin();
     this.#strips.headroom.begin();
     const lamps: Lamp[] = [];
+    const marked = this.markedBay && findBay(state, this.markedBay);
     for (const { batch } of this.#machines.values()) batch.begin();
     for (const machine of state.machines) {
       const row = state.strips.findIndex((s) => s.id === machine.strip);
@@ -113,10 +127,9 @@ export class World {
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look);
-      lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
+      if (bay !== marked) lamps.push(lampOver(bay, Math.round(input.working * DIMMER) / DIMMER));
     }
-    const marked = this.markedBay && findBay(state, this.markedBay);
-    if (marked) lamps.push(lampOver(marked, SPOTLIGHT));
+    if (marked) lamps.push(callingLight(marked));
     for (const { batch } of this.#machines.values()) batch.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();
@@ -160,6 +173,12 @@ export class World {
 function lampOver(bay: Bay, power: number): Lamp {
   const { x, y, z } = bulb.copy(FITTINGS[LAMP]).applyMatrix4(bay.matrix);
   return { x, y, z, power, up: bay.hanging };
+}
+
+/** Stands behind the whole bay, in place of the lamp of a machine there. */
+function callingLight(bay: Bay): Lamp {
+  const { x, y } = bulb.setFromMatrixPosition(bay.matrix);
+  return { x, y: y + (bay.hanging ? -CALL_HEIGHT : CALL_HEIGHT), z: 0, power: CALL_POWER, up: bay.hanging, calls: true };
 }
 
 /** How a machine that was put down `seconds` ago differs from one that stands. */

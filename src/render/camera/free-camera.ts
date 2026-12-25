@@ -1,6 +1,8 @@
 import { MathUtils, Vector3 } from 'three';
 import type { Works } from '../works.ts';
 import { keepClear } from './keep-clear.ts';
+import { roomIn } from './margins.ts';
+import type { Margins } from './margins.ts';
 import { createPose } from './pose.ts';
 import type { CameraPose } from './pose.ts';
 
@@ -20,16 +22,6 @@ const SPARE = 5;
 /** And around the whole of them, seen from furthest away. */
 const FRAME = 2.5;
 
-/** Shares of the frame along its edges, 0 to 1, that something else covers. */
-export interface Margins {
-  top: number;
-  right: number;
-  bottom: number;
-  left: number;
-}
-
-/** However much is covered, the works are fitted into at least this share of the frame. */
-const LEAST_ROOM = 0.35;
 /** How fast the picture makes room when the margins change, per second. */
 const MAKE_ROOM = 5;
 
@@ -194,8 +186,9 @@ export class FreeCamera {
     eye.set(Math.sin(around) * Math.cos(down), Math.sin(down), Math.cos(around) * Math.cos(down));
     eye.multiplyScalar(distance).add(target);
     this.pose.fov = FREE_FOV;
-    this.pose.shift.x = this.#margins.left - this.#margins.right;
-    this.pose.shift.y = this.#margins.bottom - this.#margins.top;
+    const { x: aside, y: above } = roomIn(this.#margins);
+    this.pose.shift.x = aside;
+    this.pose.shift.y = above;
     if (this.#works) keepClear(this.#works, eye);
   }
 
@@ -218,15 +211,17 @@ export class FreeCamera {
     view.distance = MathUtils.clamp(view.distance, CLOSEST, this.#farthest());
 
     // The further away, the less room there is to move aside, until only the middle is left.
-    // However near, the camera looks at the strips and not past them.
-    const { bounds, strips } = this.#works;
+    // However near, the camera looks at the strips or the train and not past them.
+    const { bounds, strips, carriage, roof } = this.#works;
     const { wide, tall } = this.#reach(view.distance);
     const middle = this.#middle();
     const left = Math.min(middle.x, Math.max(strips.min.x, bounds.min.x - SPARE + wide));
     const right = Math.max(middle.x, Math.min(strips.max.x, bounds.max.x + SPARE - wide));
     const low = Math.min(middle.y, Math.max(strips.min.y, bounds.min.y - SPARE + tall));
-    const high = Math.max(middle.y, Math.min(strips.max.y, bounds.max.y + SPARE - tall));
     view.x = MathUtils.clamp(view.x, left, right);
+    const beside = Math.max(carriage.min.x - view.x, view.x - carriage.max.x, 0);
+    const top = Math.max(strips.max.y, roof - 1 - beside);
+    const high = Math.max(middle.y, Math.min(top, bounds.max.y + SPARE - tall));
     view.y = MathUtils.clamp(view.y, low, high);
   }
 
@@ -247,12 +242,9 @@ export class FreeCamera {
 
   /** How far it sees to each side of its target, in the part of the frame that nothing covers. */
   #reach(distance: number): { wide: number; tall: number } {
-    const { top, right, bottom, left } = this.#margins;
+    const { width, height } = roomIn(this.#margins);
     const half = distance * Math.tan(MathUtils.degToRad(FREE_FOV / 2));
-    return {
-      wide: half * this.#aspect * Math.max(LEAST_ROOM, 1 - left - right),
-      tall: half * Math.max(LEAST_ROOM, 1 - top - bottom),
-    };
+    return { wide: half * this.#aspect * width, tall: half * height };
   }
 
   /** The distance from which the whole works fit the frame, with a little to spare. */

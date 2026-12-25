@@ -1,0 +1,227 @@
+/**
+ * What every passenger feels at the moment, worked out from what goes past the window.
+ *
+ * What lasts (waiting, looking, bored, asleep) follows from the state alone, so it is right as soon as a game
+ * has loaded. What passes (applause, a hat that goes up) is set off by events, and they never do it in step.
+ */
+import type { Hat } from '../models/parts/hats.ts';
+import { BARE, cellCount, MAIN, TICKS_PER_SECOND } from '../sim/index.ts';
+import type { ReadonlyState, SectionSeen, SimEvent } from '../sim/index.ts';
+import { MOODS } from '../techart/moods.ts';
+import type { Mood } from '../techart/moods.ts';
+
+/** Who sits on which floor, from the left. Two to a window, and every window is its own small scene. */
+const BENCHES: readonly (readonly Hat[])[] = [
+  ['scarf', 'bobble', 'turban', 'cornette', 'topper', 'sailor', 'wide-brim', 'bowler', 'feather', 'cap'],
+  ['cornette', 'feather', 'wide-brim', 'boater', 'scarf', 'cap', 'bobble', 'turban', 'sailor', 'pillbox'],
+  ['bowler', 'sailor', 'pillbox', 'cap', 'turban', 'feather', 'wide-brim', 'boater', 'scarf', 'bobble'],
+];
+/** Hats that come off. The others are tied, pinned, wound or pulled on. */
+const LIFTS: ReadonlySet<Hat> = new Set<Hat>(['topper', 'bowler', 'boater', 'wide-brim', 'feather', 'cap']);
+
+/** Where the applause for the splice begins: with the child in the middle of the player's own carriage. */
+const FIRST_TO_CLAP = { floor: 0, seat: 5 };
+
+const GOLDEN = 0.618033988749895;
+/** The same view for this many seconds sends people to sleep, the last ones after twice as long. */
+const SLEEPY = 25;
+/** How many sections of bare boards they watch before that is dull too. The first minute has some, and should not begin with a yawn. */
+const PATIENCE = 6;
+/** A lasting mood is not left before it has shown for this many seconds. */
+const SETTLED = 1.2;
+
+export interface Passenger {
+  readonly hat: Hat;
+  /** 0 for the carriage that the player sits in. */
+  readonly floor: number;
+  readonly seat: number;
+  /** A constant for this person, 0 to 1. */
+  readonly phase: number;
+  /** Who they share the window with: -1 to their left, 1 to their right. */
+  readonly neighbour: -1 | 1;
+  mood: Mood;
+  moodBefore: Mood;
+  /** When the mood began, in seconds of the game. */
+  since: number;
+  /** What they are about to do, and what follows on it. */
+  next: { mood: Mood; at: number; then?: Mood } | null;
+}
+
+/** Three carriages at most, one on top of the other. */
+export function storeysOf(state: ReadonlyState): number {
+  return Math.min(BENCHES.length, state.levels.carriage + 1);
+}
+
+export class Feelings {
+  readonly people: Passenger[] = [];
+  #strips: ReadonlyState['strips'] | null = null;
+  /** Sections in a row that they had seen before, and since when. */
+  #dull = 0;
+  #dullSince = 0;
+  #bare = 0;
+  #hilly = true;
+  #now = 0;
+
+  /** Call once per frame. `now` is the moment on screen in ticks. */
+  sync(state: ReadonlyState, events: readonly SimEvent[], now: number): void {
+    this.#now = now / TICKS_PER_SECOND;
+    const loaded = state.strips !== this.#strips;
+    if (loaded) {
+      this.#strips = state.strips;
+      this.people.length = 0;
+      const [last, before] = state.strips[0]!.passed;
+      this.#dull = last && last === before ? 2 : 0;
+      this.#dullSince = this.#now;
+      this.#bare = 0;
+    }
+    this.#board(state, loaded);
+    for (const event of events) this.#notice(event);
+    for (const person of this.people) this.#update(person, state);
+  }
+
+  /** Lets a passenger with this hat do something now, such as the one who is speaking. */
+  act(hat: string, mood: Mood): void {
+    const person = this.people.find((p) => p.hat === hat) ?? this.people[4];
+    if (person) this.#begin(person, mood);
+  }
+
+  #board(state: ReadonlyState, loaded: boolean): void {
+    const storeys = storeysOf(state);
+    for (let floor = this.people.length / BENCHES[0]!.length; floor < storeys; floor++) {
+      BENCHES[floor]!.forEach((hat, seat) => {
+        const phase = ((floor * 10 + seat + 1) * GOLDEN) % 1;
+        const person: Passenger = { hat, floor, seat, phase, neighbour: seat % 2 ? -1 : 1, mood: 'looking', moodBefore: 'looking', since: -1e6, next: null };
+        person.mood = person.moodBefore = this.#lasting(person, state);
+        this.people.push(person);
+        // A new storey arrives with its passengers at the windows.
+        if (!loaded) this.#soon(person, 'wave', 0.4 + phase * 1.2);
+      });
+    }
+  }
+
+  #notice(event: SimEvent): void {
+    switch (event.type) {
+      case 'section-seen':
+        if (event.strip === MAIN) this.#see(event);
+        return;
+      case 'thing-fell':
+        // Over the Great Wheel, in front of the train. Nothing else that falls is seen from here.
+        if (event.strip === MAIN && event.cause === 'unset' && (event.onto === 'pit' || event.onto === 'net')) {
+          this.#some(event.place, 0.4, 'startled');
+        }
+        return;
+      case 'locomotive-started':
+        for (const person of this.people) this.#soon(person, 'startled', person.phase * 0.12);
+        return;
+      case 'spliced':
+        this.#ovation();
+        return;
+      case 'first-movement':
+      case 'station-part-built':
+        for (const person of this.people) this.#soon(person, 'applause', 0.2 + person.phase * 0.8);
+        return;
+      default:
+    }
+  }
+
+  /** The child claps first, then it spreads from neighbour to neighbour, and the hats come off last. */
+  #ovation(): void {
+    for (const person of this.people) {
+      const away = Math.abs(person.seat - FIRST_TO_CLAP.seat) + 2 * Math.abs(person.floor - FIRST_TO_CLAP.floor);
+      person.next = { mood: 'applause', at: this.#now + 0.2 + away * 0.28, ...(LIFTS.has(person.hat) && { then: 'hat-up' }) };
+    }
+  }
+
+  #see({ sight, because, cover, paid, peg }: SectionSeen): void {
+    // The first hill after flat boards is a sight, even with nothing on it.
+    const ooh = sight === BARE && cover.hill > 0 && !this.#hilly;
+    this.#hilly = cover.hill > 0;
+    this.#bare = sight === BARE && !ooh ? this.#bare + 1 : 0;
+    const dull = because === 'repeat' || because === 'seen-last-lap' || this.#bare > PATIENCE;
+    if (!dull) this.#dull = 0;
+    else if (this.#dull++ === 0) this.#dullSince = this.#now;
+
+    const lot = Math.round(this.#now * 7) + peg;
+    if (ooh) {
+      this.#some(lot, 0.7, 'delight');
+    } else if (because === 'first') {
+      for (const person of this.people) {
+        // About half of them. The rest go on looking, or the wave of hats would be a drill.
+        if (chance(lot, person) < 0.55) this.#soon(person, LIFTS.has(person.hat) ? 'hat-up' : 'delight', 0.2 + person.phase * 1.1);
+      }
+    } else if (because === 'fresh') {
+      if (paid > 0) this.#some(lot, 0.16, 'delight');
+      // She knows them all by name.
+      if (cover.sheep > 0) for (const person of this.people) if (person.hat === 'cornette') this.#soon(person, 'delight', 0.3);
+    } else if (because === 'repeat') {
+      this.#pairs(lot, 0.14);
+    } else {
+      this.#some(lot, 0.3, 'puzzled');
+    }
+  }
+
+  /** A share of the passengers, never the same ones twice running. */
+  #some(lot: number, share: number, mood: Mood): void {
+    for (const person of this.people) if (chance(lot, person) < share) this.#soon(person, mood, person.phase * 1.2);
+  }
+
+  /** Two at one window turn to each other. */
+  #pairs(lot: number, share: number): void {
+    for (let i = 0; i + 1 < this.people.length; i += 2) {
+      const [one, other] = [this.people[i]!, this.people[i + 1]!];
+      if (chance(lot, one) >= share || one.mood === 'asleep' || other.mood === 'asleep') continue;
+      this.#soon(one, 'chat', 0.3);
+      this.#soon(other, 'chat', 0.5);
+    }
+  }
+
+  #soon(person: Passenger, mood: Mood, delay: number): void {
+    // Whatever is under way is finished first. Only a fright comes at once.
+    const busy = mood === 'startled' ? 0 : Math.max(0, person.since + MOODS[person.mood] - this.#now);
+    const wait = Number.isFinite(busy) ? busy : 0;
+    if (wait > 1.5 || person.next) return;
+    person.next = { mood, at: this.#now + Math.max(wait, delay) };
+  }
+
+  #update(person: Passenger, state: ReadonlyState): void {
+    if (person.next && this.#now >= person.next.at) {
+      const { mood, then } = person.next;
+      this.#begin(person, mood);
+      if (then) person.next = { mood: then, at: this.#now + MOODS[mood] };
+      return;
+    }
+    // What they are about to do begins from the mood that they are in.
+    if (person.next) return;
+    const shown = this.#now - person.since;
+    const lasting = this.#lasting(person, state);
+    const over = Number.isFinite(MOODS[person.mood]) ? shown >= MOODS[person.mood] : shown >= SETTLED + person.phase * 1.5;
+    if (over && person.mood !== lasting) this.#begin(person, lasting);
+  }
+
+  #begin(person: Passenger, mood: Mood): void {
+    person.moodBefore = person.mood;
+    person.mood = mood;
+    person.since = this.#now;
+    person.next = null;
+  }
+
+  #lasting({ phase, hat }: Passenger, state: ReadonlyState): Mood {
+    if (!hasMoved(state)) return 'waiting';
+    if (this.#dull <= Math.floor(phase * 3)) return 'looking';
+    // He has farmed. He is up before all of them, and never dozes.
+    const asleep = hat !== 'cap' && this.#now - this.#dullSince > SLEEPY * (1 + phase);
+    return asleep ? 'asleep' : 'bored';
+  }
+}
+
+/** Whether the train has ever been under way. A new strip starts one full length in, see createStrip(). */
+export function hasMoved({ strips }: ReadonlyState): boolean {
+  const main = strips[0]!;
+  return main.joined || main.phase > 0 || main.steps > cellCount(main);
+}
+
+/** From 0 to 1, the same every time for the same occasion and person. */
+function chance(lot: number, { floor, seat }: Passenger): number {
+  const mixed = Math.imul(lot + 1, 0x9e3779b1) ^ Math.imul(floor * 10 + seat + 1, 0x85ebca6b);
+  return ((mixed ^ (mixed >>> 15)) >>> 0) / 2 ** 32;
+}

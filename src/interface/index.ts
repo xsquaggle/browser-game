@@ -26,7 +26,7 @@ export interface InterfaceLink {
   view: Pick<
     View,
     | 'builder' | 'director' | 'controls' | 'machineOnScreen' | 'windowOnScreen'
-    | 'setMargins' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
+    | 'setMargins' | 'setDetail' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
   > & {
     /** How far the last scene has got, or null outside of it. */
     readonly ending?: EndingStage | null;
