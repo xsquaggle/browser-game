@@ -4,52 +4,58 @@
  * What the silhouette says: this machine has a wheel now, as a sewing machine has under its table. While the
  * machine rests, the wheel gathers speed and the weights slide out to its rim. Every stroke takes some of it.
  */
-import { SphereGeometry, Vector3 } from 'three';
+import { Euler, Matrix4, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { WHEEL } from '../techart/animations/flywheel.animation.ts';
-import { around, block, crease, curve, ink, join, plate, turned } from './kit.ts';
+import { around, ink, join, plate, rod, turned } from './kit.ts';
+import { FACE, brassNut, nutsAt } from './parts/fitting-parts.ts';
 import type { BuildModel } from './types.ts';
 
 const { radius: R, spokes: SPOKES } = WHEEL;
-/** The axle, under the left end of the sill and clear of the rail that the machine stands on. */
-const HUB = new Vector3(-1.08, -0.72, 4.2);
-/** The hanger, between the rail and the wheel. */
-const PLATE = { z: 3.95, thick: 0.13 };
+/** The axle, under the right end of the sill. The rail is behind it and the line shaft passes in front, at z = 4.6. */
+const HUB = new Vector3(1, -0.94, 4.2);
+/** The nuts sit in the ears of the hanger, outside the rim. */
+const EAR = { x: 0.86, y: -0.36 };
+
+/** Turned half round about the middle of the sill, which puts the wheel on its other side. */
+const OVER_THE_SILL = new Matrix4().makeRotationZ(Math.PI).setPosition(HUB.x * 2, -0.62, 0);
 
 const facing = (geometry: BufferGeometry) => geometry.rotateX(Math.PI / 2);
 
+/** A yoke: two ears on the sill, and a throat that runs down to the axle. */
 function hanger(): BufferGeometry {
   const { x, y } = HUB;
-  const outline = [[x - 0.62, -0.2], [x + 0.62, -0.2], ...curve([[x + 0.5, -0.42], [x + 0.26, y], [x, y - 0.25], [x - 0.26, y], [x - 0.5, -0.42]], 2)] as [number, number][];
-  return join(
-    ink(plate(outline.reverse(), PLATE.thick, { bevel: 0.035 }).translate(0, 0, PLATE.z), 'bottle', { tone: 0.12 }),
-    ink(block(1.16, 0.2, 0.3, { bevel: 0.04 }).translate(x, -0.42, 3.78), 'bottle'),
-  );
+  const side = [[EAR.x + 0.13, -0.2], [EAR.x + 0.13, EAR.y - 0.16], [0.5, -0.56], [0.24, y + 0.06], [0.13, y - 0.2]] as const;
+  const outline = [...side.map(([dx, at]) => [x - dx, at] as const), ...[...side].reverse().map(([dx, at]) => [x + dx, at] as const)];
+  return ink(plate(outline, FACE.thick, { bevel: 0.035 }).translate(0, 0, FACE.z + FACE.thick / 2), 'bottle', { tone: ({ y: at }) => 0.2 + at * 0.25 });
 }
 
 function wheel(): BufferGeometry {
-  const rim = [[R - 0.19, -0.12], [R - 0.03, -0.14], [R, -0.1], [R, 0.1], [R - 0.03, 0.14], [R - 0.19, 0.12], [R - 0.19, -0.12]] as const;
+  const rim = [[R - 0.2, -0.12], [R - 0.05, -0.14], [R, 0], [R - 0.05, 0.14], [R - 0.2, 0.12], [R - 0.2, -0.12]] as const;
   return join(
-    ink(facing(turned(rim, 28)), 'vermilion'),
-    ...around(SPOKES, () => ink(block(0.11, R - 0.24, 0.1, { bevel: 0.02 }).translate(0, 0.12, -0.05), 'vermilion', { tone: -0.05 }), 'z'),
-    ink(facing(turned([[0.2, -0.14], [0.2, 0.1], [0.12, 0.17], [0, 0.17]], 12)), 'brass'),
+    ink(facing(turned(rim, 24)), 'vermilion'),
+    ...around(SPOKES, () => ink(rod([[0, 0.1, 0], [0, R - 0.18, 0]], 0.055, { sides: 6 }), 'vermilion', { tone: -0.2 }), 'z'),
+    ink(facing(turned([[0.16, -0.14], [0.16, 0.09], [0.09, 0.17], [0, 0.17]], 10)), 'brass'),
   );
 }
 
-const weight = (): BufferGeometry => ink(crease(new SphereGeometry(WHEEL.weight, 10, 6), Math.PI), 'brass', { tone: 0.1 });
-
-const build: BuildModel = () => {
-  const ball = weight();
-  return {
-    class: 'fitting',
-    parts: [
-      { name: 'hanger', material: 'solid', castsShadow: false, geometry: hanger() },
-      { name: 'wheel', material: 'solid', position: HUB, geometry: wheel() },
-      ...Array.from({ length: SPOKES }, (_, i) => ({
-        name: `weight-${i}`, material: 'solid', parent: 'wheel', castsShadow: false, geometry: ball,
-      } as const)),
-    ],
-  };
-};
+const build: BuildModel = () => ({
+  class: 'fitting',
+  // The Shaker's beaters are where the wheel is on all others.
+  mounts: { shaker: { moved: OVER_THE_SILL } },
+  parts: [
+    { name: 'hanger', material: 'solid', castsShadow: false, geometry: hanger() },
+    { name: 'wheel', material: 'solid', position: HUB, geometry: wheel() },
+    ...Array.from({ length: SPOKES }, (_, i) => ({
+      name: `weight-${i}`,
+      material: 'solid',
+      parent: 'wheel',
+      castsShadow: false,
+      rotation: new Euler(0, 0, (i / SPOKES) * Math.PI * 2),
+      geometry: brassNut(),
+    } as const)),
+    ...nutsAt([HUB.x - EAR.x, EAR.y], [HUB.x + EAR.x, EAR.y]),
+  ],
+});
 
 export default build;

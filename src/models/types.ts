@@ -2,7 +2,7 @@
  * What a model file hands over. "Models" in docs/technical.md explains the rules, with an
  * example of each class. registry.test.ts checks what can be checked.
  */
-import type { BufferGeometry, Euler, Vector3 } from 'three';
+import type { BufferGeometry, Euler, Matrix4, Vector3 } from 'three';
 import type { MaterialKey } from '../techart/materials.ts';
 
 /**
@@ -55,13 +55,23 @@ export interface FixtureModel {
   far?: BufferGeometry;
 }
 
+/** How a fitting sits on one kind of machine, where it would otherwise be in the way or hard to see. */
+export interface Mount {
+  /** Moves all of it. */
+  moved?: Matrix4;
+  /** Handed to its animation as `lean`, in radians. */
+  lean?: number;
+}
+
 /**
  * Something the player bolts onto a machine to change what it does. Its origin is the machine's, so
- * one model fits all of them. A part's `parent` may name a part of the machine it is made for.
+ * one model fits every sill.
  */
 export interface FittingModel {
   class: 'fitting';
   parts: readonly ModelPart[];
+  /** By kind of machine. */
+  mounts?: Readonly<Record<string, Mount>>;
 }
 
 export type Model = MachineModel | SceneryModel | FixtureModel | FittingModel;

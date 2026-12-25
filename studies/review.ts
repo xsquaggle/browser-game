@@ -9,6 +9,7 @@ import { block, ink } from '../src/models/kit.ts';
 import { BAY, FITTINGS, STRIP_THICKNESS, STRIP_WIDTH } from '../src/models/measures.ts';
 import { getModel, modelIds } from '../src/models/registry.ts';
 import { demoInput } from '../src/render/demo.ts';
+import { FittingBatch } from '../src/render/fitting-batch.ts';
 import { InstancePool, PLAIN_LOOK } from '../src/render/instance-pool.ts';
 import type { InstanceLook } from '../src/render/instance-pool.ts';
 import { lookForModel } from '../src/render/looks.ts';
@@ -59,6 +60,8 @@ interface Picture {
   at: number;
   light: 'day' | 'night' | 'outline';
   floor?: InkName;
+  /** How far under the strip the floor lies. As deep as the models reach, if left out. */
+  deep?: number;
 }
 
 const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceStrike: 100, cellsSinceStrike: 100, charge: 1, working: 0 };
@@ -66,12 +69,12 @@ const idle: AnimationInput = { ...demoInput(0), beat: 0.05, striking: 0, sinceSt
 const contact: AnimationInput = { ...demoInput(0), beat: 0, striking: 0, sinceStrike: 0, cellsSinceStrike: 0 };
 
 function draw(picture: Picture, width: number, height: number): HTMLCanvasElement {
-  const { copies, tall, around = 32, up = 12, at, light, floor = light === 'night' ? 'navy' : 'lilac' } = picture;
+  const { copies, tall, around = 32, up = 12, at, light, floor = light === 'night' ? 'navy' : 'lilac', deep } = picture;
   renderer.setSize(width, height, false);
   const stage = new Stage(400);
   stage.setFloor(floor, light === 'outline' ? '#fff4da' : light === 'day' ? inks[floor].day[0] : inks[floor].night[1]);
   if (light === 'night') stage.light.setNight();
-  const lowest = Math.min(...copies.map(({ id }) => boundsOf(getModel(id)).min.y));
+  const lowest = deep === undefined ? Math.min(...copies.map(({ id }) => boundsOf(getModel(id)).min.y)) : -deep;
   const hangs = copies.some((copy) => copy.hanging);
   stage.backdrop.position.y = hangs ? -40 : getModel(copies[0]!.id).class === 'scenery' ? 0 : Math.min(0, lowest) - 0.02;
   if (light === 'outline') { stage.backdrop.visible = false; stage.scene.add(new AmbientLight()); }
@@ -88,13 +91,15 @@ function draw(picture: Picture, width: number, height: number): HTMLCanvasElemen
       continue;
     }
     const { animation } = lookForModel(id);
-    const put = (model_: string, moves: string | null, where: Matrix4, carrier?: ModelBatch) => {
-      const batch = new ModelBatch(stage.content, model_, moves === null ? null : getAnimation(moves), carrier && { carrier });
+    const put = (model_: string, moves: string | null, where: Matrix4) => {
+      const batch = new ModelBatch(stage.content, model_, moves === null ? null : getAnimation(moves));
       batch.begin(); batch.add(where, input, full); batch.end();
-      return batch;
     };
-    const body = put(id, animation, place);
-    if (worn) put(worn, worn, place, body);
+    put(id, animation, place);
+    if (worn) {
+      const batch = new FittingBatch(stage.content);
+      batch.begin(); batch.add(worn, id, place, { ...input }, full); batch.end();
+    }
     if (model.class !== 'machine') continue;
     const fitting = (name: keyof typeof FITTINGS) => {
       const { x: fx, y: fy, z: fz } = FITTINGS[name];
@@ -238,20 +243,26 @@ function fixture(id: string): void {
 }
 
 /** Every machine bare and with each of its fittings: in black, by day, by night, and as large as in the shed. */
-const WORN = ['feeler', 'mallet', 'flywheel'];
+const WORN_ROW = 420;
+const CROWD_ROW = 190;
 function fittings(machines: string[]): void {
   const full: Partial<AnimationInput> = { stored: 1, spun: 0.5, under: 1.1, found: 1, seeks: 2 };
   for (const id of machines) {
-    const hanging = id === 'shaker';
-    const works = { at: hanging ? -1.3 : 1.45, tall: 7.2 };
-    const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>): Picture[] =>
-      [undefined, ...WORN].map((fitting) => ({ ...works, ...picture, copies: [{ id, fitting, hanging, input: { ...input, ...full } }] }));
+    const runs = String((manifest.find((entry) => entry.model === id)!.design as { worksOnRuns: readonly string[] }).worksOnRuns);
+    const hanging = runs === 'hanging';
+    const hangsToo = runs === 'upright,hanging';
+    const works = { at: hanging ? -1.2 : 1.2, tall: 8, deep: 2.2 };
+    const worn = manifest.filter((entry) => entry.kind === 'fitting' && (entry.design as { fits: readonly string[] }).fits.includes(id)).map((entry) => entry.id);
+    const all = [undefined, ...worn];
+    const each = (input: AnimationInput, picture: Omit<Picture, 'copies' | 'tall' | 'at'>, turned = hanging): Picture[] =>
+      all.map((fitting) => ({ ...works, at: turned ? -1.2 : 1.2, ...picture, copies: [{ id, fitting, hanging: turned, input: { ...input, ...full } }] }));
     const up = hanging ? -6 : 8;
-    row(`${id}: bare, ${WORN.join(', ')}`, 380, each(idle, { around: 0, up: up / 2, light: 'outline' }));
-    row('At rest, from the right', 380, each({ ...idle, working: 1 }, { around: 28, up, light: 'day' }));
-    row('At contact, from the left', 380, each(contact, { around: -24, up, light: 'night' }));
-    const crowd: Copy[] = [undefined, ...WORN].flatMap((fitting, i) => [{ id, fitting, hanging, x: i * 4 - 6, input: { ...contact, ...full } }]);
-    row('As large as in the shed, bay by bay', 130, (['outline', 'day', 'night'] as const).map((light) => ({ copies: crowd, at: works.at, tall: 130 / FAR_AWAY, around: 8, up, light })));
+    row(`${id}: bare, ${worn.join(', ')}`, WORN_ROW, each(idle, { around: 0, up: up / 2, light: 'outline' }));
+    row('At rest, from the right', WORN_ROW, each({ ...idle, working: 1 }, { around: 28, up, light: 'day' }));
+    row('At contact, from the left', WORN_ROW, each(contact, { around: -24, up, light: 'night' }));
+    if (hangsToo) row('At contact, hanging', WORN_ROW, each(contact, { around: 24, up: -6, light: 'night' }, true));
+    const crowd: Copy[] = all.map((fitting, i) => ({ id, fitting, hanging, x: (i - (all.length - 1) / 2) * 4, input: { ...contact, ...full } }));
+    row('As large as in the shed, bay by bay', CROWD_ROW, (['outline', 'day', 'night'] as const).map((light) => ({ ...works, copies: crowd, tall: CROWD_ROW / FAR_AWAY, around: 8, up, light })));
   }
 }
 
@@ -260,7 +271,7 @@ const shoot = (id: string) => {
   if (id.startsWith('fittings')) {
     const machines = id.split('+').slice(1);
     sheet.width = WIDTH;
-    sheet.height = machines.length * (380 * 3 + 130 + 4 * 30);
+    sheet.height = machines.length * (4 * (WORN_ROW + 30) + CROWD_ROW + 30);
     fittings(machines);
     return { machines };
   }

@@ -1,24 +1,27 @@
 /** The wheel turns as fast as it is full, and its weights show how full that is, also when it is too fast to see. */
 import type { Animation, AnimationInput, PartPose } from '../animation.ts';
+import { nuts } from '../fitting-moment.ts';
 
-/** The model is built from the same numbers. In metres. */
-export const WHEEL = { radius: 0.86, spokes: 3, weight: 0.17, in: 0.33, out: 0.57 };
+/** The model is built from the same numbers. In metres: the rim, and how far out a weight sits when the wheel is empty and full. */
+export const WHEEL = { radius: 0.86, spokes: 3, empty: 0.17, full: 0.43 };
+/** How much bigger a weight is than the nut that it is made from. */
+const WEIGHT = 1.15;
 
-const weight = (i: number) => {
-  const angle = (i / WHEEL.spokes) * Math.PI * 2;
-  return (pose: PartPose, { stored }: AnimationInput): void => {
-    const out = WHEEL.in + (WHEEL.out - WHEEL.in) * stored;
-    pose.position.set(-Math.sin(angle) * out, Math.cos(angle) * out, 0);
-  };
-};
+/** Each blow takes some of the swing, so the weights twitch inwards. */
+function weight(pose: PartPose, { stored, sinceStrike }: AnimationInput): void {
+  const twitch = 0.35 * Math.max(0, 1 - sinceStrike * 5) ** 2;
+  pose.position.y = WHEEL.empty + (WHEEL.full - WHEEL.empty) * stored * (1 - twitch);
+  pose.scale.setScalar(WEIGHT);
+}
 
 const animation: Animation = {
+  ...nuts,
   wheel(pose, { spun }) {
     pose.rotation.z = -spun;
   },
-  'weight-0': weight(0),
-  'weight-1': weight(1),
-  'weight-2': weight(2),
+  'weight-0': weight,
+  'weight-1': weight,
+  'weight-2': weight,
 };
 
 export default animation;

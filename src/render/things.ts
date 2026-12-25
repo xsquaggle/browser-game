@@ -241,6 +241,23 @@ export class Things {
     return k < 0 || !arrivals ? null : arrivals.spotOf(strip, slot, k);
   }
 
+  /** How high the land on a cell reaches, with whatever stands there. In metres from the bare strip. */
+  topOf(strip: ReadonlyStrip, slot: number): number {
+    const half = stripWidth(strip.id) / 2 - 1;
+    let top = Math.max(...[-half, -half / 2, 0, half / 2, half].map((across) => landHeight(strip, slot - 0.5, across)));
+    const arrivals = this.#arrivals.find(({ path }) => path === strip.path);
+    if (!arrivals) return top;
+    for (const [k, { field }] of KINDS.entries()) {
+      if (strip.land[field][slot] === 0) continue;
+      arrivals.settle(strip, slot, k);
+      const i = slot * KINDS.length + k;
+      const pools = this.#poolsOf(field);
+      const { height } = pools[Math.floor(arrivals.traits[i * TRAITS + 4]! * pools.length)]!;
+      top = Math.max(top, arrivals.rises[i]! + height * arrivals.traits[i * TRAITS + 3]! * standOf(strip, slot, field).size);
+    }
+    return top;
+  }
+
   /** Compares the land with how it was, and notes what has come up and what has gone. */
   #notice(strips: ReadonlyState['strips'], { now, passed }: Moment): void {
     this.#arrivals.length = strips.length;

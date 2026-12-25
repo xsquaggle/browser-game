@@ -8,6 +8,7 @@ import type { Lamp } from '../techart/style/light-rig.ts';
 import { findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder } from './builder.ts';
+import { Fittings } from './fittings.ts';
 import { Fixtures } from './fixtures.ts';
 import type { InstanceLook } from './instance-pool.ts';
 import { undersideOf } from './headroom.ts';
@@ -59,6 +60,7 @@ export class World {
   readonly #strips = new Strips(this.stage.content);
   readonly #motions = new MachineMotions(this.#strips);
   readonly #machines = new Map<string, Machines>();
+  readonly #fittings = new Fittings(this.stage.content, this.#strips);
   readonly #drums = new PegDrums(this.stage.content);
   readonly #lamps = modelIds().includes(LAMP) ? new ModelBatch(this.stage.content, LAMP, null) : null;
   readonly #fixtures = new Fixtures(this.stage.content);
@@ -104,6 +106,7 @@ export class World {
     const { hovered, selected, tool } = builder.status;
     this.#noticeArrivals(state, seconds);
     this.#motions.sync(state);
+    this.#fittings.begin(state, this.#moment, seconds);
     this.#drums.begin();
     this.#lamps?.begin();
     this.#strips.headroom.begin();
@@ -121,9 +124,12 @@ export class World {
       look.glow = input.working;
       look.seed = input.phase;
       look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : 0;
-      matrix.copy(bay.matrix).multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity));
+      matrix.copy(bay.matrix)
+        .multiply(landing(this.#standing.get(machine.id)?.seconds ?? Infinity))
+        .multiply(this.#fittings.jolt(machine.id, settle));
       batch.add(matrix, input, look);
       this.#strips.headroom.add(row, strip, bay, underside, batch.poses);
+      this.#fittings.add(machine, row, strip, bay, strikeAt, matrix, input, look);
       const pointed = peg?.machine === machine.id ? peg.peg : null;
       this.#drums.add(machine, bay, matrix, travelOf(strip, alpha), seconds, input.working, pointed);
       this.#lamps?.add(matrix.multiply(LAMP_AT), input, look);
@@ -131,6 +137,7 @@ export class World {
     }
     if (marked) lamps.push(callingLight(marked));
     for (const { batch } of this.#machines.values()) batch.end();
+    this.#fittings.end();
     this.#drums.end(state.machines);
     this.#lamps?.end();
     this.#strips.headroom.end();

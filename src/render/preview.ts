@@ -72,7 +72,7 @@ export class PlacementPreview {
     let batch = this.#batches.get(kind);
     if (!batch) {
       const { model, animation } = lookOf(kind);
-      batch = new ModelBatch(this.#parent, model, animation === null ? null : getAnimation(animation), { instead: materialFor('ghost').surface });
+      batch = new ModelBatch(this.#parent, model, animation === null ? null : getAnimation(animation), materialFor('ghost').surface);
       this.#batches.set(kind, batch);
       batch.begin();
     }
