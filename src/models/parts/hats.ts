@@ -1,6 +1,5 @@
 /**
  * Twelve hats. Each is worn at the crown of the head, which is y = 0 here, and faces +x.
- * With `far` it is the same outline in very few triangles.
  */
 import { Shape, SphereGeometry } from 'three';
 import type { BufferGeometry } from 'three';
@@ -25,14 +24,13 @@ function brim(reach: number, lift: number, sides: number): BufferGeometry {
   return turned([[0, -0.012], ...curve([[reach * 0.62, -0.012], [reach * 0.92, lift * 0.5], [reach, lift]], 2), [reach - 0.012, lift + 0.022], ...curve([[reach * 0.9, lift * 0.5 + 0.022], [reach * 0.62, 0.012], [0.12, 0.014]], 1)], sides);
 }
 
-type MakeHat = (inks: HatInks, far: boolean) => BufferGeometry;
+type MakeHat = (inks: HatInks) => BufferGeometry;
 
 export const hats = {
   /** Tall, waisted, and the first thing in the picture. */
-  topper({ main, trim }, far) {
+  topper({ main, trim }) {
     const put = worn(-0.05, -0.05);
-    const n = far ? 9 : 24;
-    if (far) return join(ink(put(turned([[0.29, 0], [0.29, 0.03], [0.17, 0.03], [0.165, 0.2], [0.195, 0.42], [0, 0.42]], n)), main));
+    const n = 24;
     return join(
       ink(put(brim(0.295, 0.05, n)), main),
       ink(put(turned([[0.172, 0], ...curve([[0.168, 0.1], [0.166, 0.24], [0.198, 0.405]], 3), [0.19, 0.425], [0.17, 0.42], [0, 0.405]], n)), main),
@@ -41,10 +39,9 @@ export const hats = {
   },
 
   /** A flat white cap with a pompom, and two ribbons down the back. */
-  sailor({ main, trim }, far) {
+  sailor({ main, trim }) {
     const put = worn(0.1, -0.035);
-    const n = far ? 9 : 24;
-    if (far) return join(ink(put(turned([[0.17, 0], [0.26, 0.1], [0.12, 0.14], [0, 0.14]], n)), main), ink(put(ball(0.06, 6, 4).translate(0, 0.17, 0)), trim));
+    const n = 24;
     return join(
       ink(put(turned([[0.166, -0.03], [0.176, -0.025], [0.178, 0.045], [0.165, 0.05]], n)), trim === 'vermilion' ? 'navy' : trim),
       ink(put(turned(curve([[0.168, 0.035], [0.235, 0.075], [0.262, 0.105], [0.225, 0.14], [0.12, 0.148], [0, 0.145]], 2), n)), main),
@@ -54,17 +51,16 @@ export const hats = {
   },
 
   /** A brim as wide as the shoulders, dipping at one side, with a bow. */
-  'wide-brim'({ main, trim }, far) {
+  'wide-brim'({ main, trim }) {
     const put = worn(0.12, -0.05);
-    const n = far ? 12 : 28;
+    const n = 28;
     const sheet = (reach: number, y: number) => Array.from({ length: n }, (_, i) => {
       const angle = (i / n) * Math.PI * 2;
       const wave = reach > 0.25 ? -0.075 * Math.cos(angle * 2 + 0.5) - 0.045 * Math.sin(angle) : 0;
       return [Math.cos(angle) * reach, y + wave * ((reach - 0.2) / 0.25), -Math.sin(angle) * reach * 1.06] as const;
     });
-    const rows = far ? [[0.44, -0.01], [0.44, 0.015], [0.17, 0.03], [0.14, 0.17], [0.05, 0.2]] : [[0.12, -0.02], [0.3, -0.02], [0.42, -0.012], [0.445, 0], [0.42, 0.014], [0.3, 0.008], [0.17, 0.012]];
+    const rows = [[0.12, -0.02], [0.3, -0.02], [0.42, -0.012], [0.445, 0], [0.42, 0.014], [0.3, 0.008], [0.17, 0.012]];
     const cloth = ink(put(loft(rows.map(([r, y]) => sheet(r!, y!)), { caps: true, fold: 60 })), main);
-    if (far) return join(cloth);
     return join(
       cloth,
       ink(put(turned(curve([[0.178, 0], [0.178, 0.09], [0.145, 0.175], [0.07, 0.205], [0, 0.208]], 3), 24)), main),
@@ -76,11 +72,10 @@ export const hats = {
   },
 
   /** A soft cap that hangs over at the back, with a short peak. */
-  cap({ main, trim }, far) {
+  cap({ main, trim }) {
     const put = worn(-0.02, -0.05);
     const rows = [[-0.025, 0.165, 0.158, 0], [0.02, 0.215, 0.212, -0.03], [0.075, 0.225, 0.222, -0.035], [0.12, 0.17, 0.17, -0.02], [0.14, 0.06, 0.06, 0]] as const;
-    const crown = ink(put(loft(rows.map(([y, x, z, back]) => oval(y, x, z, far ? 9 : 26, [back, 0], 2.1)), { fold: 70 })), main);
-    if (far) return join(crown);
+    const crown = ink(put(loft(rows.map(([y, x, z, back]) => oval(y, x, z, 26, [back, 0], 2.1)), { fold: 70 })), main);
     return join(
       crown,
       ink(put(plate(new Shape().moveTo(0, -0.15).lineTo(0.05, -0.15).bezierCurveTo(0.17, -0.12, 0.17, 0.12, 0.05, 0.15).lineTo(0, 0.15).closePath(), 0.03, { bevel: 0.009, steps: 8 }).rotateX(-Math.PI / 2).rotateZ(-0.18).translate(0.12, -0.005, 0)), main, { tone: -0.2 }),
@@ -89,10 +84,9 @@ export const hats = {
   },
 
   /** Round as a pudding, with a tight curled brim. */
-  bowler({ main, trim }, far) {
+  bowler({ main, trim }) {
     const put = worn(-0.02, -0.055);
-    const n = far ? 9 : 24;
-    if (far) return join(ink(put(turned([[0.265, 0.02], [0.18, 0.02], [0.175, 0.14], [0.1, 0.24], [0, 0.25]], n)), main));
+    const n = 24;
     return join(
       ink(put(brim(0.268, 0.055, n)), main),
       ink(put(turned(curve([[0.176, 0], [0.183, 0.09], [0.155, 0.19], [0.085, 0.24], [0, 0.25]], 3), n)), main),
@@ -101,8 +95,8 @@ export const hats = {
   },
 
   /** A starched white cornette. Its two wings are wider than the person. */
-  cornette({ main }, far) {
-    const steps = far ? 3 : 8;
+  cornette({ main }) {
+    const steps = 8;
     // A wing is a folded sheet: a ridge on top, and a flap that hangs down before and behind it.
     const wing = (side: 1 | -1) => {
       const rows = Array.from({ length: steps + 1 }, (_, i) => {
@@ -124,20 +118,19 @@ export const hats = {
     };
     const veil = [[-0.33, 0.21, 0.27, -0.045], [-0.24, 0.185, 0.2, -0.035], [-0.05, 0.172, 0.165, -0.015], [0.08, 0.13, 0.13, -0.01], [0.13, 0.05, 0.05, 0]] as const;
     return join(
-      ink(loft(veil.map(([y, x, z, back]) => oval(y, x, z, far ? 8 : 18, [back, 0], 2.1).map(([px, py, pz]) => [Math.min(px, y < -0.1 ? 0.02 : 1), py, pz] as const)), { fold: 60 }), main, { tone: -0.12 }),
+      ink(loft(veil.map(([y, x, z, back]) => oval(y, x, z, 18, [back, 0], 2.1).map(([px, py, pz]) => [Math.min(px, y < -0.1 ? 0.02 : 1), py, pz] as const)), { fold: 60 }), main, { tone: -0.12 }),
       ink(wing(1), main, { tone: 0.1 }),
       ink(wing(-1), main, { tone: 0.1 }),
     );
   },
 
   /** Felt with a dent, and a feather that nods with every bump. */
-  feather({ main, trim }, far) {
+  feather({ main, trim }) {
     const put = worn(-0.04, -0.05);
-    const n = far ? 9 : 24;
-    const vane = curve([[0, 0], [0.05, 0.12], [0.055, 0.26], [0.02, 0.4], [-0.05, 0.5]], far ? 1 : 4);
-    const back = curve([[-0.05, 0.5], [-0.045, 0.38], [-0.03, 0.24], [-0.025, 0.1], [0, 0]], far ? 1 : 4).slice(1, -1);
+    const n = 24;
+    const vane = curve([[0, 0], [0.05, 0.12], [0.055, 0.26], [0.02, 0.4], [-0.05, 0.5]], 4);
+    const back = curve([[-0.05, 0.5], [-0.045, 0.38], [-0.03, 0.24], [-0.025, 0.1], [0, 0]], 4).slice(1, -1);
     const plume = ink(plate([...vane, ...back], 0.022, { bevel: 0.006 }).rotateY(Math.PI * 0.32).rotateX(0.25).rotateZ(0.35).translate(-0.06, 0.05, 0.18), trim === 'paper' ? 'vermilion' : 'paper');
-    if (far) return join(ink(put(turned([[0.26, 0.01], [0.17, 0.02], [0.14, 0.17], [0, 0.2]], n)), main), plume);
     const rows = [[0, 0.176, 0.172], [0.1, 0.165, 0.155], [0.18, 0.14, 0.105], [0.205, 0.1, 0.06], [0.185, 0.07, 0.02]] as const;
     return join(
       ink(put(brim(0.262, 0.04, n)), main),
@@ -148,10 +141,9 @@ export const hats = {
   },
 
   /** Straw, dead level, flat on top. */
-  boater({ main, trim }, far) {
+  boater({ main, trim }) {
     const put = worn(0, -0.045);
-    const n = far ? 10 : 28;
-    if (far) return join(ink(put(turned([[0.31, 0], [0.31, 0.03], [0.175, 0.03], [0.175, 0.15], [0, 0.15]], n)), main));
+    const n = 28;
     return join(
       ink(put(turned([[0, -0.01], [0.312, -0.01], [0.32, 0.005], [0.312, 0.02], [0.17, 0.02]], n)), main),
       ink(put(turned([[0.174, 0.01], [0.174, 0.14], [0.162, 0.155], [0, 0.157]], n)), main),
@@ -161,11 +153,10 @@ export const hats = {
   },
 
   /** Long cloth wound in broad folds that cross at the front. */
-  turban({ main, trim }, far) {
-    const n = far ? 9 : 24;
+  turban({ main, trim }) {
+    const n = 24;
     const rows = [[-0.09, 0.168, 0.165], [-0.03, 0.225, 0.215], [0.06, 0.235, 0.225], [0.15, 0.18, 0.175], [0.2, 0.07, 0.07]] as const;
     const wound = ink(loft(rows.map(([y, x, z]) => oval(y, x, z, n, [-0.005, 0])), { fold: 70 }).rotateZ(0.12), main);
-    if (far) return join(wound);
     // Each fold is a tilted ring, one over the other.
     const fold = (radius: number, y: number, tilt: number, lean: number, thick: number) =>
       turned(curve([[radius - 0.045, -thick], [radius, -thick * 0.6], [radius + 0.014, 0], [radius, thick * 0.6], [radius - 0.045, thick]], 1), 24).rotateX(tilt).rotateZ(lean).translate(-0.005, y, 0);
@@ -179,11 +170,10 @@ export const hats = {
   },
 
   /** A kerchief knotted under the chin, with its corner down the back. */
-  scarf({ main, trim }, far) {
-    const n = far ? 8 : 22;
+  scarf({ main, trim }) {
+    const n = 22;
     const rows = [[-0.27, 0.13, 0.13, -0.04], [-0.2, 0.172, 0.168, -0.035], [-0.08, 0.186, 0.178, -0.018], [0.03, 0.178, 0.17, -0.005], [0.1, 0.12, 0.115, 0], [0.132, 0.04, 0.04, 0]] as const;
     const cloth = ink(loft(rows.map(([y, x, z, back]) => oval(y, x, z, n, [back, 0], 2.1).map(([px, py, pz]) => [Math.min(px, 0.055 + Math.max(0, y + 0.14) * 0.7), py, pz] as const)), { fold: 60 }), main);
-    if (far) return join(cloth);
     return join(
       cloth,
       // The corner that hangs between the shoulders, and a border of dots along it.
@@ -194,11 +184,10 @@ export const hats = {
   },
 
   /** A hat no bigger than a biscuit, in front of a bun that is bigger than the hat. */
-  pillbox({ main, trim }, far) {
+  pillbox({ main, trim }) {
     const put = worn(-0.3, 0.012, 0.055);
-    const n = far ? 8 : 22;
-    const bun = ink(ball(1, far ? 7 : 16, far ? 5 : 11).scale(0.135, 0.125, 0.14).translate(-0.12, 0.1, 0), trim);
-    if (far) return join(ink(put(turned([[0.12, 0], [0.12, 0.085], [0, 0.09]], n)), main), bun);
+    const n = 22;
+    const bun = ink(ball(1, 16, 11).scale(0.135, 0.125, 0.14).translate(-0.12, 0.1, 0), trim);
     return join(
       ink(put(turned([[0, 0], [0.118, 0], [0.126, 0.012], [0.122, 0.08], [0.112, 0.09], [0, 0.092]], n)), main),
       ink(put(ball(0.024, 8, 6).translate(0, 0.1, 0)), 'brass'),
@@ -210,10 +199,9 @@ export const hats = {
   },
 
   /** Knitted, with a turned-up rim and a bobble. */
-  bobble({ main, trim }, far) {
-    const n = far ? 9 : 24;
+  bobble({ main, trim }) {
+    const n = 24;
     const put = worn(0.14, -0.04);
-    if (far) return join(ink(put(turned([[0.175, -0.05], [0.18, 0.03], [0.13, 0.14], [0, 0.19]], n)), main), ink(put(ball(0.075, 6, 4).translate(0, 0.23, 0)), trim));
     return join(
       ink(put(turned(curve([[0.166, 0], [0.172, 0.05], [0.14, 0.13], [0.07, 0.175], [0, 0.185]], 3), n)), main),
       ink(put(turned(curve([[0.165, -0.06], [0.19, -0.055], [0.196, 0], [0.188, 0.035], [0.168, 0.035]], 2), n)), trim),
