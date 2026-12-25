@@ -8,6 +8,7 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { ink, join } from '../kit.ts';
 import { HILL } from '../measures.ts';
+import { cut, fan } from './cutting.ts';
 import { hedgeAlong } from './fields.ts';
 import type { Detail, Landform, Relief } from './relief.ts';
 
@@ -188,8 +189,8 @@ function bareHill(shape: HillShape, detail: Detail): BufferGeometry {
   const face = (from: number, to: number, high: number, low: number, inLight: boolean, inValley: boolean) => {
     const top = inValley ? deep * shape.height : -SUNK;
     const add = (...corners: Vector3[]) => {
-      (inLight ? lit : shaded).push(...fan(cutAt(corners, top, 1)));
-      valley.push(...fan(cutAt(corners, top, -1)));
+      (inLight ? lit : shaded).push(...fan(cut(corners, 'y', top, 1)));
+      valley.push(...fan(cut(corners, 'y', top, -1)));
     };
     const count = Math.ceil((to - from) / piece);
     const edge = (i: number) => ({ x: from + ((to - from) * i) / count, lift: high + ((low - high) * i) / count });
@@ -221,19 +222,6 @@ function flat(positions: number[], tone: number): BufferGeometry {
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(positions.map((_, k) => (k % 3 === 1 ? 1 : 0))), 3));
   return ink(geometry, 'paper', { tone });
 }
-
-/** The part of a triangle above a height (`side` 1) or below it (-1), as the corners of a shape. */
-function cutAt(corners: readonly Vector3[], height: number, side: 1 | -1): Vector3[] {
-  return corners.flatMap((a, i) => {
-    const b = corners[(i + 1) % corners.length]!;
-    const [from, to] = [(a.y - height) * side, (b.y - height) * side];
-    const kept = from >= 0 ? [a] : [];
-    return from * to < 0 ? [...kept, a.clone().lerp(b, from / (from - to))] : kept;
-  });
-}
-
-const fan = (corners: readonly Vector3[]): number[] =>
-  corners.slice(2).flatMap((c, i) => [corners[0]!, corners[i + 1]!, c].flatMap((p) => p.toArray()));
 
 export const hillOf = (shape: HillShape): Landform => ({
   height: (x, z) => hillHeight(shape, x, z),
