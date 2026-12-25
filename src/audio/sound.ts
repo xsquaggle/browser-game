@@ -33,6 +33,20 @@ export interface MachineSound {
   occasionally?: { recording: string; level: number; every: number };
 }
 
+/** What a fitting adds to the sound of the machine that carries it. */
+export interface FittingSound {
+  recording: string;
+  level: number;
+  /**
+   * signal: when it lets its machine work again, and softer when it holds it back.
+   * struck: with every strike, `cellsLater`.
+   * stored: all the time, the louder and higher the more work the machine has saved up.
+   */
+  when: 'signal' | 'struck' | 'stored';
+  /** For `struck`: cells after the machine's own contact. */
+  cellsLater?: number;
+}
+
 /** A line of notes in the key of the tune, for one instrument. */
 export interface CueNotes {
   instrument: InstrumentName;
@@ -43,11 +57,23 @@ export interface CueNotes {
   secondsPerBeat?: number;
 }
 
+export interface CuePart {
+  recording: string;
+  /** Seconds after the cue begins. */
+  after: number;
+  level: number;
+  rate?: number;
+  /** Fades out after this many seconds. */
+  lasts?: number;
+}
+
 export interface Cue {
   recording?: string;
   /** Which take to play. A different one every time if not given. */
   take?: number;
   level: number;
+  /** More recordings that belong to the same moment. */
+  parts?: readonly CuePart[];
   channel: Channel;
   place: Place;
   notes?: CueNotes | readonly CueNotes[];

@@ -14,14 +14,16 @@ import type { Page } from 'playwright-core';
 import { createServer } from 'vite';
 // Brings in the type of window.soundChecks.
 import type {} from '../src/audio/bench/bench.ts';
-import { ALL_PEGS, crew } from '../src/audio/bench/pretend-factory.ts';
+import { ALL_PEGS, crew, fitted } from '../src/audio/bench/pretend-factory.ts';
+import type { PretendMachine } from '../src/audio/bench/pretend-factory.ts';
 import type { Moment } from '../src/audio/bench/render.ts';
+import { sound as mallet } from '../src/audio/sounds/mallet.sound.ts';
 import { sound as shaker } from '../src/audio/sounds/shaker.sound.ts';
 import { manifest } from '../src/content/manifest.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
-import { EXCERPTS, SPEEDS, TOP_SPEED, approach, lastJourney, lateFactory } from './audio/excerpts.ts';
+import { EXCERPTS, SPEEDS, TOP_SPEED, approach, fittedFactory, lastJourney, lateFactory } from './audio/excerpts.ts';
 import { recipes } from './audio/recipes.ts';
 
 const { values: options } = parseArgs({ options: { save: { type: 'string' }, only: { type: 'string' } } });
@@ -96,6 +98,67 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `${heard.join(', ')}. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
   }],
 
+  ['every fitting is heard', async (page) => {
+    const heard: string[] = [];
+    // Half of the pegs are off, so that a feeler has something to hold back.
+    const planter: PretendMachine = { kind: 'planter', pace: 1, pegs: ALL_PEGS.map((_, i) => i < 4) };
+    const works = (machines: PretendMachine[]): Moment[] => [{ at: 0, speed: 60, volumes: quiet, machines }];
+    const belt = await measure(page, 5, works([]));
+    for (const [fitting, charge] of [['feeler', 1], ['mallet', 1], ['flywheel', 48], ['flywheel', 24]] as const) {
+      const { peak, loudness } = await measure(page, 5, works([{ ...planter, fitting, charge }]), works([planter]));
+      const name = `${fitting}${fitting === 'flywheel' ? ` with ${charge} cells` : ''}`;
+      heard.push(`${name} ${db(loudness)} LUFS and ${db(peak)} dB`);
+      // Clacks are far apart, so their peaks say more than their loudness.
+      if (peak < belt.peak - 12) fail(`the ${name} is lost in the noise of the belt: ${db(peak)} dB against ${db(belt.peak)} dB`);
+      if (loudness > belt.loudness) fail(`the ${name} is too loud for a part of a machine: ${db(loudness)} LUFS against ${db(belt.loudness)} LUFS`);
+    }
+    return `${heard.join(', ')}. The belt: ${db(belt.loudness)} LUFS and ${db(belt.peak)} dB`;
+  }],
+
+  ['fittings in a full factory', async (page) => {
+    const heard: string[] = [];
+    const machines = fitted(full.machines!);
+    for (const speed of [SPEEDS[1]!, TOP_SPEED]) {
+      const start: Moment = { at: 0, speed, ...full };
+      const bare = await measure(page, 16, [{ ...start, volumes: { music: 0 } }]);
+      const works = await measure(page, 16, [{ ...start, volumes: { music: 0 }, machines }]);
+      const { peak, loudness, voices } = await measure(page, 16, [{ ...start, machines }]);
+      const more = works.loudness - bare.loudness;
+      if (more > 2) fail(`at ${speed}, fittings make the works ${db(more)} dB louder`);
+      if (peak > HEADROOM) fail(`with fittings at ${speed}: peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
+      if (loudness > LOUDNESS.full[1]) fail(`with fittings at ${speed}: ${db(loudness)} LUFS is too loud`);
+      if (voices.refused > voices.played * 0.1) fail(`with fittings at ${speed}, ${voices.refused} voices were turned away and ${voices.played} played`);
+      heard.push(`${db(more)} dB more at ${speed}, ${db(loudness)} LUFS with music, peaks of ${db(peak)} dB, ${voices.refused} of ${voices.played + voices.refused} voices refused`);
+    }
+    return heard.join('; ');
+  }],
+
+  ['a mallet knocks between the blows', async (page) => {
+    const off: number[] = [];
+    const seconds = 6;
+    const planter: PretendMachine = { kind: 'planter', pace: 4, pegs: ALL_PEGS };
+    for (const speed of SPEEDS) {
+      const cell = 60 / (speed * CELLS_PER_SECTION);
+      const works = (machine: PretendMachine): Moment[] => [{ at: 0, speed, volumes: { ...quiet, master: 0.4 }, machines: [machine] }];
+      const due: number[] = [];
+      for (let step = 1 + planter.pace; ; step += planter.pace) {
+        const time = (step + 0.25 + mallet.cellsLater!) * cell + DELAY;
+        if (time > seconds - 0.1) break;
+        if (time > 1) due.push(time);
+      }
+      const landed = await page.evaluate((given) => window.soundChecks!.landings(given.seconds, given.moments, given.without, given.due), {
+        seconds,
+        moments: works({ ...planter, fitting: 'mallet' }),
+        without: works(planter),
+        due,
+      });
+      off.push(...landed.map((late) => late * 1000));
+      const worst = Math.max(...landed.map(Math.abs));
+      if (worst > 0.01) fail(`the mallet at ${speed} is up to ${(worst * 1000).toFixed(0)} ms off`);
+    }
+    return `${off.length} knocks, from ${Math.min(...off).toFixed(0)} to ${Math.max(...off).toFixed(0)} ms off`;
+  }],
+
   ...SPEEDS.map((speed) => [`levels at ${speed}`, async (page: Page) => {
     const alone = await measure(page, 16, [{ at: 0, speed, inside: 1 }]);
     const busy = await measure(page, 16, [{ at: 0, speed, ...full }]);
@@ -111,15 +174,15 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
   ['levels with the real rules', async (page) => {
     const heard: string[] = [];
-    for (const speed of [30, TOP_SPEED]) {
-      const start = lateFactory(speed);
+    const starts = [['a late factory at 30', lateFactory(30)], [`a late factory at ${TOP_SPEED}`, lateFactory(TOP_SPEED)], [`one with fittings at ${TOP_SPEED}`, fittedFactory(TOP_SPEED)]] as const;
+    for (const [name, start] of starts) {
       const { peak, loudness } = await measure(page, 40, [start]);
       const music = await measure(page, 40, [{ ...start, volumes: { effects: 0, ambience: 0 } }]);
       const [low, high] = LOUDNESS.full;
-      if (peak > HEADROOM) fail(`a late factory at ${speed} peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
-      if (loudness < low || loudness > high) fail(`a late factory at ${speed}: ${db(loudness)} LUFS is outside ${low} to ${high}`);
-      if (music.loudness < loudness - 10) fail(`a late factory at ${speed} drowns its music: ${db(music.loudness)} of ${db(loudness)} LUFS`);
-      heard.push(`${db(loudness)} LUFS at ${speed}, of which music ${db(music.loudness)}, with peaks of ${db(peak)} dB`);
+      if (peak > HEADROOM) fail(`${name} peaks at ${db(peak)} dB, over the headroom of ${HEADROOM} dB`);
+      if (loudness < low || loudness > high) fail(`${name}: ${db(loudness)} LUFS is outside ${low} to ${high}`);
+      if (music.loudness < loudness - 10) fail(`${name} drowns its music: ${db(music.loudness)} of ${db(loudness)} LUFS`);
+      heard.push(`${db(loudness)} LUFS for ${name}, of which music ${db(music.loudness)}, with peaks of ${db(peak)} dB`);
     }
     return heard.join('; ');
   }],
@@ -157,6 +220,22 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `${off.length} blows, from ${Math.min(...off).toFixed(0)} to ${Math.max(...off).toFixed(0)} ms off`;
   }],
 
+  ['the tune can be followed by eye', async (page) => {
+    // Eight bars, and then the belt stops.
+    const speed = SPEEDS[1]!;
+    const beat = (60 / (speed * CELLS_PER_SECTION)) * 2;
+    const given = { seconds: 24, moments: [{ at: 0, speed }, { at: 20, speed: 0 }] satisfies Moment[] };
+    const frames = await page.evaluate(({ seconds, moments }) => window.soundChecks!.tune(seconds, moments), given);
+    const notes = frames.flatMap((note, i) => (note && note.secondsAgo < (frames[i - 1]?.secondsAgo ?? Infinity) ? [{ time: i / 60 - note.secondsAgo, height: note.height }] : []));
+    if (notes.length < 12) fail(`only ${notes.length} notes of the melody were told in 20 seconds`);
+    if (notes.some(({ height }) => height < 0 || height > 1)) fail('a note of the melody lies outside 0 to 1');
+    // The first second is for the belt to get going.
+    const off = notes.filter(({ time }) => time > 1).map(({ time }, _, [first]) => (time - first!.time) / (beat / 2)).map((halves) => Math.abs(halves - Math.round(halves)) * (beat / 2));
+    if (Math.max(...off) > 0.01) fail(`a note of the melody was told ${(Math.max(...off) * 1000).toFixed(0)} ms off the beat`);
+    if (frames.at(-1)) fail('the belt stands, and the melody is still told');
+    return `${notes.length} notes, at most ${(Math.max(...off) * 1000).toFixed(0)} ms off the beat, and none once the belt stands`;
+  }],
+
   ['the carriage muffles the shed', async (page) => {
     const moments = (inside: number): Moment[] => [{ at: 0, speed: 60, ...full, spliced: false, inside, volumes: { ambience: 0 } }];
     const [outside, inside] = [await brightness(page, 8, moments(0)), await brightness(page, 8, moments(1))];
@@ -165,7 +244,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
   }],
 
   ['a stopped loop is silent', async (page) => {
-    const levels = await perSecond(page, 12, [{ at: 0, speed: 60, ...full }, { at: 5, speed: 0 }]);
+    const levels = await perSecond(page, 12, [{ at: 0, speed: 60, ...full, machines: fitted(full.machines!) }, { at: 5, speed: 0 }]);
     const [playing, after] = [levels[4]!, levels.at(-1)!];
     if (after > -75) fail(`six seconds after the belt stops there is still sound at ${db(after)} dB`);
     return `from ${db(playing)} dB to ${Number.isFinite(after) ? `${db(after)} dB` : 'nothing at all'} within six seconds`;

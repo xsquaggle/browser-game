@@ -1,5 +1,5 @@
 /** What `npm run check:audio` calls in the page. Everything returned is plain data. */
-import { cues, machineSounds } from '../catalogue.ts';
+import { cues, fittingSounds, machineSounds } from '../catalogue.ts';
 import { Bank, recordingUrls } from '../engine/bank.ts';
 import { INSTRUMENT_NAMES } from '../music/instruments/index.ts';
 import { decibels, level, loudness, peak } from './loudness.ts';
@@ -31,6 +31,8 @@ export interface Checks {
    * time it lands. Looks 60 ms either way. Infinity if there is nothing.
    */
   landings(seconds: number, moments: readonly Moment[], without: readonly Moment[], due: readonly number[]): Promise<number[]>;
+  /** What `tune` says, 60 times a second. */
+  tune(seconds: number, moments: readonly Moment[]): Promise<Rendering['tune']>;
   /** A finished WAV file, as base64. */
   wav(seconds: number, moments: readonly Moment[]): Promise<string>;
 }
@@ -39,9 +41,9 @@ export function createChecks(): Checks {
   const bank = new Bank(new OfflineAudioContext(2, RATE, RATE));
   /** The same rendering twice is the same to the last sample, so what differs can be taken out by itself. */
   const difference = async (seconds: number, moments: readonly Moment[], without: readonly Moment[]): Promise<Rendering> => {
-    const { channels, report } = await render(bank, seconds, moments);
+    const { channels, ...rest } = await render(bank, seconds, moments);
     const { channels: others } = await render(bank, seconds, without);
-    return { channels: channels.map((channel, i) => channel.map((value, k) => value - others[i]![k]!)), report };
+    return { channels: channels.map((channel, i) => channel.map((value, k) => value - others[i]![k]!)), ...rest };
   };
   const measured = ({ channels, report }: Rendering): Measurement => ({
     peak: decibels(peak(channels)),
@@ -68,7 +70,8 @@ export function createChecks(): Checks {
       wanted: [
         ...new Set([
           ...[...machineSounds.values()].flatMap((sound) => [sound.recording, ...(sound.occasionally ? [sound.occasionally.recording] : [])]),
-          ...[...cues.values()].flatMap((cue) => cue.recording ?? []),
+          ...[...fittingSounds.values()].map((sound) => sound.recording),
+          ...[...cues.values()].flatMap((cue) => [...(cue.recording ? [cue.recording] : []), ...(cue.parts ?? []).map((part) => part.recording)]),
           ...['clack', 'missed', 'belt', 'shed', 'carriage', 'rail', 'chuff', 'rolling', 'paper', 'country'],
         ]),
       ].sort(),
@@ -108,6 +111,7 @@ export function createChecks(): Checks {
         return (from + around.findIndex((value) => value > highest / 4)) / RATE - time;
       });
     },
+    tune: async (seconds, moments) => (await render(bank, seconds, moments)).tune,
     wav: async (seconds, moments) => {
       const { channels } = await render(bank, seconds, moments);
       let text = '';
