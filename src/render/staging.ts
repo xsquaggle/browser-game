@@ -65,6 +65,11 @@ export interface Staging {
   /** What is seen where nothing is. */
   background?: Color;
   /**
+   * Where the night carriage is instead of under its rail: metres from its place there, measured at its middle. `turned` is 0
+   * while it stands on its wheels and 1 as it hangs, and `hung` is true once the wheels have touched the rail.
+   */
+  night?: { x: number; y: number; z: number; turned: number; hung: boolean };
+  /**
    * While the ends of the strip are being sewn together: the tick at which the needle came down, or null
    * before that, and whether the passengers have seen it. Until then nobody is told of the splice.
    */

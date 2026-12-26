@@ -1,17 +1,16 @@
-# Style studies
+# Pictures for art direction
 
-The review sheet for models, and the scenes behind the pictures in `docs/art/`. None of it is part of the game.
-`review.ts`, `review.html` and `shoot.ts` stay, and `npm run check` covers their types. The rest may break with a later change to `src/`,
-and goes once the real shed can be photographed from the same places.
+The review sheet for models, and what takes the pictures in `docs/art/`. None of it is part of the game, and
+`npm run check` covers the types of all of it.
 
 | Command | What it makes |
 |---|---|
-| `npm run shots:review -- <id>` | `screenshots/review-<id>.png`, one model as art direction judges it |
-| `node studies/shoot.ts <folder> thumb cabin shed works night crimper` | The key views |
-| `PAGE=ending.html node studies/shoot.ts <folder> ending departure door window nearly stages` | The last scene and the station |
-| `PAGE=effects.html node studies/shoot.ts <folder> land boards net fares snow splice` | Each effect as a strip of twelve frames |
-| `PAGE=pairs.html SIZE=900x675 node studies/shoot.ts <folder> land-right land-wrong machine-right machine-wrong people-right people-wrong` | Right and wrong |
-| `node studies/palette.ts` | `docs/art/palette.svg`, from the inks. Run it after changing one. |
+| `npm run shots:review -- <id>` | `screenshots/review-<id>.png`, one model as art direction judges it (`review.ts`) |
+| `node studies/pictures.ts` | The pictures in the art bible, from the running game. Add names for only some, such as `shed ending` |
+| `node studies/palette.ts` | `docs/art/palette.svg`, from the inks. Run it after changing one |
 
-`interface.html` is the interface sample. `land.ts`, `works.ts` and `machines.ts` hold stand-ins that
-modelers may start from. None of them has been checked against the limits for models.
+`pairs.ts` has the few pictures that the game cannot show: right beside wrong, the states of a machine, and the station
+part by part. What is right in them are the game's own models. What is wrong is wrong on purpose.
+
+Not covered: `calling.jpg` and `first-view.jpg` are two moments of the game side by side, taken by hand, and
+`interface.jpg` is `npm run shots:interface -- chosen --size 1440x810`, saved as a JPEG.

@@ -13,6 +13,7 @@ import { Controls } from './controls.ts';
 import type { Note } from './drive.ts';
 import { hasMoved } from './feelings.ts';
 import { crank, regulator, turnOn } from './handles.ts';
+import type { Chosen } from './night.ts';
 import { Governor, QUALITY } from './quality.ts';
 import type { Detail } from './quality.ts';
 import { createRenderer, fitToCanvas } from './renderer.ts';
@@ -164,8 +165,12 @@ export class View {
     this.#world.act(voice, mood);
   }
 
-  /** The middle of a machine's peg drum. Null if there is no such machine. */
-  machineOnScreen(machineId: number): PageSpot | null {
+  /** The middle of a machine's peg drum, or of the night carriage's lower edge. Null if there is no such machine. */
+  machineOnScreen(machineId: Chosen): PageSpot | null {
+    if (machineId === 'night') {
+      const edge = this.#world.nightEdge;
+      return edge && this.#spot(edge);
+    }
     const machine = this.#state?.machines.find(({ id }) => id === machineId);
     const bay = machine && findBay(this.#state!, machine);
     return bay ? this.#spot(new Vector3().copy(FITTINGS['peg-drum']).applyMatrix4(bay.matrix)) : null;

@@ -144,10 +144,12 @@ conclude. The last column is what has to put it right. **Watch the bold rows in 
 | **Splice, night** | The night carriage's tickets are torn as well, all of them | It hangs in the wrong place | The ticket shows the same view twice, by day and by night, and the nightcaps hang still. The first thing changed between window and carriage makes them swing within seconds, and one bay is open right there |
 | Splice, seen before | "Seen it!", and tickets torn just like those for a repeat | The belt is worn out | They know the torn ticket since minute 1. Now it is matched with the view from when the place was last seen, which is shown under it with a sun or a moon |
 | **After it, felt and plough** | The Shaker with felt leaves green hills behind it. The Crimper with a plough throws trees and houses off the belt | They are always better | The label shows what they add or take away for this machine in this place, and both can cost fares |
+| **After it, station** | A ticket with a price, like all the others | One more upgrade, for when fares are back up. The first playtest waited seven and a half minutes with the money in hand | Its six places are on show from the start, and it says what the sixth brings: the train can arrive |
 | After it, snow | White land pays more, and the sheep are gone. "Where have the sheep gone?" | Snow is bad | It pays more everywhere else |
 
-Three things a player can't see are left out of every explanation, because nobody goes wrong without them: machines
-saving up work, passing over finished cells for free, and the pattern moving on by two.
+Two things a player can't see are left out of every explanation, because nobody goes wrong without them: machines
+saving up work, and passing over finished cells for free. A third is still open: the pattern moves on by two places with each lap,
+so every other peg meets itself again. The first playtest found out by moving all pegs on by hand, lap after lap.
 
 ## Machines
 
@@ -279,7 +281,8 @@ for itself. Machines lift over it, and it grows by one part with each purchase: 
 The night carriage stays below, where nobody looks. It has nowhere to go: its passengers have a return ticket.
 
 From Stop to the next shed takes about three minutes, and none of it can be lost. A first run is then
-24 to 35 minutes long for scripted players who know the rules, and 36 to 40 for a scripted newcomer, who hesitates and misjudges.
+24 to 35 minutes long for scripted players who know the rules, and 38 to 45 for a scripted newcomer, set to
+the pace of the first playtest.
 
 ## The next run
 

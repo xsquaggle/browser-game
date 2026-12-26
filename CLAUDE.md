@@ -52,7 +52,7 @@ budget. A pass does not mean that it looks right, so open the pictures.
 | `src/audio` | Audio | Sound and music, `sounds/<id>.sound.ts`, `cues/<name>.cue.ts` |
 | `src/app` | Rendering | Page, frame loop, and the wiring between the folders above |
 | `src/dev` | Rendering | Development only: `window.testInterface` |
-| `studies`, `.claude/agents/art-reviewer.md` | Art direction | Scenes behind the art bible's pictures, and the review sheet |
+| `studies`, `.claude/agents/art-reviewer.md` | Art direction | The review sheet, and the script that takes the art bible's pictures from the game |
 | `scripts` | Rendering | Checks and screenshots. `scripts/audio` belongs to audio. |
 
 Models, animations, icons and sounds are found by file name. Adding one never means editing a shared list.

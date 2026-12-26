@@ -33,7 +33,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, nightCarriage, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -203,6 +203,38 @@ async function buildingByKeys(page: Page): Promise<void> {
   const added = (await machines(page)).filter((m) => !before.some((b) => b.id === m.id));
   expect('Enter puts it down there', added.length === 1 && added[0]!.run === last?.run && added[0]!.bay === last.bay, added);
   await page.evaluate((machineId) => window.testInterface!.dispatch({ type: 'remove', machineId }), added[0]!.id);
+}
+
+/** It hangs in bay 7 of the return run, and a Shaker stands in bay 2. */
+async function nightCarriage(page: Page): Promise<void> {
+  await settle(page);
+  const before = await page.evaluate(() => ({ night: window.testInterface!.state().night, spot: window.testInterface!.night()! }));
+  // By the middle of its side, which is above its lower edge.
+  const side = { x: before.spot.x, y: before.spot.y - 20 };
+  await moveTo(page, side);
+  expect('the pointer finds the night carriage', (await tools(page)).hovered === 'night' && (await cursor(page)) === 'grab', await tools(page));
+  const bay = (await at(page, 'return', 7)).x - (await at(page, 'return', 6)).x;
+  await page.mouse.down();
+  await page.mouse.move(side.x - 2 * bay, side.y, { steps: 8 });
+  await wait(page, 0.05);
+  const rolled = await tools(page);
+  expect('dragging rolls it along the rail', rolled.tool === 'move' && rolled.spot?.bay === 5 && rolled.spot.fits, rolled);
+  await page.mouse.move(side.x - 5 * bay, side.y, { steps: 8 });
+  await wait(page, 0.05);
+  const stopped = await tools(page);
+  expect('a machine in its way stops it, with a reason', stopped.spot?.fits === false && stopped.spot.reason === 'taken', stopped);
+  await page.mouse.up();
+  const night = () => page.evaluate(() => window.testInterface!.state().night);
+  expect('and it stays where it was stopped', (await night()) === 4 && (await tools(page)).tool === 'hand', await night());
+
+  // Back again, as a player without a mouse does it.
+  await wait(page, 1);
+  const now = await page.evaluate(() => window.testInterface!.night()!);
+  await page.mouse.click(now.x, now.y - 20);
+  expect('a click chooses it', (await tools(page)).selected === 'night', await tools(page));
+  await page.keyboard.press('Delete');
+  expect('it cannot be removed', (await night()) === 4, await night());
+  await page.keyboard.press('Escape');
 }
 
 async function pegs(page: Page): Promise<void> {

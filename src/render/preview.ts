@@ -5,7 +5,6 @@ import { MACHINE_SPACE, RAIL } from '../models/measures.ts';
 import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
-import { baysOf } from './bays.ts';
 import type { Bay } from './bays.ts';
 import type { Builder, Preview } from './builder.ts';
 import { demoInput } from './demo.ts';
@@ -67,9 +66,8 @@ export class PlacementPreview {
   #mark(state: ReadonlyState, builder: Builder, calling: Bay | null): void {
     this.#marks.begin();
     if (builder.status.tool !== 'hand') {
-      for (const bay of calling ? [calling] : state.strips.flatMap((strip) => baysOf(strip))) {
-        if (builder.wouldFit(bay)) this.#marks.add(bay.matrix);
-      }
+      const free = builder.free(state);
+      for (const bay of calling ? free.filter(({ strip, run, bay }) => strip === calling.strip && run === calling.run && bay === calling.bay) : free) this.#marks.add(bay.matrix);
     }
     this.#marks.end();
   }

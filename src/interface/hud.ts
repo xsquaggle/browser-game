@@ -178,6 +178,8 @@ export class Hud {
     this.#journal.update(state, events);
     const { builder, director } = this.#link.view;
     const { status, peg } = builder;
+    // The night carriage has no row and no label yet.
+    const selected = status.selected === 'night' ? null : status.selected;
     const seated = director.inside > 0.5;
     setAttribute(this.root, 'data-place', seated ? 'carriage' : 'shed');
     this.#clear(state);
@@ -192,7 +194,7 @@ export class Hud {
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
-    this.#timetable.update(state, this.#journal, status.selected, lit);
+    this.#timetable.update(state, this.#journal, selected, lit);
     // Once the timetable has the rows of this game, because the camera is told how much of the page it covers.
     const stageOnly = !state.unlocked.includes('undercroft');
     if (stageOnly !== this.#stageOnly) {
@@ -202,7 +204,7 @@ export class Hud {
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
     const urgent = this.#offers.update(state, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
-    this.#label.update(state, this.#journal, status.tool === 'hand' ? status.selected : null);
+    this.#label.update(state, this.#journal, status.tool === 'hand' ? selected : null);
     const isStaged = this.#link.view.bare === true;
     this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged });
 
