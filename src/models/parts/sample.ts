@@ -28,6 +28,16 @@ function boards(width: number, bare: number): BufferGeometry {
   }));
 }
 
+/** A meadow just large enough for one house, on boards of its own. */
+export function plot(): BufferGeometry {
+  const { long, high, below, over, bevel } = SLAT;
+  const [count, wide] = [5, 2.5];
+  return join(
+    ...Array.from({ length: count }, (_, i) => ink(block(long, high, wide + over * 2, { bevel }).translate((i - (count - 1) / 2) * CELL, -below, 0), 'timber')),
+    ink(block(count * CELL, STRIP_THICKNESS, wide, { bevel: 0.01 }).translate(0, -STRIP_THICKNESS, 0), 'meadow', { to: 'plum', blend: ({ y }) => (y > -0.02 ? 0 : 1) }),
+  );
+}
+
 /** Flat land from one end to the other. `fields` share it evenly, and meet along the lines of the game. */
 export function flatLand(width: number, fields: readonly Field[]): BufferGeometry {
   const [columns, rows] = [(SAMPLE / CELL) * 2, 8];

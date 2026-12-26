@@ -159,6 +159,8 @@ function rigging(): BufferGeometry[] {
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  // The five long rods go on up out of the picture.
+  firstLook: { beside: ['rigging'] },
   parts: [
     { name: 'cloth', material: 'solid', castsShadow: false, geometry: join(...cloth()) },
     { name: 'rigging', material: 'solid', castsShadow: false, geometry: join(...rigging()) },

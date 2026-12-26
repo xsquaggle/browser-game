@@ -1,6 +1,8 @@
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { firstLookOf, getModel, modelIds } from '../models/registry.ts';
+import { getModel, modelIds, varietiesOf } from '../models/registry.ts';
+import { displays, firstLookOf } from './displays.ts';
+import { idleInput } from './motion.ts';
 import { AROUND, Turntable, turnedOver } from './turntable.ts';
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -23,12 +25,13 @@ it('shows the same side of a model after turning it over', () => {
   }
 });
 
-it('starts every model of the model room where the player can also go', () => {
-  for (const id of modelIds()) {
-    const { tilt, hanging } = firstLookOf(id);
-    expect(hanging ? -tilt : tilt, id).toBeGreaterThanOrEqual(-20);
-    expect(Math.abs(tilt), id).toBeLessThanOrEqual(80);
-  }
+/** Every one of them is built, which takes too long for a single test. */
+const everything = [...new Set([...modelIds(), ...Object.keys(displays)])];
+
+it.each(everything)('starts %s in the model room where the player can also go', (id) => {
+  const { tilt, hanging } = firstLookOf(id);
+  expect(hanging ? -tilt : tilt).toBeGreaterThanOrEqual(-20);
+  expect(Math.abs(tilt)).toBeLessThanOrEqual(80);
 });
 
 /** How far from the middle anything drawn is, as a share of half the picture. More than 1 is outside. */
@@ -45,7 +48,10 @@ function furthest({ stage, camera }: Turntable): number {
       mesh.getMatrixAt(copy, matrix);
       matrix.premultiply(mesh.matrixWorld);
       for (let v = 0; v < corners.count; v += 5) {
-        const { x, y } = spot.fromBufferAttribute(corners, v).applyMatrix4(matrix).project(camera);
+        spot.fromBufferAttribute(corners, v).applyMatrix4(matrix);
+        // Nobody sees what is under the floor.
+        if (spot.y < -0.01) continue;
+        const { x, y } = spot.project(camera);
         most = Math.max(most, Math.abs(x), Math.abs(y));
       }
     }
@@ -64,17 +70,30 @@ it('keeps the far shape of all scenery in the picture', () => {
   }
 });
 
-it('keeps every model of the model room in the picture and fills it, whichever way it is turned', () => {
-  for (const id of modelIds()) {
-    if (getModel(id).firstLook?.beside) continue;
-    const table = new Turntable(id, {});
-    const { turn, tilt, hanging } = firstLookOf(id);
+const framed = everything.filter((id) => !(displays[id] ?? getModel(id).firstLook)?.beside);
+
+it.each(framed)('keeps %s in the picture and fills it, whichever way it is turned', (id) => {
+  const table = new Turntable(id, {});
+  const { turn, tilt, hanging } = firstLookOf(id);
+  // What hangs loose hangs the other way when it is turned over.
+  for (const over of hanging ? [true, false] : [false]) {
     const reached = [0, 70, 200].flatMap((on) => [[tilt, 0.4], [tilt * 4, 1.7], [tilt, 3.3]].map(([from, seconds]) => {
-      table.pose({ turn: turn + on, tilt: from!, seconds: seconds!, hanging }, 1.4);
+      table.pose({ turn: turn + on, tilt: from!, seconds: seconds!, hanging: over }, 1.4);
       return furthest(table);
     }));
-    expect(Math.max(...reached), id).toBeLessThan(1);
-    expect(Math.max(...reached), id).toBeGreaterThan(0.5);
-    table.dispose();
+    expect(Math.max(...reached)).toBeLessThan(1);
+    expect(Math.max(...reached)).toBeGreaterThan(0.5);
   }
+  table.dispose();
+});
+
+it('lets every nightcap hang towards the floor, whichever way up the table shows its owner', () => {
+  for (const { id, hangs, place } of [true, false].flatMap((hanging) => varietiesOf('sleeper').map((id) => {
+    let shown: { hangs: Vector3; place: Matrix4 } | undefined;
+    const down = { x: 0, y: hanging ? 1 : -1, z: 0 };
+    displays[id]!.show({ ...idleInput(), time: 1, hangs: down, trails: down }, (model, at, input) => {
+      if (model === id) shown = { hangs: new Vector3().copy(input.hangs as Vector3), place: new Matrix4().makeRotationZ(hanging ? Math.PI : 0).multiply(at) };
+    }, -Infinity);
+    return { id, ...shown! };
+  }))) expect(hangs.transformDirection(place).y, id).toBeLessThan(-0.9);
 });

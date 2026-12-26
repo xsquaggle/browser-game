@@ -94,6 +94,7 @@ const build: BuildModel = () => {
   const { hub, axle, tilt } = BEATER;
   return {
     class: 'fitting',
+    firstLook: { turn: 45, tilt: 6, hanging: true },
     parts: ([['first', -1], ['second', 1]] as const).flatMap(([name, side], i): ModelPart[] => [
       // In the shade of the strip above, like the whole Shaker.
       { name: `mitten-${name}`, material: 'solid', castsShadow: false, position: new Vector3(side * hub, axle.y, axle.z), rotation: new Euler(-tilt, -side * FELT.aside, side < 0 ? Math.PI : 0), geometry: wool },

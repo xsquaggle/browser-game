@@ -25,7 +25,8 @@ const MOST_WAITING = 8;
 /** Seconds to get going and to stop, and metres per second between, on the rope and on the rail. */
 const ROPE = { starts: 0.7, speed: 9.5 }, RAIL = { starts: 0.35, speed: 10 };
 /** Seconds in which a thing hops into the cart, and from there into the machine. */
-const HOP = 0.55, OUT = 0.6;
+export const HOP = 0.55;
+const OUT = 0.6;
 /** Seconds between two things, and how long a cart waits for one that is still falling. */
 const NEXT = 0.22, PATIENCE = 2.5;
 /** Seconds in which an arm comes up behind a machine that is new there, after that has been set down. */
@@ -271,15 +272,9 @@ export class Hoists {
     this.#parts.cart.add(cart);
 
     for (const thing of carried) {
-      thing.at.decompose(from, start, size);
-      seatFor(thing.thing, thing.seat, size.x, seat).premultiply(cart).decompose(to, end, other);
+      seatFor(thing.thing, thing.seat, size.setFromMatrixScale(thing.at).x, seat).premultiply(cart).decompose(to, end, other);
       if (thing.given === null) {
-        const t = Math.min(1, thing.taken / HOP);
-        // Along the net to its wall, and over the rim.
-        before.set(MathUtils.lerp(from.x, to.x, 0.6), from.y, z + 0.9);
-        over.set(to.x, to.y + 1.4, z + 0.4);
-        arc(from, before, over, to, t);
-        thing.place.compose(from, start.slerp(end, ease(t)), size.lerp(other, t));
+        hopInto(thing.at, seat, Math.min(1, thing.taken / HOP), z, thing.place);
       } else {
         const t = Math.min(1, thing.given / OUT);
         const { elements } = bay.matrix;
@@ -292,6 +287,16 @@ export class Hoists {
       this.#carried.push({ geometry: thing.geometry, at: thing.place });
     }
   }
+}
+
+/** Where something is that leaves a net for its seat in a cart, `t` from 0 to 1. The cart is at `z`. */
+export function hopInto(lying: Matrix4, seated: Matrix4, t: number, z: number, out: Matrix4): Matrix4 {
+  lying.decompose(from, start, size);
+  seated.decompose(to, end, other);
+  // Along the net to its wall, and over the rim.
+  before.set(MathUtils.lerp(from.x, to.x, 0.6), from.y, z + 0.9);
+  over.set(to.x, to.y + 1.4, z + 0.4);
+  return out.compose(arc(from, before, over, to, t), start.slerp(end, ease(t)), size.lerp(other, t));
 }
 
 function begin(hoist: Hoist, leg: Leg, lasts: number): void {

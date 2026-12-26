@@ -1,8 +1,7 @@
-import { firstLookOf } from '../../models/registry.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
-import { turnedOver } from '../../render/index.ts';
+import { firstLookOf, isAtWork, turnedOver } from '../../render/index.ts';
 import type { TurntablePose } from '../../render/index.ts';
-import { labels } from '../../words/index.ts';
+import { labels, shelves } from '../../words/index.ts';
 import { h, press, setAttribute, setClass, setText, show } from '../dom.ts';
 import { drawIcon, hasIcon } from '../icon.ts';
 import { exhibits } from './exhibits.ts';
@@ -24,6 +23,9 @@ export class ModelRoom implements Page {
   readonly #exhibits = exhibits();
   readonly #catalogue: HTMLElement;
   readonly #list = h('div', 'exhibits');
+  readonly #entries: readonly HTMLElement[];
+  /** How far down the list was when the player left. A page that is not shown forgets it. */
+  #scrolled = 0;
   readonly #name = h('h2');
   readonly #description = h('p');
   readonly #switches: Record<'night' | 'hanging' | 'atWork', HTMLButtonElement>;
@@ -39,8 +41,10 @@ export class ModelRoom implements Page {
 
   constructor(link: MenuLink) {
     this.#link = link;
-    for (const [i, { id, name }] of this.#exhibits.entries()) {
-      const entry = press('exhibit', () => this.#show(i), hasIcon(id) && drawIcon(id), h('b', '', name));
+    this.#entries = this.#exhibits.map(({ id, name }, i) => press('exhibit', () => this.#show(i), hasIcon(id) && drawIcon(id), h('b', '', name)));
+    for (const [i, entry] of this.#entries.entries()) {
+      const { shelf } = this.#exhibits[i]!;
+      if (shelf !== this.#exhibits[i - 1]?.shelf) this.#list.append(h('h3', 'shelf', shelves[shelf]));
       this.#list.append(entry);
     }
     const flip = (name: string, act: () => void) =>
@@ -55,7 +59,7 @@ export class ModelRoom implements Page {
       hanging: flip(text.hanging, () => {
         this.#turnOver();
         // What only ever hangs says nothing about the pieces after it.
-        if (!firstLookOf(this.#exhibits[this.#at]!.models[0]!).hanging) this.#wish.hanging = this.#view.hanging;
+        if (!firstLookOf(this.#model).hanging) this.#wish.hanging = this.#view.hanging;
       }),
     };
     this.#varieties = h('div', 'varieties',
@@ -85,15 +89,17 @@ export class ModelRoom implements Page {
   }
 
   open(): void {
-    this.#show(this.#at);
+    this.#show(this.#at, this.#variety);
+    this.#list.scrollTop = this.#scrolled;
   }
 
   update(_state: ReadonlyState, seconds: number): void {
     const view = this.#view;
-    const { drum, machine } = this.#exhibits[this.#at]!;
-    if (drum || !machine || view.off === undefined) view.seconds += seconds;
+    const { shelf, rests } = this.#exhibits[this.#at]!;
+    if (rests || view.off === undefined) view.seconds += seconds;
     // A machine turns its drum to the player when it comes to rest, whichever way up it is.
-    if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += (drum && view.hanging ? -TURNING : TURNING) * seconds;
+    const way = shelf === 'works' && view.hanging ? -1 : 1;
+    if (this.#turning && !this.#holding && !this.#link.kept.lessMotion) view.turn += way * TURNING * seconds;
     const { turn, tilt, hanging, off } = view;
     this.#pose?.({ turn, tilt, seconds: view.seconds, hanging, off, light: this.#night ? 'night' : 'day' });
   }
@@ -109,7 +115,13 @@ export class ModelRoom implements Page {
     Object.assign(this.#view, { turn: turnedOver(turn), tilt: -tilt, hanging: !hanging });
   }
 
+  /** What is on the table. */
+  get #model(): string {
+    return this.#exhibits[this.#at]!.models[this.#variety]!;
+  }
+
   close(): void {
+    this.#scrolled = this.#list.scrollTop;
     this.#pose = null;
     this.#link.game.view.showWorld();
     this.#link.game.view.controls.enabled = false;
@@ -118,8 +130,11 @@ export class ModelRoom implements Page {
   #show(at: number, variety = 0): void {
     const exhibit = this.#exhibits[at];
     if (!exhibit) return;
-    if (at !== this.#at || !this.#pose) {
-      Object.assign(this.#view, firstLookOf(exhibit.models[0]!));
+    const before = exhibit.models[at === this.#at ? this.#variety : -1];
+    const model = exhibit.models[variety]!;
+    // Varieties of one thing are compared from the same side. What is something else has a best side of its own.
+    if (!this.#pose || before === undefined || !isVariety(before, model)) {
+      Object.assign(this.#view, firstLookOf(model));
       // What was switched off before is still off, and this has not begun.
       if (this.#view.off !== undefined) this.#view.off = 0;
       if (this.#wish.hanging && exhibit.hangs && !this.#view.hanging) this.#turnOver();
@@ -127,13 +142,13 @@ export class ModelRoom implements Page {
     this.#turning = true;
     this.#at = at;
     this.#variety = variety;
-    this.#pose = this.#link.game.view.showModel(exhibit.models[variety]!, { working: exhibit.working });
+    this.#pose = this.#link.game.view.showModel(model, { working: exhibit.working });
     setText(this.#name, exhibit.name);
-    setText(this.#description, exhibit.description);
+    setText(this.#description, exhibit.lines?.[model] ?? exhibit.description);
     show(this.#varieties, exhibit.models.length > 1);
-    show(this.#switches.atWork, exhibit.machine);
+    show(this.#switches.atWork, isAtWork(model));
     show(this.#switches.hanging, exhibit.hangs);
-    for (const [i, entry] of [...this.#list.children].entries()) {
+    for (const [i, entry] of this.#entries.entries()) {
       setClass(entry, 'chosen', i === at);
       setAttribute(entry, 'aria-pressed', String(i === at));
     }
@@ -179,8 +194,11 @@ export class ModelRoom implements Page {
     const { length } = this.#exhibits;
     const next = (this.#at + by + length) % length;
     this.#show(next);
-    const entry = this.#list.children[next] as HTMLElement;
+    const entry = this.#entries[next]!;
     entry.focus();
     entry.scrollIntoView({ block: 'nearest' });
   }
 }
+
+/** Whether two models are varieties of one, such as `tree` and `tree-2`. */
+const isVariety = (a: string, b: string) => a.replace(/-\d+$/, '') === b.replace(/-\d+$/, '');

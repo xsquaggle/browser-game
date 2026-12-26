@@ -21,7 +21,8 @@ const piers = Array.from({ length: pane.count + 1 }, (_, i) => (i - pane.count /
 
 const RACK = { height: eaves - 0.12, back: FAR + 0.04, front: FAR + 0.62 } as const;
 /** One long bench. Its rail runs along the top of the back rests. */
-const BENCH = seat.count * seat.apart + 0.1;
+const benchLength = (seats: number) => seats * seat.apart + 0.1;
+const BENCH = benchLength(seat.count);
 
 /** What people have brought, from the left, with the middle window at x = 0. The last three say what it looks like from afar. */
 const luggage: readonly [x: number, turn: number, piece: () => BufferGeometry, tag: InkName | null, colour: InkName, wide: number, tall: number][] = [
@@ -168,14 +169,7 @@ export function carriageInside(): BufferGeometry {
   }
   for (const [x, turn, piece] of luggage) pieces.push(piece().rotateY(turn).translate(x, RACK.height, (RACK.back + RACK.front) / 2 + 0.05));
 
-  // One long bench, buttoned to a brass rail.
-  pieces.push(
-    ink(block(BENCH, seat.height - 0.16, 0.5, { bevel: 0.03 }).translate(0, 0, seat.z), 'plum'),
-    ink(block(BENCH, 0.18, 0.64, { bevel: 0.06 }).translate(0, seat.height - 0.18, seat.z), 'vermilion'),
-    ink(rod([[-BENCH / 2, 1.03, seat.z + 0.45], [BENCH / 2, 1.03, seat.z + 0.45]], 0.036, { sides: 7 }), 'brass'),
-  );
-  // Back rests in pairs, one for each window.
-  for (const x of windowPlaces) pieces.push(ink(plate(windowShape(0, 0.77, pane.apart - 0.06, 0.52, 0.12), 0.13, { bevel: 0.045, steps: 4 }).rotateX(0.12).translate(x, 0.02, seat.z + 0.32), 'vermilion', { tone: ({ y }) => (y - 0.9) * 0.5 }));
+  pieces.push(bench(seat.count));
 
   // The end walls, with their doors.
   for (const facing of [1, -1]) {
@@ -189,6 +183,18 @@ export function carriageInside(): BufferGeometry {
     );
   }
   return join(...pieces);
+}
+
+/** One long bench that faces -z, buttoned to a brass rail. Its back rests come in pairs of seats, one for each window. */
+export function bench(seats: number): BufferGeometry {
+  const long = benchLength(seats);
+  const pairs = Array.from({ length: seats / 2 }, (_, i) => (i - (seats / 2 - 1) / 2) * pane.apart);
+  return join(
+    ink(block(long, seat.height - 0.16, 0.5, { bevel: 0.03 }).translate(0, 0, seat.z), 'plum'),
+    ink(block(long, 0.18, 0.64, { bevel: 0.06 }).translate(0, seat.height - 0.18, seat.z), 'vermilion'),
+    ink(rod([[-long / 2, 1.03, seat.z + 0.45], [long / 2, 1.03, seat.z + 0.45]], 0.036, { sides: 7 }), 'brass'),
+    ...pairs.map((x) => ink(plate(windowShape(0, 0.77, pane.apart - 0.06, 0.52, 0.12), 0.13, { bevel: 0.045, steps: 4 }).rotateX(0.12).translate(x, 0.02, seat.z + 0.32), 'vermilion', { tone: ({ y }) => (y - 0.9) * 0.5 })),
+  );
 }
 
 /** Everything that dangles from the front of the rack, at this height. */

@@ -17,7 +17,7 @@ import { bolts, horn } from './parts/machine-parts.ts';
 import { ORGAN } from './parts/organ-measures.ts';
 import { organCase, organNeedle } from './parts/organ.ts';
 import { OPENING, TRACK } from './parts/shed-measures.ts';
-import type { BuildModel } from './types.ts';
+import type { BuildModel, Model, ModelPart } from './types.ts';
 
 const along = (geometry: BufferGeometry) => geometry.rotateX(Math.PI / 2);
 
@@ -25,12 +25,12 @@ const along = (geometry: BufferGeometry) => geometry.rotateX(Math.PI / 2);
 const CORNER = LAY.z + 0.36;
 
 /** The shaft under the train. Its bevel gears stand to the right of each roller, and to the left of the corner. */
-function lay(): BufferGeometry {
+function lay(from: number = LAY.from): BufferGeometry {
   const end = AXLES.cross.x - BEVEL.radius - 0.1;
   const gear = (x: number, way: 1 | -1) => bevelGear({ half: true }).map((piece) => piece.rotateY((way * Math.PI) / 2).translate(x, 0, 0));
   return join(
-    shaft(end - LAY.from, LAY.radius, TURNS.lay, (x) => (x < LAY.quiet - LAY.from ? -0.32 : 0.15), 0.2).translate(LAY.from, 0, 0),
-    ...ROLLERS.x.flatMap((x) => gear(x, -1)),
+    shaft(end - from, LAY.radius, TURNS.lay, (x) => (x < LAY.quiet - from ? -0.32 : 0.15), 0.2).translate(from, 0, 0),
+    ...ROLLERS.x.filter((x) => x > from).flatMap((x) => gear(x, -1)),
     ...gear(AXLES.cross.x, 1),
   );
 }
@@ -143,13 +143,12 @@ function rounded(points: readonly [number, number, number][], radius: number): B
   return rod(rings.map(({ x, y, z }) => [x, y, z] as const), radius, { sides: 10 });
 }
 
-function frame(): BufferGeometry {
+/** What holds the gears at the corner, where the shaft under the train ends. */
+function corner(): BufferGeometry {
   const wall = OPENING.right;
   const { spindle: z, x } = GOVERNOR;
   const { second: big, pinion: small, cross: { y } } = AXLES;
   return join(
-    ...[27.6, 31.6, 35.6, 39.4].flatMap(hanger),
-    ...steamPipe(),
     // A beam from the yard, on which the governor and the back end of the cross shaft rest.
     ink(block(wall + 0.8 - (x - 0.9), 0.24, 0.3, { bevel: 0.05 }).translate((wall + 0.8 + x - 0.9) / 2, y - 0.12, z), 'bottle', { tone: 0.05 }),
     ink(block(0.4, y + 3.3, 0.44, { bevel: 0.06 }).translate(wall + 0.55, -3.4, z), 'bottle'),
@@ -157,20 +156,29 @@ function frame(): BufferGeometry {
     ...bridge([wall, -5.6], [55.5, -3.5], AXLES.cross, CORNER, 0.24, OPENING.front - 1.7),
     ...bridge([wall, -7.2], [55.3, -5.6], big, DEPTHS.dogs + 1.02, 0.3),
     ...bridge([wall, -9.4], [54, -9], small, DEPTHS.dogs + 0.62, 0.26),
-    organCase().translate(ORGAN.at.x, ORGAN.at.y, ORGAN.at.z),
   );
 }
 
-const build: BuildModel = () => ({
+function frame(): BufferGeometry {
+  return join(...[27.6, 31.6, 35.6, 39.4].flatMap(hanger), ...steamPipe(), corner(), organCase().translate(ORGAN.at.x, ORGAN.at.y, ORGAN.at.z));
+}
+
+const needle = (): ModelPart =>
+  ({ name: 'needle', material: 'solid', castsShadow: false, position: new Vector3(ORGAN.at.x + ORGAN.gauge.x, ORGAN.at.y + ORGAN.gauge.y, ORGAN.at.z + 0.17), geometry: organNeedle() });
+
+/** All of it, or only its corner, with the shaft from so far on. The model room shows that. */
+export const drive = (from?: number): Model => ({
   class: 'fixture',
   parts: [
-    { name: 'frame', material: 'solid', castsShadow: false, geometry: frame() },
-    { name: 'lay', material: 'solid', castsShadow: false, position: new Vector3(0, LAY.y, LAY.z), geometry: lay() },
+    { name: 'frame', material: 'solid', castsShadow: false, geometry: from === undefined ? frame() : corner() },
+    { name: 'lay', material: 'solid', castsShadow: false, position: new Vector3(0, LAY.y, LAY.z), geometry: lay(from) },
     { name: 'cross', material: 'solid', castsShadow: false, position: new Vector3(AXLES.cross.x, AXLES.cross.y, LAY.z), geometry: cross() },
     { name: 'second', material: 'solid', castsShadow: false, position: new Vector3(AXLES.second.x, AXLES.second.y, DEPTHS.dogs), geometry: second() },
-    { name: 'needle', material: 'solid', castsShadow: false, position: new Vector3(ORGAN.at.x + ORGAN.gauge.x, ORGAN.at.y + ORGAN.gauge.y, ORGAN.at.z + 0.17), geometry: organNeedle() },
+    ...(from === undefined ? [needle()] : []),
     { name: 'pinion', material: 'solid', castsShadow: false, position: new Vector3(AXLES.pinion.x, AXLES.pinion.y, DEPTHS.dogs), geometry: pinion() },
   ],
 });
+
+const build: BuildModel = () => drive();
 
 export default build;

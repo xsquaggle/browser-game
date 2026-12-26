@@ -11,7 +11,7 @@ import { MOODS } from '../techart/moods.ts';
 import type { Mood } from '../techart/moods.ts';
 
 /** Who sits on which floor, from the left. Two to a window, and every window is its own small scene. */
-const BENCHES: readonly (readonly Hat[])[] = [
+export const BENCHES: readonly (readonly Hat[])[] = [
   ['scarf', 'bobble', 'turban', 'cornette', 'topper', 'sailor', 'wide-brim', 'bowler', 'feather', 'cap'],
   ['cornette', 'feather', 'wide-brim', 'boater', 'scarf', 'cap', 'bobble', 'turban', 'sailor', 'pillbox'],
   ['bowler', 'sailor', 'pillbox', 'cap', 'turban', 'feather', 'wide-brim', 'boater', 'scarf', 'bobble'],

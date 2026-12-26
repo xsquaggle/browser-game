@@ -11,7 +11,7 @@ import { ARCH_STEPS, DOOR, SHED } from './shed-measures.ts';
 type Point = [number, number];
 
 /** The hall in cross-section: straight walls, and half an ellipse over them. */
-const HALL = { middle: 1, half: 31.5, spring: 21, crown: 47 } as const;
+export const HALL = { middle: 1, half: 31.5, spring: 21, crown: 47 } as const;
 /** The outer face of the front wall. The great doors hang just inside of it. */
 const FRONT = SHED.left - 0.7;
 /** Roof and walls begin inside the front wall, or the sun shines in between them. */
@@ -20,19 +20,19 @@ const END = SHED.right + 0.5;
 const BAYS = Math.round((SHED.right - SHED.left) / SHED.pitch);
 
 /** A point of the cross-section, from the foot of the far wall at 0 over the crown to the near one at 1. */
-function section(at: number, out = 0): Point {
+export function section(at: number, out = 0): Point {
   const angle = Math.PI * (1 - at);
   return [HALL.middle + Math.cos(angle) * (HALL.half + out), HALL.spring + Math.sin(angle) * (HALL.crown - HALL.spring + out)];
 }
 
 /** Outline of the hall seen from its front, `inside` metres within the edge, against the clock. */
-function outline(inside: number, steps: number): Point[] {
+export function outline(inside: number, steps: number, foot: number = SHED.ground): Point[] {
   const curve = Array.from({ length: steps + 1 }, (_, i) => section(1 - i / steps, -inside));
-  return [[HALL.middle + HALL.half - inside, SHED.ground], ...curve, [HALL.middle - HALL.half + inside, SHED.ground]];
+  return [[HALL.middle + HALL.half - inside, foot], ...curve, [HALL.middle - HALL.half + inside, foot]];
 }
 
 /** What lies between two arches that stand on the same ground, given against the clock. */
-const between = (outer: readonly Point[], inner: readonly Point[]): Point[] => [...outer, ...[...inner].reverse()];
+export const between = (outer: readonly Point[], inner: readonly Point[]): Point[] => [...outer, ...[...inner].reverse()];
 
 /** Turns something built facing +z, with x for the building's z, to look out of the front. */
 const outOfFront = (geometry: BufferGeometry): BufferGeometry => geometry.rotateY(-Math.PI / 2).translate(FRONT, 0, 0);
@@ -81,7 +81,7 @@ function front(plain = false): BufferGeometry {
 }
 
 /** One band of the roof along the whole hall, between two points of the cross-section. */
-function band(from: number, to: number, steps: number, name: InkName, tone: number, out = 0, ends: readonly [number, number] = [BEHIND, END]): BufferGeometry {
+export function band(from: number, to: number, steps: number, name: InkName, tone: number, out = 0, ends: readonly [number, number] = [BEHIND, END]): BufferGeometry {
   return ink(surface(1, steps, (u, v) => {
     const [z, y] = section(to + (from - to) * v, out);
     return [ends[0] + (ends[1] - ends[0]) * u, y, z];
@@ -115,6 +115,24 @@ function roof(): BufferGeometry {
   return join(...pieces);
 }
 
+/** A window in every bay of a long wall at `z`. `plain` is only the glass. */
+export function windows(z: number, turn: number, plain = false): BufferGeometry[] {
+  const pieces: BufferGeometry[] = [];
+  for (let bay = 0; bay < BAYS; bay++) {
+    const at = (g: BufferGeometry, out: number) => g.translate(0, 0, out).rotateY(turn).translate(SHED.left + (bay + 0.5) * SHED.pitch, 0, z);
+    const window = archway(4.6, 1.2, 12.4, 10);
+    pieces.push(at(ink(sheet(window), 'pane'), 0.05));
+    if (plain) continue;
+    pieces.push(
+      at(ink(plate(archway(5.6, 0.7, 12.9, 10), 0.5, { bevel: 0, holes: [pathOf([...window].reverse())] }), 'dusk', { tone: 0.3 }), 0.2),
+      ...[-0.77, 0.77].map((bar) => at(ink(slab(0.16, 10.9, 0.16).translate(bar, 1.2, 0), 'navy'), 0.12)),
+      ...[4, 6.8, 9.6].map((bar) => at(ink(slab(4.6, 0.16, 0.16).translate(0, bar, 0), 'navy'), 0.12)),
+      at(ink(block(6.2, 0.5, 0.9, { bevel: 0.1 }).translate(0, 0.4, 0.2), 'dusk', { tone: 0.35 }), 0),
+    );
+  }
+  return pieces;
+}
+
 /** The long walls, with a window in every bay. The back wall is plain, because nobody goes there. */
 function walls(): BufferGeometry {
   const height = HALL.spring - SHED.ground;
@@ -126,21 +144,7 @@ function walls(): BufferGeometry {
   ];
   const pieces = [...side(near, 0), ...side(far, Math.PI)];
   pieces.push(ink(sheet(outline(0, 24).map(([z, y]): Point => [-z, y]).reverse()).rotateY(Math.PI / 2).translate(END, 0, 0), 'dusk', { tone: 0 }));
-  for (let bay = 0; bay < BAYS; bay++) {
-    const x = SHED.left + (bay + 0.5) * SHED.pitch;
-    const window = archway(4.6, 1.2, 12.4, 10);
-    for (const [z, turn, plain] of [[near, 0, false], [far, Math.PI, true]] as const) {
-      const at = (g: BufferGeometry, out: number) => g.translate(0, 0, out).rotateY(turn).translate(x, 0, z);
-      pieces.push(at(ink(sheet(window), 'pane'), 0.05));
-      if (plain) continue;
-      pieces.push(
-        at(ink(plate(archway(5.6, 0.7, 12.9, 10), 0.5, { bevel: 0, holes: [pathOf([...window].reverse())] }), 'dusk', { tone: 0.3 }), 0.2),
-        ...[-0.77, 0.77].map((bar) => at(ink(slab(0.16, 10.9, 0.16).translate(bar, 1.2, 0), 'navy'), 0.12)),
-        ...[4, 6.8, 9.6].map((bar) => at(ink(slab(4.6, 0.16, 0.16).translate(0, bar, 0), 'navy'), 0.12)),
-        at(ink(block(6.2, 0.5, 0.9, { bevel: 0.1 }).translate(0, 0.4, 0.2), 'dusk', { tone: 0.35 }), 0),
-      );
-    }
-  }
+  pieces.push(...windows(near, 0), ...windows(far, Math.PI, true));
   for (let bay = 1; bay <= BAYS; bay++) {
     const x = Math.min(END - 0.9, SHED.left + bay * SHED.pitch);
     pieces.push(ink(block(1.8, height, 1.5, { bevel: 0.12, taper: 0.8 }).translate(x, SHED.ground, near + 0.3), 'dusk', { tone: 0.2 }));
