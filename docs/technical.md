@@ -294,12 +294,23 @@ shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks th
 
 The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
-They are fixtures that the game never places.
+They are fixtures that the game never places, as are `plot`, `bench`, `organ`, `drive-corner`,
+`governor-stand`, `shaft-rail`, `porthole-wall` and `dolls-house`: each says so in its first line.
 
-**The model room** (`src/interface/menu/exhibits.ts` says what stands in it) shows a machine complete, with its peg drum and its lamp.
-It works for six pegs and rests for two, with its drum in front when it rests. Switched off, it finishes its stroke, the lamp goes out
-and the pegs sink while the land goes on. A machine starts from the left with its drum in sight, everything else with its front to the
-player. A model that looks better otherwise says so itself, with `firstLook` in `types.ts`: from which side, how far into its movement,
+**The model room** shows every finished model of the game, and `exhibits.test.ts` beside `src/interface/menu/exhibits.ts` fails if one is
+missing. An entry of the manifest with a model gets its place by itself, under the heading that `shelfOf()` finds for it. Anything else
+goes into `MODELS`, behind the arrows of the piece that it belongs to, or into `LEFT_OUT` in the test, with the reason. A piece without
+an entry has its words in `src/words/model-room.ts`.
+
+Some models say nothing alone, such as a crane without a load. `src/render/displays.ts` puts these together from several, with the code
+that places them in the works: `displays` has the crane with each machine under its sheet, the passengers on their benches, the train,
+the engine room, and the whole house without its land. A display goes by the name of its main model, and then stands in for it on the
+table. It may say how high over the floor it hangs (`over`), where the floor cuts it off (`ground`), what may run out of the picture
+(`beside`), what has to be in it (`within`), and how many seconds it takes to see everything (`lasts`). `src/render/table-room.ts` measures what is on the table.
+
+A machine is shown complete, with its peg drum and its lamp. It works for six pegs and rests for two, with its drum in front when it
+rests. Switched off, it finishes its stroke, the lamp goes out and the pegs sink while the land goes on. Passengers fall asleep, and
+all else stops. A machine starts from the left with its drum in sight, everything else with its front to the player. A model that looks better otherwise says so itself, with `firstLook` in `types.ts`: from which side, how far into its movement,
 which travelling part the table goes along with, which parts may run out of the picture, and which are left out because they hide the rest. The Shaker, for one, starts hanging.
 "Hanging" is there only for what hangs in the game. It turns the piece over and keeps the same side in view (`turnedOver()` in
 `src/render/turntable.ts`), by moonlight unless the player has switched the night off.
@@ -379,7 +390,7 @@ follow from the path. A new one needs a line here first.
 | Return frame | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
 | Mountain frame, `wheel-mountain` | The house; on the axle. The strip arrives with its frame, wheels, nets and land in one: move all of it to the right by `beside(amount)` from `src/techart/animations/mountains.ts` | not used |
 | `net`, `net-mountain`, one for each bay of a return run | Lowest point of the net, in the middle of the bay: 0.35 m over the cellar floor, `NET` in `shed-measures.ts` | from rolled up at the back, 0, to hanging open, 1 |
-| `hoist`, one for each machine near the window that sets things down | Where its rope begins to hang, `HOIST_ARM` in `hoist-measures.ts`, which is different for each run. `src/render/hoists.ts` places its arm, rope and cart one by one | not used |
+| `hoist`, one for each machine near the window that sets things down | Where its rope begins to hang, `HOIST_ARM` in `hoist-measures.ts`, which is different for each run. `src/render/hoists.ts` places its arm, rope and cart one by one | in the model room, how many metres the cart has come down. Elsewhere not used |
 | Wheel stand | On the Great Wheel's axle | not used |
 | Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it. `sinceStrike` is how many seconds ago the bell on its stand began to ring, with the cue `warning` or `alarm` |
 | Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |

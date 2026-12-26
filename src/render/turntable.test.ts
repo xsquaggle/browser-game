@@ -1,6 +1,7 @@
 import { InstancedMesh, Matrix4, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { firstLookOf, getModel, modelIds } from '../models/registry.ts';
+import { getModel, modelIds } from '../models/registry.ts';
+import { displays, firstLookOf } from './displays.ts';
 import { AROUND, Turntable, turnedOver } from './turntable.ts';
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -24,7 +25,7 @@ it('shows the same side of a model after turning it over', () => {
 });
 
 it('starts every model of the model room where the player can also go', () => {
-  for (const id of modelIds()) {
+  for (const id of [...modelIds(), ...Object.keys(displays)]) {
     const { tilt, hanging } = firstLookOf(id);
     expect(hanging ? -tilt : tilt, id).toBeGreaterThanOrEqual(-20);
     expect(Math.abs(tilt), id).toBeLessThanOrEqual(80);
@@ -45,7 +46,10 @@ function furthest({ stage, camera }: Turntable): number {
       mesh.getMatrixAt(copy, matrix);
       matrix.premultiply(mesh.matrixWorld);
       for (let v = 0; v < corners.count; v += 5) {
-        const { x, y } = spot.fromBufferAttribute(corners, v).applyMatrix4(matrix).project(camera);
+        spot.fromBufferAttribute(corners, v).applyMatrix4(matrix);
+        // Nobody sees what is under the floor.
+        if (spot.y < -0.01) continue;
+        const { x, y } = spot.project(camera);
         most = Math.max(most, Math.abs(x), Math.abs(y));
       }
     }
@@ -64,9 +68,9 @@ it('keeps the far shape of all scenery in the picture', () => {
   }
 });
 
-it('keeps every model of the model room in the picture and fills it, whichever way it is turned', () => {
-  for (const id of modelIds()) {
-    if (getModel(id).firstLook?.beside) continue;
+it('keeps everything in the model room in the picture and fills it, whichever way it is turned', () => {
+  for (const id of new Set([...modelIds(), ...Object.keys(displays)])) {
+    if ((displays[id] ?? getModel(id).firstLook)?.beside) continue;
     const table = new Turntable(id, {});
     const { turn, tilt, hanging } = firstLookOf(id);
     const reached = [0, 70, 200].flatMap((on) => [[tilt, 0.4], [tilt * 4, 1.7], [tilt, 3.3]].map(([from, seconds]) => {

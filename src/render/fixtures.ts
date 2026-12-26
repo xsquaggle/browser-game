@@ -268,8 +268,7 @@ export class Fixtures {
     const { paths } = this.#laidOut;
     if (carriages === this.#laidOut.carriages && joined === this.#laidOut.joined && paths.length === state.strips.length && state.strips.every(({ path }, i) => path === paths[i])) return;
     this.#laidOut = { paths: state.strips.map(({ path }) => path), joined, carriages };
-    this.#spots = [...houseAt(works), ...framesAt(state, works), ...state.strips.flatMap(wheelsOf), ...state.strips.flatMap(netsOf), ...rollAt(state, works), ...splicerAt(state), ...trainAt(works, carriages)]
-      .filter(({ model }) => known(model))
+    this.#spots = fixturesOf(state, works, carriages)
       .map((spot, i) => ({ strip: 0, car: null, row: 0, wheeled: false, input: { ...idleInput(), phase: (i * 0.618) % 1 }, look: { glow: 1, snow: 0, highlight: 0, seed: 0.5 }, ...spot }));
   }
 
@@ -293,6 +292,12 @@ export class Fixtures {
   }
 }
 
+/** What of the works says where the train stands. */
+interface TrainPlace {
+  stage: Pick<Works['stage'], 'y'>;
+  carriage: { min: { x: number }; max: { x: number } };
+}
+
 type Placing = Pick<Spot, 'model' | 'at'> & Partial<Pick<Spot, 'far' | 'strip' | 'car' | 'row' | 'wheeled'>>;
 
 let ids: ReadonlySet<string> | undefined;
@@ -301,6 +306,12 @@ const known = (model: string): boolean => (ids ??= new Set(modelIds())).has(mode
 const SIZES = Object.keys(WHEEL_RADIUS) as (keyof typeof WHEEL_RADIUS)[];
 
 const at = (x: number, y: number, z = 0) => new Matrix4().makeTranslation(x, y, z);
+
+/** Everything that has its place in the works, at the length of the train that it has. The model room takes it from here, too. */
+export function fixturesOf(state: ReadonlyState, works: Works, carriages = storeysOf(state)): Placing[] {
+  return [...houseAt(works), ...framesAt(state, works), ...state.strips.flatMap(wheelsOf), ...state.strips.flatMap(netsOf), ...rollAt(state, works), ...splicerAt(state), ...trainAt(works, carriages)]
+    .filter(({ model }) => known(model));
+}
 
 /** The building is modelled around the stage's left end. */
 function houseAt({ stage }: Works): Placing[] {
@@ -374,7 +385,7 @@ function splicerAt(state: ReadonlyState): Placing[] {
  * One carriage stands on the rails, and every further one on the roof of the last. The locomotive is
  * coupled to the lowest. None of them touches the rails: jacks and rollers hold the train up.
  */
-function trainAt({ stage, carriage }: Works, carriages: number): Placing[] {
+export function trainAt({ stage, carriage }: TrainPlace, carriages: number): Placing[] {
   const x = (carriage.min.x + carriage.max.x) / 2;
   const { foot, storey, truck, z } = CARRIAGE;
   const y = stage.y + foot;

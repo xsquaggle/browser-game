@@ -10,7 +10,7 @@ import { block, curve, ink, join, plate, rod, turned } from './kit.ts';
 import { arc, archway, pathOf, ring, shuffled, sheet, slab, span } from './parts/ironwork.ts';
 import { ARCH_STEPS, DOOR, OPENING, SHED } from './parts/shed-measures.ts';
 import { SPLICER } from './parts/splicer-measures.ts';
-import type { BuildModel } from './types.ts';
+import type { BuildModel, ModelPart } from './types.ts';
 
 const { left, right, back, columns, front, pitch, ground, cellar, spring, ridge } = SHED;
 const BAYS = (right - left) / pitch;
@@ -74,7 +74,7 @@ function roof(): BufferGeometry[] {
 }
 
 /** A gear for a rose window: this is a cathedral for a machine. */
-function rose(radius: number): BufferGeometry[] {
+export function rose(radius: number): BufferGeometry[] {
   const teeth = 12;
   return [
     ink(sheet(arc(0, 0, radius, 0, 360, 36).slice(0, -1)), 'dusk', { tone: ({ y }) => 0.12 + (y / radius) * 0.35 }),
@@ -85,9 +85,19 @@ function rose(radius: number): BufferGeometry[] {
   ];
 }
 
+/** What of the house is there: from where to where, and the outline of its two ends, seen from the left with z to the right. */
+interface Extent {
+  floor: { left: number; right: number; back: number; front: number };
+  end: readonly (readonly [z: number, y: number])[];
+}
+/** The hall has no front, and its floor runs on under the audience. */
+const ENDLESS: Extent = {
+  floor: { left: -90, right: 130, back: -30, front: 80 },
+  end: [[back, cellar], [front, cellar], [front, 44], [back, 44]],
+};
+
 /** The two ends. The left one has the great doors in it, which are a model of their own, and nothing else. */
-function ends(): BufferGeometry[] {
-  const outline = [[back, cellar], [front, cellar], [front, 44], [back, 44]] as const;
+function ends(outline: Extent['end']): BufferGeometry[] {
   const { z, width, sill, crown } = DOOR;
   // Drawn as seen from inside. On the left wall z runs to the left, on the right wall to the right.
   const toLeft = (geometry: BufferGeometry) => geometry.rotateY(Math.PI / 2).translate(left, 0, 0);
@@ -212,9 +222,9 @@ function vaults(): BufferGeometry[] {
   return pieces;
 }
 
-/** The floor of the cellar runs on under the audience. Here and there a flagstone has worn smooth. */
-function floor(): BufferGeometry[] {
-  const pieces = [ink(sheet([[-90, -80], [130, -80], [130, 30], [-90, 30]]).rotateX(-Math.PI / 2).translate(0, cellar, 0), 'navy', { tone: -0.55 })];
+/** The floor of the cellar. Here and there a flagstone has worn smooth. */
+function floor(to: Extent['floor']): BufferGeometry[] {
+  const pieces = [ink(sheet([[to.left, -to.front], [to.right, -to.front], [to.right, -to.back], [to.left, -to.back]]).rotateX(-Math.PI / 2).translate(0, cellar, 0), 'navy', { tone: -0.55 })];
   const random = shuffled(19);
   const flag = { x: 3.2, z: 2.1 };
   for (let i = 0; i < 46; i++) {
@@ -258,13 +268,12 @@ function cabin(): BufferGeometry[] {
   return pieces;
 }
 
-const build: BuildModel = () => ({
-  class: 'fixture',
-  parts: [
-    { name: 'hall', material: 'hall', castsShadow: false, geometry: join(...windows(), ...arcade(), ...roof(), ...ends()) },
-    { name: 'cellar', material: 'hall', castsShadow: false, geometry: join(...stonework(), ...works(), ...vaults(), ...floor()) },
-    { name: 'cabin', material: 'hall', castsShadow: false, geometry: join(...cabin()) },
-  ],
-});
+export const shed = ({ floor: ground, end }: Extent): ModelPart[] => [
+  { name: 'hall', material: 'hall', castsShadow: false, geometry: join(...windows(), ...arcade(), ...roof(), ...ends(end)) },
+  { name: 'cellar', material: 'hall', castsShadow: false, geometry: join(...stonework(), ...works(), ...vaults(), ...floor(ground)) },
+  { name: 'cabin', material: 'hall', castsShadow: false, geometry: join(...cabin()) },
+];
+
+const build: BuildModel = () => ({ class: 'fixture', parts: shed(ENDLESS) });
 
 export default build;

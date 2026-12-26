@@ -77,6 +77,8 @@ const foot = new Matrix4().makeTranslation(LINE.foot.x - BAY / 2, LINE.y, LINE.z
 const FACING_ALONG = new Matrix4().makeRotationY(Math.PI / 2);
 const ON_SHAFT = foot.clone().multiply(turn.makeRotationY(Math.PI / 2));
 const ON_UPRIGHT = foot.clone().multiply(turn.makeRotationX(Math.PI / 2)).multiply(turn.makeRotationZ(Math.PI / TEETH.bevel));
+/** The two gears at a machine's foot, from the middle of its bay, and which way each turns. */
+export const MACHINE_FEET = [[ON_SHAFT, 1], [ON_UPRIGHT, -1]] as const;
 
 /** A note of the melody: its height, 0 to 1, and how long ago it sounded. Null while there is none. */
 export type Note = { height: number; secondsAgo: number } | null;
@@ -241,18 +243,10 @@ export class Drive {
     const gearing = Math.min(TEETH.gearing.length - 1, state.levels.gearing);
     const goal = GOVERNOR.rise(gearing);
     this.#rise = loaded ? goal : ease(this.#rise, goal, seconds, LIFTING);
-    const ratio = governorRatio(gearing);
-    const lift = governorLift(speed * TURNS.cross * ratio);
-    this.#add(`governor-wheel-${TEETH.gearing[gearing]}`, at(stage.from + AXLES.cross.x, stage.y + AXLES.cross.y, GOVERNOR.z), travel);
-    const where = () => at(stage.from + GOVERNOR.x, stage.y + AXLES.cross.y + this.#rise, GOVERNOR.spindle);
-    // Every wheel meets the gear at another place, and turns it a little so that their teeth fit.
-    const turned = travel * ratio - GOVERNOR.gear(gearing).at / (Math.PI * 2) / TURNS.cross;
-    this.#add('governor-gear', where(), turned);
-    this.#add('governor', where(), turned);
-    for (const phase of [0, 0.5]) {
+    governorParts(gearing, this.#rise, travel, speed, (model, x, y, z, turned, lift, phase) => {
       input.phase = phase;
-      this.#add('governor-arm', where(), turned, lift);
-    }
+      this.#add(model, at(stage.from + x, stage.y + y, z), turned, lift);
+    });
     input.phase = 0;
   }
 
@@ -287,6 +281,26 @@ export class Drive {
     return { pipe: finger % pipes, open: hop((travel - beat * HOP) / speed) };
   }
 }
+
+/**
+ * Everything that the governor is made of after so many steps of gearing, seen from the stage's left end. `rise` is how high
+ * it stands over the cross shaft, which has turned by `travel`. The model room puts it together with this too.
+ */
+export function governorParts(
+  gearing: number, rise: number, travel: number, speed: number,
+  add: (model: string, x: number, y: number, z: number, travel: number, lift: number, phase: number) => void,
+): void {
+  const ratio = governorRatio(gearing);
+  const lift = governorLift(speed * TURNS.cross * ratio);
+  const { x, y } = AXLES.cross;
+  add(`governor-wheel-${TEETH.gearing[gearing]}`, x, y, GOVERNOR.z, travel, 0, 0);
+  // Every wheel meets the gear at another place, and turns it a little so that their teeth fit.
+  const turned = travel * ratio - GOVERNOR.gear(gearing).at / (Math.PI * 2) / TURNS.cross;
+  for (const [model, phase] of SPINDLE) add(model, GOVERNOR.x, y + rise, GOVERNOR.spindle, turned, lift, phase);
+}
+
+/** What turns with the governor's gear. Its two arms hang on either side. */
+const SPINDLE = [['governor-gear', 0], ['governor', 0], ['governor-arm', 0], ['governor-arm', 0.5]] as const;
 
 /** How high over its place a boiler is, so many seconds after it was bought. It lands hard, and jumps a little. */
 function falling(seconds: number): number {

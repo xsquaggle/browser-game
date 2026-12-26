@@ -5,6 +5,7 @@ import type { BuildModel } from './types.ts';
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { turn: 14 },
   parts: [{ name: 'wheel', material: 'solid', geometry: drivingWheel({ radius: WHEEL_RADIUS.small, half: 3.18, spokes: 9, dogs: 2, rim: 0.36, hub: 0.46 }) }],
 });
 

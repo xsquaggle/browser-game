@@ -7,6 +7,7 @@ export type { CameraMode, ShotOptions } from './camera/director.ts';
 export type { CameraPose } from './camera/pose.ts';
 export { throughKeys } from './camera/shots.ts';
 export type { Key, Shot } from './camera/shots.ts';
+export { cranes, firstLookOf, isAtWork, modelsOf } from './displays.ts';
 export { turnedOver } from './turntable.ts';
 export type { OnShow, TurntablePose } from './turntable.ts';
 export { View } from './view.ts';

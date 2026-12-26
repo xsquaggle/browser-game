@@ -47,6 +47,8 @@ export interface FirstLook {
   beside?: readonly string[];
   /** Parts that are not shown, because they would hide the rest. */
   without?: readonly string[];
+  /** It stands still, because its movement says nothing on a table. */
+  still?: true;
 }
 
 interface Shown {
