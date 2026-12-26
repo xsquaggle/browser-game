@@ -508,7 +508,10 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 
 `view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
-`machineOnScreen()`, also of `'night'`, and `speakerOnScreen()` give spots on the page to pin labels to.
+`machineOnScreen()`, also of `'night'`, and `speakerOnScreen()` give spots on the page to pin labels to. So do `stationOnScreen()`
+and `cellOnScreen(strip, slot)`, which ride along with the belt, `placeOnScreen(strip, place)`, past which the land goes,
+`bayOnScreen({ strip, run, bay })` and `crankOnScreen()`. They are null when there is no such thing, and their `visible` is false
+outside the picture. It does not say whether something stands in front.
 
 `view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
@@ -588,7 +591,7 @@ the day carriage is, and until there is one nothing is drawn.
 | Input | In the shed |
 |---|---|
 | Left drag | Moves along the works. On a machine: carries it to another bay. On the night carriage: rolls it along its rail |
-| Left click | Selects, places what is in hand, turns a peg, or sits down in the carriage |
+| Left click | Selects, places what is in hand, turns a peg of the machine that is selected, or sits down in the carriage |
 | Right or middle drag | Swings around |
 | Right click, Escape | Puts the tool away |
 | Wheel, pinch, + and − | Nearer and further, at the pointer |
@@ -772,7 +775,12 @@ only the first time. The interface should not play a cue from the first row, or 
 ## Budgets
 
 For one frame of the fullest factory, on an ordinary laptop. Draw calls and triangles include the shadow
-pass. No one has measured a frame rate on real hardware yet.
+pass.
+
+`npm run measure` opens a window and prints how fast the game draws on the graphics card of that computer, first in step with
+the screen and then as fast as it goes. All other scripts draw without one, so their times say nothing about a player's. Measured
+so far: an RTX 3050 under Windows 10, in Chrome at 1920 by 1080, holds the 60 of its screen in `large`, with 16.9 ms for the slowest
+frame. Nobody has measured a laptop yet.
 
 `npm run check:budgets` fails when the largest factory goes over: the finished loop with a machine in every
 bay, the night carriage in the place of three of them, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in

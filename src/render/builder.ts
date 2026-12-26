@@ -109,7 +109,12 @@ export class Builder {
     return this.#tool.type === 'move' && this.#tool.machine === 'night';
   }
 
-  /** The peg under the pointer. A click turns it. */
+  /** What is being moved. It stays where it is and works on until it is put down. */
+  get moved(): Chosen | null {
+    return this.#tool.type === 'move' ? this.#tool.machine : null;
+  }
+
+  /** The peg under the pointer, on the machine that is chosen. A click turns it. */
   get peg(): { machine: number; peg: number } | null {
     return this.#peg;
   }
@@ -179,8 +184,10 @@ export class Builder {
         this.#grip = gripOn(state, ray);
         return;
       }
-      this.#peg = pegUnder(state, ray);
-      this.#hovered = this.#peg?.machine ?? machineUnder(state, ray);
+      const peg = pegUnder(state, ray);
+      this.#hovered = peg?.machine ?? machineUnder(state, ray);
+      // The first click on a machine only chooses it. Who wants to read its label has not asked for another pattern.
+      this.#peg = peg?.machine === this.#selected ? peg : null;
     } else {
       // The preview stays at the last bay while the pointer is between bays.
       const bay = ray && (this.#carriesNight ? nightUnder(state, ray, this.#grip) : bayUnder(state, ray));

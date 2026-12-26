@@ -2,11 +2,15 @@
  * The station on the land, as far as it has been built. Its parts are models of their own,
  * station-1 to station-6, and stand where they belong, so they are only put on top of each other.
  */
+import { Matrix4, Vector3 } from 'three';
 import type { Object3D } from 'three';
+import { boundsOf } from '../models/bounds.ts';
 import { join } from '../models/kit.ts';
 import { getModel, hasModel } from '../models/registry.ts';
-import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount } from '../sim/index.ts';
 import type { DeepReadonly, Strip } from '../sim/index.ts';
+import { travelOf } from './motion.ts';
+import { frameAt } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
 import { ThingShape } from './things.ts';
 
@@ -18,6 +22,9 @@ const HEIGHT = 3.45;
 const RISES = 1.2;
 /** The platform is laid cell by cell, and each slab comes so many seconds after the one before. */
 const SLAB = 0.07;
+
+/** From its first cell to its middle. The land counts backwards along the strip. */
+const MIDDLE = CELLS_PER_SECTION / 2 - 1;
 
 /** Numbers of thingLife.z, see strip-placement.ts. */
 const COMES_UP = 4;
@@ -85,7 +92,7 @@ export class Station {
         }
       });
     }
-    const middle = first + CELLS_PER_SECTION / 2 - 1;
+    const middle = first + MIDDLE;
     draw(2, standing, (shape) => stand(shape, middle, HEIGHT, LONG_AGO, STANDS));
     if (parts > 1 && standing < parts) draw(parts, parts, (shape) => stand(shape, middle, HEIGHT, -age, COMES_UP));
 
@@ -95,4 +102,15 @@ export class Station {
       this.#shapes.delete(key);
     }
   }
+}
+
+/** The middle of its top, wherever the strip has carried it by now, or null before its first part. */
+export function stationTop(strip: DeepReadonly<Strip>, alpha: number): Vector3 | null {
+  const first = strip.land.station.findIndex((parts) => parts !== 0);
+  if (first < 0) return null;
+  const built = Array.from({ length: Math.max(...strip.land.station) }, (_, i) => modelOf(i + 1)).filter(hasModel);
+  const top = Math.max(0, ...built.map((id) => boundsOf(getModel(id)).max.y));
+  const cells = cellCount(strip);
+  const place = (((travelOf(strip, alpha) - first - MIDDLE) % cells) + cells) % cells;
+  return new Vector3(0, top, 0).applyMatrix4(frameAt(strip.path, place, new Matrix4()));
 }

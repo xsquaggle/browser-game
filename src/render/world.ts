@@ -175,7 +175,7 @@ export class World {
     const { preview } = builder;
     this.#preview.sync(state, builder, seconds, {
       calling: this.markedBay && findBay(state, this.markedBay),
-      held: preview !== null && Crane.reaches(preview.bay) && this.#crane?.holdsOver(preview.bay, worksOf(state)) === true,
+      held: preview !== null && builder.status.tool === 'place' && Crane.reaches(preview.bay) && this.#crane?.holdsOver(preview.bay, worksOf(state)) === true,
     });
     this.#happenings.end(state, alpha, this.#moment, events, staging);
   }
@@ -277,7 +277,8 @@ export class World {
     if (this.#crane && !outside) {
       this.#crane.sync(state, worksOf(state), {
         kind: tool === 'place' ? inHand : null,
-        over: tool !== 'hand' && over && Crane.reaches(over) ? over : null,
+        // It brings what is bought. A machine that is moved never was in its sling.
+        over: tool === 'place' && over && Crane.reaches(over) ? over : null,
         free: over === marked || preview?.fits === true,
         pointed: preview?.fits === true,
         away: staging !== NO_STAGING,
@@ -298,7 +299,7 @@ export class World {
       const { peg } = builder;
       look.glow = input.working;
       look.seed = input.phase;
-      look.highlight = machine.id === selected ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : hanging ? IN_SLING : 0;
+      look.highlight = machine.id === selected || machine.id === builder.moved ? 1 : machine.id === hovered && tool === 'hand' && !peg ? 0.6 : hanging ? IN_SLING : 0;
       if (hanging) matrix.copy(hanging);
       else {
         matrix.copy(bay.matrix)
