@@ -131,6 +131,28 @@ Felt was never the best first choice, but it is part of some of the best late la
 All twelve buy a fast shaft, and nine buy the second step. At the end eight have a fast return, seven a fast floor, three a
 fast stage and two a fast ceiling.
 
+### Why parts were worth nothing before the splice
+
+The first playtest found no part that would have earned it a pound before the splice, and only one of the two shafts it could choose from. On its
+own save, on the game's own rules, a mallet was worth 0% on all four machines it fits, at any belt speed. The reasons:
+
+- **On a slow belt nothing is short.** At 16 to 24 sections a minute, a tidy factory earns close to the most that its scenes can pay. Parts can
+  only matter once the belt is faster. The scripted newcomers often stay slow until the splice, and the playtest went back to slow.
+- **Trees always held.** At 10 seconds they had set before any turn, and on the stage nothing turns before the window. So the first fall came
+  after the splice, and the mallet with it.
+
+Now trees take 15 seconds, and what still sways at the window counts half. The same save, taken from 24 to 36 sections a minute:
+
+| | Trees 10 s | Trees 15 s, swaying counts half |
+|---|---|---|
+| Only the faster belt | +12% | -9% |
+| Then the best single step | fast floor +24% | mallet on the Planter +23%, or the Planter to the ceiling +22% |
+| Then the next | fast stage +13% | fast floor +24% |
+
+Before the splice, a mallet is worth 5% or more in 15 of 27 factories of scripted players whose belt runs at 22 or faster. With trees at 15 seconds
+alone it was 7 of 27. At 20 seconds two of sixteen runs took far too long. The pace of 24 runs stayed the same within chance, the newcomers'
+first ten minutes did not change at all, and searches of the late loop find as many viable layouts as before.
+
 ### Why the night carriage
 
 After the splice two stretches were flat. For one lap everything on the strip is already made, so nothing a player changes on it can

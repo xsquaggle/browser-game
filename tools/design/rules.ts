@@ -30,6 +30,8 @@ export interface Rules {
   store: number;
   /** Share of the setting time that is left under a mallet. */
   mallet: number;
+  /** What a thing that still sways counts for, against one that has set. */
+  loose: number;
   /** How much faster every machine on a run works when its shaft is fast. */
   fast: number;
   /** Fare for each scene. The key lists what stands on the grass, in FEATURES order. */
@@ -69,6 +71,7 @@ export const RULES: Rules = {
   },
   store: machines.chargeMaxSections,
   mallet: number('mallet', 'setSecondsMultiplier'),
+  loose: fares.looseShare,
   /** How much more a machine does on a fast shaft. */
   fast: number('shafts', 'paceMultiplier'),
   scenes: sceneFares(),
@@ -352,7 +355,7 @@ export class Strip {
 
   /** Marks down what is like the section before it, and what this place looked like when it was last seen, by day or by night. */
   #remember(slot: number, before: number): Judged {
-    this.#look(slot * F);
+    this.#look(slot);
     const { code, full } = this.#judged;
     const { seen } = this.#rules;
     this.#judged.varied = full * (code !== BARE && code === before ? seen : 1);
@@ -379,6 +382,12 @@ export class Strip {
       this.fell += amount;
       this.#drop(position, k, amount);
     }
+  }
+
+  /** The share of a section where this kind of thing stands, but has not set. */
+  #swaying(slot: number, item: number): number {
+    const i = slot * STANDING + item;
+    return this.#now - this.#since[i]! < this.#needed(item) ? this.#fresh[i]! : 0;
   }
 
   #needed(item: number): number {
@@ -539,8 +548,9 @@ export class Strip {
   }
 
   /** Works out which scene a section shows. Amounts are the shares of its cells covered. */
-  #look(o: number): void {
-    const { bare, present, snow } = this.#rules;
+  #look(slot: number): void {
+    const { bare, loose, present, snow } = this.#rules;
+    const o = slot * F;
     const land = this.#land;
     const judged = this.#judged;
     let cover = land[o + GRASS]!;
@@ -559,6 +569,7 @@ export class Strip {
       code |= 1 << bit;
       parts++;
       cover += amount;
+      if (bit > 0) cover -= this.#swaying(slot, bit - 1) * (1 - loose);
     }
     const { fares, same } = fareTable(this.#rules);
     const fare = (fares[code]! * cover) / parts;

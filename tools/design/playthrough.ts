@@ -327,6 +327,9 @@ export function play(player: Player, seed: number): Run {
         buy: () => {
           issue({ type: 'unlock', id });
           if (found) carryOut(found.layout);
+          // Its first machine came with the sheet and goes straight from the crane to a bay.
+          const first = id in MACHINE_PRICE && withMachine(id as Kind, situation(), player.thought / 4);
+          if (first) carryOut(first.layout);
         },
       };
     };

@@ -66,9 +66,10 @@ A rule stays only if a player can see it at work. Every one of these has been ch
 3. **Order matters.** Trees, houses and sheep take hold only on grass. The Village Press flattens most
    trees it stamps on, so plant after it. The Crimper lifts over anything that stands, and presses away
    grass and snow. The Shaker undoes all of it: whatever stands there falls, and what is left is blank ground.
-4. **What hasn't set falls when the strip turns over.** Sheep need 5 seconds upright, trees 10, houses
-   20. Until then they lean and wobble, and then they snap straight with a click. Snow always slides off. Once set,
-   a thing holds until it is shaken.
+4. **Things need time to hold.** Sheep need 5 seconds upright, trees 15, houses 20. Until then they sway, and then they
+   snap straight with a click. **What still sways at the window counts half, and what still sways when the strip turns over
+   falls.** Once it holds, a thing stays until it is shaken. Snow always slides off. *So a faster belt has a price that can be
+   seen. The answers: plant earlier along the belt, use another floor, run slower, or fit a mallet.*
 5. **What falls lands on what is beneath.** From the ceiling it lands on the floor run, where it takes hold if
    there is grass and starts setting again. From the return it lands in the nets, and hoists take it to
    machines of its kind, the nearest first, which plant it again on top of their own work. A hoist brings a machine
@@ -82,7 +83,8 @@ A rule stays only if a player can see it at work. Every one of these has been ch
    window or at night from the carriage below. Both together pay a quarter.
 8. **Pegs choose sections.** Eight pegs on every machine switch it on or off, section by section. For the
    Crimper, a peg means a hill and a gap means flat. Pegs follow the land: peg 3 is the same section on every
-   machine. A machine that stands things on the land arrives with every other peg out, so that it takes turns at once.
+   machine. The first machine of a kind that stands things on the land arrives with every other peg out, on the side where fewer
+   sections would become a muddle, so that it takes turns at once. Every further one copies the pegs of the last of its kind.
    The loop is 58 sections long, two more than a multiple of eight, so every pattern lands two places further on
    with each lap.
 9. **Steam runs machines.** One each, and the boiler sets how many can run. The Shaker needs none, because the belt shakes it.
@@ -90,6 +92,9 @@ A rule stays only if a player can see it at work. Every one of these has been ch
 
 Machines can be moved, swapped and re-pegged for free at any time, with the belt running. Selling one pays
 back the price of the last one bought of its kind. Rethinking must never cost anything but thought.
+
+The price of a dust sheet includes the first machine under it, which goes straight into the player's hand. So the first of each kind
+pays nothing back when it is sold.
 
 ### Scenes
 
@@ -133,9 +138,9 @@ conclude. The last column is what has to put it right. **Watch the bold rows in 
 | 1 to 3, the same again | Yawns, and every ticket torn in half | Fares are just low | The drums arrive soon after the first yawns. Whichever peg is pulled first, on whichever machine, fares go up. Every other peg out raises them by half |
 | **4, muddle** | Trees and sheep share a hill, and the ticket is smudged. "Bit of everything, isn't it?" | Trees are worth less than sheep | The Planter arrives with every other peg out, so good and smudged tickets take turns in plain sight. Fares still rise by half, and more once the sheep make room |
 | 5, steam | One notch is lit for each machine, and none is left | Nothing, it reads itself | |
-| 6, setting | Trees lean and wobble. One that turns the bend too soon drops off | The wheel is too steep, or it's chance | Trees planted earlier have clicked straight and go round. The first fall brings a notice |
+| **6 to 10, holding** | Trees lean and sway. At the window their ticket pays less, and at the bend they drop off | The wheel is too steep, the trees are bad, or it's chance | Trees planted earlier have clicked straight and go round. The ticket names what was still swaying, the first fall brings a notice with the reason, and the mallet is offered in the same moment |
 | 6, landing | It drops onto grass on the floor run, stands up and wobbles again | Nothing, it reads itself | |
-| **7, speed** | The belt runs faster, lamps go out, and the land gets patchy | Speed was a bad purchase | Tickets are printed only part of the way up. A second machine, or fewer pegs, fills them |
+| **7, speed** | The belt runs faster, lamps go out, the land gets patchy and the trees sway. Fares can fall at first | Speed was a bad purchase. The first playtest went back to slow and stayed there | Tickets are printed only part of the way up. The timetable shows, dashed and in pounds, the one part or shaft that would help most right now |
 | 8, shafts | One run of machines works twice as quickly, and its shaft spins faster | The belt runs faster there | The land moves at one speed, and its bald patches fill up on that run alone |
 | 11, press | Houses come down on trees and flatten them | Nothing, it reads itself | |
 | **13, feeler** | A machine reaches ahead and holds back its stroke | It is jammed, or lost its steam | The feeler visibly touches the land first and then the arm stays up. Its lamp stays lit |
@@ -175,7 +180,7 @@ machine's label shows what each would add or take away in fares. The price rises
 
 | Fitting | Fits | What the machine then does | The question it asks |
 |---|---|---|---|
-| Mallet | Shepherd, Planter, Village Press | knocks things in, so that they set in half the time | which machine stands too late on its run? |
+| Mallet | Shepherd, Planter, Village Press | knocks things in, so that they hold in half the time | which machine stands too late on its run, and is it cheaper to move it? |
 | Feeler | all but the Crimper | reaches ahead and works only where it finds what it is set to: clear land, taken land, a hill, or flat ground. Its pegs still count | where does this machine spoil what others made? |
 | Felt | Shaker | knocks off what stands, and leaves hills and grass alone | is it the things that have to go, or the land under them as well? |
 | Plough | Crimper | where a peg is, a blade ahead of the rollers shoves off whatever stands, and they press a new hill. Where none is, both lift over the land. On a belt that is too fast for the rollers, land is cleared but not pressed | who makes flat ground now, and where does all that falls go? |
@@ -184,6 +189,10 @@ machine's label shows what each would add or take away in fares. The price rises
 one every machine works at twice its pace. The first step lets one run go fast, the second lets two, out of four.
 It takes hold when the next section begins. The mountains have no shaft. So the question is where the busy machines stand,
 and whether to bring them together on one run.
+
+**Where help is worth most.** Nobody should have to open eleven labels to find out. The timetable works out in the background what every part
+and shaft would bring, and shows the one best place in the whole works, dashed and in pounds, once it can be paid for and
+brings 5% or more. It says where to look. What it does and whether to buy it is still the player's to find out.
 
 **Tried and dropped:** oil and paste, which made every machine a little better without asking anything. A flywheel that saves
 up work, because no layout ever gained from it, and one that saves steam, because every layout wanted it everywhere.
@@ -205,8 +214,8 @@ Times are from the scripted players in `tools/design/`.
 | 3 | Peg drums | passengers have begun to yawn, and fares rise by half with every other peg out |
 | 4 | Planter | a third thing for the land, so now things must take turns |
 | 3 to 5 | Second carriage | lowered by crane onto the roof of the first, ten passengers waving |
-| 5 to 7 | Undercroft, faster gearing | the floor slides open and the roll sinks two storeys. The first things fall |
-| from 6 | Mallet | offered when the first thing falls because it had not set |
+| 5 to 7 | Undercroft, faster gearing | the floor slides open and the roll sinks two storeys. The first things sway at the window, or fall |
+| from 6 | Mallet | offered when the first thing sways at the window or falls |
 | 8 to 12 | Fast shaft | offered when a machine has missed cells for ten seconds in a row |
 | 9 to 13 | Village Press | the first houses, and the first trees flattened |
 | 11 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again. A crate of feelers comes with it |
@@ -268,8 +277,9 @@ Two laps after the splice, once the Weather Loft is open, a child asks: "Are we 
 for itself. Machines lift over it, and it grows by one part with each purchase: platform, a name board that says
 **Nearly**, waiting room, roof, awning and last the clock. Passengers see it come nearer to finished on every lap.
 
-1. With six parts built, the regulator gains a Stop notch. The belt winds down over about 20 seconds and
-   the player lets go when the station stands at the window. A near miss is pulled into place.
+1. With six parts built, the regulator gains a Stop notch. The works then run up to the fastest speed that the gears allow, so
+   that the station is at most a lap at full speed away, and leave the land just as they would have at the old speed. The belt winds
+   down over about 20 seconds and the player lets go when the station stands at the window. A near miss is pulled into place.
 2. The belt stops. The clatter, which the works were faking, stops too. First silence of the game.
 3. The glass over the shears swings open. The player cuts the strip.
 4. The shed doors open on blank cream paper to the horizon. The strip runs out and lies down flat, the only thing
