@@ -290,7 +290,7 @@ export interface ThingFell {
   thing: Thing;
   cause: 'unset' | 'shaken';
   strip: string;
-  /** The place it left. */
+  /** The place it left. Always one on the strip, from 0 to one less than its cells. */
   place: number;
   /** Where it ends. On `land` it stands again. On `boards` there was no grass or no room for it. */
   onto: 'land' | 'boards' | 'net' | 'pit';
