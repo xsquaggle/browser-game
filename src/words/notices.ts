@@ -30,6 +30,23 @@ export const notices = {
     when: 'Something falls anywhere in the works because it had not set, the first time.',
     text: 'Some scenery has left early. It wants more time the right way up before it is turned over.',
   },
+  // In place of `first-fall`: each names what falls, and what would hold it.
+  'tree-fell': {
+    when: 'A tree falls anywhere in the works because it had not set, the first time.',
+    text: 'Trees have dropped off where the land turns over. They had not set. Planted in an earlier bay, they would have held.',
+  },
+  'sheep-fell': {
+    when: 'A sheep falls anywhere in the works because it had not set, the first time.',
+    text: 'Sheep have dropped off where the land turns over. They had not settled. From an earlier bay, they would have held on.',
+  },
+  'house-fell': {
+    when: 'A house falls anywhere in the works because it had not set, the first time.',
+    text: 'Houses have dropped off where the land turns over. They had not set. From an earlier bay, they would have held.',
+  },
+  mallet: {
+    when: 'Something falls because it had not set, and a mallet can be bought. After the notice about what fell.',
+    text: 'What drops off had too little time to set. The Company has found a mallet, and is told that it halves the wait.',
+  },
   undercroft: {
     when: 'The Undercroft has opened.',
     text: 'The Company has found a floor under the floor. Land may now be made downstairs, and will come up upside down.',
