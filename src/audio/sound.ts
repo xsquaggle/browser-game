@@ -86,6 +86,8 @@ export interface Cue {
   notes?: CueNotes | readonly CueNotes[];
   /** Makes the music step back for this many seconds. */
   makeRoom?: number;
+  /** Called again within so many seconds, its notes go one step up the scale each time. */
+  climbs?: number;
   /** Waits for the next beat, so that it lands in the music. Not for buttons, which answer at once. */
   onBeat?: boolean;
   /** Playback speed, if the recording needs to sit higher or lower. */

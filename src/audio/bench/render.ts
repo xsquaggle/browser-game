@@ -6,6 +6,7 @@ import type { Command } from '../../sim/index.ts';
 import type { Listener, Rolling, TuneNote } from '../index.ts';
 import type { Bank } from '../engine/bank.ts';
 import { Soundscape } from '../soundscape.ts';
+import { PictureCues } from './picture.ts';
 import { PretendFactory } from './pretend-factory.ts';
 import type { Settings } from './pretend-factory.ts';
 import { RealFactory } from './real-factory.ts';
@@ -68,6 +69,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const context = new OfflineAudioContext(2, Math.ceil(seconds * RATE), RATE);
   const soundscape = new Soundscape(context, bank);
   const pretend = new PretendFactory();
+  const picture = new PictureCues();
   let real: RealFactory | undefined;
   const waiting = moments.toSorted((a, b) => a.at - b.at);
   let inside = 0;
@@ -100,6 +102,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
     const rolling = ride && { on: ride.rolls.on, metres: metresAfter(ride.rolls, time - ride.since) };
     soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, still, rolling });
     for (const cue of cues) soundscape.playCue(cue);
+    if (real) for (const [cue, change] of picture.due(events, real.state, time)) soundscape.playCue(cue, change);
     tune.push(soundscape.tune);
   };
 
