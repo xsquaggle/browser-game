@@ -9,7 +9,7 @@ import type {} from '../src/dev/test-interface.ts';
 import { nameOf } from '../src/interface/names.ts';
 import { mainStrip, rollCells, writeSave } from '../src/sim/index.ts';
 import { newPlayer, oldHands } from './interface/lessons.ts';
-import { firstView, fittings, letters, nightPapers, shafts, speech } from './interface/playing.ts';
+import { firstView, fittings, guidance, letters, nightPapers, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, nightCarriage, (page: Page) => nightPapers(page, expect), pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, nightCarriage, (page: Page) => nightPapers(page, expect), pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => guidance(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }

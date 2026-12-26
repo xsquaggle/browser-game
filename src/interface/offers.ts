@@ -1,21 +1,26 @@
-import { nextUpgrade, rollShare, mainStrip, stationPartPrice, steam } from '../sim/index.ts';
+import { nextUpgrade, rollShare, mainStrip, steam } from '../sim/index.ts';
 import type { Command, CommandResult, ReadonlyState, Upgrade } from '../sim/index.ts';
 import { tuning } from '../content/tuning.ts';
 import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setClass, setText, show } from './dom.ts';
 import { price as priceOf } from './figures.ts';
+import { Goal } from './goal.ts';
 import { drawIcon } from './icon.ts';
 import type { Journal } from './journal.ts';
 import { nameOf } from './names.ts';
+import type { Step } from './nudge.ts';
 import { refusalText } from './refusals.ts';
+import type { Spot } from './slip-place.ts';
 
 export interface OffersLink {
   dispatch(command: Command): CommandResult;
   playCue(name: string): void;
   tell(text: string): void;
+  /** The station's place on the page. */
+  stationOnScreen(): Spot | null;
 }
 
-type OfferId = Exclude<Upgrade, 'gearing'> | 'splice' | 'station';
+type OfferId = Exclude<Upgrade, 'gearing'> | 'splice';
 interface Offer {
   text: string;
   price: number;
@@ -36,7 +41,6 @@ const TOO_SLOW = 0.1;
 
 const COMMANDS: Readonly<Record<OfferId, Command>> = {
   splice: { type: 'splice' },
-  station: { type: 'build-station-part' },
   carriage: { type: 'upgrade', id: 'carriage' },
   boiler: { type: 'upgrade', id: 'boiler' },
   shafts: { type: 'upgrade', id: 'shafts' },
@@ -54,6 +58,11 @@ export class Offers {
   readonly root = h('div', 'offers');
   readonly #link: OffersLink;
   readonly #tickets = new Map<OfferId, Ticket>();
+  readonly #goal: Goal;
+  /** It leads to the station. */
+  readonly string: SVGSVGElement;
+  /** What can be bought one level after another. */
+  steps: readonly Step[] = [];
   /** What has been offered stays on offer, until there is nothing left of it. */
   #found = new Set<OfferId>();
   #missing = 0;
@@ -61,10 +70,13 @@ export class Offers {
 
   constructor(link: OffersLink) {
     this.#link = link;
+    this.#goal = new Goal(() => this.#do({ type: 'build-station-part' }, this.#goal), (name) => link.playCue(name), () => link.stationOnScreen());
+    this.string = this.#goal.cord.root;
+    this.root.append(this.#goal.root);
     for (const id of IDS) {
       const text = h('small');
       const price = h('span', 'price n');
-      const root = press('ticket small offer', () => this.#buy(id),
+      const root = press('ticket small offer', () => this.#do(COMMANDS[id], this.#tickets.get(id)!),
         h('span', 'picture', drawIcon(id)), h('span', 'text', h('b', 'name', nameOf(id)), price, text));
       root.addEventListener('pointerenter', () => link.playCue('hover'));
       this.#tickets.set(id, { root, text, price, short: 0 });
@@ -80,6 +92,9 @@ export class Offers {
     }
     this.#tick = state.tick;
     this.#look(state, journal, seconds);
+    // One red ticket at a time. The station comes before everything else that can be bought.
+    let urgent = this.#goal.update(state, seconds);
+    const steps: Step[] = [];
     for (const id of IDS) {
       const ticket = this.#tickets.get(id)!;
       const offer = this.#offer(state, id);
@@ -89,10 +104,14 @@ export class Offers {
       setText(ticket.text, offer.text);
       setText(ticket.price, priceOf(offer.price));
       setClass(ticket.root, 'far', ticket.short > 0);
-      setClass(ticket.root, 'go', id === 'splice' || (id === 'boiler' && ticket.short <= 0 && isOutOfSteam(state)));
+      const go = !urgent && (id === 'splice' || (id === 'boiler' && ticket.short <= 0 && isOutOfSteam(state)));
+      setClass(ticket.root, 'go', go);
+      urgent ||= go;
+      if (id !== 'splice') steps.push({ key: `${id} ${state.levels[id]}`, price: offer.price, ticket: ticket.root });
     }
-    show(this.root, IDS.some((id) => !this.#tickets.get(id)!.root.hidden));
-    return IDS.some((id) => !this.#tickets.get(id)!.root.hidden && this.#tickets.get(id)!.root.classList.contains('go'));
+    this.steps = steps;
+    show(this.root, [...this.root.children].some((child) => !(child as HTMLElement).hidden));
+    return urgent;
   }
 
   /** Watches for the first sign that something would help. */
@@ -115,20 +134,15 @@ export class Offers {
     const { shop } = labels;
     if (id === 'splice') {
       const near = !mainStrip(state).joined && rollShare(state) <= tuning.belt.rollWarningShares[0]!;
-      return near ? { text: '', price: 0 } : null;
-    }
-    if (id === 'station') {
-      const price = stationPartPrice(state);
-      return price === null ? null : { text: fill(shop.station, { name: labels.stationParts[state.stationParts] ?? '' }), price };
+      return near ? { text: shop.splice, price: 0 } : null;
     }
     const next = nextUpgrade(state, id);
     if (!next || next.needs || !this.#found.has(id)) return null;
     return { text: fill(shop[id], { n: next.level }), price: next.price };
   }
 
-  #buy(id: OfferId): void {
-    const { root, short } = this.#tickets.get(id)!;
-    const result = this.#link.dispatch(COMMANDS[id]);
+  #do(command: Command, { root, short }: { root: HTMLElement; short: number }): void {
+    const result = this.#link.dispatch(command);
     if (result.ok) return;
     this.#link.playCue('refuse');
     this.#link.tell(refusalText(result.reason, { short }));

@@ -119,7 +119,7 @@ export const laterLessons = {
   faster: {
     when: 'The land goes faster than it ever could upstairs, for the first time.',
     todo: 'Faster is not always more.',
-    why: 'Things have less time to hold. It pays once the works keep up.',
+    why: 'Everything has less time, machines to work and trees to hold. More machines make it pay.',
   },
   steam: {
     when: 'All the steam is in use, and a larger boiler is on offer.',

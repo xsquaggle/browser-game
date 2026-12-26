@@ -52,3 +52,4 @@
 /* While a lesson asks for something, its string is the only red on the page. */
 .ui.calm .ticket.go { --bg: var(--sheet); color: var(--ink); }
 .ui.calm .ticket.go :is(kbd, small) { color: var(--quiet); }
+.ui.calm .goal.go .notches i { --sheet-shade: inherit; --ink: inherit; }

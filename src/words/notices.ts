@@ -26,11 +26,7 @@ export const notices = {
     when: 'A machine is refused for want of steam, the first time.',
     text: 'All the steam is spoken for. The Company suggests a larger boiler, or fewer machines.',
   },
-  'first-fall': {
-    when: 'Something falls anywhere in the works because it had not set, the first time.',
-    text: 'Some scenery has left early. It wants more time the right way up before it is turned over.',
-  },
-  // In place of `first-fall`: each names what falls, and what would hold it.
+  // Each names what falls, and what would hold it.
   'tree-fell': {
     when: 'A tree falls anywhere in the works because it did not hold yet, the first time.',
     text: 'Trees that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed.',

@@ -69,12 +69,12 @@ describe('everything the player reads', () => {
   });
 
   it('keeps anything that may be a button within 24 characters', () => {
-    const { ticketReasons, losses, refusals, title, shafts, night, ...rest } = labels;
+    const { ticketReasons, losses, refusals, stationAims, title, shafts, night, ...rest } = labels;
     const { slow, fast, gain, loss, ...lever } = shafts;
     const { verdicts, ...berths } = night;
     const long = texts({ ...rest, lever, berths, saveChoices, shelves }).filter(([, text]) => text.replace(/\{\w+\}/g, '0000').length > 24);
     expect(long).toEqual([]);
-    for (const [, text] of texts({ ticketReasons, losses, refusals, verdicts, shafts: { slow, fast, gain, loss } })) expect(words(text)).toBeLessThanOrEqual(10);
+    for (const [, text] of texts({ ticketReasons, losses, refusals, stationAims, verdicts, shafts: { slow, fast, gain, loss } })) expect(words(text)).toBeLessThanOrEqual(10);
     expect(title.name).toBe('The Stationary Express');
   });
 });

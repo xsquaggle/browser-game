@@ -8,9 +8,9 @@
  */
 import { BARE, MAIN, MOUNTAINS, MUDDLE, PEGS, bayPlace, pegAt } from '../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState } from '../sim/index.ts';
-import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
+import { h, press, replay, setAttribute, setClass, setStyle, setText, show } from './dom.ts';
 import { fill, labels } from '../words/index.ts';
-import { fine } from './figures.ts';
+import { brief, fine } from './figures.ts';
 import { canCarry } from './fitting.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { carriageWindow } from './icons/scene.ts';
@@ -19,14 +19,19 @@ import { newness, reasonFor } from './journal.ts';
 import type { Cause, Journal, Mark, Ticket, Time } from './journal.ts';
 import { bayName, nameOf } from './names.ts';
 import { drawReturn, isReturn } from './return-ticket.ts';
+import type { Find } from './scout.ts';
 import { ShaftLever, hasShafts } from './shafts.ts';
 import type { ShaftLink } from './shafts.ts';
 import { drawTicket } from './ticket.ts';
 
 /** A loss is named from this share of what could be earned. */
 const WORTH_NAMING = 0.06;
+/** Below this share of the best that it has been, nobody should read that all is well. */
+const WELL_BELOW = 0.6;
 /** From this share of cells on, something a machine did not do is worth showing on its peg. */
 const WORTH_SHOWING = 0.1;
+/** Heights in rem, as in paper.css: a row, and the line that counts hidden ones. And how many rows there may be. */
+const ROOM = { row: 2.6, line: 1.35, gap: 0.9, least: 4, most: 9 };
 
 export interface TimetableLink extends ShaftLink {
   select(machineId: number): void;
@@ -89,7 +94,9 @@ export class Timetable {
   readonly #line = h('div', 'line', this.#sign, this.#lead, this.#sentence);
   #signed: Cause | null = null;
   readonly #more = { above: h('span', 'above'), below: h('span', 'below') };
-  readonly #scroll = h('button', 'beyond', this.#more.above, this.#more.below);
+  /** Beside the count of hidden rows: what was found, if it cannot be seen in its row. */
+  readonly #told = h('span', 'told n');
+  readonly #scroll = h('button', 'beyond', this.#more.above, this.#told, this.#more.below);
   /** The machine of the peg under the pointer, and nothing for a ticket. */
   #pointed: { column: Column; machine: number | null; time: Time } | null = null;
   #machines: readonly ReadonlyMachine[] = [];
@@ -97,6 +104,10 @@ export class Timetable {
   #painting: boolean | null = null;
   #column: Column | null = null;
   #sceneColumn: Column | null = null;
+  #find: Find | null = null;
+  #counted = true;
+  /** Whether the pointer is on the place where that part would go. */
+  #asks = false;
   #order = '';
 
   constructor(link: TimetableLink) {
@@ -115,8 +126,10 @@ export class Timetable {
     this.#listen();
   }
 
-  /** `chosen` is the machine whose label is open. `lit` is a column pointed at in the scene. */
-  update(state: ReadonlyState, journal: Journal, chosen: number | 'night' | null, lit: Column | null): void {
+  /** `chosen` is the machine whose label is open. `lit` is a column pointed at in the scene. `find` is where a part would help the most. */
+  update(state: ReadonlyState, journal: Journal, chosen: number | 'night' | null, lit: Column | null, find: Find | null): void {
+    if (find !== this.#find) this.#counted = false;
+    this.#find = find;
     show(this.root, journal.tickets.some((ticket) => ticket !== null && ticket.scene !== 'bare') || state.locomotive);
     this.#showRows(state, journal, chosen);
     setClass(this.root, 'has-night', state.night !== null);
@@ -167,20 +180,24 @@ export class Timetable {
       this.#countHidden();
     }
 
+    if (!this.#counted) this.#countHidden();
+
     setClass(this.root, 'has-shafts', withShafts);
     setClass(this.root, 'fixed', isFixed);
-    if (withShafts) for (const { lever } of this.#groups.values()) lever?.update(state);
+    if (withShafts) for (const { lever } of this.#groups.values()) lever?.update(state, lever.run === this.#find?.place);
 
     const hasPlaces = this.#machines.some(({ kind }) => canCarry(state, kind));
     setClass(this.root, 'has-places', hasPlaces);
     for (const machine of this.#machines) {
       const row = this.#rows.get(machine.id)!;
-      if (hasPlaces) showPlace(row.place, machine, canCarry(state, machine.kind));
+      const find = this.#find?.place === machine.id ? this.#find : null;
+      if (hasPlaces) showPlace(row.place, machine, canCarry(state, machine.kind), find?.part ?? null);
       const asks = machine.fitting === 'feeler';
       const now = pegAt(stripOf(machine), place(machine));
       const marks = journal.marksOf(machine.id);
       setClass(row.root, 'chosen', machine.id === chosen);
-      setText(row.where, bayName(machine));
+      setText(row.where, find ? gainOf(find) : bayName(machine));
+      setClass(row.where, 'gain', find !== null);
       for (const [column, peg] of row.pegs.entries()) {
         const isIn = machine.pegs[column]!;
         setAttribute(peg, 'aria-checked', String(isIn));
@@ -215,6 +232,8 @@ export class Timetable {
     });
     const place = h('button', 'place');
     place.type = 'button';
+    for (const type of ['pointerenter', 'focus']) place.addEventListener(type, () => (this.#asks = this.#find?.place === machine.id));
+    for (const type of ['pointerleave', 'blur']) place.addEventListener(type, () => (this.#asks = false));
     place.addEventListener('click', (event) => {
       if (event.detail > 0) place.blur();
       this.#link.openPlace(machine.id);
@@ -284,6 +303,7 @@ export class Timetable {
 
   #lineFor(state: ReadonlyState, journal: Journal): { lead: string; sentence: string; loss?: Cause } {
     if (this.#lever) return { lead: this.#lever.title, sentence: this.#lever.sentence(state, this.#machines) };
+    if (this.#asks && this.#find?.part) return { lead: nameOf(this.#find.part), sentence: fill(labels.shafts.gain, { n: fine(this.#find.gain) }) };
     if (this.#pointed) {
       const { column, machine: id } = this.#pointed;
       const machine = this.#machines.find((each) => each.id === id);
@@ -301,9 +321,29 @@ export class Timetable {
     }
     const losses = journal.losses(state);
     const [worst] = losses;
-    const could = losses.reduce((sum, { perMinute }) => sum + perMinute, journal.rate(state));
-    if (!worst || worst.perMinute < could * WORTH_NAMING) return { lead: '', sentence: journal.latest < 0 ? '' : labels.losses.none };
+    const rate = journal.rate(state);
+    const could = losses.reduce((sum, { perMinute }) => sum + perMinute, rate);
+    // With nothing but bare ground there is no better ticket to compare it with, only better days.
+    if (journal.tickets.every((ticket) => ticket?.scene === BARE) && rate < journal.best * WELL_BELOW) {
+      return { lead: '', sentence: fill(labels.losses.bare, { n: fine(journal.best - rate) }), loss: 'bare' };
+    }
+    if (!worst || worst.perMinute < could * WORTH_NAMING) {
+      if (journal.latest < 0) return { lead: '', sentence: '' };
+      return { lead: '', sentence: rate < journal.best * WELL_BELOW ? fill(labels.losses.less, { n: fine(journal.best) }) : labels.losses.none };
+    }
     return { lead: '', sentence: fill(labels.losses[worst.cause], { n: fine(worst.perMinute) }), loss: worst.cause };
+  }
+
+  /** Shows as many rows as fit under `top`, the lower edge of the papers above it. */
+  fit(top: number): void {
+    if (!this.root.offsetParent) return;
+    const { bottom, height } = this.root.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const line = this.#scroll.hidden ? 0 : this.#scroll.offsetHeight;
+    const room = bottom - top - ROOM.gap * rem - (height - this.#grid.offsetHeight - line);
+    const all = this.#grid.scrollHeight <= room;
+    const rows = Math.floor((room - (all ? 0 : ROOM.line * rem)) / (ROOM.row * rem));
+    setStyle(this.root, '--rows', String(Math.max(ROOM.least, Math.min(ROOM.most, rows))));
   }
 
   /** Rows that do not fit are counted at the edge that they lie behind. */
@@ -313,9 +353,20 @@ export class Timetable {
     const height = scrollHeight / Math.max(1, rows);
     const above = rows && clientHeight ? Math.round(scrollTop / height) : 0;
     const below = rows && clientHeight ? Math.round((scrollHeight - clientHeight - scrollTop) / height) : 0;
-    show(this.#scroll, above + below > 0);
     setText(this.#more.above, above > 0 ? String(above) : '');
     setText(this.#more.below, below > 0 ? String(below) : '');
+    this.#tellFind(above, rows - below);
+    show(this.#scroll, above + below > 0 || this.#told.childElementCount > 0);
+    this.#counted = true;
+  }
+
+  /** Says what was found, if its row is not one of those in sight. A shaft is always told, because it has no room for a figure beside it. */
+  #tellFind(from: number, to: number): void {
+    const find = this.#find;
+    const row = this.#machines.findIndex((machine) => isAbout(find, machine));
+    const isTold = find !== null && row >= 0 && (find.part === null || row < from || row >= to);
+    this.#told.replaceChildren(...(isTold ? [h('i', find.part ? 'part' : 'lever', ...(find.part ? [drawIcon(find.part)] : [h('i'), h('i')])), gainOf(find)] : []));
+    setAttribute(this.#told, 'data-side', row < from ? 'above' : 'below');
   }
 
   #listen(): void {
@@ -323,7 +374,9 @@ export class Timetable {
     this.#scroll.tabIndex = -1;
     this.#scroll.addEventListener('click', () => {
       const { scrollTop, clientHeight, scrollHeight } = this.#grid;
-      this.#grid.scrollTo({ top: scrollTop + clientHeight >= scrollHeight - 2 ? 0 : scrollHeight });
+      const found = this.#told.childElementCount > 0 && this.#machines.find((machine) => isAbout(this.#find, machine));
+      if (found) this.#rows.get(found.id)!.root.scrollIntoView({ block: 'nearest' });
+      else this.#grid.scrollTo({ top: scrollTop + clientHeight >= scrollHeight - 2 ? 0 : scrollHeight });
       this.#scroll.blur();
     });
     this.#grid.addEventListener('scroll', () => this.#countHidden());
@@ -473,15 +526,24 @@ function showMark(peg: HTMLElement, mark: Mark | null): void {
   setAttribute(peg, 'style', bitten || held > 0 ? `--done:${Math.round(done * 100)}%;--held:${held.toFixed(2)}` : null);
 }
 
-/** The fitting on a machine's row, or an outline where one could go. */
-function showPlace(place: HTMLButtonElement, { fitting }: ReadonlyMachine, isFree: boolean): void {
+/** The fitting on a machine's row, dashed if it is only thought of, or else an outline where one could go. */
+function showPlace(place: HTMLButtonElement, { fitting }: ReadonlyMachine, isFree: boolean, thought: string | null): void {
+  const shown = fitting ?? thought;
   show(place, true);
-  setClass(place, 'free', isFree && fitting === null);
-  if (place.dataset['id'] === (fitting ?? '')) return;
-  place.dataset['id'] = fitting ?? '';
-  place.replaceChildren(...(fitting ? [drawIcon(fitting)] : []));
-  place.setAttribute('aria-label', fitting ? nameOf(fitting) : labels.fittings.none);
+  setClass(place, 'free', isFree && shown === null);
+  setClass(place, 'found', fitting === null && thought !== null);
+  if (place.dataset['id'] === (shown ?? '')) return;
+  place.dataset['id'] = shown ?? '';
+  place.replaceChildren(...(shown ? [drawIcon(shown)] : []));
+  place.setAttribute('aria-label', shown ? nameOf(shown) : labels.fittings.none);
 }
+
+/** Whether it is about this machine, or about the shaft that drives it. */
+function isAbout(find: Find | null, { id, strip, run }: ReadonlyMachine): boolean {
+  return find !== null && (find.place === id || (find.place === run && strip === MAIN));
+}
+
+const gainOf = ({ gain }: Find): string => fill(labels.fittings.would, { n: brief(gain, true) });
 
 /** The muddle has no entry in the manifest, because nobody can say what it is. */
 function sceneName(scene: string): string {

@@ -1,4 +1,5 @@
-import { h, setAttribute } from './dom.ts';
+import { Cord } from './cord.ts';
+import { h } from './dom.ts';
 import type { Spot } from './slip-place.ts';
 
 /**
@@ -7,9 +8,8 @@ import type { Spot } from './slip-place.ts';
  */
 export class Tag {
   readonly root: HTMLElement;
-  /** The string. It lies over the whole page, behind all paper. */
   readonly string: SVGSVGElement;
-  readonly #line: SVGPathElement;
+  readonly #cord = new Cord();
   readonly #eyelet = h('i', 'eyelet');
   readonly #freeOnLeft: (bottom: number) => number;
 
@@ -18,15 +18,11 @@ export class Tag {
     this.#freeOnLeft = freeOnLeft;
     this.root = h('section', 'label', paper, this.#eyelet);
     this.root.hidden = true;
-    this.string = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    this.string.setAttribute('class', 'string');
-    this.#line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    this.string.append(this.#line);
-    this.untie();
+    this.string = this.#cord.root;
   }
 
   untie(): void {
-    setAttribute(this.string, 'hidden', '');
+    this.#cord.untie();
   }
 
   /** `at` is where on the page the string ends. */
@@ -35,7 +31,6 @@ export class Tag {
       this.untie();
       return;
     }
-    setAttribute(this.string, 'hidden', null);
     const { left, right } = this.root.getBoundingClientRect();
     const wide = right - left;
     const onLeft = this.root.classList.contains('on-left');
@@ -44,8 +39,6 @@ export class Tag {
     if (onLeft && at.x < wide * 1.3) this.root.classList.remove('on-left');
     if (onLeft) this.root.style.setProperty('--left', `${this.#freeOnLeft(this.root.getBoundingClientRect().bottom)}px`);
     const eyelet = this.#eyelet.getBoundingClientRect();
-    const [x, y] = [eyelet.left + eyelet.width / 2, eyelet.top + eyelet.height / 2];
-    const sag = Math.max(20, Math.hypot(at.x - x, at.y - y) * 0.18);
-    this.#line.setAttribute('d', `M${x} ${y}Q${(x + at.x) / 2} ${(y + at.y) / 2 + sag} ${at.x} ${at.y}`);
+    this.#cord.tie({ x: eyelet.left + eyelet.width / 2, y: eyelet.top + eyelet.height / 2 }, at);
   }
 }

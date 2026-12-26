@@ -85,8 +85,13 @@ export class Lessons {
 
   /** Something is asked of the player, and nothing else should ask as well. */
   get asks(): boolean {
+    return this.#isUp && this.#shown!.idle !== true;
+  }
+
+  /** The same, and what it means is not a red ticket itself. */
+  get isOnlyRed(): boolean {
     const on = this.#shown?.target?.on;
-    return this.#isUp && this.#shown!.idle !== true && on !== 'sheet' && on !== 'boiler';
+    return this.asks && on !== 'sheet' && on !== 'boiler';
   }
 
   /** The place at the top of the page is taken, and what is there wants to be read. */
@@ -141,7 +146,7 @@ export class Lessons {
   #prospect(state: ReadonlyState): { id: string; name: string; share: number } | null {
     const next = nextUnlock(state);
     if (!next || !state.locomotive || mainStrip(state).joined) return null;
-    if ([...this.#link.page().querySelectorAll<HTMLElement>('.ticket.go:not(.covered)')].some(({ offsetParent }) => offsetParent)) return null;
+    if ([...this.#link.page().querySelectorAll<HTMLElement>('.ticket:is(.go:not(.covered), .nudge)')].some(({ offsetParent }) => offsetParent)) return null;
     return { id: next.id, name: nameOf(next.id), share: state.money / next.price };
   }
 

@@ -63,7 +63,7 @@
 
 .settings .page-paper { width: 43rem; }
 /* The keys, in two columns that are read downwards. */
-.keys { display: grid; grid-template-rows: repeat(6, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem 2rem; margin-top: 1.4rem !important; }
+.keys { display: grid; grid-template-rows: repeat(7, auto); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem 2rem; margin-top: 1.4rem !important; }
 .keys div { display: grid; grid-template-columns: 5.4rem 1fr; gap: 0.8rem; align-items: center; }
 .menu .keys kbd { display: inline-block; background: var(--ink); color: var(--sheet); padding: 0.1rem 0.55rem 0.16rem; font-size: 0.92rem; white-space: nowrap; }
 .setting-list { display: grid; }
