@@ -56,6 +56,10 @@ export interface Staging {
   train?: TrainMove;
   /** The topmost carriage has only just been bought, and hangs so many metres over its place until it has `landed`. */
   newest?: { up: number; landed: boolean };
+  /** The mountains have only just been bought, and all that carries them hangs so many metres over its place until it has `landed`. */
+  mountains?: { up: number; landed: boolean };
+  /** Seconds from the purchase until the next part of the station unfolds, so that somebody is there to see it. */
+  stationIn?: number;
   /** The works with the train where it is now, for the camera and the light. */
   works?: Works;
   /** What is seen where nothing is. */

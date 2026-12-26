@@ -158,7 +158,7 @@ export class World {
     // Before anything else sets the light, so that no frame is drawn in the wrong one.
     if (this.#staged && !staging.light) this.#light.restore();
     this.#happenings.begin(state);
-    this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging.routes);
+    this.#strips.sync(state, alpha, this.#moment, eye, this.#pointedPeg(state, builder) ?? this.markedPeg, events, staging);
     this.#drive.note = this.note;
     this.#drive.begin(state, worksOf(state), alpha, this.#moment, seconds, staging);
     this.#syncMachines(state, alpha, builder, seconds, staging);
@@ -194,6 +194,8 @@ export class World {
 
   /** True if the carriage that has just been bought had come down at the last frame. */
   #set = false;
+  /** The same for the mountains. */
+  #stood = false;
 
   /** Who pointed out of the window at the last frame. */
   #pointing: string | null = null;
@@ -201,7 +203,7 @@ export class World {
   /** True if the train was on its way at the last frame. */
   #travelled = false;
 
-  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, newest, outside = false }: Staging): void {
+  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, newest, mountains, outside = false }: Staging): void {
     // Until the train stands in the next shed, they are who they were when it left. Their clock is always the game's own.
     const riding = train?.there ? state : real;
     const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
@@ -217,6 +219,9 @@ export class World {
       const top = storeysOf(real) - 1;
       if (newest?.landed && !this.#set) this.#passengers.jolt(top);
       this.#set = newest?.landed ?? false;
+      // So heavy that everybody hops.
+      if (mountains?.landed && !this.#stood) for (let car = 0; car <= top; car++) this.#passengers.jolt(car);
+      this.#stood = mountains?.landed ?? false;
       const carriages = newest && STACKED.map(({ x, y }, i) => ({ x, y: i === top ? y + newest.up : y }));
       this.#passengers.sync(riding, events, works, moment, travel, eye, carriages, { ridingOn });
       return;

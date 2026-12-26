@@ -390,6 +390,7 @@ follow from the path. A new one needs a line here first.
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
 | `crane-carriages`, for every new carriage and the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof. `time` is how many seconds ago it let go: the chains fall together | how far the hook is let down, by 7.2 m |
+| `mountain-ropes`, while the mountains come down | The house | how high the mountains still hang, 1 for `HOISTED` metres |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
 The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the
@@ -524,8 +525,9 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `outside` | Draws only the land, the train and what the scene has brought |
 | `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
-| `cleared` | The stage has been cleared for the train: its line shaft and what its machines are fitted with are not drawn |
 | `newest` | The topmost carriage has only just been bought: how high it still hangs over its place, and whether it has landed |
+| `mountains` | The same for the mountains, with their frame, wheels and nets. Their land comes along on a `Route` |
+| `stationIn` | Seconds until a new part of the station unfolds, so that the camera can be there first |
 | `splice` | When the needle came down, for the effect on the seam, and whether the passengers applaud yet |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
@@ -555,7 +557,10 @@ Escape or a click ends it at once. Players who asked for less motion keep their 
 game runs on all the while. A new one says what it counts, for how long it lasts, what the camera sees, and its `Staging`.
 `carriage.ts` lets the second and the third carriage down on the crane, and `undercroft.ts` goes down with the wall and
 lights the new bays one after another. Lamps for that come from `lampOver(bay, power)` in `shed-light.ts`: a lamp at any
-other height may shine on the machines and not on the land below them.
+other height may shine on the machines and not on the land below them. `mountains.ts` lets the mountains down on ropes behind
+the train, with their wheels and their land, and whoever sits in the carriage sees that from there (`fromTheSeat`).
+`station.ts` rides along with the station while its next part unfolds. `viewOf()` picks a view in which neither the train nor
+a machine stands in the way. The lamp that goes along `follows`, so it belongs to every run and shines round the wheels too.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.

@@ -31,7 +31,7 @@ export class Station {
   /** What is drawn, by the parts that are in it. */
   readonly #shapes = new Map<string, ThingShape>();
   #parts = 0;
-  /** The tick on which the newest part was built. */
+  /** The tick on which the newest part unfolds. */
   #built = -Infinity;
 
   constructor(parent: Object3D, placement: StripPlacement) {
@@ -39,11 +39,11 @@ export class Station {
     this.#placement = placement;
   }
 
-  /** Call when any land has changed. `quiet` if it is another game, or time has jumped. */
-  notice({ land }: DeepReadonly<Strip>, now: number, quiet: boolean): void {
+  /** Call when any land has changed. A new part unfolds at tick `at`, or at once if `quiet`: another game, or time has jumped. */
+  notice({ land }: DeepReadonly<Strip>, at: number, quiet: boolean): void {
     const parts = Math.max(0, ...land.station);
     if (parts === this.#parts) return;
-    this.#built = quiet || parts < this.#parts ? -Infinity : now;
+    this.#built = quiet || parts < this.#parts ? -Infinity : at;
     this.#parts = parts;
   }
 
