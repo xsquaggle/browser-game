@@ -117,6 +117,9 @@ machine is dark against it, and an empty bay looks like an open stage. It is the
 found at once, even in the view of the whole shed. It is white, because yellow is lost on the painted sky. Set `calls` on a
 lamp for it. Never use two, and never use it for praise.
 
+The station calls in the same way, after a part has been bought and while the train is about to stop. Its cone belongs to the land:
+it rides along, leans round the wheels and hangs upside down in the cellar. A bay that calls goes first.
+
 ![A bay that calls, with a machine and without](art/calling.jpg)
 
 **How a machine shows that it works**, readable from the far end of the shed:
@@ -316,6 +319,8 @@ thing you chose, a ticket for anything you can press, a red notice when the Comp
 - **Red is the one thing to do next.** One red ticket on screen at a time, and nothing else in red: a loss is `plum` with a minus
   sign, a slider is navy. If something holds the machines up, such as steam, its cure is the red ticket. What can't be afforded
   is lilac paper, not faded.
+- **A step that is done is punched, too, but with a clover.** Round holes mean a peg that is off or a view that is used up.
+- **Red on the picture itself** has a thin paper rim and one hard shadow. Without them it is lost on drums, machines and the train.
 - **A used ticket is punched.** A view that was seen last lap is printed in lilac, with one round hole through it.
 - **A peg on paper is the peg on the drum.** What it misses is as dark as an empty hole, inside a thin lilac rim.
 - **Icons are the machine's silhouette** in two or three inks from the palette, drawn in code, readable at 32 px. No outlines.
