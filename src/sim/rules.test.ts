@@ -650,6 +650,22 @@ describe('fittings', () => {
       // The belt is faster than the Crimper, so some cells stay as they are, but bare.
       expect(new Set(beats.slice(ahead))).toEqual(new Set(['struck', 'busy']));
     });
+
+    it('shove things off a loop in its first bay as well, where the blade stands on the last cell', () => {
+      for (const [strip, run] of [['near', 'floor'], ['far', 'stage']] as const) {
+        const sim = running({ phase: 'loop', sectionsPerMinute: 20, machines: [], levels: { gearing: 3 } }, (state) => {
+          for (const { land } of state.strips) for (const field of ['grass', 'tree', 'house', 'sheep'] as const) land[field].fill(1);
+          state.money = 1e6;
+        });
+        expect(sim.dispatch({ type: 'place', kind: 'crimper', strip, run, bay: 0 })).toEqual({ ok: true });
+        expect(sim.dispatch({ type: 'fit', machineId: sim.state.machines[0]!.id, id: 'plough' })).toEqual({ ok: true });
+        const belt = sim.state.strips.find(({ id }) => id === strip)!;
+        expect(bayPlace(belt.path, run, 0)! - ahead).toBe(-1);
+        const fell = of(roll(sim, 6), 'thing-fell');
+        expect(new Set(fell.map(({ thing }) => thing))).toEqual(new Set(['tree', 'house', 'sheep']));
+        for (const { place } of fell) expect(place).toBe(cellCount(belt) - 1);
+      }
+    });
   });
 
   it('let a Shaker with a felt take off what stands, and leave hill, grass and snow', () => {

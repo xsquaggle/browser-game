@@ -90,7 +90,7 @@ export const lessons = {
   turns: {
     when: 'A peg is out, and some neighbouring columns are still the same.',
     todo: 'Make the views take turns.',
-    why: 'No section should look like the one before it. {n} of 8 still do.',
+    why: 'No section should look like the one before it. Still alike: {n} of 8.',
   },
   change: {
     when: 'No two neighbouring columns are the same any more, but the window has not seen that yet.',
@@ -100,7 +100,7 @@ export const lessons = {
   rest: {
     when: 'The first section that was made differently has passed the window.',
     todo: 'The rest is yours.',
-    why: 'Their tickets say Nearly. One day they would like to get there.',
+    why: 'Keep the views different. Their tickets say Nearly, and one day they will want to arrive.',
   },
 } as const satisfies Record<string, Lesson>;
 
@@ -109,22 +109,27 @@ export const laterLessons = {
   muddle: {
     when: 'A section with three things or more on its grass has passed the window.',
     todo: 'Two things make a view.',
-    why: 'A third spoils it. Let some machines rest where the others work.',
+    why: 'A third spoils it. Above the muddled ticket, let one of the machines rest.',
   },
   slow: {
     when: 'A machine has missed cells for a while. {name} is the machine.',
     todo: 'The {name} cannot keep up.',
-    why: 'A bitten peg is a section it left unfinished. Give it fewer, or slow the land.',
+    why: 'A bitten peg is an unfinished section. Buy another, take out pegs, or run slower.',
+  },
+  faster: {
+    when: 'The land goes faster than it ever could upstairs, for the first time.',
+    todo: 'Faster is not always more.',
+    why: 'Things have less time to hold. It pays once the works keep up.',
   },
   steam: {
     when: 'All the steam is in use, and a larger boiler is on offer.',
     todo: 'The steam is used up.',
-    why: 'Every machine takes one measure. A larger boiler has more.',
+    why: 'Every machine takes one measure. A larger boiler has room for more machines.',
   },
   downstairs: {
     when: 'The Undercroft is open, and nothing stands down there.',
-    todo: 'Drag a machine downstairs.',
-    why: 'Moving costs nothing. Down there is room, and more time for things to settle.',
+    todo: 'Drag the Crimper downstairs.',
+    why: 'It costs nothing, and leaves room up here. Grass and sheep can stay.',
   },
   blank: {
     when: 'Something has been moved downstairs, and the ground between there and the window is still blank.',
@@ -153,8 +158,8 @@ export const prospects = {
     'peg-drums': 'They let a machine rest.',
     planter: 'Trees, for a third kind of view.',
     undercroft: 'Room for many more machines.',
-    'village-press': 'Houses. They pay best, and settle last.',
-    'mountain-strip': 'Something to see behind the hills.',
+    'village-press': 'Houses. They pay best, and take longest to hold.',
+    'mountain-strip': 'Behind any view, they raise its fare.',
   } as Readonly<Record<string, string>>,
 } as const;
 

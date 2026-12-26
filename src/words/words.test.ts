@@ -34,14 +34,19 @@ function texts(value: unknown, path = ''): [string, string][] {
 }
 const words = (text: string) => text.split(/\s+/).length;
 
-const { credits, endingLines, arrivalCard, labels, laterLessons, lessonCard, lessonPage, lessons, map, newJourney, noWebGL, notices, postcards, prospects, saveChoices, saveNotices, signs, stations } = all;
+const {
+  credits, endingLines, arrivalCard, labels, laterLessons, lessonCard, lessonPage, lessons, map, newJourney, noWebGL, notices, passengerPlaques, plaques,
+  postcards, prospects, saveChoices, saveNotices, shelves, signs, stations,
+} = all;
 const named = manifest.flatMap(({ id, name, description }) =>
   Object.entries({ name, description }).flatMap(([field, text]) => (typeof text === 'string' ? [[`${id}.${field}`, text] as [string, string]] : [])));
 
 const company = texts({ notices, saveNotices, newJourney, noWebGL });
-const short = texts({ labels, saveChoices });
+const short = texts({ labels, saveChoices, shelves });
+const onPlaques = texts({ plaques, passengerPlaques });
 const taught = Object.entries({ ...lessons, ...laterLessons });
-const everything = [...company, ...short, ...texts({ lessons, laterLessons, lessonCard, lessonPage, prospects }), ...named, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
+const onLessons = texts({ lessons, laterLessons, lessonCard, lessonPage, prospects });
+const everything = [...company, ...short, ...named, ...onPlaques, ...onLessons, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
 
 describe('everything the player reads', () => {
   it('never says what the passengers must not hear, or what the bible rules out', () => {
@@ -64,11 +69,12 @@ describe('everything the player reads', () => {
   });
 
   it('keeps anything that may be a button within 24 characters', () => {
-    const { ticketReasons, losses, refusals, title, shafts, ...rest } = labels;
+    const { ticketReasons, losses, refusals, title, shafts, night, ...rest } = labels;
     const { slow, fast, gain, loss, ...lever } = shafts;
-    const long = texts({ ...rest, lever, saveChoices }).filter(([, text]) => text.replace(/\{\w+\}/g, '0000').length > 24);
+    const { verdicts, ...berths } = night;
+    const long = texts({ ...rest, lever, berths, saveChoices, shelves }).filter(([, text]) => text.replace(/\{\w+\}/g, '0000').length > 24);
     expect(long).toEqual([]);
-    for (const [, text] of texts({ ticketReasons, losses, refusals, shafts: { slow, fast, gain, loss } })) expect(words(text)).toBeLessThanOrEqual(10);
+    for (const [, text] of texts({ ticketReasons, losses, refusals, verdicts, shafts: { slow, fast, gain, loss } })) expect(words(text)).toBeLessThanOrEqual(10);
     expect(title.name).toBe('The Stationary Express');
   });
 });
@@ -91,8 +97,13 @@ describe('names and descriptions', () => {
     if (path.endsWith('.description')) expect(text).toMatch(/^[A-Z].*\.$/);
   });
 
+  it.each(onPlaques)('%s fits on its plaque', (path, text) => {
+    expect(text.length).toBeLessThanOrEqual(path.endsWith('.name') ? 16 : 90);
+    if (!path.endsWith('.name')) expect(text).toMatch(/^[A-Z].*\.$/);
+  });
+
   it('uses every name once', () => {
-    const names = named.filter(([path]) => path.endsWith('.name')).map(([, text]) => text.toLowerCase());
+    const names = [...named, ...onPlaques].filter(([path]) => path.endsWith('.name')).map(([, text]) => text.toLowerCase());
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });
 });

@@ -48,6 +48,13 @@ export const NET = { floor: 0.35, sag: 1.5 } as const;
 export const TRACK = { z: 5.3, gauge: 1.12, top: -2.19, sleepers: -2.33, from: 13.6, to: 40.4 } as const;
 
 /**
+ * The rail of the night carriage, over the return run and nearer to the audience. The carriage hangs under it upside down, so
+ * its wheels run on the underside, `over` metres above the strip, as the day train's run that far below the stage. It is as long
+ * as the wheels need with the carriage in the first and in the last of its places, and leaves the flywheel at the left in view.
+ */
+export const NIGHT_RAIL = { z: 6.25, gauge: TRACK.gauge, over: 2.03, from: 1, to: 38.1 } as const;
+
+/**
  * The great doors in the left wall, where everything leaves at the end: strip and train side by
  * side. The sill is at the height of the sleepers, because the page outside is.
  */

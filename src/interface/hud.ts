@@ -12,6 +12,7 @@ import { Journal } from './journal.ts';
 import type { Kept } from './kept.ts';
 import { MachineLabel } from './label.ts';
 import { Lessons } from './lessons/lessons.ts';
+import { NightLabel } from './night-label.ts';
 import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
 import { Offers } from './offers.ts';
@@ -37,6 +38,7 @@ export class Hud {
   readonly #regulator: Regulator;
   readonly #offers: Offers;
   readonly #label: MachineLabel;
+  readonly #nightLabel: NightLabel;
   readonly #notices: Notices;
   readonly #speech = new Speech();
   readonly #hint = new Hint();
@@ -71,6 +73,7 @@ export class Hud {
       check: (command) => link.check(command),
       playCue,
       select: (id) => builder.select(builder.status.selected === id ? null : id),
+      selectNight: () => builder.select(builder.status.selected === 'night' ? null : 'night'),
       openPlace: (id) => {
         builder.select(id);
         this.#label.turn(true);
@@ -80,6 +83,10 @@ export class Hud {
     this.#rack = new Rack({ dispatch, playCue, tell, choose: (kind) => builder.choose(kind) });
     this.#regulator = new Regulator({ dispatch, playCue, tell });
     this.#offers = new Offers({ dispatch, playCue, tell });
+    const freeOnLeft = (bottom: number) => {
+      const { top, left, right } = this.#timetable.root.getBoundingClientRect();
+      return top < bottom ? right + left : left;
+    };
     this.#label = new MachineLabel({
       dispatch,
       playCue,
@@ -90,10 +97,12 @@ export class Hud {
       another: (kind) => builder.choose(kind),
       shift: (id, by) => this.#timetable.shift(id, by),
       setAll: (id, on) => this.#timetable.setAll(id, on),
-      freeOnLeft: (bottom) => {
-        const { top, left, right } = this.#timetable.root.getBoundingClientRect();
-        return top < bottom ? right + left : left;
-      },
+      freeOnLeft,
+    });
+    this.#nightLabel = new NightLabel({
+      onScreen: () => link.view.machineOnScreen('night'),
+      move: () => this.#state && builder.pickUp(this.#state, 'night'),
+      freeOnLeft,
     });
     this.#seat = press('pass', () => this.#changePlace(),
       h('span', 'picture', drawShapes(carriageWindow, 'icon to-carriage'), drawShapes(shedArch, 'icon to-shed')), this.#seatName, h('kbd', '', 'C'));
@@ -103,12 +112,13 @@ export class Hud {
     this.#menu.title = labels.title.menu;
 
     this.root = h('div', 'ui',
-      this.#label.string,
+      this.#label.tag.string,
+      this.#nightLabel.tag.string,
       this.#lessons.pointer.root,
       h('div', 'top',
         h('div', 'top-left', this.#board.root, this.#offers.root),
         h('div', 'top-middle', this.#notices.root, this.#lessons.root),
-        h('div', 'top-right', h('div', 'passes', this.#seat, this.#menu), this.#label.root),
+        h('div', 'top-right', h('div', 'passes', this.#seat, this.#menu), this.#label.tag.root, this.#nightLabel.tag.root),
       ),
       h('div', 'desk',
         this.#timetable.root,
@@ -182,8 +192,6 @@ export class Hud {
     this.#journal.update(state, events);
     const { builder, director } = this.#link.view;
     const { status, peg } = builder;
-    // The night carriage has no row and no label yet.
-    const selected = status.selected === 'night' ? null : status.selected;
     const seated = director.inside > 0.5;
     setAttribute(this.root, 'data-place', seated ? 'carriage' : 'shed');
     this.#clear(state);
@@ -198,7 +206,7 @@ export class Hud {
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
-    this.#timetable.update(state, this.#journal, selected, lit);
+    this.#timetable.update(state, this.#journal, status.selected, lit);
     // Once the timetable has the rows of this game, because the camera is told how much of the page it covers.
     const stageOnly = !state.unlocked.includes('undercroft');
     if (stageOnly !== this.#stageOnly) {
@@ -208,13 +216,16 @@ export class Hud {
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
     const urgent = this.#offers.update(state, this.#journal, seconds);
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
-    this.#label.update(state, this.#journal, status.tool === 'hand' ? selected : null);
+    const chosen = status.tool === 'hand' ? status.selected : null;
+    this.#label.update(state, this.#journal, chosen === 'night' ? null : chosen);
+    this.#nightLabel.update(state, this.#journal, chosen === 'night', this.#timetable.pointedAt('night'));
     const isStaged = this.#link.view.bare === true;
     this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged, hold: this.#lessons.isBusy });
     const isAway = isStaged || this.root.inert || this.#notices.isShown;
     this.#lessons.update(state, this.#journal, seconds, { bay: this.#opening.bay, isAway });
     setClass(this.root, 'calm', this.#lessons.asks);
 
+    this.#passengers.seat = seated ? 'day' : null;
     this.#unsaid = this.#passengers.update(state, events, seconds) ?? this.#unsaid;
     if (isStaged) this.#speech.hush();
     else if (this.#unsaid) {
@@ -228,12 +239,12 @@ export class Hud {
     this.#speech.update(seconds, speaker, () => this.#papers());
     // Before the locomotive has started nothing is explained. What does not fit is seen in the picture.
     const { spot, kind } = status;
-    this.#hint.update(seconds, state.locomotive && spot && !spot.fits && spot.reason ? refusalText(spot.reason, { ...(kind && { kind }), short: this.#rack.short(kind) }) : null);
+    this.#hint.update(seconds, state.locomotive && spot && !spot.fits && spot.reason ? refusalText(spot.reason, { kind: kind ?? '', run: spot.run, short: this.#rack.short(kind) }) : null);
   }
 
   /** Everything that lies on the picture and stays there for a while. */
   #papers(): DOMRect[] {
-    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#lessons.root, this.#seat, this.#menu, this.#label.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
+    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#lessons.root, this.#seat, this.#menu, this.#label.tag.root, this.#nightLabel.tag.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
     return roots.map((root) => root.getBoundingClientRect()).filter(({ width }) => width > 0);
   }
 

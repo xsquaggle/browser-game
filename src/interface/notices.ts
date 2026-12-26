@@ -2,7 +2,7 @@
  * What the Company has to say, as slips of paper at the top of the page. One at a time, each once
  * in a game, and never in the first minute. src/words says when each belongs.
  */
-import { cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
+import { BARE, PEGS, cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
 import type { ReadonlyState, Refusal, SimEvent } from '../sim/index.ts';
 import { fill, notices, saveNotices } from '../words/index.ts';
 import type { NoticeId } from '../words/index.ts';
@@ -36,6 +36,8 @@ export class Notices {
   #shown: Waiting | null = null;
   #left = 0;
   #sinceStart: number | null = null;
+  /** Sections in a row that looked by night as they did by day. */
+  #alike = 0;
   #tick = -1;
 
   constructor(kept: Kept, save: () => void, playCue: (name: string) => void) {
@@ -85,6 +87,11 @@ export class Notices {
       if (event.type === 'upgraded' && event.id === 'shafts') this.#post('shafts');
       if (event.type === 'roll-low') this.#post(event.warning === 1 ? 'roll-quarter' : 'roll-last');
       if (event.type === 'spliced') this.#post('spliced');
+      if (event.type === 'night-seen') {
+        this.#post('return-tickets');
+        this.#alike = event.because === 'seen-last-lap' && event.sight !== BARE ? this.#alike + 1 : 0;
+        if (this.#alike >= PEGS) this.#post('seen-by-day');
+      }
       if (event.type === 'time-away-paid' && event.seconds >= TIME_AWAY_FROM && event.paid >= 1) this.#welcomeBack(event.seconds, event.paid);
     }
     if (this.#sinceStart !== null) {

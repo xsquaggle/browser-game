@@ -58,7 +58,19 @@ export const ticketReasons = {
   'thin-houses': 'The houses have gaps. They pay for what they see.',
   muddle: 'Too much at once. Two things make a view.',
   bare: 'No grass. Hardly a view at all.',
+  /** In place of the two about the last lap: at the window, if the night carriage has seen the place since. */
+  'seen-by-night': 'Just as it was by night. Half fare.',
+  'seen-by-night-and-repeated': 'As it was by night, and just before. Quarter fare.',
+  /** The same for a ticket of the night carriage. */
+  'seen-by-day': 'Just as it was by day. Half fare.',
+  'seen-by-day-and-repeated': 'As it was by day, and just before. Quarter fare.',
+  /** In place of `fresh`, for a place that looked different to whoever saw it last. */
+  'new-by-day': 'Different by night, so it is new again. Full fare.',
+  'new-by-night': 'It has changed since the day. Full fare.',
 } as const;
+
+/** In front of a reason from above, for a place that is new again and still falls short of a full fare. */
+export const ticketLeads = { 'new-by-day': 'New again.', 'new-by-night': 'Changed since the day.' } as const;
 
 /** The one line that says what costs the most just now. It names the cause and leaves the cure to the player. */
 export const losses = {
@@ -69,6 +81,10 @@ export const losses = {
   'thin-trees': 'Gaps in the trees cost £{n} a minute',
   'thin-sheep': 'Gaps in the flock cost £{n} a minute',
   'thin-houses': 'Gaps in the houses cost £{n} a minute',
+  /** At the window, for land that looks as it did by night. */
+  'seen-by-night': 'Seen by night already: £{n} a minute less',
+  /** In the night carriage, for land that looks as it did by day. */
+  'seen-by-day': 'Seen by day already: £{n} a minute less',
   muddle: 'Muddled land costs £{n} a minute',
   bare: 'Bare ground costs £{n} a minute',
   none: 'Passengers have no complaints',
@@ -91,6 +107,30 @@ export const machineLabel = {
 export const runs = {
   near: { stage: 'stage', floor: 'floor', ceiling: 'ceiling', return: 'return' },
   far: { stage: 'mountains', return: 'under the mountains' },
+} as const;
+
+/** The label of the night carriage, and the lower halves of the return tickets in the timetable. */
+export const night = {
+  /** Beside the lower halves, as `pegs.window` is beside the upper ones. */
+  row: 'From the berth',
+  /** {run} is from `runs.near`. */
+  where: 'Bays {from} to {to}, {run}',
+  /** Over the two pictures of one place. */
+  byDay: 'Seen by day',
+  byNight: 'Seen by night',
+  /** Under them. It is the view that is paid for, not the place where the carriage hangs. */
+  verdicts: {
+    same: 'It looks as it did by day, so half fare',
+    changed: 'It has changed since the day, so full fare',
+    repeat: 'Same view as the one before, so half fare',
+    sameAndRepeat: 'As by day, and as just before. Quarter fare',
+    nothingYet: 'No land has come past yet',
+  },
+  /** Of the last eight sections. */
+  unchanged: 'Same as by day',
+  ofEight: '{n} of 8',
+  /** On moving it. */
+  roll: 'Rolls along for free',
 } as const;
 
 /** What a machine is doing with the land under it. */
@@ -129,6 +169,9 @@ export const pegs = {
   'weather-loft': { peg: 'Snow', gap: 'Rest' },
   shaker: { peg: 'Shake', gap: 'Leave be' },
 } as const;
+
+/** Over the two pictures of one place, a lap apart. */
+export const laps = { lastLap: 'Last time round', thisLap: 'This time round' } as const;
 
 /** The one part that a machine can carry. */
 export const fittings = {
@@ -176,6 +219,10 @@ export const shop = {
   /** In place of a price of nothing. */
   free: 'Free',
   after: 'After: {name}',
+  /** In place of the price, for something that is not delivered before the splice, whatever the player can pay. */
+  afterSplice: 'After the splice',
+  /** The same for what is not delivered before the land has come round so many times. */
+  lapsToGo: 'Laps to go: {n}',
   carriage: 'Seats for {n}',
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
@@ -196,6 +243,9 @@ export const refusals = {
   taken: 'That bay is taken.',
   'no-such-bay': 'There is nothing to stand on there.',
   train: 'Not there. The passengers would see.',
+  /** For a machine in the bays of the night carriage, and for the carriage where there is no room. */
+  'train-night': 'The night carriage hangs there.',
+  'taken-night': 'It needs three empty bays under the return run.',
   'wrong-way-up': 'It needs the land the right way up.',
   /** For the Shaker, which wants it the other way. */
   'wrong-way-up-shaker': 'It only works on land that hangs.',

@@ -1,5 +1,5 @@
 /** What the conductor has to say after the first shift: one note each, the first time that it matters. */
-import { MAIN, MUDDLE, PEGS, cellCount, mainStrip, nextUpgrade, steam } from '../../sim/index.ts';
+import { MAIN, MUDDLE, PEGS, cellCount, createState, mainStrip, nextUpgrade, speedLimits, steam } from '../../sim/index.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
 import type { laterLessons } from '../../words/index.ts';
 import { nameOf } from '../names.ts';
@@ -24,6 +24,8 @@ interface Note {
 const APART = 15;
 /** A machine that misses more than this share of its cells has too much to do. */
 const TOO_MUCH = 0.1;
+/** Sections a minute, up to which the works of the first shift can go. */
+const FIRST_GEAR = speedLimits(createState(0)).fastest;
 /** What a passenger counts, besides grass. */
 const COUNTED = ['crimper', 'shepherd', 'planter', 'village-press'];
 
@@ -50,6 +52,10 @@ const NOTES: readonly Note[] = [
       const column = tickets.findIndex((ticket) => ticket?.scene === MUDDLE);
       return column < 0 || !plansMuddle(state) ? null : { target: { on: 'ticket', column } };
     },
+  },
+  {
+    id: 'faster', after: 6, stays: 25, isAnswered: 'by-its-reason',
+    card: ({ state }) => (state.levels.gearing > 0 && state.regulator > FIRST_GEAR ? {} : null),
   },
   {
     id: 'slow', after: 10, stays: 45, isAnswered: 'by-any-change',

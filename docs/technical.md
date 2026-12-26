@@ -376,7 +376,7 @@ follow from the path. A new one needs a line here first.
 | Shed doors | The house | how far they are open |
 | Undercroft wall, with the yard on top of it | The house | how far it has sunk |
 | Undercroft frame | The house. Stands from the Undercroft's opening on, and hangs from the stage frame's posts | not used |
-| Return frame | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
+| Return frame, with the rail of the night carriage in front of it, `NIGHT_RAIL` in `shed-measures.ts` | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
 | Mountain frame, `wheel-mountain` | The house; on the axle. The strip arrives with its frame, wheels, nets and land in one: move all of it to the right by `beside(amount)` from `src/techart/animations/mountains.ts` | not used |
 | `net`, `net-mountain`, one for each bay of a return run | Lowest point of the net, in the middle of the bay: 0.35 m over the cellar floor, `NET` in `shed-measures.ts` | from rolled up at the back, 0, to hanging open, 1 |
 | `hoist`, one for each machine near the window that sets things down | Where its rope begins to hang, `HOIST_ARM` in `hoist-measures.ts`, which is different for each run. `src/render/hoists.ts` places its arm, rope and cart one by one | not used |
@@ -790,7 +790,7 @@ graphics card.
 | | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
 | Draw calls | 250 | 236 |
-| Triangles | 2,500,000 | 2,270,254 |
+| Triangles | 2,500,000 | 2,272,946 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -814,9 +814,8 @@ one more if it casts a shadow. Copies of the same geometry are free.
 |---|---|---|---|
 | Night carriage: the car | 3 | 40,000 | Train |
 | Night carriage: ten sleepers | 1 | 40,000 | Train |
-| Night carriage: its rail, in the shape of `return-frame` | 0 | 3,000 | Shed |
 | Left and right halves of one shape, turned instead of mirrored: `shepherd`, `shaker` | -2 | | Who models them |
-| All of it | 2 | 83,000 | |
+| All of it | 2 | 80,000 | |
 
 That makes 238 and 2.3 million, which leaves twelve. If it gets tight: the six shadows of the hills could be one, as those of
 the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which

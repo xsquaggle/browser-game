@@ -1,3 +1,4 @@
+import { PLAIN } from './cast.ts';
 import type { Mood, Voice } from './cast.ts';
 import { CONDITIONS, conditions, holding, moodFor } from './conditions.ts';
 import type { Condition, ConditionRule, Manner } from './conditions.ts';
@@ -48,7 +49,7 @@ interface Subject {
 /**
  * Decides which passenger speaks, and when. One line at a time, the most pressing first. Among
  * equally pressing ones, whatever has come up least. A trouble is first put in a passing remark,
- * and the second time in plain words by the cap, who knows about land.
+ * and the second time in plain words, by the cap or the curlers, who know what land wants.
  */
 export class Chatter {
   readonly #random: () => number;
@@ -113,7 +114,7 @@ export class Chatter {
     const { manner, inOrder }: ConditionRule = conditions[condition];
     if (inOrder) return unheard[0];
     if (manner !== 'once' && manner !== 'remark' && this.#subject(condition).times === 1) {
-      const plain = unheard.find((line) => line.voice === 'cap');
+      const plain = unheard.find(({ voice }) => PLAIN.includes(voice));
       if (plain) return plain;
     }
     // Whoever has been quiet longest gets a word in, as far as the lines allow.

@@ -8,7 +8,7 @@ import { bayPlace } from './path.ts';
 import { nextRandom } from './random.ts';
 import { MAIN, shakenLanding, shedOf } from './shed.ts';
 import type { Landing } from './shed.ts';
-import { cellNumber, pegAt, slotAt } from './strip.ts';
+import { cellNumber, pegAt, placeOf, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, SHAFT_RUNS, THINGS, TICKS_PER_SECOND } from './types.ts';
 import type { DeepReadonly, Feel, Machine, Outcome, SimEvent, SimState, Strip, Thing } from './types.ts';
 import { machinePace } from './works.ts';
@@ -79,7 +79,8 @@ function fall(state: SimState, strip: Strip, place: number, thing: Thing, cause:
   const slot = slotAt(strip, place);
   strip.land[thing][slot] = 0;
   strip.land[SET_AT[thing]][slot] = 0;
-  const event = { type: 'thing-fell', thing, cause, strip: strip.id, place, at } as const;
+  // On a loop, the blade of a plough in the first bay stands ahead of place 0, which is on the last cell.
+  const event = { type: 'thing-fell', thing, cause, strip: strip.id, place: placeOf(strip, slot), at } as const;
   if (onto === 'land') {
     emit({ ...event, onto: stand(state, strip, slotAt(strip, at), thing) ? 'land' : 'boards' });
   } else {

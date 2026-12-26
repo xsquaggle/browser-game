@@ -37,7 +37,8 @@ export const PLAYERS: Record<string, Player> = {
   planner: { name: 'planner', thought: 260, seconds: 7, slips: 0, puzzled: 30 },
   casual: { name: 'casual', thought: 60, seconds: 12, slips: 0.35, puzzled: 75 },
   hasty: { name: 'hasty', thought: 18, seconds: 9, slips: 0.6, puzzled: 60 },
-  newcomer: { name: 'newcomer', thought: 10, seconds: 40, slips: 0.6, puzzled: 240 },
+  /** Set to the pace of the first playtest. */
+  newcomer: { name: 'newcomer', thought: 3, seconds: 45, slips: 0.8, puzzled: 300 },
 };
 
 /** `income` is what passengers really paid in the last minute. */

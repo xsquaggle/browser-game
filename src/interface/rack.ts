@@ -1,5 +1,6 @@
 import { machinePrice, nextUnlock, steam } from '../sim/index.ts';
 import type { Command, CommandResult, ReadonlyState } from '../sim/index.ts';
+import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { price as priceOf } from './figures.ts';
 import { drawIcon } from './icon.ts';
@@ -20,6 +21,12 @@ interface Ticket {
   root: HTMLButtonElement;
   name: HTMLElement;
   price: HTMLElement;
+}
+
+/** What has to happen before something is delivered. */
+function waitFor({ needs, laps }: NonNullable<ReturnType<typeof nextUnlock>>): string {
+  if (needs === 'splice') return labels.shop.afterSplice;
+  return needs ? fill(labels.shop.after, { name: nameOf(needs) }) : fill(labels.shop.lapsToGo, { n: laps });
 }
 
 /** The machines that can be placed, as tickets, and under a dust sheet the next thing to come. */
@@ -56,7 +63,8 @@ export class Rack {
     this.#money = state.money;
     const { used, available } = steam(state);
     const next = nextUnlock(state);
-    const unveil = next !== null && next.price <= state.money;
+    // The Company cannot deliver everything before the splice, whatever the player can pay.
+    const unveil = next !== null && next.delivered && next.price <= state.money;
     for (const { id, steam: needs } of placeable) {
       const { root, price } = this.#tickets.get(id)!;
       const unlocked = state.unlocked.includes(id);
@@ -84,7 +92,8 @@ export class Rack {
       this.#sheet.root.querySelector('.picture')!.replaceChildren(drawIcon(next.id), h('i', 'dust-sheet'));
       setText(this.#sheet.name, nameOf(next.id));
     }
-    setText(this.#sheet.price, priceOf(next.price));
+    setText(this.#sheet.price, next.delivered ? priceOf(next.price) : waitFor(next));
+    setClass(this.#sheet.root, 'waits', !next.delivered);
     setClass(this.#sheet.root, 'far', !unveil);
     setClass(this.#sheet.root, 'go', unveil && !calm);
   }
@@ -116,7 +125,7 @@ export class Rack {
   #unveil(): void {
     if (!this.#next) return;
     const result = this.#link.dispatch({ type: 'unlock', id: this.#next });
-    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money }));
+    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money, kind: this.#next }));
   }
 
   #refuse(ticket: HTMLElement, why: string): void {
