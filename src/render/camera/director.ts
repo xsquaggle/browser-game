@@ -18,6 +18,8 @@ export interface ShotOptions {
   firm?: boolean;
   /** Starts on the shot's first frame. Otherwise the camera glides there from where it is. */
   cut?: boolean;
+  /** Seconds for that glide, if not the usual. */
+  glide?: number;
   onEnd?: () => void;
 }
 
@@ -40,6 +42,8 @@ export class CameraDirector {
   readonly #pose = createPose();
   readonly #from = createPose();
   #glided = Infinity;
+  /** Seconds that the glide takes. */
+  #glide = GLIDE;
   #mode: CameraMode = 'shed';
   #shot: { shot: Shot; at: number; options: ShotOptions } | null = null;
   #works: Works | null = null;
@@ -70,6 +74,11 @@ export class CameraDirector {
     this.#enter('shed', true);
   }
 
+  /** After a scene, goes back to where the player was. Through the wall of the carriage there is only a cut. */
+  comeBack(mode: Exclude<CameraMode, 'shot'>, glide = GLIDE): void {
+    this.#enter(mode, this.calm || mode === 'carriage', glide);
+  }
+
   /** From the carriage back through the window. `reveal` is the slow one that opens the game. */
   leaveCarriage({ reveal = false, onEnd }: { reveal?: boolean; onEnd?: () => void } = {}): void {
     if (this.#mode !== 'carriage' || !this.#works) return;
@@ -92,7 +101,7 @@ export class CameraDirector {
   /** Plays a scripted move. Another one replaces it. */
   play(shot: Shot, options: ShotOptions = {}): void {
     this.#shot = { shot, at: 0, options };
-    this.#enter('shot', options.cut ?? false);
+    this.#enter('shot', options.cut ?? false, options.glide);
     if (this.calm && !options.firm) this.skip();
   }
 
@@ -127,7 +136,7 @@ export class CameraDirector {
     }
     if (this.#mode === 'shed') this.free.update(step);
     if (this.#mode === 'carriage') this.carriage.update(works, step);
-    this.#glided += step / GLIDE;
+    this.#glided += step / this.#glide;
     this.#compose();
     applyPose(this.#camera, this.#pose, aspect);
   }
@@ -153,9 +162,10 @@ export class CameraDirector {
     options.onEnd?.();
   }
 
-  #enter(mode: CameraMode, cut: boolean): void {
+  #enter(mode: CameraMode, cut: boolean, glide = GLIDE): void {
     copyPose(this.#from, this.#pose);
     this.#glided = cut ? Infinity : 0;
+    this.#glide = glide;
     this.#mode = mode;
     if (mode !== 'shot') this.#shot = null;
   }

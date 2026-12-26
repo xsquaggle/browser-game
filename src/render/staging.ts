@@ -54,6 +54,8 @@ export interface Staging {
   /** The stage has been cleared for the train: its line shaft and what its machines are fitted with are not drawn. */
   cleared?: boolean;
   train?: TrainMove;
+  /** The topmost carriage has only just been bought, and hangs so many metres over its place until it has `landed`. */
+  newest?: { up: number; landed: boolean };
   /** The works with the train where it is now, for the camera and the light. */
   works?: Works;
   /** What is seen where nothing is. */

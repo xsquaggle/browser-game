@@ -152,8 +152,8 @@ export class Crossing implements Scene {
       if (t >= setDownAt(car)) props.add('coupling', matrix.makeTranslation(from + CAR_AT + x - CAR_PITCH / 2, y + foot + TRAIN.buffer + car * STOREY + up, CARRIAGE.z));
     }
     if (cars > 1 && !outside && t > BEATS.lower - 2) {
-      const { x, down } = craneAt(cars, t);
-      props.add('crane-carriages', matrix.makeTranslation(from + CAR_AT + x, y, 0), { amount: down / CARRIAGE_CRANE.down });
+      const { x, down, free } = craneAt(cars, t);
+      props.add('crane-carriages', matrix.makeTranslation(from + CAR_AT + x, y, 0), { amount: down / CARRIAGE_CRANE.down, working: cars > 2 && t < setDownAt(1) ? 1 : 0, time: free });
     }
     // It is not there yet while the page is blank.
     if (outside && t > BEATS.nextShed) props.add('next-shed', matrix.makeTranslation(from + NEXT_DOOR + DOORWAY.x, y, 0), { amount: 1 });

@@ -389,7 +389,7 @@ follow from the path. A new one needs a line here first.
 | Shears in their glass case | The house | from shut, 0, through the cut at `CUTS / CUT_SECONDS`, to risen out of the way, 1. While it is at 0, `shears-shut` shows the same in one draw call |
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
-| `crane-carriages`, for the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof | how far the hook is let down, by 7.2 m |
+| `crane-carriages`, for every new carriage and the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof. `time` is how many seconds ago it let go: the chains fall together | how far the hook is let down, by 7.2 m |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
 The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the
@@ -525,6 +525,7 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `cleared` | Takes the line shaft away from the front of the stage, and what its machines are fitted with, for the train that leaves |
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `night` | Where the night carriage is instead of under its rail, and how far it is turned over |
+| `newest` | The topmost carriage has only just been bought: how high it still hangs over its place, and whether it has landed |
 | `splice` | When the needle came down, for the effect on the seam, and whether the passengers applaud yet |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
@@ -546,6 +547,15 @@ the first moment, and what there is no room for lies in the Pit. It is sewn 1 m 
 comes down. For a player who never opened the Undercroft, that opens first, and everything is `OPENS_FIRST` seconds later. A
 game that is opened in the middle of it shows the finished loop. `view.bare` asks the interface to take all paper off the
 picture, and Escape ends the scene from the first second on.
+
+**Arrivals** are in `scenes/arrivals`: something large that was bought comes into the shed. `Arrival` does what they share. It
+begins when a count in the state grows between two frames that follow each other, so neither a loaded game nor a hidden tab
+sets it off. The camera goes there and comes back to where the player was, and whoever takes hold of it before that keeps it.
+Escape or a click ends it at once. Players who asked for less motion keep their view, and what arrives still arrives. The
+game runs on all the while. A new one says what it counts, for how long it lasts, what the camera sees, and its `Staging`.
+`carriage.ts` lets the second and the third carriage down on the crane, and `undercroft.ts` goes down with the wall and
+lights the new bays one after another. Lamps for that come from `lampOver(bay, power)` in `shed-light.ts`: a lamp at any
+other height may shine on the machines and not on the land below them.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.

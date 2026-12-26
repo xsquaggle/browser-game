@@ -50,6 +50,7 @@ it('brings the needle down on every stitch', () => {
 it('holds the carriages where their rings are', () => {
   expect(carriageCrane.FROM).toBeCloseTo(CARRIAGE_CRANE.rings.y + CARRIAGE_CRANE.above, 9);
   expect(carriageCrane.DOWN).toBeCloseTo(CARRIAGE_CRANE.down, 9);
+  expect(carriageCrane.CHAIN).toEqual({ aside: CARRIAGE_CRANE.rings.x, below: CARRIAGE_CRANE.above });
 });
 
 it('brings the shears from their case to the edge of the stage', () => {

@@ -72,12 +72,48 @@ const manyMachines: Omit<Layout, 'phase'> = {
   mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
 };
 
+/** With enough money for whatever is to arrive. */
+function buying(layout: Layout): SimState {
+  const sim = new Simulation(stateWith(layout));
+  sim.fastForward(120 * TICKS_PER_SECOND);
+  const state = structuredClone(sim.state) as SimState;
+  state.money = 1e5;
+  return state;
+}
+
+const fourMachines: Omit<Layout, 'phase'> = {
+  sectionsPerMinute: 16,
+  levels: { gearing: 1, boiler: 2 },
+  machines: [
+    { kind: 'crimper', run: 'stage', bay: 0, pegs: '11010010' },
+    { kind: 'flocker', run: 'stage', bay: 1 },
+    { kind: 'flocker', run: 'stage', bay: 2 },
+    { kind: 'planter', run: 'stage', bay: 3, pegs: '10110110' },
+  ],
+};
+
 export const sceneStarts: Readonly<Record<string, SceneStart>> = {
   splice: {
     starts: { rich: () => beforeSplice(manyMachines), poor: () => beforeSplice(twoMachines), early: () => beforeSplice(manyMachines, true), shut: () => beforeSplice({ ...twoMachines, phase: 'stage' }) },
     begins: { type: 'splice' },
     seconds: 16,
     every: 1,
+  },
+  undercroft: {
+    starts: { rich: () => buying({ phase: 'stage', ...fourMachines }), poor: () => buying({ phase: 'stage', ...twoMachines }) },
+    begins: { type: 'unlock', id: 'undercroft' },
+    seconds: 9,
+    every: 0.75,
+  },
+  // The third with a rich land, and the second with a poor one.
+  carriage: {
+    starts: {
+      rich: () => buying({ phase: 'undercroft', sectionsPerMinute: 24, machines: manyMachines.machines!, levels: { gearing: 2, boiler: 2, carriage: 1 } }),
+      poor: () => buying({ phase: 'stage', ...twoMachines }),
+    },
+    begins: { type: 'upgrade', id: 'carriage' },
+    seconds: 5.5,
+    every: 0.5,
   },
   silence: {
     starts: { rich: () => arrived(scenarios['arrival']!.start), poor: () => arrived(poor()) },
