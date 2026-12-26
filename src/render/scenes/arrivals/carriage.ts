@@ -33,7 +33,7 @@ export function hangsAt(t: number, storeys: number): number {
 }
 
 export class CarriageArrival extends Arrival {
-  readonly cues: readonly Cue[] = [{ at: COMES, name: 'crane' }, { at: LANDS, name: 'coupled' }];
+  readonly cues: readonly Cue[] = [{ at: COMES, name: 'carriage-down' }, { at: LANDS, name: 'coupled' }, { at: LETS_GO, name: 'unhooked' }];
   protected readonly seconds = 5;
 
   protected count(state: ReadonlyState): number {

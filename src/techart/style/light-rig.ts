@@ -22,6 +22,8 @@ export interface Lamp {
    * a machine is dark against it and an empty bay is an open stage. One at a time.
    */
   calls?: boolean;
+  /** Belongs to no run: it goes along with something that rides the strip, round the wheels too. */
+  follows?: boolean;
 }
 
 /** The opening of the great doors, in the left end wall of the shed. */
@@ -307,7 +309,7 @@ export class LightRig {
     this.#rows.left = left;
     this.#rows.length = length;
     for (let row = 0; row < LAMP_ROWS; row++) {
-      const here = lit.filter((lamp) => rowOf(lamp) === row).map(written);
+      const here = lit.filter((lamp) => lamp.follows || rowOf(lamp) === row).map(written);
       for (let cell = 0; cell < LAMP_CELLS; cell++) {
         const x = left + ((cell + 0.5) / LAMP_CELLS) * length;
         // A spot belongs to the lamp whose light reaches furthest over it, so that a lamp which is only just coming

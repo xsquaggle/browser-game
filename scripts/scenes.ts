@@ -7,7 +7,7 @@
  *
  * Every picture is one moment of the running game, worked out from its ticks. The strip is
  * scene-<name>-<land>.jpg. With --at or --single, each picture is also a file of its own. --calm plays
- * the version for players who asked for less motion.
+ * the version for players who asked for less motion, and --seated begins in the carriage.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
@@ -30,6 +30,7 @@ const { values: options, positionals } = parseArgs({
     at: { type: 'string' },
     single: { type: 'boolean', default: false },
     calm: { type: 'boolean', default: false },
+    seated: { type: 'boolean', default: false },
     out: { type: 'string', default: 'screenshots' },
     size: { type: 'string', default: '960x540' },
     columns: { type: 'string', default: '4' },
@@ -64,6 +65,12 @@ try {
     const loaded = game.load(save);
     if (!loaded.ok) throw new Error(`${loaded.reason}: ${loaded.detail}`);
   }, writeSave(start()));
+  if (options.seated) {
+    await page.evaluate(() => {
+      window.testInterface!.moveCamera('sit');
+      window.testInterface!.advanceCamera(4);
+    });
+  }
   if (scene.begins) {
     await page.evaluate((command) => {
       const game = window.testInterface!;
