@@ -1,4 +1,7 @@
 /** Which of its models a thing on the land gets, so that a village looks grown and not dealt out. */
+import { BufferAttribute } from 'three';
+import type { BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { varietiesOf } from '../models/registry.ts';
 import { CELLS_PER_SECTION } from '../sim/index.ts';
 import type { Thing } from '../sim/index.ts';
@@ -49,6 +52,17 @@ export function pickVariety(kind: Thing, chance: number, at: (cells: number) => 
 
   let left = chance * sum(weights);
   return Math.max(0, weights.findIndex((weight) => (left -= weight) < 0));
+}
+
+/**
+ * One geometry of several, to draw all of them in one call. Every vertex knows which one it came from, and each copy says
+ * which one it shows. The rest of it still costs its vertices, so this is for simple shapes.
+ */
+export function allIn(shapes: readonly BufferGeometry[]): BufferGeometry {
+  return mergeGeometries(shapes.map((shape, number) => {
+    const { count } = shape.getAttribute('position');
+    return shape.clone().setAttribute('ofVariety', new BufferAttribute(new Float32Array(count).fill(number), 1));
+  }));
 }
 
 const sum = (numbers: readonly number[]) => numbers.reduce((total, number) => total + number, 0);

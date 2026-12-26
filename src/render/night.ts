@@ -4,6 +4,7 @@
  */
 import { Box3, Matrix4, Plane, Vector3 } from 'three';
 import type { Ray } from 'three';
+import { NIGHT_RAIL } from '../models/parts/shed-measures.ts';
 import { hasModel } from '../models/registry.ts';
 import { CELL_LENGTH, MAIN, TICKS_PER_SECOND, nightBays } from '../sim/index.ts';
 import type { ReadonlyState } from '../sim/index.ts';
@@ -25,7 +26,7 @@ const RUN = 'return';
  * Its place and size, agreed with whoever models it. Heights are above the strip, which hangs its land down there, and `z` is
  * its middle. It is further forward than the train, because the line shaft and the legs of the Great Wheel are in between.
  */
-export const NIGHT = { z: 6.25, length: 10.8, width: 2.6, rail: 2.03, roof: -2.3, truck: 3.1 } as const;
+export const NIGHT = { z: NIGHT_RAIL.z, length: 10.8, width: 2.6, rail: NIGHT_RAIL.over, roof: -2.3, truck: 3.1 } as const;
 /** From the treads of its wheels to its middle, about which a scene turns it over. */
 const MIDDLE = (NIGHT.rail - NIGHT.roof) / 2;
 

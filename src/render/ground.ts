@@ -18,6 +18,7 @@ import { NearSections } from './near-sections.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
 import type { StripPlacement } from './strip-placement.ts';
+import { allIn } from './varieties.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
@@ -28,7 +29,7 @@ export class Ground {
   readonly #sheet: Sheet;
   /** By the width of the strip. */
   readonly #slats: ReadonlyMap<number, LandPool>;
-  readonly #hills = new Map<Landform, { bare: ByDetail; grassed: ByDetail; shadow: LandPool | null }>();
+  readonly #hills = new Map<Landform, Raised>();
   readonly #hedges: ByDetail;
   readonly #verge: LandPool;
   readonly #near = new NearSections();
@@ -46,14 +47,25 @@ export class Ground {
       const near = pool(geometries.near);
       return { near, far: geometries.far === geometries.near ? near : pool(geometries.far) };
     };
-    for (const [name, { landforms }] of Object.entries({ hills, mountains })) {
-      for (const landform of landforms) {
-        const { grassed, castsShadow } = landform;
+    const all = [...hills.landforms, ...mountains.landforms];
+    const several = (name: string, shapes: readonly BufferGeometry[], shadow: Shadow) =>
+      new LandPool(parent, name, allIn(shapes), materialFor('solid', placement.severalBent), shadow);
+    // From afar a hill has so few triangles that one mesh can hold them all and show one. So do the ranges, which cast no shadow.
+    for (const [name, landforms] of Object.entries({ hills: all.filter(({ castsShadow }) => castsShadow !== false), mountains: all.filter(({ castsShadow }) => castsShadow === false) })) {
+      const shapes = landforms.map(({ grassed }) => grassed('far'));
+      const far = several(name, shapes, 'none');
+      // With or without grass, near or far, the outline is the same. So one shape casts the shadow of all.
+      const shadow = name === 'hills' ? several(name, shapes, 'only') : null;
+      for (const [variety, landform] of landforms.entries()) {
         // So simple that a second shape for afar would cost more in draw calls than it saves in triangles.
         const bare = landform.bare('near');
-        // With or without grass, near or far, the outline is the same. So one shape casts the shadow of all.
-        const shadow = castsShadow === false ? null : new LandPool(parent, name, bare, materialFor('solid', placement.bent), 'only');
-        this.#hills.set(landform, { bare: land(name, () => bare), grassed: land(name, grassed), shadow });
+        const near = landform.grassed('near');
+        this.#hills.set(landform, {
+          variety,
+          bare: land(name, () => bare),
+          grassed: { near: near === shapes[variety] ? far : new LandPool(parent, name, near, materialFor('solid', placement.bent), 'none'), far },
+          shadow,
+        });
       }
     }
     this.#hedges = land('hedges', hedgerow, 'also');
@@ -113,10 +125,10 @@ export class Ground {
         const detail = this.#near.isNear(index, slot) ? 'near' : 'far';
         const sunny = this.#near.isSunny(index, slot);
         for (const { shape, across, size, turned, inks: [a, b] } of hillsOn(strip, slot)) {
-          const { bare, grassed, shadow } = this.#hills.get(landforms[shape]!)!;
+          const { bare, grassed, shadow, variety } = this.#hills.get(landforms[shape]!)!;
           const green = grass[slot]! > 0;
           const [inkA, inkB] = (green ? [a, b] : paper).map(inkNumber) as [number, number];
-          const copy = { size, turn: turned ? Math.PI : 0, inkA, inkB, snow: snow[slot]! > 0 };
+          const copy = { size, turn: turned ? Math.PI : 0, inkA, inkB, snow: snow[slot]! > 0, variety };
           (green ? grassed : bare)[detail].add(index, slot - 0.5, strip.path.z + across, copy);
           if (sunny) shadow?.add(index, slot - 0.5, strip.path.z + across, copy);
           this.#near.count(index, slot);
@@ -142,6 +154,15 @@ export class Ground {
 }
 
 type ByDetail = Record<Detail, LandPool>;
+
+/** What draws the copies of a landform. */
+interface Raised {
+  bare: ByDetail;
+  grassed: ByDetail;
+  shadow: LandPool | null;
+  /** Which one it is in the pools that it shares with others. */
+  variety: number;
+}
 
 interface SheetVertex {
   /** How far into the cell, 0 at the rear edge to 1 at the front. */

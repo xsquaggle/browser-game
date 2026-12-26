@@ -1,7 +1,7 @@
 /**
  * Holds the fullest factory to the budgets in src/render/budgets.ts: draw calls and triangles
  * from every viewpoint and from places all over the shed, the time our own code takes per frame,
- * and memory that has to come back after building and removing.
+ * memory that has to come back after building and removing, and shaders that were not compiled ahead.
  *
  * It says nothing about the frame rate, which needs a real graphics card.
  *
@@ -17,6 +17,8 @@ import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
 
+/** Seconds of play that count from every viewpoint. */
+const PLAYS = 6;
 /** Places to look from besides the viewpoints. */
 const PLACES = 12;
 /** How often it times our code before it calls it too slow. */
@@ -38,7 +40,13 @@ async function main(): Promise<void> {
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     if (options.bill) await bill(page, 'large', options.bill);
     else {
+      const prepared = await page.evaluate(async () => {
+        await window.testInterface!.warmUp();
+        return window.testInterface!.cost().programs;
+      });
       await hold(page, 'large');
+      const { programs } = await page.evaluate(() => window.testInterface!.cost());
+      if (programs > prepared) failures.push(`${programs - prepared} shaders were compiled only when they were first needed, which stops the picture. See src/render/warm-up.ts`);
       await memory(page);
     }
     failures.push(...problems.map((problem) => `page: ${problem}`));
@@ -64,14 +72,19 @@ async function open(page: Page, name: string): Promise<void> {
 
 async function bill(page: Page, name: string, view: string): Promise<void> {
   await open(page, name);
-  const rows = await page.evaluate((view) => {
-    window.testInterface!.lookFrom(view);
-    return window.testInterface!.bill();
-  }, view);
-  const sum = (part: 'drawCalls' | 'shadows' | 'triangles') => rows.reduce((total, row) => total + row[part], 0);
-  for (const row of [...rows, { name: `all, from ${view}`, drawCalls: sum('drawCalls'), shadows: sum('shadows'), triangles: sum('triangles') }]) {
+  const { bill: rows, drawCalls, triangles } = await busiest(page, view);
+  const shadows = rows.reduce((total, row) => total + row.shadows, 0);
+  for (const row of [...rows, { name: `all, from ${view}`, drawCalls, shadows, triangles }]) {
     console.log(`${row.name.padEnd(24)}${String(row.drawCalls).padStart(4)} calls, ${String(row.shadows).padStart(2)} for shadows${row.triangles.toLocaleString('en').padStart(12)} triangles`);
   }
+}
+
+/** The frame with the most draw calls while the factory plays: things fall, carts run and coins fly, which a still picture lacks. */
+function busiest(page: Page, view: string) {
+  return page.evaluate(([view, seconds]) => {
+    window.testInterface!.lookFrom(view);
+    return window.testInterface!.busiestFrame(seconds);
+  }, [view, PLAYS] as const);
 }
 
 async function hold(page: Page, name: string): Promise<void> {
@@ -80,18 +93,14 @@ async function hold(page: Page, name: string): Promise<void> {
   const { machines, strips } = scenarios[name]!.start;
   const cells = strips.reduce((sum, { land }) => sum + land.seed.length, 0);
 
-  let worst = { from: '', drawCalls: 0, triangles: 0 };
+  const worst = { drawCalls: 0, triangles: 0 };
   const see = (from: string, cost: { drawCalls: number; triangles: number }) => {
-    if (cost.drawCalls > budgets.drawCalls) failures.push(`${name} from ${from}: ${cost.drawCalls} draw calls, budget ${budgets.drawCalls}`);
-    if (cost.triangles > budgets.triangles) failures.push(`${name} from ${from}: ${cost.triangles} triangles, budget ${budgets.triangles}`);
-    if (cost.triangles > worst.triangles) worst = { from, ...cost, drawCalls: Math.max(worst.drawCalls, cost.drawCalls) };
+    for (const part of ['drawCalls', 'triangles'] as const) {
+      if (cost[part] > budgets[part]) failures.push(`${name} from ${from}: ${cost[part]} ${part === 'drawCalls' ? 'draw calls' : part}, budget ${budgets[part]}`);
+      worst[part] = Math.max(worst[part], cost[part]);
+    }
   };
-  for (const view of await page.evaluate(() => window.testInterface!.viewpoints())) {
-    see(view, await page.evaluate((from) => {
-      window.testInterface!.lookFrom(from);
-      return window.testInterface!.cost();
-    }, view));
-  }
+  for (const view of await page.evaluate(() => window.testInterface!.viewpoints())) see(view, await busiest(page, view));
 
   // Leaves the last viewpoint and wanders all over the works, near and far.
   await page.mouse.move(96, 54);
@@ -121,7 +130,7 @@ async function hold(page: Page, name: string): Promise<void> {
   }
   console.log(
     `${name}: ${machines.length} machines, ${cells} cells. ` +
-      `At most ${worst.drawCalls} draw calls, ${worst.triangles.toLocaleString('en')} triangles (${worst.from}). ` +
+      `At most ${worst.drawCalls} draw calls, ${worst.triangles.toLocaleString('en')} triangles. ` +
       `Tick ${typical.tick.toFixed(2)} ms, one in twenty over ${slow.tick.toFixed(2)}. ` +
       `Preparing a frame ${typical.prepare.toFixed(2)} ms, one in twenty over ${slow.prepare.toFixed(2)}.`,
   );

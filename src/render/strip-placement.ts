@@ -68,6 +68,17 @@ const LOOKUP = /* glsl */ `
     }
 `;
 
+/** For a mesh that holds several shapes, see allIn(). All but the one that the copy shows shrink to a point. */
+const ONE_OF_SEVERAL = /* glsl */ `
+    attribute float ofVariety;
+    attribute float variety;
+    bool isAnother(inout vec3 position) {
+      if (abs(ofVariety - variety) < 0.5) return false;
+      position = vec3(0.0);
+      return true;
+    }
+`;
+
 /** A tree is planted at this share of its height. The young trees on the Planter are as tall. */
 const SAPLING = 0.55;
 
@@ -264,11 +275,8 @@ export class StripPlacement implements Placement {
   readonly #points: (readonly PathPoint[])[] = [];
   /** For what stands on the ground. It also pops up, ducks, wobbles until it has set, and goes. */
   readonly things: Placement;
-  /**
-   * The same for a mesh that holds every variety of a kind in one shape, and only casts shadows. `ofVariety` says of a
-   * vertex which one it belongs to, and `variety` of a copy which one it is. The others shrink to a point.
-   */
-  readonly shadows: Placement;
+  /** The same for a mesh that holds every variety of a kind. */
+  readonly severalThings: Placement;
 
   /** `headroom` is the texture that Headroom fills. */
   constructor(headroom: DataTexture) {
@@ -283,17 +291,12 @@ export class StripPlacement implements Placement {
         }
       `,
     };
-    this.shadows = {
-      name: 'strip-shadows',
+    this.severalThings = {
+      name: 'strip-several-things',
       uniforms,
-      glsl: /* glsl */ `${LOOKUP}${LIFE}
-        attribute float ofVariety;
-        attribute float variety;
+      glsl: /* glsl */ `${LOOKUP}${LIFE}${ONE_OF_SEVERAL}
         void place(inout vec3 position, inout vec3 normal) {
-          if (abs(ofVariety - variety) > 0.5) {
-            position = vec3(0.0);
-            return;
-          }
+          if (isAnother(position)) return;
           live(position, normal);
           placeOnStrip(position, normal);
         }
@@ -352,6 +355,17 @@ export class StripPlacement implements Placement {
    * finds its own spot on the path, so the whole thing curls with the strip.
    */
   readonly bent: Placement = { name: 'strip-bent', uniforms: this.uniforms, glsl: `#define BENT\n${this.glsl}` };
+
+  /** The same for a mesh that holds several shapes. */
+  readonly severalBent: Placement = {
+    name: 'strip-several-bent',
+    uniforms: this.uniforms,
+    glsl: /* glsl */ `#define BENT\n${LOOKUP}${ONE_OF_SEVERAL}
+      void place(inout vec3 position, inout vec3 normal) {
+        if (!isAnother(position)) placeOnStrip(position, normal);
+      }
+    `,
+  };
 
   /**
    * For what lies flat on the ground, on hills as well. It follows the slope and the curve of the land.

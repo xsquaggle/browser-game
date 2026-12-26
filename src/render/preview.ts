@@ -6,7 +6,8 @@ import type { ReadonlyState } from '../sim/index.ts';
 import { getAnimation } from '../techart/animation.ts';
 import { materialFor } from '../techart/materials.ts';
 import type { Bay } from './bays.ts';
-import type { Builder, Preview } from './builder.ts';
+import { Builder } from './builder.ts';
+import type { Preview } from './builder.ts';
 import { demoInput } from './demo.ts';
 import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
 import type { InstanceLook } from './instance-pool.ts';
@@ -37,6 +38,11 @@ export class PlacementPreview {
     const mark = block(MACHINE_SPACE.x * 2 - 0.6, 0.14, 0.14, { bevel: 0.03 }).translate(0, RAIL.foot, RAIL.z + 0.3);
     this.#marks = new InstancePool(parent, ink(mark, 'signal'), materialFor('solid').surface, false);
     this.#marks.name = 'preview';
+  }
+
+  /** Makes one ghost, since all of them share a shader. */
+  prepare(): void {
+    this.#batchFor(Builder.kinds()[0]!).end();
   }
 
   /**

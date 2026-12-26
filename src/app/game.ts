@@ -103,5 +103,6 @@ export class Game {
     for (let ticks = this.#clock.push(seconds * this.speed); ticks > 0; ticks--) this.simulation.step();
     this.draw(seconds);
     this.view.pace(seconds);
+    this.view.warmUp();
   };
 }

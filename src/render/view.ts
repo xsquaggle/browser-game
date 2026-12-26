@@ -38,6 +38,7 @@ import { baySpot, crankSpot, landSpot } from './spots.ts';
 import { stationTop } from './station.ts';
 import { viewpoints } from './viewpoints.ts';
 import type { ViewpointName } from './viewpoints.ts';
+import { warmUp } from './warm-up.ts';
 import { World } from './world.ts';
 import { CARRIAGE, worksOf } from './works.ts';
 
@@ -74,6 +75,7 @@ export class View {
   readonly #governor = new Governor();
   #detail: Detail | 'auto' = 'auto';
   #quality = QUALITY.high;
+  #warmUp: Generator<void> | null = null;
 
   constructor(canvas: HTMLCanvasElement, link: BuildLink) {
     this.renderer = createRenderer(canvas);
@@ -128,6 +130,12 @@ export class View {
   /** What is drawn now, whether chosen or found. */
   get detail(): Detail {
     return (Object.keys(QUALITY) as Detail[]).find((name) => QUALITY[name] === this.#quality)!;
+  }
+
+  /** Gets a little more ready of what the player has yet to see. Call it on every frame. True once there is nothing left. */
+  warmUp(): boolean {
+    this.#warmUp ??= warmUp(this.renderer, this.#world, this.#camera);
+    return this.#warmUp.next().done === true;
   }
 
   /** Call once per frame that is really shown, with the seconds since the last, for `auto`. */

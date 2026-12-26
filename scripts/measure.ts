@@ -58,7 +58,11 @@ async function see(page: Page, address: string, factories: readonly string[], si
   const problems = collectProblems(page);
   await page.goto(address);
   await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
-  await page.evaluate(() => window.testInterface!.setDetail('high'));
+  const steps = await page.evaluate(() => {
+    window.testInterface!.setDetail('high');
+    return window.testInterface!.warmUp();
+  });
+  console.log(`  Getting ready while the title is open: ${steps.reduce((sum, step) => sum + step, 0).toFixed(0)} ms in ${steps.length} steps, the longest ${Math.max(...steps).toFixed(0)} ms`);
   for (const name of factories) {
     const { start, seconds } = scenarios[name]!;
     const views = await page.evaluate(({ save, seconds }) => {

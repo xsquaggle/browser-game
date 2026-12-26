@@ -1,6 +1,5 @@
-import { BufferAttribute, InstancedBufferGeometry } from 'three';
+import { InstancedBufferGeometry } from 'three';
 import type { BufferGeometry, Mesh, Object3D } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boundsOf } from '../models/bounds.ts';
 import { getModel } from '../models/registry.ts';
 import { TICKS_PER_SECOND, cellCount } from '../sim/index.ts';
@@ -23,7 +22,7 @@ import type { Routes } from './route.ts';
 import { Station } from './station.ts';
 import { walkedAfter } from './strip-placement.ts';
 import type { StripPlacement } from './strip-placement.ts';
-import { modelsOf } from './varieties.ts';
+import { allIn, modelsOf } from './varieties.ts';
 
 type ReadonlyStrip = DeepReadonly<Strip>;
 
@@ -58,7 +57,7 @@ export class Things {
   /** The tick at which the next sheep on its way reaches its spot. */
   #walkingUntil = Infinity;
 
-  /** `falling` shows what is in the air between two places on the land. */
+  /** `falling` knows what is in the air between two places on the land. */
   constructor(parent: Object3D, placement: StripPlacement, falling: Falling) {
     this.#parent = parent;
     this.#falling = falling;
@@ -72,6 +71,14 @@ export class Things {
 
   setQuality({ nearDistance }: Quality): void {
     this.#near.setReach(nearDistance);
+  }
+
+  /** Makes the pools for everything that may ever stand here, before the first of it does. */
+  prepare(): void {
+    for (const { field } of KINDS) {
+      for (const pool of this.#poolsOf(field)) pool.end();
+      this.#shadows.get(field)!.end();
+    }
   }
 
   /**
@@ -90,7 +97,8 @@ export class Things {
     if (cleared) this.#goingUntil = -Infinity;
     const arrived = moment.now > this.#walkingUntil;
     if (this.#near.update(strips, eye, routes) || stirred || cleared || arrived) this.#fill(strips, moment.now);
-    this.#nets.sync(strips, moment.now, this.#hoists?.sync(state, moment, events, routes[0] !== undefined));
+    const carried = this.#hoists?.sync(state, moment, events, routes[0] !== undefined) ?? [];
+    this.#nets.sync(strips, moment.now, carried, this.#falling.seen(moment.now / TICKS_PER_SECOND));
   }
 
   /** Lets whatever came off the land fall through the air. */
@@ -279,12 +287,12 @@ export class ThingShape {
   readonly thingWay = new GrowingAttribute('thingWay', 4);
   readonly instanceLook = new GrowingAttribute('instanceLook', 4);
 
-  constructor(parent: Object3D, name: string, shape: BufferGeometry, material: MaterialKey, { things, shadows }: StripPlacement, onlyShadow = false) {
+  constructor(parent: Object3D, name: string, shape: BufferGeometry, material: MaterialKey, { things, severalThings }: StripPlacement, onlyShadow = false) {
     // The buffers of this geometry are freed when they grow, so it needs a copy of its own.
     const own = shape.clone();
     this.geometry.setIndex(own.index);
     for (const [name, attribute] of Object.entries(own.attributes)) this.geometry.setAttribute(name, attribute);
-    this.mesh = addToStrip(parent, name, this.geometry, materialFor(material, onlyShadow ? shadows : things), onlyShadow);
+    this.mesh = addToStrip(parent, name, this.geometry, materialFor(material, onlyShadow ? severalThings : things), onlyShadow);
     if (onlyShadow) onlyCastShadow(this.mesh, this.geometry, () => this.onStrip.count);
   }
 
@@ -322,12 +330,4 @@ class ThingShadows extends ThingShape {
   protected override attributes(): GrowingAttribute[] {
     return [...super.attributes(), this.variety];
   }
-}
-
-/** One geometry of several, in which every vertex knows which one it came from. */
-function allIn(shapes: readonly BufferGeometry[]): BufferGeometry {
-  return mergeGeometries(shapes.map((shape, number) => {
-    const { count } = shape.getAttribute('position');
-    return shape.clone().setAttribute('ofVariety', new BufferAttribute(new Float32Array(count).fill(number), 1));
-  }));
 }

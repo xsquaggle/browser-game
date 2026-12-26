@@ -42,6 +42,11 @@ export class Strips implements Spots, Tops {
     this.#things.setQuality(quality);
   }
 
+  /** Makes the pools for what does not stand there yet. */
+  prepare(): void {
+    this.#things.prepare();
+  }
+
   /**
    * `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. The
    * land that `marked` stands for lights up. `events` are what has happened since the last call, and

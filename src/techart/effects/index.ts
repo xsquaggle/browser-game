@@ -20,14 +20,14 @@ export { SPLICE_LASTS, stitchLands } from './splice.ts';
 export class Effects {
   /** Add this to the scene. */
   readonly group = new Group();
-  readonly falling = new Falling(this.group);
+  /** Not in the group: it is drawn together with what lies in the nets. */
+  readonly falling = new Falling();
   readonly fares = new Fares(this.group);
   readonly splice = new Splice(this.group);
   readonly #snowfall = new Snowfall(this.group);
 
   /** Call it on every frame. `snow` lists the machines that let it snow right now. */
   update(now: number, snow: readonly SnowSource[] = []): void {
-    this.falling.update(now);
     this.fares.update(now);
     this.splice.update(now);
     this.#snowfall.update(now, snow);
@@ -41,7 +41,6 @@ export class Effects {
   }
 
   dispose(): void {
-    this.falling.dispose();
     this.fares.dispose();
     this.splice.dispose();
     this.#snowfall.dispose();

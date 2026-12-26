@@ -17,6 +17,8 @@ export interface LandCopy {
   rise?: number;
   /** How the land goes on from there. Only for the placement `draped`. */
   lie?: Lie;
+  /** Which shape it shows. Only for the placement `severalBent`. */
+  variety?: number;
 }
 
 /**
@@ -32,6 +34,7 @@ export class LandPool {
   readonly #onStrip = new GrowingAttribute('onStrip', 4);
   readonly #stripBase = new GrowingAttribute('stripBase', 2);
   readonly #landLie: GrowingAttribute | null;
+  readonly #variety: GrowingAttribute | null;
   readonly #livery = new GrowingAttribute('livery', 2);
   readonly #look = new GrowingAttribute('instanceLook', 4);
   readonly #geometry = new InstancedBufferGeometry();
@@ -40,6 +43,7 @@ export class LandPool {
 
   constructor(parent: Object3D, name: string, geometry: BufferGeometry, materials: DrawMaterials, shadow: Shadow, draped = false) {
     this.#landLie = draped ? new GrowingAttribute('landLie', 4) : null;
+    this.#variety = geometry.hasAttribute('ofVariety') ? new GrowingAttribute('variety', 1) : null;
     this.#geometry.setIndex(geometry.index);
     for (const [name, attribute] of Object.entries(geometry.attributes)) this.#geometry.setAttribute(name, attribute);
     this.#mesh = addToStrip(parent, name, this.#geometry, materials, shadow !== 'none');
@@ -51,10 +55,11 @@ export class LandPool {
     for (const attribute of this.#attributes()) attribute.begin();
   }
 
-  add(strip: number, along: number, z: number, { size = 1, turn = 0, inkA = 0, inkB = 0, snow = false, rise = 0, lie = LEVEL }: LandCopy = {}): void {
+  add(strip: number, along: number, z: number, { size = 1, turn = 0, inkA = 0, inkB = 0, snow = false, rise = 0, lie = LEVEL, variety = 0 }: LandCopy = {}): void {
     this.#onStrip.push(along, z, turn, size);
     this.#stripBase.push(strip, rise);
     this.#landLie?.push(...lie);
+    this.#variety?.push(variety);
     this.#livery.push(inkA, inkB);
     this.#look.push(0, snow ? 1 : 0, 0, 0.5);
   }
@@ -66,7 +71,6 @@ export class LandPool {
   }
 
   #attributes(): GrowingAttribute[] {
-    const all = [this.#onStrip, this.#stripBase, this.#livery, this.#look];
-    return this.#landLie ? [...all, this.#landLie] : all;
+    return [this.#onStrip, this.#stripBase, this.#livery, this.#look, this.#landLie, this.#variety].filter((one) => one !== null);
   }
 }

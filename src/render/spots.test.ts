@@ -86,13 +86,15 @@ describe('the spot of the crank', () => {
     const state = stateWith({ phase: 'stage', sectionsPerMinute: 16, machines: [] });
     state.locomotive = false;
     const strip = mainStrip(state);
-    const { x, y, size } = regulatorAt(worksOf(state), 0);
+    const { x, y, z, size } = regulatorAt(worksOf(state), 0);
     const seen = new Set<string>();
     for (let quarter = 0; quarter < 8; quarter++) {
       strip.phase = (quarter % 2) / 2;
       strip.steps = Math.floor(quarter / 2);
       const spot = crankSpot(state, worksOf(state), 1)!;
-      expect(Math.hypot(spot.x - x, spot.y - y)).toBeCloseTo(REGULATOR.arm * size);
+      // It is seen from the seat and a little from the side, which hardly shortens the arm.
+      expect(Math.abs(Math.hypot(spot.x - x, spot.y - y) - REGULATOR.arm * size)).toBeLessThan(0.06);
+      expect(spot.z).toBeGreaterThan(z + 0.1);
       seen.add(`${spot.x > x} ${spot.y > y}`);
     }
     expect(seen.size).toBe(4);
