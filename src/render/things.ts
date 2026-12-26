@@ -16,6 +16,7 @@ import { addToStrip, isHidden, landHeight, onlyCastShadow, stripWidth } from './
 import { JUMP, travelOf } from './motion.ts';
 import type { Moment, Spot } from './motion.ts';
 import { NearSections } from './near-sections.ts';
+import { Hoists } from './hoists.ts';
 import { NetLoads } from './net-loads.ts';
 import type { Quality } from './quality.ts';
 import type { Routes } from './route.ts';
@@ -41,6 +42,7 @@ export class Things {
   readonly #placement: StripPlacement;
   readonly #falling: Falling;
   readonly #nets: NetLoads;
+  readonly #hoists: Hoists | null;
   readonly #holes: Holes;
   readonly #near = new NearSections();
   /** Only the main strip has one. */
@@ -61,6 +63,7 @@ export class Things {
     this.#parent = parent;
     this.#falling = falling;
     this.#nets = new NetLoads(parent, this.#shapeOf);
+    this.#hoists = Hoists.isThere ? new Hoists(parent, this.#nets) : null;
     this.#holes = new Holes(parent, placement);
     this.#placement = placement;
     this.#station = new Station(parent, placement);
@@ -87,7 +90,7 @@ export class Things {
     if (cleared) this.#goingUntil = -Infinity;
     const arrived = moment.now > this.#walkingUntil;
     if (this.#near.update(strips, eye, routes) || stirred || cleared || arrived) this.#fill(strips, moment.now);
-    this.#nets.sync(strips, moment.now);
+    this.#nets.sync(strips, moment.now, this.#hoists?.sync(state, moment, events, routes[0] !== undefined));
   }
 
   /** Lets whatever came off the land fall through the air. */

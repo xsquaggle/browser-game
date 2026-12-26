@@ -12,18 +12,22 @@ export class ModelBatch {
   readonly poses: readonly Matrix4[];
   readonly #rig: Rig;
   readonly #pools: readonly InstancePool[];
-  /** The pool of each part, in the order of the parts. */
-  readonly #poolOf: readonly InstancePool[];
+  /** The pool of each part, in the order of the parts. Null for a part that is left out. */
+  readonly #poolOf: readonly (InstancePool | null)[];
 
-  /** With `instead`, every part is drawn in that and casts no shadow. For the placement preview. */
-  constructor(parent: Object3D, modelId: string, animation: Animation | null, instead?: Material) {
+  /**
+   * With `instead`, every part is drawn in that and casts no shadow. For the placement preview. On show in the model room
+   * every part casts one, because that costs nothing there, and those that are named in `without` are left out.
+   */
+  constructor(parent: Object3D, modelId: string, animation: Animation | null, instead?: Material, onShow?: { without: readonly string[] }) {
     const { parts } = getModel(modelId);
     this.#rig = new Rig(parts, animation);
     this.poses = this.#rig.poses;
     const made: { geometry: BufferGeometry; surface: Material; casts: boolean; pool: InstancePool }[] = [];
-    this.#poolOf = parts.map(({ geometry, material, castsShadow }) => {
+    this.#poolOf = parts.map(({ name, geometry, material, castsShadow }) => {
+      if (onShow?.without.includes(name)) return null;
       const surface = instead ?? materialFor(material).surface;
-      const casts = !instead && castsShadow !== false;
+      const casts = !instead && (onShow !== undefined || castsShadow !== false);
       const twin = made.find((other) => other.surface === surface && other.casts === casts && isSameShape(other.geometry, geometry));
       if (twin) return twin.pool;
       const pool = new InstancePool(parent, geometry, surface, casts);
@@ -41,7 +45,7 @@ export class ModelBatch {
   /** `casts` is false where the sun does not reach. */
   add(world: Matrix4, input: AnimationInput, look: Readonly<InstanceLook> = PLAIN_LOOK, casts = true): void {
     this.#rig.pose(world, input);
-    for (let i = 0; i < this.#poolOf.length; i++) this.#poolOf[i]!.add(this.poses[i]!, look, casts);
+    for (let i = 0; i < this.#poolOf.length; i++) this.#poolOf[i]?.add(this.poses[i]!, look, casts);
   }
 
   end(): void {

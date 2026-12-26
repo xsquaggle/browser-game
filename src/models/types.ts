@@ -30,7 +30,7 @@ export interface ModelPart {
 
 /**
  * How the model room shows a model until the player takes hold of it. Write one only if the usual start does not suit
- * the model: a machine starts from the left, over its drum, and everything else with its front to the player.
+ * the model: a machine starts from the left with its drum in sight, and everything else with its front to the player.
  */
 export interface FirstLook {
   /** Degrees on the turntable, as in `npm run shots:model`. */
@@ -39,8 +39,14 @@ export interface FirstLook {
   tilt?: number;
   /** For what is only ever used hanging. `turn` and `tilt` are then those of the hanging model. */
   hanging?: true;
-  /** Too dark for the moon, so it is turned over in daylight. */
-  byDay?: true;
+  /** Seconds into its movement. A machine has begun two seconds before, so that its rest is seen from in front. */
+  seconds?: number;
+  /** A part that travels. The table goes along with it, so that it stays where it is and the rest goes by. */
+  follow?: string;
+  /** Parts that may run out of the picture, such as the chain that a piece hangs from. The rest fills it. */
+  beside?: readonly string[];
+  /** Parts that are not shown, because they would hide the rest. */
+  without?: readonly string[];
 }
 
 interface Shown {
