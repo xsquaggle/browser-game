@@ -11,6 +11,7 @@ import type { InterfaceLink } from './index.ts';
 import { Journal } from './journal.ts';
 import type { Kept } from './kept.ts';
 import { MachineLabel } from './label.ts';
+import { Lessons } from './lessons/lessons.ts';
 import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
 import { Offers } from './offers.ts';
@@ -41,6 +42,7 @@ export class Hud {
   readonly #hint = new Hint();
   readonly #opening: Opening;
   readonly #ending: Ending;
+  readonly #lessons: Lessons;
   readonly #seat: HTMLButtonElement;
   readonly #seatName = h('span');
   readonly #menu: HTMLButtonElement;
@@ -54,6 +56,7 @@ export class Hud {
   constructor(parent: HTMLElement, link: InterfaceLink, kept: Kept, save: () => void, openMenu: () => void) {
     this.#link = link;
     const { builder } = link.view;
+    this.#lessons = new Lessons({ view: link.view, kept, save, playCue: (name) => link.playCue(name), page: () => this.root });
     const playCue = link.playCue.bind(link);
     const tell = (text: string) => this.#hint.tell(text);
     this.#notices = new Notices(kept, save, playCue);
@@ -101,9 +104,10 @@ export class Hud {
 
     this.root = h('div', 'ui',
       this.#label.string,
+      this.#lessons.pointer.root,
       h('div', 'top',
         h('div', 'top-left', this.#board.root, this.#offers.root),
-        h('div', 'top-middle', this.#notices.root),
+        h('div', 'top-middle', this.#notices.root, this.#lessons.root),
         h('div', 'top-right', h('div', 'passes', this.#seat, this.#menu), this.#label.root),
       ),
       h('div', 'desk',
@@ -206,7 +210,10 @@ export class Hud {
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
     this.#label.update(state, this.#journal, status.tool === 'hand' ? selected : null);
     const isStaged = this.#link.view.bare === true;
-    this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged });
+    this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged, hold: this.#lessons.isBusy });
+    const isAway = isStaged || this.root.inert || this.#notices.isShown;
+    this.#lessons.update(state, this.#journal, seconds, { bay: this.#opening.bay, isAway });
+    setClass(this.root, 'calm', this.#lessons.asks);
 
     this.#unsaid = this.#passengers.update(state, events, seconds) ?? this.#unsaid;
     if (isStaged) this.#speech.hush();
@@ -226,7 +233,7 @@ export class Hud {
 
   /** Everything that lies on the picture and stays there for a while. */
   #papers(): DOMRect[] {
-    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#seat, this.#menu, this.#label.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
+    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#lessons.root, this.#seat, this.#menu, this.#label.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
     return roots.map((root) => root.getBoundingClientRect()).filter(({ width }) => width > 0);
   }
 

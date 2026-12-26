@@ -28,6 +28,7 @@ export interface InterfaceLink {
   view: Pick<
     View,
     | 'builder' | 'director' | 'controls' | 'machineOnScreen' | 'speakerOnScreen' | 'act'
+    | 'placeOnScreen' | 'bayOnScreen' | 'crankOnScreen'
     | 'setMargins' | 'setDetail' | 'markPeg' | 'markBay' | 'showModel' | 'showWorld'
   > & {
     /** What is on in the last scene, or null outside of it. */
