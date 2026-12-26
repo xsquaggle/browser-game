@@ -264,6 +264,18 @@ is fine for a few degrees. It does not work on anything that a `Placement` puts 
 says how hard things swing: with the belt's speed, late to start and late to settle, through
 `setSway(shake, seconds)` in `src/techart/style/sway.ts`. So far the work lamps and the sandbags of the sky hang.
 
+**The sky is three cloths.** The morning is the fixture `sky-cloth`. Noon (`sky-cloth-noon`) is due once the
+Undercroft is open and evening (`sky-cloth-evening`) once the strip is joined. A new run begins in the morning.
+A later cloth is let down in front of the older ones, out of a slot under the gallery, while its sandbags come up
+behind it: `Skies` in `src/render/hall-life.ts` says when, and `LetDown` in `src/techart/effects/let-down.ts`
+draws it. A cloth sets out only while the player is in the shed and no scene is on, because from the seat its
+edge must never show. If they take a seat meanwhile, it hurries. A loaded game finds the sky that it had. Their
+measures are shared in `src/models/parts/sky.ts`, where `letDown()` gives a later cloth its three parts: `cloth`,
+`hauling` (its ropes) and `weights` (its sandbags). Each cloth hangs a little in front of the one before, and all
+of them behind the sun and its wire. Only the cloth has other colours: the light on the stage and the land stays
+as it is. It costs two draw calls, and three while the evening comes down in front of the noon. Nothing of it
+casts a shadow.
+
 **Hills** are instances of a few shapes. A `Relief` (`src/models/parts/relief.ts`) lists the shapes, and which cell of a
 section raises which of them, and where: five hills to a section, all inside it, so that one flat section between two raised
 ones is seen to be flat. It also says how large the things on that strip are and where they stand on raised ground.

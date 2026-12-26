@@ -94,7 +94,7 @@ export class World {
   readonly #bell = new Bell();
   readonly #passengers = new Passengers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
-  readonly #hallLife = new HallLife();
+  readonly #hallLife = new HallLife(this.stage.content);
   readonly #preview = new PlacementPreview(this.stage.content);
   readonly #crane = Crane.isThere ? new Crane(this.stage.content, (kind, at) => this.#showHanging(kind, at)) : null;
   readonly #cues: string[] = [];
@@ -168,7 +168,7 @@ export class World {
     this.#fixtures.coin = this.#happenings.coinAt(now);
     this.#fixtures.sinceBell = this.#bell.sync(state, events, now / TICKS_PER_SECOND);
     this.#syncNight(state, builder, seconds, staging);
-    this.#hallLife.sync(state.strips[0]!, this.#moment, seconds);
+    this.#hallLife.sync(state, worksOf(state), this.#moment, seconds, inside, staging, real);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, this.#told(events, staging), staging);
     this.#syncLight(staging);
