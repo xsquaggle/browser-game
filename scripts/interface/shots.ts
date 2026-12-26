@@ -260,6 +260,8 @@ const scenes: Record<string, Scene> = {
     act: (page) => page.evaluate(() => document.querySelector('.rows')!.scrollTo(0, 60)),
   },
   late: { layout: late, change: (state) => { state.money = 48_210; }, seconds: 120 },
+  // Money enough for the next delivery, which waits for the splice all the same.
+  waiting: { layout: late, change: (state) => { state.money = 48_210; state.unlocked = state.unlocked.filter((id) => !['weather-loft', 'shaker'].includes(id)); }, seconds: 60 },
   // People wait on the platform, and the Company says so.
   notice: {
     layout: { ...pegs, levels: { boiler: 2 }, sectionsPerMinute: 12 },
@@ -271,6 +273,47 @@ const scenes: Record<string, Scene> = {
     layout: loop,
     change: (state) => { state.money = 48_210; },
     seconds: 280,
+  },
+  // The night carriage hangs under the return run: its tickets, and its label.
+  berth: {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: (page) => page.locator('.tickets.night .stop').click(),
+  },
+  'return-ticket': {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: (page) => page.locator('.tickets.night .slot').nth(2).hover(),
+  },
+  // It changed on its way home, and again before it came back to the window.
+  'new-again': {
+    layout: { ...loop, night: 2, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 8, pegs: '10101010' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 400,
+    act: (page) => page.evaluate(() => {
+      const isNew = () => document.querySelector('.line')!.textContent!.includes('new again');
+      for (const slot of document.querySelectorAll('.tickets.day .slot')) {
+        slot.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        window.testInterface!.advanceCamera(0.1);
+        if (isNew()) return;
+      }
+    }),
+  },
+  // What a part would do for both halves of a ticket.
+  'night-fitting': {
+    layout: { ...loop, night: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 6_200; },
+    seconds: 130,
+    act: turnOver('Shaker', (page) => page.locator('.part').first().hover()),
+  },
+  // The land has come round once. A ticket is compared with what the place looked like then.
+  'last-lap': {
+    layout: loop,
+    change: (state) => { state.money = 48_210; },
+    seconds: 280,
+    act: (page) => page.locator('.tickets.day .slot').nth(4).hover(),
   },
   stop: { layout: finished, seconds: 100 },
   // Close enough to let go.

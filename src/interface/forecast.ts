@@ -11,9 +11,10 @@ import { tuning } from '../content/tuning.ts';
 import { Journal } from './journal.ts';
 import type { Ticket } from './journal.ts';
 
-/** The last eight tickets of a run ahead, and what a minute pays by then. */
+/** The last eight tickets of a run ahead, by day and by night, and what a minute pays by then. */
 export interface Outlook {
   tickets: readonly (Ticket | null)[];
+  nights: readonly (Ticket | null)[];
   perMinute: number;
 }
 
@@ -109,6 +110,7 @@ export class Trial {
       this.#journal.update(state, events);
       if (main.steps <= this.#from) continue;
       for (const event of events) {
+        if (event.type === 'night-seen') this.#paid += event.paid;
         if (event.type !== 'section-seen' || event.strip !== MAIN) continue;
         this.#paid += event.paid;
         this.#seen += 1;
@@ -119,7 +121,8 @@ export class Trial {
 
   get outlook(): Outlook {
     const sectionsPerMinute = (mainStrip(this.#simulation.state).speed * 60) / CELLS_PER_SECTION;
-    return { tickets: [...this.#journal.tickets], perMinute: this.#seen > 0 ? (this.#paid / this.#seen) * sectionsPerMinute : 0 };
+    const { tickets, nights } = this.#journal;
+    return { tickets: [...tickets], nights: [...nights], perMinute: this.#seen > 0 ? (this.#paid / this.#seen) * sectionsPerMinute : 0 };
   }
 }
 
@@ -179,18 +182,20 @@ export class Forecast {
   }
 }
 
-function compare({ tickets, perMinute }: Outlook, asItIs: Outlook): Comparison {
+function compare({ tickets, nights, perMinute }: Outlook, asItIs: Outlook): Comparison {
+  const against = (before: Outlook['tickets']) => (ticket: Ticket | null, i: number) => ticket && { ...ticket, change: ticket.paid - (before[i]?.paid ?? 0) };
   return {
     perMinute,
     gain: perMinute - asItIs.perMinute,
-    tickets: tickets.map((ticket, i) => ticket && { ...ticket, change: ticket.paid - (asItIs.tickets[i]?.paid ?? 0) }),
+    tickets: tickets.map(against(asItIs.tickets)),
+    nights: nights.map(against(asItIs.nights)),
   };
 }
 
 /** Everything that the player can change about the works. */
-function keyOf({ machines, regulator, levels, unlocked, shafts }: ReadonlyState, options: readonly Option[]): string {
+function keyOf({ machines, regulator, levels, unlocked, shafts, night }: ReadonlyState, options: readonly Option[]): string {
   return JSON.stringify([
-    regulator, levels, unlocked.length, Object.values(shafts).map(({ setFast }) => Number(setFast)), options.map(({ id }) => id),
+    regulator, levels, unlocked.length, night, Object.values(shafts).map(({ setFast }) => Number(setFast)), options.map(({ id }) => id),
     machines.map(({ id, run, bay, pegs, fitting, feels }) => [id, run, bay, pegs.map(Number).join(''), fitting, feels]),
   ]);
 }

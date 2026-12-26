@@ -13,6 +13,8 @@ const MADE_BY: Readonly<Record<string, Thing>> = {
 };
 /** A machine that let land go by counts as too slow for this many seconds. */
 const OUTPACED_SECONDS = 15;
+/** A Shaker that has not struck for this many seconds has stopped. */
+const BANGING_SECONDS = 3;
 /** The regulator has come to rest after this many seconds, and moved if by this many mph. */
 const SETTLED_SECONDS = 1;
 const NOTICEABLE_MPH = 4;
@@ -21,7 +23,7 @@ const AWAY_SECONDS = 60;
 
 /**
  * Turns what the simulation reports into what passengers notice. It leaves out everything that
- * happens below the stage or behind the backcloth.
+ * happens below the stage or behind the backcloth, unless the night carriage hangs beside it.
  */
 export class Hearing {
   /** Newest first, and at least a lap of it once the land goes round. */
@@ -29,6 +31,8 @@ export class Hearing {
   /** How many have passed since the splice. Before it, there were no laps. */
   #passedInLoop = 0;
   readonly #outpaced = new Map<Thing, number>();
+  readonly #nights: Passing[] = [];
+  #struckAt = -Infinity;
   #behind: Passing | null = null;
   #seconds = 0;
   #speed: { mph: number; since: number } | null = null;
@@ -68,7 +72,14 @@ export class Hearing {
         this.#passed.length = Math.min(this.#passed.length, MAX_SECTIONS + 1);
         this.#passedInLoop++;
         return { type: event.sight === 'station' ? 'station-passed' : 'land-passed' };
+      case 'night-seen':
+        this.#nights.unshift(passing(event));
+        this.#nights.length = Math.min(this.#nights.length, MEMORY);
+        return { type: event.sight === 'station' ? 'night-station-passed' : 'night-passed' };
+      case 'night-hung':
+        return { type: 'night-moved' };
       case 'machine-beat': {
+        if (event.kind === 'shaker' && event.outcome === 'struck' && event.strip === MAIN) this.#struckAt = this.#seconds;
         const thing = MADE_BY[event.kind];
         if (thing && event.outcome === 'busy' && event.strip === MAIN) this.#outpaced.set(thing, this.#seconds);
         return null;
@@ -82,6 +93,7 @@ export class Hearing {
       case 'locomotive-started':
         return { type: 'engine-started' };
       case 'unlocked':
+        if (event.id === 'night-carriage') return { type: 'night-began' };
         return event.id === 'mountain-strip' ? { type: 'mountains-arrived' } : null;
       case 'upgraded':
         return event.id === 'carriage' ? { type: 'carriage-added' } : null;
@@ -102,6 +114,8 @@ export class Hearing {
     return {
       passed: this.#passed.slice(0, MEMORY),
       lapAgo: land.joined && this.#passedInLoop > lap ? (this.#passed[lap] ?? null) : null,
+      nights: this.#nights,
+      banging: this.#seconds - this.#struckAt < BANGING_SECONDS && !isPadded(state),
       behind: this.#behind,
       outpaced: new Set(outpaced.map(([thing]) => thing)),
       mph: milesAnHour(state),
@@ -117,7 +131,11 @@ export class Hearing {
   }
 }
 
-function passing({ sight, cover, because }: SectionSeen): Passing {
+/** With felt on its beaters a Shaker lets people sleep. */
+const isPadded = ({ machines }: ReadonlyState): boolean =>
+  machines.every(({ kind, strip, fitting }) => kind !== 'shaker' || strip !== MAIN || fitting === 'felt');
+
+function passing({ sight, cover, because }: Pick<SectionSeen, 'sight' | 'cover' | 'because'>): Passing {
   const [scene = '', snow] = sight.split('+');
   return { scene: scene.replace(/^scene-/, '') as Passing['scene'], snowy: snow === 'snow', cover, because };
 }

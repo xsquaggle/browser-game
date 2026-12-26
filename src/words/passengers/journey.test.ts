@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Simulation, TICKS_PER_SECOND, createState } from '../../sim/index.ts';
-import type { Command } from '../../sim/index.ts';
+import type { Command, SimEvent } from '../../sim/index.ts';
 import { Chatter } from './chatter.ts';
 import type { Remark } from './chatter.ts';
 import { CONDITIONS, holding } from './conditions.ts';
@@ -47,15 +47,26 @@ class Journey {
   ride(seconds: number): this {
     for (let tick = 0; tick < seconds * TICKS_PER_SECOND; tick++) {
       this.#sim.step();
-      this.seconds += 1 / TICKS_PER_SECOND;
-      this.#chatter.wait(1 / TICKS_PER_SECOND);
-      this.#hearing.hear(this.state, this.#sim.takeEvents(), 1 / TICKS_PER_SECOND, (outlook, notice) => {
-        for (const condition of holding(outlook, notice)) this.held.add(condition);
-        const remark = this.#chatter.notice(outlook, notice);
-        if (remark) this.said.push({ ...remark, at: this.seconds });
-      });
+      this.#listen(this.#sim.takeEvents(), 1 / TICKS_PER_SECOND);
     }
     return this;
+  }
+
+  /** The night carriage is not on sale yet, so it is hung by hand. Once it is, this is `unlock('night-carriage')`. */
+  hangNightCarriage(bay: number): this {
+    Object.assign(this.state, { night: bay });
+    this.#listen([{ type: 'unlocked', id: 'night-carriage' }], 0);
+    return this;
+  }
+
+  #listen(events: readonly SimEvent[], seconds: number): void {
+    this.seconds += seconds;
+    this.#chatter.wait(seconds);
+    this.#hearing.hear(this.state, events, seconds, (outlook, notice) => {
+      for (const condition of holding(outlook, notice)) this.held.add(condition);
+      const remark = this.#chatter.notice(outlook, notice);
+      if (remark) this.said.push({ ...remark, at: this.seconds });
+    });
   }
 
   /** Until the land that is now under the first machines has passed the window. */
@@ -119,13 +130,15 @@ function play(): Journey {
   j.place('crimper', 'stage', 0, all, 'far');
   j.place('flocker', 'stage', 3, all, 'far');
   while (!j.state.strips[0]!.joined) j.ride(10);
-  j.ride(400);
+  // The night carriage: first where it sees what the window saw, then behind machines that change it on its way.
+  j.hangNightCarriage(8).ride(400);
   // Snow over sheep, then a loop in which everything is shaken off and made again as something else.
   j.do(unlock('weather-loft'));
   const loft = j.place('weather-loft', 'stage', 0, all);
   j.do(...upgrade('shafts'), { type: 'set-shaft', run: 'stage', fast: true });
   j.do(speed(16)).ride(240).do(...scrap(loft), speed(36));
   const shakers = [j.place('shaker', 'return', 5, all), j.place('shaker', 'return', 3, all)];
+  j.do({ type: 'hang-night', bay: 1 });
   compose(all, none, all, none);
   compose(all, none, all, none);
   compose(none, all, none, all);

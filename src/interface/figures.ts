@@ -22,17 +22,18 @@ export function price(amount: number): string {
   return amount > 0 ? pounds(amount) : labels.shop.free;
 }
 
-/** As short as possible, for the space under a ticket. */
-export function brief(amount: number): string {
+/** As short as possible, for the space under a ticket. `narrow` leaves room for three digits. */
+export function brief(amount: number, narrow = false): string {
   const size = Math.abs(amount);
+  if (narrow && size >= 999.5) return `${(size / 1000).toFixed(size < 9_950 ? 1 : 0)}k`;
   if (size < 9.95) return size.toFixed(1).replace(/\.0$/, '');
   if (size < 9999.5) return whole.format(size);
   return `${(size / 1000).toFixed(size < 99_950 ? 1 : 0)}k`;
 }
 
 /** A difference, with its sign. */
-export function signed(amount: number): string {
-  return `${amount < 0 ? '−' : '+'}${brief(amount)}`;
+export function signed(amount: number, narrow = false): string {
+  return `${amount < 0 ? (narrow ? '-' : '−') : '+'}${brief(amount, narrow)}`;
 }
 
 export function percent(share: number): string {
