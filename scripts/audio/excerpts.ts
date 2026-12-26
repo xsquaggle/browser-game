@@ -178,6 +178,15 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     seconds: 60,
     moments: [lateFactory(TOP_SPEED), { at: 34, inside: 1 }, { at: 44, inside: 0 }],
   }),
+  /** From the shed to a seat among the sleepers, and out again. */
+  'night-seat': () => ({
+    seconds: 44,
+    moments: [
+      lateFactory(36),
+      { at: 0, seat: null }, { at: 6, inside: 0.4 }, { at: 6.4, inside: 1 }, { at: 6.8, seat: 'night' },
+      { at: 38, seat: null }, { at: 38.6, inside: 0.5 }, { at: 39, inside: 0 },
+    ],
+  }),
   arrivals,
   splice,
   ending,

@@ -239,6 +239,17 @@ export const recipes: readonly Recipe[] = [
     3, 4, 1702, '3c294d14-af74-4ad3-ba07-c67c4f59ec8f', [[3, 0, 2]],
     'music, melody, speech, words, reverb, echo, hum, background noise, alarm, fast ringing, electric bell, church bell, chimes',
   )),
+  // Ten sleepers in the night carriage breathe with these, each at a speed of their own.
+  phrase('breath', { highpass: 180, fade: 0.7 }, request(
+    'One person fast asleep breathes in softly and then out slowly through the nose, one single calm relaxed breath, close microphone, dry, no reverb',
+    4, 4, 1801, '177ca3ba-d662-4fb5-ab87-5c89fea78b03', [[0, 0.65, 2.2], [2, 0.15, 2]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, snoring, gasping, panting, sigh, moan, wind',
+  )),
+  phrase('snore', { highpass: 120, fade: 0.5 }, request(
+    'One quiet comfortable little snore of an old gentleman fast asleep, soft rattle breathing in, then a long gentle puff through the lips, close microphone, dry, no reverb',
+    4, 4, 1802, '226ad46e-e295-43af-bd4f-83b122881de9', [[1, 0.15, 2.1]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, loud snoring, choking, pig, growl',
+  )),
   // Only the knock. The paper is that of `open`.
   blow('stands', { highpass: 60 }, request(
     'A big sheet of stiff card springs open like a pop-up book and stands up, quick crisp paper unfolding, then one single wooden knock as it locks into place, close microphone, dry, no reverb',

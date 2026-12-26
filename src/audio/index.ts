@@ -10,8 +10,10 @@ export type { Rolling };
 export interface Listener {
   /** How far the frame lies between the last tick (0) and the next (1). */
   alpha: number;
-  /** 0 in the shed, 1 inside the carriage. */
+  /** 0 in the shed, 1 inside a carriage. */
   inside: number;
+  /** Which carriage one sits in. Null out in the shed and on the way, and `inside` is the same for both. */
+  seat?: 'day' | 'night' | null;
   /** Camera position in metres, and the direction to its right. */
   position: { x: number; y: number; z: number };
   right: { x: number; y: number; z: number };

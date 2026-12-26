@@ -24,6 +24,8 @@ export interface Settings {
   undercroft: boolean;
   spliced: boolean;
   mountains: boolean;
+  /** The night carriage hangs under the belt. */
+  night: boolean;
   /** The locomotive turns the belt, and not the crank. */
   locomotive: boolean;
 }
@@ -32,7 +34,7 @@ export const ALL_PEGS = Array.from({ length: CELLS_PER_SECTION }, () => true);
 const BAYS_PER_RUN = 10;
 
 export class PretendFactory {
-  readonly settings: Settings = { speed: 0, machines: [], undercroft: false, spliced: false, mountains: false, locomotive: false };
+  readonly settings: Settings = { speed: 0, machines: [], undercroft: false, spliced: false, mountains: false, night: false, locomotive: false };
   readonly state: SimState = createState();
   #owed = 0;
   /** Events for the next call of advance(). */
@@ -67,6 +69,7 @@ export class PretendFactory {
       strip.joined = spliced;
     });
     this.state.locomotive = this.settings.locomotive;
+    this.state.night = this.settings.night ? 7 : null;
     // Nothing stops a loop but the station.
     this.state.arrival = spliced && speed === 0 ? 'arrived' : 'running';
     this.state.machines = machines.map(({ kind, pegs, fitting }, i) => ({

@@ -763,6 +763,10 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Errors.** Nothing that goes wrong in sound reaches the frame. Each error is logged once, and the game plays on.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
+- **The seat in the night carriage.** `listener.seat` is `'day'`, `'night'`, or null out in the shed and on the way. At
+  `'night'` the shed is muffled further, the passengers of the day train can hardly be heard, and what is at the place `berth`
+  is: ten sleepers breathing, a dull clack, the belt outside, and the tune as a lullaby on a music box alone. All of it lasts until
+  `inside` is back at 0, so the way out needs nothing.
 - **Moving with the tune.** `audio.tune()` gives the note of the melody that sounded last: `height`, 0 to 1 from its
   lowest note to its highest, and `secondsAgo`. It is null before the player's first click, while the belt stands and
   in the eight bars that belong to the machines alone, once there are three kinds with a Planter among them. So whatever

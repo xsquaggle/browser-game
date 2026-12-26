@@ -32,7 +32,7 @@ const { values: options } = parseArgs({ options: { save: { type: 'string' }, onl
 const LOUDNESS = { alone: [-34, -20], full: [-23, -15] } as const;
 /** Above this many decibels below full scale the ceiling in the mixer starts to bend the sound. */
 const HEADROOM = -2.5;
-const MAX_BYTES = 1_500_000;
+const MAX_BYTES = 1_600_000;
 /**
  * Seconds from the moment the simulation reaches a cell to the sound of it: the strip is
  * drawn one tick behind, sound follows the picture by LAG in soundscape.ts, and the
@@ -276,6 +276,25 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     const [outside, inside] = [await brightness(page, 8, moments(0)), await brightness(page, 8, moments(1))];
     if (inside > outside - 6) fail(`treble is ${db(outside)} dB in the shed and ${db(inside)} dB in the carriage`);
     return `treble falls from ${db(outside)} dB to ${db(inside)} dB below the whole`;
+  }],
+
+  ['the night carriage sleeps', async (page) => {
+    // The first bar of a tune in the berth is planned while the way in is still going on, so the first seconds don't count.
+    const works: Moment = { at: 0, speed: 36, ...full, night: true, inside: 1 };
+    const [day, night] = [await measure(page, 20, [works]), await measure(page, 20, [{ ...works, seat: 'night' }])];
+    if (night.loudness > day.loudness - 4) fail(`the berth is no quieter than the seat by day: ${db(night.loudness)} and ${db(day.loudness)} LUFS`);
+    if (night.peak > HEADROOM) fail(`the berth peaks at ${db(night.peak)} dB`);
+    const alone = async (name: string, volumes: NonNullable<Moment['volumes']>) => {
+      const { loudness } = await measure(page, 20, [{ ...works, seat: 'night', volumes }]);
+      return [name, loudness] as const;
+    };
+    const parts = [await alone('music', { effects: 0, ambience: 0 }), await alone('works', { music: 0, ambience: 0 }), await alone('sleepers', { music: 0, effects: 0 })];
+    const [, tune] = parts[0]!;
+    for (const [name, loudness] of parts.slice(1)) if (loudness > tune - 2) fail(`the ${name} drown the lullaby: ${db(loudness)} and ${db(tune)} LUFS`);
+    const claps = await Promise.all((['day', 'night'] as const).map((seat) => measure(page, 4, [{ at: 0, inside: 1, seat, volumes: { ambience: 0 } }, { at: 1.5, cue: 'applause' }])));
+    const muffled = claps[0]!.loudness - claps[1]!.loudness;
+    if (muffled < 12) fail(`the applause of the day train is only ${db(muffled)} dB softer in the berth`);
+    return `${db(night.loudness)} LUFS beside ${db(day.loudness)} by day: ${parts.map(([name, loudness]) => `${name} ${db(loudness)}`).join(', ')}. The applause above is ${db(muffled)} dB softer`;
   }],
 
   ['a stopped loop is silent', async (page) => {

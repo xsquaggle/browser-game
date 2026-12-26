@@ -1,7 +1,7 @@
 import type { Channel, Place } from '../places.ts';
 
 const CHANNELS: readonly Channel[] = ['music', 'effects', 'ambience'];
-const PLACES: readonly Place[] = ['shed', 'carriage', 'page'];
+const PLACES: readonly Place[] = ['shed', 'carriage', 'berth', 'page'];
 
 /** The compressor raises everything by a fixed amount of its own. This takes it back out. */
 const COMPRESSOR_LIFT_DB = 4.2;
@@ -28,7 +28,9 @@ export class Mixer {
   readonly #world: GainNode;
   readonly #master: GainNode;
   readonly #volumes: Record<Channel, number> = { music: 1, effects: 1, ambience: 1 };
+  readonly #berth: GainNode;
   #inside = -1;
+  #night = 0;
   #outdoors = 0;
 
   constructor(context: BaseAudioContext) {
@@ -56,6 +58,8 @@ export class Mixer {
     const shed = gain(1);
     const carriage = gain(1);
     const page = gain(1);
+    this.#berth = gain(0);
+    this.#berth.connect(this.#world);
     shed.connect(this.#walls.shed.filters[0]!);
     carriage.connect(this.#walls.carriage.filters[0]!);
     page.connect(this.#master);
@@ -69,7 +73,7 @@ export class Mixer {
     this.#dip = gain(1);
     this.#dip.connect(shed);
 
-    const buses: Record<Place, GainNode> = { shed, carriage, page };
+    const buses: Record<Place, GainNode> = { shed, carriage, berth: this.#berth, page };
     for (const channel of CHANNELS) {
       for (const place of PLACES) {
         const input = gain(1);
@@ -97,19 +101,22 @@ export class Mixer {
     }
   }
 
-  /** 0 in the shed, 1 in the carriage. */
-  setInside(inside: number): void {
+  /** 0 in the shed, 1 in a carriage: by day in the one of the train, with `night` at 1 in the night carriage deep under it. */
+  setInside(inside: number, night = 0): void {
     const amount = Math.min(1, Math.max(0, inside));
-    if (Math.abs(amount - this.#inside) < 0.002) return;
+    if (Math.abs(amount - this.#inside) < 0.002 && Math.abs(night - this.#night) < 0.002) return;
     const instant = this.#inside < 0;
     this.#inside = amount;
+    this.#night = night;
+    const day = amount * (1 - night);
     const { shed, carriage } = this.#walls;
     const set = (param: AudioParam, value: number) => (instant ? (param.value = value) : this.#glide(param, value, WALL_GLIDE));
     // Moving by equal ratios makes the wall seem to pass at an even pace.
     for (const node of shed.filters) set(node.frequency, 20_000 * (520 / 20_000) ** amount);
-    set(shed.gain.gain, 10 ** ((-5 * amount) / 20));
-    for (const node of carriage.filters) set(node.frequency, 2400 * (20_000 / 2400) ** amount);
-    set(carriage.gain.gain, 10 ** ((-7 * (1 - amount)) / 20));
+    set(shed.gain.gain, 10 ** ((-5 * amount - 5 * amount * night) / 20));
+    for (const node of carriage.filters) set(node.frequency, 2400 * (20_000 / 2400) ** day);
+    set(carriage.gain.gain, 10 ** ((-7 * (1 - day) - 17 * amount * night) / 20));
+    set(this.#berth.gain, amount * night);
   }
 
   /** 0 under the roof, which rings, and 1 under the sky, which does not. */
