@@ -58,6 +58,29 @@ const hats: Readonly<Record<Voice, readonly [IconInk, string][]>> = {
     ['bottle', 'M12 38C10 10 54 10 52 38L48 50Q50 30 32 27Q14 30 16 50Z' + shape([26, 56], [38, 56], [44, 64], [20, 64])],
     ['brass', disc(20, 24, 2.4) + disc(32, 19, 2.4) + disc(44, 24, 2.4) + disc(15, 35, 2.4) + disc(49, 35, 2.4)],
   ],
+  // Those in the night carriage have come in what they sleep in.
+  // Striped, because in plain red and white it would be Christmas.
+  nightcap: [
+    ['vermilion', 'M14 31C14 10 34 2 47 7C57 11 61 24 60 42L54 42C54 28 52 21 47 19Q50 25 50 31Z'],
+    ['lilac-light', 'M17 20L22 13L30 31H22ZM30 8L38 6L44 31H37ZM47 7L53 11L50 21L47 19ZM56 15L59 24L54 27L52 23ZM60 32V38H54L53.6 32Z' + box(11, 28, 42, 6)],
+    ['brass', shape([55, 42], [59, 42], [62, 54], [52, 54])],
+  ],
+  curlers: [
+    ['vermilion', disc(15, 20, 6.5) + disc(25, 11, 7) + disc(39, 11, 7) + disc(49, 20, 6.5)],
+    ['paper', disc(15, 20, 2.6) + disc(25, 11, 2.8) + disc(39, 11, 2.8) + disc(49, 20, 2.6)],
+    ['bottle', 'M12 34C12 18 52 18 52 34L49 46Q48 31 32 29Q16 31 15 46Z' + shape([32, 60], [21, 55], [20, 64]) + shape([32, 60], [43, 55], [44, 64])],
+  ],
+  'eye-mask': [
+    ['plum', 'M15 32C15 8 49 8 49 32Q41 20 32 22Q23 20 15 32Z'],
+    ['navy', 'M14 33H50V37L48 44Q41 49 35 42H29Q23 49 16 44L14 37Z'],
+    ['brass', box(14, 31, 36, 2.6)],
+  ],
+  bear: [
+    ['wheat', 'M15 33C13 10 51 10 49 33Q44 25 40 22Q30 29 15 33Z'],
+    ['timber', disc(43, 41, 4.5) + disc(58, 41, 4.5) + disc(50.5, 48, 10)],
+    ['paper-dark', disc(50.5, 51, 4.6)],
+    ['navy', disc(47, 45.5, 1.5) + disc(54, 45.5, 1.5) + disc(50.5, 49.6, 1.7)],
+  ],
 };
 
 export function passengerIcon(voice: Voice): Icon {

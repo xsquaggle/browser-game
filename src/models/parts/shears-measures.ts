@@ -5,8 +5,8 @@ export const SHEARS = {
    * the fares and the offers in the top left corner of the screen. That is too low for the land and the
    * train, which leave below it at the end, so then it goes up by `rise`.
    */
-  case: { x: -10, foot: 2.6, crown: 10.7, half: 2.2, rise: 1.8 },
-  pivot: 7.25,
+  case: { x: -10, foot: 3.1, crown: 11.2, half: 2.2, rise: 1.3 },
+  pivot: 7.75,
   /** Over the middle of the strip, in the plane of the rail. */
   z: 0,
   rail: 13,

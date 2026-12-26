@@ -7,7 +7,8 @@ import { Headroom } from './headroom.ts';
 import type { Tops } from './fittings.ts';
 import type { Moment, Spot, Spots } from './motion.ts';
 import type { Quality } from './quality.ts';
-import type { Routes } from './route.ts';
+import { NO_STAGING } from './staging.ts';
+import type { Staging } from './staging.ts';
 import { StripPlacement } from './strip-placement.ts';
 import { Things } from './things.ts';
 
@@ -44,16 +45,16 @@ export class Strips implements Spots, Tops {
   /**
    * `eye` is where the camera is. Land near it, and all that stands there, is drawn in full. The
    * land that `marked` stands for lights up. `events` are what has happened since the last call, and
-   * `routes` are for strips that a scene lays elsewhere.
+   * `staging` is what a scene wants to look otherwise.
    */
-  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null, events: readonly SimEvent[], routes: Routes = []): void {
+  sync(state: ReadonlyState, alpha: number, moment: Moment, eye: { x: number; y: number; z: number }, marked: MarkedPeg | null, events: readonly SimEvent[], { routes = [], stationIn = 0 }: Staging = NO_STAGING): void {
     const { strips } = state;
     for (const [index, strip] of strips.entries()) {
       this.#placement.sync(index, strip, alpha, marked?.strip === strip.id ? marked.peg : null, routes[index]);
     }
     const stirred = this.#syncGround(state);
     this.#ground.raise(strips, eye, routes);
-    this.#things.sync(state, alpha, eye, moment, stirred, events, routes);
+    this.#things.sync(state, alpha, eye, moment, stirred, events, routes, stationIn);
   }
 
   spotOf(strip: ReadonlyStrip, slot: number, machine: string): Spot | null {

@@ -43,8 +43,23 @@ export interface GameAudio {
   tune(): TuneNote | null;
 }
 
-/** After this many milliseconds without a frame the game counts as paused. */
-const PAUSED_AFTER = 250;
+/** The game goes on without its sound if it must, so an error here never reaches the frame. Each one is reported once. */
+function shielded(): <T>(play: () => T) => T | undefined {
+  const reported = new Set<string>();
+  return (play) => {
+    try {
+      return play();
+    } catch (error) {
+      const what = String(error);
+      if (!reported.has(what)) console.error('Sound:', error);
+      reported.add(what);
+      return undefined;
+    }
+  };
+}
+
+/** After this many milliseconds without a frame the game counts as paused. A single slow frame must not cut a hole into the sound. */
+const PAUSED_AFTER = 800;
 
 /**
  * Browsers allow sound only after the player's first click or key press. Until then
@@ -57,6 +72,7 @@ export function createAudio(): GameAudio {
   let context: AudioContext | null = null;
   let lastUpdate = 0;
   let paused = false;
+  const safely = shielded();
 
   // This context never plays. It is there because decoding needs one, and a real one may not exist yet.
   const bank = new Bank(new OfflineAudioContext(1, 1, 48_000));
@@ -89,15 +105,15 @@ export function createAudio(): GameAudio {
         paused = false;
         soundscape?.mixer.setWorld(1);
       }
-      soundscape?.hear(state, events, listener);
+      safely(() => soundscape?.hear(state, events, listener));
     },
     playCue(name) {
-      soundscape?.playCue(name);
+      safely(() => soundscape?.playCue(name));
     },
     setVolume(channel, volume) {
       volumes.set(channel, volume);
       soundscape?.setVolume(channel, volume);
     },
-    tune: () => soundscape?.tune ?? null,
+    tune: () => safely(() => soundscape?.tune) ?? null,
   };
 }

@@ -9,6 +9,8 @@ import type { Works } from './works.ts';
 
 /** Pixels that the pointer may wander during a click. */
 const CLICK_SLOP = 5;
+/** Milliseconds within which two clicks are one double click, for nearly everybody. */
+const DOUBLE_CLICK = 500;
 /** Degrees that the camera swings per pixel. */
 const SWING = 0.22;
 /** Zoom per pixel of wheel travel. One notch of a common mouse is 100. */
@@ -58,6 +60,8 @@ export class Controls {
   /** Until the pointer moves again, the arrow keys carry the machine in hand, or it waits. */
   #still = false;
   #tool: BuildStatus['tool'] = 'hand';
+  /** When a click last chose another machine. */
+  #choseAt = -Infinity;
   #state: ReadonlyState | null = null;
   #works: Works | null = null;
 
@@ -111,6 +115,8 @@ export class Controls {
     const handle = event.button === 0 ? this.#handleUnder() : null;
     if (handle) {
       this.#gesture = { type: 'handle', handle };
+      // At once: a quick click is over before the next frame.
+      handle.hold(this.#state!, this.#works!, this.#ray());
     } else if (event.button === 0) {
       // Aim now, in case the pointer has jumped since the last frame.
       if (this.#state && this.#director.mode === 'shed') this.#builder.point(this.#state, this.#ray());
@@ -181,7 +187,7 @@ export class Controls {
     } else if (gesture.type === 'orbit' && !wandered) {
       this.#builder.cancel();
     } else if (gesture.type === 'press') {
-      this.#click(event.shiftKey);
+      this.#click(event);
     }
   };
 
@@ -235,7 +241,10 @@ export class Controls {
     // Or the page scrolls.
     if (event.code === 'Space') event.preventDefault();
     if (event.repeat || !this.#state) return;
-    if (event.code === 'Space') this.#onSpace = this.#handles.find((handle) => handle.onSpace && this.#isInReach(handle)) ?? null;
+    if (event.code === 'Space') {
+      this.#onSpace = this.#handles.find((handle) => handle.onSpace && this.#isInReach(handle)) ?? null;
+      this.#onSpace?.hold(this.#state, this.#works!, null);
+    }
 
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
     if (event.code === 'KeyC') {
@@ -308,7 +317,7 @@ export class Controls {
     return this.#handles.find((handle) => this.#isInReach(handle) && ray.intersectsBox(handle.reach(this.#state!, this.#works!)!)) ?? null;
   }
 
-  #click(again: boolean): void {
+  #click({ shiftKey: again, timeStamp }: PointerEvent): void {
     if (!this.#state) return;
     if (this.#director.mode === 'shot') this.#director.takeControl();
     if (this.#director.mode !== 'shed') return;
@@ -316,14 +325,19 @@ export class Controls {
       this.#director.enterCarriage();
       return;
     }
+    // The second half of a double click must not turn a peg of the machine that the first one has chosen.
+    if (this.#builder.peg && timeStamp - this.#choseAt < DOUBLE_CLICK) return;
+    const before = this.#builder.status.selected;
     this.#builder.click(this.#state, again);
+    if (this.#builder.status.selected !== before) this.#choseAt = timeStamp;
   }
 
   #cursor(aiming: boolean): string {
     const { type } = this.#gesture;
     if (type === 'pan' || type === 'carry' || type === 'handle') return 'grabbing';
     if (type === 'orbit') return 'move';
-    if (this.#active && this.#pointer.over && this.#handleUnder()) return 'grab';
+    const handle = this.#active && this.#pointer.over ? this.#handleUnder() : null;
+    if (handle) return handle.once ? 'pointer' : 'grab';
     if (!aiming) return 'default';
     const { tool, hovered, spot } = this.#builder.status;
     if (tool !== 'hand') return spot && !spot.fits ? 'not-allowed' : 'copy';

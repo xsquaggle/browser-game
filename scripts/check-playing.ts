@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import type {} from '../src/dev/test-interface.ts';
 import { nameOf } from '../src/interface/names.ts';
 import { mainStrip, rollCells, writeSave } from '../src/sim/index.ts';
-import { firstView, fittings, letters, shafts, speech } from './interface/playing.ts';
+import { firstView, fittings, letters, nightPapers, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
 import { scenarios } from './lib/scenarios.ts';
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.waitForFunction(() => window.testInterface !== undefined, null, { timeout: 30_000 });
     await start(page);
-    for (const part of [building, buildingByKeys, nightCarriage, pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
+    for (const part of [building, buildingByKeys, nightCarriage, (page: Page) => nightPapers(page, expect), pegs, (page: Page) => fittings(page, expect), (page: Page) => shafts(page, expect), cameraByHand, carriage, splice, wildInput, firstMinute, cutting, (page: Page) => speech(page, expect), (page: Page) => firstView(page, expect), (page: Page) => letters(page, expect)]) {
       await part(page);
       await drawOne(page);
     }
@@ -243,6 +243,16 @@ async function pegs(page: Page): Promise<void> {
   const room = (drum: (typeof drums)[number]) =>
     Math.min(...drums.map(({ machine, x, y }) => (machine === drum.machine ? Infinity : Math.hypot(x - drum.x, y - drum.y))));
   const [drum] = drums.sort((a, b) => room(b) - room(a));
+  const pattern = async () => (await machines(page)).find((m) => m.id === drum!.machine)!.pegs;
+  // Whoever clicks a machine for the first time wants to know what it is. The top peg is under the pointer.
+  const unread = await pattern();
+  const top = { x: drum!.x, y: drum!.y - 10 };
+  await moveTo(page, top);
+  await page.mouse.click(top.x, top.y);
+  await page.mouse.click(top.x, top.y);
+  expect('the first click on a drum only chooses the machine, however quickly the next one follows', (await tools(page)).selected === drum!.machine && String(await pattern()) === String(unread), { drum, now: await pattern(), unread });
+  // The game tells a double click by the time between the two.
+  await page.waitForTimeout(600);
   // Feels its way up from the middle of the drum to the peg at the top.
   let peg = null;
   for (let up = 0; up < 40 && !peg; up += 2) {
@@ -250,10 +260,10 @@ async function pegs(page: Page): Promise<void> {
     peg = (await tools(page)).peg;
   }
   expect('the pointer finds a peg above the middle of the drum', drum!.visible && peg?.machine === drum!.machine, { drum, peg });
-  const before = (await machines(page)).find((m) => m.id === drum!.machine)!.pegs;
+  const before = await pattern();
   await page.mouse.down();
   await page.mouse.up();
-  const after = (await machines(page)).find((m) => m.id === drum!.machine)!.pegs;
+  const after = await pattern();
   const turned = after.flatMap((on, i) => (on === before[i] ? [] : [i]));
   expect('a click turns that peg and no other', turned.length === 1 && turned[0] === peg?.peg, turned);
   await page.mouse.down();
@@ -414,23 +424,24 @@ async function cutting(page: Page): Promise<void> {
   await play(page, 10);
   await page.keyboard.up('Space');
   expect('nothing that is pressed before the shears hang there cuts the strip', (await arrival()) === 'arrived');
-  expect('the shears can be taken hold of', (await cursor(page)) === 'grab');
+  expect('the shears offer a click', (await cursor(page)) === 'pointer');
   await moveTo(page, { x: SIZE.width * 0.8, y: SIZE.height * 0.2 });
   await page.mouse.down();
   await play(page, 0.1);
   await page.mouse.up();
   expect('a click beside them does nothing', (await arrival()) === 'arrived');
   await moveTo(page, shears);
+  // Down and up between two frames, as a quick hand does on a slow computer.
   await page.mouse.down();
-  await play(page, 0.1);
   await page.mouse.up();
+  await play(page, 0.1);
   expect('a click on the shears cuts the strip', (await arrival()) === 'cut');
 
   await again();
   await play(page, 22);
   await page.keyboard.down('Space');
-  await play(page, 0.1);
   await page.keyboard.up('Space');
+  await play(page, 0.1);
   expect('and so does the space bar', (await arrival()) === 'cut');
 }
 

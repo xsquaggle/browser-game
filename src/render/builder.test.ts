@@ -1,9 +1,12 @@
+import { Ray, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { stateWith } from '../sim/index.ts';
+import { getModel } from '../models/registry.ts';
+import { Simulation, stateWith } from '../sim/index.ts';
 import type { Command } from '../sim/index.ts';
-import { baysOf } from './bays.ts';
+import { baysOf, findBay } from './bays.ts';
 import type { Bay } from './bays.ts';
 import { Builder } from './builder.ts';
+import { drumAt } from './peg-drums.ts';
 
 const state = stateWith({ phase: 'loop', sectionsPerMinute: 20, machines: [] });
 const bays = state.strips.flatMap((strip) => baysOf(strip));
@@ -56,5 +59,48 @@ describe('carrying a machine with the arrow keys', () => {
     expect(builder.step(state, 1, 0)).toBeNull();
     builder.cancel();
     expect(builder.step(state, 1, 0)).toBeNull();
+  });
+});
+
+describe('the pegs under the pointer', () => {
+  const works = () => {
+    const simulation = new Simulation(stateWith({
+      phase: 'loop', sectionsPerMinute: 20,
+      machines: [{ kind: 'planter', run: 'floor', bay: 2 }, { kind: 'planter', run: 'floor', bay: 6 }],
+    }));
+    const builder = new Builder(simulation);
+    const { state } = simulation;
+    const pegs = () => state.machines.map((machine) => [...machine.pegs]);
+    const click = (which: number) => {
+      const { x, y } = drumAt(findBay(state, state.machines[which]!)!.matrix, new Vector3());
+      const ring = getModel('peg-drum').parts.find(({ name }) => name === 'peg')!.position!.y;
+      builder.point(state, new Ray(new Vector3(x, y + ring, 60), new Vector3(0, 0, -1)));
+      const { peg } = builder;
+      builder.click(state, false);
+      return peg;
+    };
+    return { builder, state, pegs, click };
+  };
+
+  it('stay as they are at the first click, which only chooses the machine', () => {
+    const { builder, state, pegs, click } = works();
+    const before = pegs();
+    expect(click(0)).toBeNull();
+    expect(builder.status.selected).toBe(state.machines[0]!.id);
+    expect(pegs()).toEqual(before);
+  });
+
+  it('turn one by one on the machine that is chosen, and on no other', () => {
+    const { builder, state, pegs, click } = works();
+    const before = pegs();
+    click(0);
+    const peg = click(0)!;
+    expect(peg.machine).toBe(state.machines[0]!.id);
+    const turned = pegs()[0]!.flatMap((on, i) => (on === before[0]![i] ? [] : [i]));
+    expect(turned).toEqual([peg.peg]);
+
+    expect(click(1)).toBeNull();
+    expect(builder.status.selected).toBe(state.machines[1]!.id);
+    expect(pegs()[1]).toEqual(before[1]);
   });
 });

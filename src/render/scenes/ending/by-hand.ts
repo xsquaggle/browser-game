@@ -21,6 +21,7 @@ export function shears(link: BuildLink): Handle {
   return {
     from: 'shot',
     onSpace: true,
+    once: true,
     reach(state, { stage: { from, y } }) {
       if (!isReady(state)) return null;
       const { min, max } = REACH;

@@ -85,6 +85,32 @@ export async function shafts(page: Page, expect: Expect): Promise<void> {
 }
 
 /** Until there is a cellar, the camera stands close. No paper may lie on the stage then, whatever stands there. */
+/** The papers of the night carriage, which hangs already. */
+export async function nightPapers(page: Page, expect: Expect): Promise<void> {
+  const wait = () => page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  const label = page.locator('.label:not([hidden])');
+  await page.evaluate(() => {
+    const game = window.testInterface!;
+    game.setDrawing(false);
+    for (let i = 0; i < 200 && document.querySelectorAll('.tickets.night .printed-ticket').length < 8; i++) game.playSeconds(1);
+    game.setDrawing(true);
+  });
+  const head = page.locator('.tickets.night .stop');
+  await head.click();
+  await wait();
+  expect('the head of its row opens the label of the night carriage', (await label.locator('.half').count()) === 2 && /£\d/.test(await label.innerText()));
+  await head.click();
+  await wait();
+  expect('and closes it', (await label.count()) === 0);
+  await page.locator('.tickets.night .slot').first().hover();
+  await wait();
+  const pulled = page.locator('.pulled-out:not([hidden])');
+  expect('pointing at a ticket shows both halves', (await pulled.locator('.half.day').count()) === 1 && (await pulled.locator('.half.night').count()) === 1);
+  await page.mouse.move(3, 3);
+  await wait();
+  expect('for as long as it is pointed at', (await pulled.count()) === 0);
+}
+
 export async function firstView(page: Page, expect: Expect): Promise<void> {
   const before = page.viewportSize()!;
   const kinds = ['crimper', 'flocker', 'shepherd', 'planter'];

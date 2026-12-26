@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MachineBeat, Outcome } from '../sim/index.ts';
-import { MAIN, bayPlace } from '../sim/index.ts';
+import { MAIN, bayPlace, cellCount } from '../sim/index.ts';
 import { PretendFactory } from './bench/pretend-factory.ts';
 import type { PretendMachine } from './bench/pretend-factory.ts';
 import { fittingSounds } from './catalogue.ts';
@@ -42,6 +42,16 @@ describe('fittings', () => {
     const [plough, shaker] = [0, 1].map((bay) => bayPlace(path, 'stage', bay)!);
     const blade = plough! - fittingSounds.get('plough')!.cellsAhead!;
     expect([fell(blade), fell(plough!), fell(shaker!), fell(blade, 'unset')]).toEqual([1, undefined, undefined, undefined]);
+  });
+
+  it('finds a plough whose blade reaches back over the seam of the loop', () => {
+    const { state } = new PretendFactory({ undercroft: true, spliced: true, machines: [{ kind: 'crimper', pace: 1, pegs: [true], fitting: 'plough' }] });
+    const strip = state.strips[0]!;
+    const blade = bayPlace(strip.path, 'stage', 0)! - fittingSounds.get('plough')!.cellsAhead!;
+    expect(blade).toBeLessThan(0);
+    for (const place of [blade, blade + cellCount(strip)]) {
+      expect(fittings.shover({ type: 'thing-fell', thing: 'tree', cause: 'shaken', strip: MAIN, place, onto: 'pit', at: 0 }, state)?.machine.id).toBe(1);
+    }
   });
 
   it('lets a plough come down once where pegs begin', () => {

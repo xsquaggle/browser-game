@@ -1,10 +1,12 @@
 /**
  * The rails of the return run. Until the splice they lie on the cellar floor, where one takes them
- * for old iron. Then they slide up their posts into their place under the works.
+ * for old iron. Then they slide up their posts into their place under the works. They bring a rail with them for the night
+ * carriage, which hangs in front of this run.
  */
 import { Vector3 } from 'three';
 import { block, ink, join, turned } from './kit.ts';
-import { POSTS, POST_Z, crossBeam, rails } from './parts/runs.ts';
+import { nightRail } from './parts/night-rail.ts';
+import { POSTS, POST_Z, crossBeams, rails } from './parts/runs.ts';
 import { LEVEL } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
 
@@ -21,7 +23,8 @@ const build: BuildModel = () => ({
       position: new Vector3(0, -LOW, 0),
       geometry: join(
         ...rails(LEVEL.back, -1),
-        ...POSTS.map((x) => crossBeam(x, LEVEL.back, -1)),
+        ...crossBeams(LEVEL.back, -1),
+        ...nightRail(LEVEL.back),
         // Collars around the posts, on which the frame slides.
         ...POSTS.flatMap((x) => [
           ink(block(0.7, 0.9, 0.7, { bevel: 0.08 }).translate(x, LEVEL.back + 0.35, POST_Z), 'vermilion'),

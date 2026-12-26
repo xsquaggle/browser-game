@@ -76,7 +76,7 @@ export class CameraDirector {
 
   /** After a scene, goes back to where the player was. Through the wall of the carriage there is only a cut. */
   comeBack(mode: Exclude<CameraMode, 'shot'>, glide = GLIDE): void {
-    this.#enter(mode, this.calm || mode === 'carriage', glide);
+    this.#enter(mode, this.calm || mode === 'carriage' || glide === 0, glide);
   }
 
   /** From the carriage back through the window. `reveal` is the slow one that opens the game. */

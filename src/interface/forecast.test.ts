@@ -30,9 +30,10 @@ const machineOf = (state: ReadonlyState, kind: string) => state.machines.find((m
 const forever = () => false;
 
 describe('running the works ahead', () => {
-  for (const phase of ['undercroft', 'loop'] as const) {
-    it(`says what then really happens, ${phase}`, () => {
-      const sim = worksAfter(130, { ...works, phase });
+  const cases: [string, Partial<Layout>][] = [['before the splice', {}], ['on the loop', { phase: 'loop' }], ['with the night carriage', { phase: 'loop', night: 5 }]];
+  for (const [when, change] of cases) {
+    it(`says what then really happens, ${when}`, () => {
+      const sim = worksAfter(130, { ...works, ...change });
       const { id, ...place } = machineOf(sim.state, 'planter');
       const commands: Command[] = [{ type: 'fit', machineId: id, id: 'mallet' }];
       const span = spanOf(sim.state, [place]);
@@ -51,6 +52,8 @@ describe('running the works ahead', () => {
       }
       expect(trial.outlook.tickets.map((ticket) => ticket?.paid)).toEqual(journal.tickets.map((ticket) => ticket?.paid));
       expect(trial.outlook.tickets.every((ticket) => ticket !== null)).toBe(true);
+      expect(trial.outlook.nights.map((ticket) => ticket?.paid)).toEqual(journal.nights.map((ticket) => ticket?.paid));
+      expect(trial.outlook.perMinute).toBeGreaterThan(journal.nightRate(real.state));
     });
   }
 

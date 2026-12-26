@@ -166,7 +166,7 @@ export class Fixtures {
    * `inside` is 1 while the camera is in the carriage. `seconds` is real time since the last frame.
    * `staging` is what a scene wants to look different.
    */
-  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train, newest, splice }: Staging): void {
+  sync(state: ReadonlyState, works: Works, alpha: number, { now }: Moment, inside: number, seconds: number, { amounts: staged, working, turned = 0, hidden, outside, train, newest, mountains, splice }: Staging): void {
     // A scene that moves the girder itself brings its own sounds.
     this.#advance(state, seconds, staged?.['return-frame'] === undefined);
     this.#layOut(state, works);
@@ -223,6 +223,7 @@ export class Fixtures {
         const shown = still?.at === input.amount && known(still.model) ? still.model : model;
         moved.copy(at);
         if (wheeled) moved.elements[12]! -= behind(amounts['splicer']!);
+        if (mountains && index === 1) moved.elements[13]! += mountains.up;
         // Saddles belong to the roof below, and wait there.
         if (newest && car === this.#laidOut.carriages - 1 && model !== 'carriage-saddle') moved.elements[13]! += newest.up;
         this.#shapeOf(shown, far ?? false).add(moved, input, look, casts);
@@ -310,7 +311,7 @@ function houseAt({ stage }: Works): Placing[] {
 /** What carries the runs below the stage and the far strip. The rails of the return run lie on the cellar floor until the splice. */
 function framesAt(state: ReadonlyState, { shut, stage }: Works): Placing[] {
   const frames = [...(shut ? [] : ['undercroft-frame', 'return-frame']), ...(state.strips.length > 1 ? ['mountain-frame'] : [])];
-  return frames.map((model) => ({ model, at: at(stage.from, stage.y) }));
+  return frames.map((model) => ({ model, at: at(stage.from, stage.y), strip: model === 'mountain-frame' ? 1 : 0 }));
 }
 
 /** A wheel wherever a strip goes round one. Its model follows from its size. */
@@ -332,13 +333,13 @@ function wheelsOf(strip: DeepReadonly<Strip>, index: number): Placing[] {
   return placings;
 }
 
-function netsOf(strip: DeepReadonly<Strip>): Placing[] {
+function netsOf(strip: DeepReadonly<Strip>, index: number): Placing[] {
   const model = strip.path.z === 0 ? 'net' : 'net-mountain';
   const floor = netFloor(strip);
   return baysOf(strip).filter(({ run }) => run === 'return')
     .map(({ matrix: { elements } }) => at(elements[12]!, floor, elements[14]!))
     .sort((a, b) => a.elements[12]! - b.elements[12]!)
-    .map((place, row) => ({ model, at: place, row }));
+    .map((place, row) => ({ model, at: place, row, strip: index }));
 }
 
 function rollAt(state: ReadonlyState, { stage }: Works): Placing[] {
