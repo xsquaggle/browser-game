@@ -156,7 +156,7 @@ A machine carries one fitting at a time, and the player sees which before readin
 
 ## In the air
 
-![A fall that lands on its feet, and the splice](art/effects.jpg)
+![The splice, a third of a second apart](art/effects.jpg)
 
 Everything that flies is a solid thing made of paper, brass or land, in the same ink as the rest. No smoke, sparks, glow or
 see-through, and nothing fades: it pops up, shrinks, or drops into something. `src/techart/effects/` has all of it.
@@ -245,7 +245,18 @@ in the carriage, so **the hat and the hair are the character**: no two neighbour
 - **Nothing stands in front of the land for long.** The crank is in the middle for the first minute, when there is no land yet.
   Once it has become the regulator, it slides to the post on the right. The eye sits 1.64 m above the floor: higher, and
   the trees lose their sky; lower, and a pulley of the sun's wire shows.
-- Aim for 3,000 triangles each near the camera and 400 seen from outside. The stand-ins in the pictures take 5,000.
+- Aim for 3,000 triangles each near the camera and 400 seen from outside.
+
+### Upside down
+
+The night carriage hangs under the return run, and its sleepers hang in it.
+
+- **It is the night print of the day train above it:** a blue body, a pale roof as its lowest edge, and four windows.
+- **Across the shed, a lit window is a flat yellow shape, not an opening.** What could be seen through it only turns it brown.
+- **A head that hangs needs ears and shoulders,** or it is an ice-cream cone under its cap. A cap tapers to a quarter and ends in a
+  ball, or a row of them is a row of legs in stockings. It is striped, because plain red with a white bobble is Father Christmas's.
+- **Caps hang plumb, whatever the carriage does.** They swing for land that nobody has seen yet, and hang still for the rest, so
+  a swinging row means money.
 
 ## The station
 
@@ -290,11 +301,9 @@ outline: a bare platform, then a sign on it with nothing behind, a house, a roof
   point on the page, and it is where the train arrives.
 - Shadows are the usual lilac. They are what makes the page a surface, so keep the sun low enough to have some.
 
-`studies/ending.ts` draws these pictures, and `studies/station.ts` has the station part by part.
-
 ## Interface
 
-![A sample of the style, not a layout](art/interface.jpg)
+![A machine chosen, and what it does to the view](art/interface.jpg)
 
 Everything on screen is **railway paper laid on the picture**: the board for standing facts, a luggage label for the
 thing you chose, a ticket for anything you can press, a red notice when the Company speaks, a paper slip for a passenger.
@@ -343,5 +352,4 @@ No lettering, emblem, artwork or layout may be copied from a real poster, railwa
 - Frame rate and grain on real graphics hardware. All pictures here come from a software renderer.
 - How calm the grain is when the camera zooms. It sticks to the surface and rides along with the land, but its dots change
   size in steps to stay the same size on screen. Look at it in motion on a real screen.
-- Many of these pictures are older than the models, and show stand-ins from `studies/`. Where a picture and the running game
-  differ, look at the game.
+- Where a picture here and the running game differ, look at the game. `node studies/pictures.ts` takes the pictures again.

@@ -6,6 +6,6 @@
     "types": ["vite/client"],
     "tsBuildInfoFile": "./node_modules/.cache/tsconfig.app.tsbuildinfo"
   },
-  "include": ["src", "studies/review.ts"],
+  "include": ["src", "studies/review.ts", "studies/pairs.ts"],
   "exclude": ["**/*.test.ts"]
 }

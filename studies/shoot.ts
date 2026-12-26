@@ -1,6 +1,6 @@
 /**
- * node studies/shoot.ts <out folder> <view> [view...]    photographs the style studies
- * node studies/shoot.ts --review <model> [model...]      a review sheet per model, in screenshots/
+ * node studies/shoot.ts --review <model> [model...]                 a review sheet per model, in screenshots/
+ * PAGE=pairs.html node studies/shoot.ts <out folder> <view> [view...]    scenes from pairs.ts, to try them out
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { ROOT } from '../scripts/lib/paths.ts';
 const review = process.argv[2] === '--review';
 const [out = 'screenshots', ...views] = review ? ['screenshots', ...process.argv.slice(3)] : process.argv.slice(2);
 const size = process.env['SIZE'] ?? '1920x1080';
-const page_ = process.env['PAGE'] ?? (review ? 'review.html' : 'index.html');
+const page_ = process.env['PAGE'] ?? 'review.html';
 await mkdir(out, { recursive: true });
 const server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 0, host: '127.0.0.1', hmr: false } });
 await server.listen();
