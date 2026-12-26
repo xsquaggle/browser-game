@@ -428,23 +428,24 @@ async function cutting(page: Page): Promise<void> {
   await play(page, 10);
   await page.keyboard.up('Space');
   expect('nothing that is pressed before the shears hang there cuts the strip', (await arrival()) === 'arrived');
-  expect('the shears can be taken hold of', (await cursor(page)) === 'grab');
+  expect('the shears offer a click', (await cursor(page)) === 'pointer');
   await moveTo(page, { x: SIZE.width * 0.8, y: SIZE.height * 0.2 });
   await page.mouse.down();
   await play(page, 0.1);
   await page.mouse.up();
   expect('a click beside them does nothing', (await arrival()) === 'arrived');
   await moveTo(page, shears);
+  // Down and up between two frames, as a quick hand does on a slow computer.
   await page.mouse.down();
-  await play(page, 0.1);
   await page.mouse.up();
+  await play(page, 0.1);
   expect('a click on the shears cuts the strip', (await arrival()) === 'cut');
 
   await again();
   await play(page, 22);
   await page.keyboard.down('Space');
-  await play(page, 0.1);
   await page.keyboard.up('Space');
+  await play(page, 0.1);
   expect('and so does the space bar', (await arrival()) === 'cut');
 }
 

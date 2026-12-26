@@ -23,7 +23,7 @@ import { manifest } from '../src/content/manifest.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from '../src/sim/index.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
-import { EXCERPTS, SPEEDS, TOP_SPEED, approach, fittedFactory, lastJourney, lateFactory } from './audio/excerpts.ts';
+import { EXCERPTS, SPEEDS, TOP_SPEED, approach, fittedFactory, fullestFactory, lastJourney, lateFactory } from './audio/excerpts.ts';
 import { recipes } from './audio/recipes.ts';
 
 const { values: options } = parseArgs({ options: { save: { type: 'string' }, only: { type: 'string' } } });
@@ -164,6 +164,36 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
     return `${off.length} knocks, from ${Math.min(...off).toFixed(0)} to ${Math.max(...off).toFixed(0)} ms off`;
   }],
 
+  ...(['', 'crimper', 'crimper flocker', 'crimper flocker planter', 'crimper flocker planter shepherd', 'crimper shaker shepherd'] as const).map((kinds) => [`the tune leaves no gap with ${kinds || 'no machine'}`, async (page: Page) => {
+    const machines = kinds.split(' ').flatMap((kind) => crew(7).filter((machine) => machine.kind === kind));
+    const heard: string[] = [];
+    for (const [place, inside] of [['shed', 0], ['carriage', 1]] as const) {
+      // Once through the whole tune on the slowest belt, without the lowest notes, which a laptop does not give back.
+      const levels = await page.evaluate((given) => window.soundChecks!.levels(given.seconds, given.moments, 1, 180), {
+        seconds: 92, moments: [{ at: 0, speed: SPEEDS[0]!, inside, machines, locomotive: true, volumes: { effects: 0, ambience: 0 } }],
+      });
+      const playing = levels.slice(1);
+      const quietest = Math.min(...playing);
+      const drop = playing.toSorted((a, b) => a - b)[Math.floor(playing.length / 2)]! - quietest;
+      if (drop > 8) fail(`with ${kinds || 'no machine'}, the tune drops by ${db(drop)} dB in second ${levels.indexOf(quietest)}, heard from the ${place}`);
+      heard.push(`${db(drop)} dB in the ${place}`);
+    }
+    return `the quietest second lies below the middle one by ${heard.join(' and ')}`;
+  }] as [string, (page: Page) => Promise<string>]),
+
+  ['the crank can be let go of', async (page) => {
+    // Pulls with a hand that is in no hurry, and then somebody who has to think.
+    const pulls = [1, 3.6, 6.2, 8.8, 20, 22.6].map((at): Moment => ({ at, commands: [{ type: 'crank' }] }));
+    const levels = await page.evaluate((given) => window.soundChecks!.levels(given.seconds, given.moments, 0.5, 180), {
+      seconds: 30, moments: [{ at: 0, rules: 'new game', inside: 1, volumes: { effects: 0, ambience: 0 } }, ...pulls],
+    });
+    const heard = levels.slice(3);
+    const quietest = Math.min(...heard);
+    if (quietest < -48) fail(`with the hand off the crank it is almost silent in second ${levels.indexOf(quietest) / 2}: ${db(quietest)} dB`);
+    if (levels[0]! > -75) fail(`music is heard before the first pull: ${db(levels[0]!)} dB`);
+    return `never below ${db(quietest)} dB from the first pull on, and nothing before it`;
+  }],
+
   ...SPEEDS.map((speed) => [`levels at ${speed}`, async (page: Page) => {
     const alone = await measure(page, 16, [{ at: 0, speed, inside: 1 }]);
     const busy = await measure(page, 16, [{ at: 0, speed, ...full }]);
@@ -179,7 +209,7 @@ const checks: readonly [name: string, run: (page: Page) => Promise<string>][] = 
 
   ['levels with the real rules', async (page) => {
     const heard: string[] = [];
-    const starts = [['a late factory at 30', lateFactory(30)], [`a late factory at ${TOP_SPEED}`, lateFactory(TOP_SPEED)], [`one with fittings and fast shafts at ${TOP_SPEED}`, fittedFactory(TOP_SPEED)]] as const;
+    const starts = [['a late factory at 30', lateFactory(30)], [`a late factory at ${TOP_SPEED}`, lateFactory(TOP_SPEED)], [`one with fittings and fast shafts at ${TOP_SPEED}`, fittedFactory(TOP_SPEED)], ['the fullest factory there can be', fullestFactory()]] as const;
     for (const [name, start] of starts) {
       const { peak, loudness } = await measure(page, 40, [start]);
       const music = await measure(page, 40, [{ ...start, volumes: { effects: 0, ambience: 0 } }]);

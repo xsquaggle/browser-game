@@ -38,7 +38,7 @@ export function litAt(bay: number, t: number): number {
 }
 
 export class UndercroftArrival extends Arrival {
-  readonly cues: readonly Cue[] = Array.from({ length: BAYS }, (_, bay) => ({ at: LIT + bay * APART, name: 'peg-in' }));
+  readonly cues: readonly Cue[] = Array.from({ length: BAYS }, (_, bay) => ({ at: LIT + bay * APART, name: 'bay-light' }));
   protected readonly seconds = DIMMED;
   protected override readonly stays = 9.2;
 

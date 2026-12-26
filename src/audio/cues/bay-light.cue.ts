@@ -7,6 +7,6 @@ export const cue: Cue = {
   rate: 0.8,
   channel: 'effects',
   place: 'shed',
-  climbs: 0.4,
+  climbs: { within: 0.4 },
   notes: { instrument: 'marimba', line: [[0, 2, 0.8]], level: 0.3 },
 };

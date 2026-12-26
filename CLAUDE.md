@@ -26,7 +26,7 @@ Read the documents that apply to your task before you start:
 | `npm run check:audio` | Loads and plays every sound in Chrome, and measures loudness, peaks, timing and silence. Add `-- --save <folder>` for WAV files to listen to. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
-| `npm run shots:scene -- <name>` | A big moment as a strip of pictures through time, `scene-<name>-<land>.jpg`: `undercroft`, `carriage`, `splice`, `silence` or `ending`. Add `-- --land poor --at 9.5,75`, or `--calm` for less motion. |
+| `npm run shots:scene -- <name>` | A big moment as a strip of pictures through time, `scene-<name>-<land>.jpg`: `undercroft`, `carriage`, `mountains`, `station`, `splice`, `silence` or `ending`. Add `-- --land poor --at 9.5,75`, `--seated` to see it from the carriage, or `--calm` for less motion. |
 | `npm run shots:interface` | The interface over the running game, in the states that a player meets. Add names, such as `-- early title`, and `--size 1280x720`. |
 | `npm run shots:review -- <id>` | What art review looks at, `review-<id>.png`: outline in black, beside the benchmark, movement, size in the game. |
 | `npm run manifest` | Lists empty content fields by owner. Add `-- --release` to fail on them. |

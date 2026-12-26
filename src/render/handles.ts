@@ -18,9 +18,11 @@ export interface Handle {
   from: CameraMode;
   /** Whether the space bar works it too. */
   onSpace: boolean;
+  /** Whether one click does it all, so that the pointer offers a click and not a grip. */
+  once?: boolean;
   /** Where it can be taken hold of. Null while there is nothing to take hold of. */
   reach(state: ReadonlyState, works: Works): Box3 | null;
-  /** Called on every frame while it is held. `ray` is what the hand points along, or null for the space bar. */
+  /** Called as it is taken hold of, and on every frame while it is held. `ray` is what the hand points along, or null for the space bar. */
   hold(state: ReadonlyState, works: Works, ray: Ray | null): void;
   /** Where the hand is while it is held, for whoever sits beside it and looks. */
   grip?(state: ReadonlyState, works: Works): { x: number; z: number };
