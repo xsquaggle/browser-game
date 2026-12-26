@@ -11,7 +11,7 @@ import { ARM, clover } from './drawings.ts';
 const SVG = 'http://www.w3.org/2000/svg';
 const texts = { ...lessons, ...laterLessons };
 
-/** Seconds from the moment that the arm comes in: the punch closes, and the arm has gone again. */
+/** Seconds from the moment that the arm comes in: the punch closes, and the arm has gone again. Then there is the next note. */
 const PUNCH = { bites: 0.3, gone: 0.62 };
 /** The stub with the places, in units of its own drawing. */
 const STUB = { wide: 300, high: 26 };
@@ -46,8 +46,8 @@ export class ConductorCard {
     [this.#stub, this.#paper, this.#open] = drawStub();
     this.#arm = h('div', 'arm', drawShapes(ARM.open, 'open', ARM.box), drawShapes(ARM.closed, 'closed', ARM.box));
     this.root = h('section', 'lesson',
-      h('div', 'lesson-paper', h('small', 'from', lessonCard.from), this.#away, this.#todo, this.#why),
-      this.#stub, this.#arm);
+      h('div', 'lesson-sheet', h('div', 'lesson-paper', h('small', 'from', lessonCard.from), this.#away, this.#todo, this.#why), this.#stub),
+      this.#arm);
     this.root.setAttribute('role', 'status');
     this.root.hidden = true;
     this.#print();
@@ -91,9 +91,10 @@ export class ConductorCard {
       this.#punched = this.#next.count;
       this.#print();
       this.#playCue('punch');
-      this.#write(this.#next.card);
     }
-    if (this.#punching > PUNCH.gone) this.#punching = null;
+    if (this.#punching <= PUNCH.gone) return;
+    this.#punching = null;
+    if (this.#next) this.#write(this.#next.card);
   }
 
   /** Whether the arm is over it. */

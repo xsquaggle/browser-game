@@ -7,6 +7,11 @@ import type { Rect } from '../slip-place.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
+/** Pixels from a loop to its knot. */
+const BESIDE = 6;
+/** How far the string bows, by its length. The curve itself goes half as far. */
+const SLACK = 0.16;
+
 interface Point {
   readonly x: number;
   readonly y: number;
@@ -49,19 +54,24 @@ export class Pointer {
   /** Both ends are in pixels of the page. */
   tie(from: Point, end: End): void {
     setAttribute(this.root, 'hidden', null);
-    const loop = isRect(end) ? around(end) : null;
-    const to = loop ? { x: Math.min(Math.max(from.x, loop.left + loop.r), loop.right - loop.r), y: loop.top } : (end as Point);
-    const sag = Math.max(12, Math.hypot(to.x - from.x, to.y - from.y) * 0.14);
-    const string = `M${at(from)}Q${at({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + sag })} ${at(to)}`;
+    const loop = isRect(end) ? around(end, from) : null;
+    const to = loop?.knot ?? (end as Point);
+    const [x, y] = [to.x - from.x, to.y - from.y];
+    // It hangs loosely, and always to the same side, so that it does not jump while the end moves.
+    const bow = y > 0.3 * Math.abs(x) ? { x: y * SLACK, y: -x * SLACK } : { x: 0, y: Math.max(12, Math.hypot(x, y) * SLACK) };
+    const string = `M${at(from)}Q${at({ x: from.x + x / 2 + bow.x, y: from.y + y / 2 + bow.y })} ${at(to)}`;
     for (const path of this.#layers) setAttribute(path, 'd', string + (loop?.path ?? ''));
     for (const path of this.#knots) setAttribute(path, 'd', `M${at(to)}h0.01`);
   }
 }
 
-/** A loop with round ends. */
-function around({ left, top, width, height }: Rect): { left: number; right: number; top: number; r: number; path: string } {
+/** A loop with round ends, and the knot beside it where it is nearest to the other end, clear of what is inside. */
+function around({ left, top, width, height }: Rect, from: Point): { knot: Point; path: string } {
   const r = Math.min(width, height) / 2;
   const [across, down] = [width - 2 * r, height - 2 * r];
+  const near = { x: Math.min(Math.max(from.x, left + r), left + r + across), y: Math.min(Math.max(from.y, top + r), top + r + down) };
+  const far = Math.hypot(from.x - near.x, from.y - near.y) || 1;
+  const knot = { x: near.x + ((from.x - near.x) / far) * (r + BESIDE), y: near.y + ((from.y - near.y) / far) * (r + BESIDE) };
   const path = `M${at({ x: left + r, y: top })}h${across.toFixed(1)}a${r} ${r} 0 0 1 ${r} ${r}v${down.toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${r}h${(-across).toFixed(1)}a${r} ${r} 0 0 1 ${-r} ${-r}v${(-down).toFixed(1)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
-  return { left, right: left + width, top, r, path };
+  return { knot, path };
 }

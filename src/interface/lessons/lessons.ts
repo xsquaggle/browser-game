@@ -1,6 +1,6 @@
 /** Shows what the conductor has to say, and ties it to the thing that is meant. */
 import './lessons.css';
-import { MAIN, mainStrip, nextUnlock } from '../../sim/index.ts';
+import { CELLS_PER_SECTION, MAIN, mainStrip, nextUnlock } from '../../sim/index.ts';
 import type { ReadonlyState } from '../../sim/index.ts';
 import type { InterfaceLink } from '../index.ts';
 import type { Journal } from '../journal.ts';
@@ -25,8 +25,12 @@ const READ = { least: 2, letter: 0.07 };
 const BREATH = 4;
 /** How far over the ground the picture's own spot for a bay is, by the length of a bay. */
 const OVER_BAY = 0.23;
-/** Pixels around whatever paper is in a loop. */
-const ROOM = 5;
+/** The loop around a hill goes this much further than its five highest cells, and hangs so much of its radius lower. */
+const WHOLE_HILL = { wider: 1.35, lower: 0.3 };
+/** Metres over the carriages at which the picture hangs what passengers say, by the length of a bay. */
+const OVER_ROOF = 0.075;
+/** Pixels around whatever paper is in a loop, and around a peg. A mark on its rim would look like a bite. */
+const ROOM = { paper: 5, peg: 8 };
 /** The notice that says the same as the lesson about the drums. */
 const SAME_AS_DRUMS = 'peg-drums';
 
@@ -91,6 +95,11 @@ export class Lessons {
     return this.#card.isBusy || this.#shown.idle !== true || this.#since < READ.least + READ.letter * this.#card.letters;
   }
 
+  /** The player is following a piece of land, and what passengers say would lie in the way. */
+  get wantsQuiet(): boolean {
+    return this.#isUp && this.#shown!.target?.on === 'land';
+  }
+
   get #isUp(): boolean {
     return this.#shown !== null && !this.#card.root.hidden;
   }
@@ -147,7 +156,7 @@ export class Lessons {
     const x = 'width' in end ? end.left + end.width / 2 : end.x;
     const middle = from.left + from.width / 2;
     // It comes out from behind the lower edge, on the side where the thing is.
-    this.pointer.tie({ x: middle + Math.max(-0.42, Math.min(0.42, (x - middle) / from.width)) * from.width, y: from.bottom - 6 }, end);
+    this.pointer.tie({ x: middle + Math.max(-0.42, Math.min(0.42, (0.7 * (x - middle)) / from.width)) * from.width, y: from.bottom }, end);
   }
 
   /** The bay that is meant is in the light, as the crane's own bays are in the first minute. */
@@ -167,23 +176,29 @@ export class Lessons {
         const spot = view.bayOnScreen(target);
         const next = view.bayOnScreen({ ...target, bay: target.bay + 1 });
         // Down on the ground, where its light falls.
-        return spot?.visible ? { x: spot.x, y: spot.y + (next ? Math.abs(next.x - spot.x) * OVER_BAY : 0) } : null;
+        return spot?.visible && next ? { x: spot.x, y: spot.y + Math.abs(next.x - spot.x) * OVER_BAY } : null;
       }
       case 'crank': {
         const spot = view.crankOnScreen();
-        return spot?.visible ? around(spot, 0.021 * innerWidth) : null;
+        return spot?.visible ? around(spot, 0.057 * innerHeight) : null;
       }
       case 'land': {
         const [behind, middle, ahead] = [-2.5, 0, 2.5].map((by) => view.placeOnScreen(MAIN, target.place + by));
         if (!behind || !ahead || !middle?.visible) return null;
-        return around(middle, Math.abs(ahead.x - behind.x) / 2);
+        if (target.isHidden) {
+          // Behind the train it is followed from the roof.
+          const roof = view.speakerOnScreen('');
+          return roof && { x: middle.x, y: roof.y + (Math.abs(ahead.x - behind.x) / 5) * CELLS_PER_SECTION * OVER_ROOF };
+        }
+        const r = (Math.abs(ahead.x - behind.x) / 2) * WHOLE_HILL.wider;
+        return around({ x: middle.x, y: middle.y + r * WHOLE_HILL.lower }, r);
       }
       case 'machine': {
         const spot = view.machineOnScreen(target.machine);
         return spot?.visible ? around(spot, 0.018 * innerWidth) : null;
       }
       case 'ticket': return this.#paper(`.tickets .slot[data-column='${target.column}'] .printed-ticket`);
-      case 'peg': return this.#paper(`.rows .peg[data-machine='${target.machine}'][data-column='${target.column}'] i`);
+      case 'peg': return this.#paper(`.rows .peg[data-machine='${target.machine}'][data-column='${target.column}'] i`, ROOM.peg);
       case 'seat': return this.#paper('.passes .pass:not(.menu-button)');
       // The one that has never been used.
       case 'rack': return this.#paper('.rack .ticket.go:not(.covered)');
@@ -193,11 +208,11 @@ export class Lessons {
     }
   }
 
-  #paper(selector: string): End | null {
+  #paper(selector: string, room = ROOM.paper): End | null {
     const paper = this.#link.page().querySelector<HTMLElement>(selector);
     if (!paper || !paper.offsetParent) return null;
     const { left, top, width, height } = paper.getBoundingClientRect();
-    return { left: left - ROOM, top: top - ROOM, width: width + 2 * ROOM, height: height + 2 * ROOM };
+    return { left: left - room, top: top - room, width: width + 2 * room, height: height + 2 * room };
   }
 
   /** Follows which ticket the player points at, by mouse or by keyboard. */

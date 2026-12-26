@@ -227,7 +227,10 @@ export class Hud {
 
     this.#passengers.seat = seated ? 'day' : null;
     this.#unsaid = this.#passengers.update(state, events, seconds) ?? this.#unsaid;
-    if (isStaged) this.#speech.hush();
+    if (isStaged || this.#lessons.wantsQuiet) {
+      this.#speech.hush();
+      if (!isStaged) this.#unsaid = null;
+    }
     else if (this.#unsaid) {
       this.#speech.say(this.#unsaid);
       this.#link.view.act(this.#unsaid.voice, this.#unsaid.mood);

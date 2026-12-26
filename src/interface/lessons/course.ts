@@ -12,8 +12,8 @@ import type { Journal } from '../journal.ts';
 export type Target =
   | { readonly on: 'crank' | 'seat' | 'sheet' | 'rack' | 'boiler' | 'lever' }
   | { readonly on: 'bay'; readonly strip: string; readonly run: string; readonly bay: number }
-  /** A spot on the land of the main strip, which moves on with it. */
-  | { readonly on: 'land'; readonly place: number }
+  /** A spot on the land of the main strip, which moves on with it. On the stage the train hides it, before it is in the windows. */
+  | { readonly on: 'land'; readonly place: number; readonly isHidden: boolean }
   | { readonly on: 'machine'; readonly machine: number }
   | { readonly on: 'ticket'; readonly column: number }
   | { readonly on: 'peg'; readonly machine: number; readonly column: number };
@@ -62,6 +62,13 @@ function hasMoved(state: ReadonlyState): boolean {
 /** The place at which passengers judge the land. */
 export function windowPlace(state: ReadonlyState): number {
   return bayPlace(mainStrip(state).path, 'stage', tuning.shed.windowBay - 1)!;
+}
+
+/** What to tie the string to for a section. */
+export function landOf(state: ReadonlyState, section: number): Target {
+  const place = placeOfSection(state, section);
+  const train = bayPlace(mainStrip(state).path, 'stage', tuning.shed.stageBaysBeforeWindow)!;
+  return { on: 'land', place, isHidden: place > train - CELLS_PER_SECTION / 2 };
 }
 
 /** Where the middle of a section lies now. Sections are numbered in the order in which they left the roll. */
@@ -192,7 +199,7 @@ export class Course {
   #follow(state: ReadonlyState): Card | null {
     this.#followed ??= firstGreen(state);
     if (this.#followed === null) return null;
-    return { id: 'follow', target: { on: 'land', place: placeOfSection(state, this.#followed) } };
+    return { id: 'follow', target: landOf(state, this.#followed) };
   }
 
   /** Points at the latest ticket of a kind, and stays with its column. */
@@ -239,7 +246,7 @@ export class Course {
 
   #change(state: ReadonlyState): Card {
     const section = this.#changed ?? 0;
-    return { id: 'change', values: { n: secondsToWindow(state, section) }, target: { on: 'land', place: placeOfSection(state, section) } };
+    return { id: 'change', values: { n: secondsToWindow(state, section) }, target: landOf(state, section) };
   }
 
   #hasArrived(state: ReadonlyState): boolean {

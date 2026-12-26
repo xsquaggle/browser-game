@@ -223,7 +223,8 @@ passengers are the ones you can count.
 
 ## The first minute
 
-No text box, no arrow, no menu. At any moment only one thing moves or glows.
+One line at a time, one thing that moves or glows, and a way to skip it. The picture is enough to play by, and the
+conductor's notes say what it is all for, because the first person who played did not know what they were doing.
 
 | Time | Player sees | Player does |
 |---|---|---|
@@ -239,6 +240,33 @@ No text box, no arrow, no menu. At any moment only one thing moves or glows.
 
 A dust sheet slides off as soon as its machine can be afforded. The crank keeps the belt going for a few
 seconds after each pull. The locomotive starts when the first grass passes the window. A player who does nothing sees the crank rock harder, then hears a passenger clear their throat.
+
+## Lessons
+
+The conductor knows that the train stands still, and passes the player notes. A note says what to do in six words and why
+in sixteen, and a red string is tied from it to the thing that it means. It goes when the player has done it, however they
+came to do it, so nobody is held back. Then the conductor's arm punches a clover into the ticket. There are ten.
+
+| | Note | Done when |
+|---|---|---|
+| 1 | Turn the crank | the land moves. "The train never moves" follows, for eight seconds |
+| 2 | Put it where the light falls | the Crimper stands |
+| 3 | Put this one nearer the train | the Flocker stands |
+| 4 | Follow this hill to the window | the first green hill is paid for. The string rides along with it, which shows the delay instead of explaining it |
+| 5 | Point at a ticket | the player has read one |
+| 6 | Take a seat | the player sits in the carriage |
+| 7 | Fetch the Shepherd, and put it after the Flocker | it stands |
+| 8 | A torn ticket is a repeat. Buy the peg drums | they are there |
+| 9 | Take out one Crimper peg | any peg is out |
+| 10 | Make the views take turns | hardly any section is like the one before it. The eighth is followed by the first |
+
+Somebody who does only what the notes say is through in three and a half minutes. After that the conductor writes only
+when something comes up for the first time: muddled land, a machine that cannot keep up, a faster belt, steam that is used up, the
+Undercroft, blank ground on its way, a line shaft, the second lap. In between, one line names what comes next and what it is
+good for. The notes say what to look at, and never which machine to buy or where the rest of the works should go.
+
+One press skips them for good. The menu has all notes that the player has had, and shows the lessons again if asked. Whoever has
+arrived once gets none.
 
 ## The splice
 

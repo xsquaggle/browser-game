@@ -3,7 +3,7 @@ import { MAIN, MUDDLE, PEGS, cellCount, createState, mainStrip, nextUpgrade, spe
 import type { ReadonlyState } from '../../sim/index.ts';
 import type { laterLessons } from '../../words/index.ts';
 import { nameOf } from '../names.ts';
-import { firstGreen, placeOfSection, secondsToWindow } from './course.ts';
+import { firstGreen, landOf, secondsToWindow } from './course.ts';
 import type { Card, Situation } from './course.ts';
 
 type Id = keyof typeof laterLessons;
@@ -43,7 +43,7 @@ const NOTES: readonly Note[] = [
     card: ({ state, journal }) => {
       const section = firstGreen(state);
       if (section === null || journal.tickets[journal.latest]?.scene !== 'bare' || !state.machines.some(isDownstairs)) return null;
-      return { values: { n: secondsToWindow(state, section) }, target: { on: 'land', place: placeOfSection(state, section) }, idle: true };
+      return { values: { n: secondsToWindow(state, section) }, target: landOf(state, section), idle: true };
     },
   },
   {
