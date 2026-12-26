@@ -17,8 +17,10 @@ export const FRAME = 1 / 60;
 export interface Moment extends Partial<Settings> {
   /** Seconds from the start. */
   at: number;
-  /** 0 in the shed, 1 in the carriage. */
+  /** 0 in the shed, 1 in a carriage. */
   inside?: number;
+  /** Which carriage that is. */
+  seat?: 'day' | 'night' | null;
   cue?: string;
   volumes?: Partial<Record<'master' | 'music' | 'effects' | 'ambience', number>>;
   /** From here on the real rules apply, starting from `new game` or a saved one. The settings above then do nothing. */
@@ -73,6 +75,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   let real: RealFactory | undefined;
   const waiting = moments.toSorted((a, b) => a.at - b.at);
   let inside = 0;
+  let seat: 'day' | 'night' | null = 'day';
   let outdoors = 0;
   let still = false;
   let ride: { rolls: Ride; since: number } | undefined;
@@ -82,12 +85,13 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
   const frame = (time: number) => {
     const cues: string[] = [];
     while (waiting[0] && waiting[0].at <= time + 1e-6) {
-      const { at: _at, inside: nowInside, cue, volumes, rules, commands, skip, outdoors: nowOutdoors, still: nowStill, rolls, ...settings } = waiting.shift()!;
+      const { at: _at, inside: nowInside, seat: nowSeat, cue, volumes, rules, commands, skip, outdoors: nowOutdoors, still: nowStill, rolls, ...settings } = waiting.shift()!;
       pretend.change(settings);
       if (rules) real = new RealFactory(rules);
       for (const command of commands ?? []) real?.dispatch(command);
       if (skip) real?.advance(skip);
       inside = nowInside ?? inside;
+      if (nowSeat !== undefined) seat = nowSeat;
       outdoors = nowOutdoors ?? outdoors;
       still = nowStill ?? still;
       if (rolls !== undefined) ride = rolls ? { rolls, since: time } : undefined;
@@ -100,7 +104,7 @@ export async function render(bank: Bank, seconds: number, moments: readonly Mome
     const { events, alpha } = factory.advance(time - last);
     last = time;
     const rolling = ride && { on: ride.rolls.on, metres: metresAfter(ride.rolls, time - ride.since) };
-    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, outdoors, still, rolling });
+    soundscape.hear(factory.state, events, { ...SEAT, alpha, inside, seat, outdoors, still, rolling });
     for (const cue of cues) soundscape.playCue(cue);
     if (real) for (const [cue, change] of picture.due(events, real.state, time)) soundscape.playCue(cue, change);
     tune.push(soundscape.tune);

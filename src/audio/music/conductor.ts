@@ -23,6 +23,8 @@ export interface Factory {
   jubilee: boolean;
   /** There is a second strip, the mountains. */
   mountains: boolean;
+  /** The night carriage hangs under the works, with a music box of its own. */
+  night: boolean;
 }
 
 /** Loudness of each instrument against the others. Set by measuring, see `npm run check:audio`. */
@@ -146,6 +148,13 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
   if (factory.undercroft) add('bassoon', underInBar(bar), { strength: 0.9, pan: 0.3, hold: 0.9 });
   // Land comes round again, and so does the tune.
   if (factory.spliced) add('celesta', roundInBar(bar), { octave: 1, strength: 0.6, pan: -0.5 });
+
+  // In the berth it is a lullaby: the tune alone, over two notes that rock. Nobody plays a solo there.
+  if (factory.night) {
+    const lullaby = inBar(block === BLOCKS.shedSolo ? BLOCKS.settingOff.melody : block.melody, within);
+    add('musicBox', lullaby, { octave: 1, strength: 0.38, place: 'berth' });
+    add('musicBox', figure(chord, 3, [0, null, null, 2, 1, null, null, 2], 0.5, 0.14), { place: 'berth', pan: -0.15 });
+  }
 
   if (within === 0 && players >= 3 && !factory.jubilee) add('triangle', strokes([[0, 0.7]]), { pan: 0.5 });
 

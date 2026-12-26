@@ -26,10 +26,11 @@ import { INSTRUMENTS } from './music/instruments/index.ts';
 import type { PlannedNote } from './music/parts.ts';
 import { BEATS_PER_BAR, chordAt } from './music/score.ts';
 import { chordStep, midiOf } from './music/theory.ts';
-import type { Channel } from './places.ts';
+import type { Channel, Place } from './places.ts';
 import { Reactions } from './reactions.ts';
 import type { CueChange } from './reactions.ts';
 import type { TunedNote } from './sound.ts';
+import { Sleepers } from './sleepers.ts';
 import { Spots } from './spots.ts';
 import type { Spot, Strip } from './spots.ts';
 
@@ -37,6 +38,8 @@ import type { Spot, Strip } from './spots.ts';
 const LAG = 0.035;
 /** While the belt only waits for the next turn of the crank, its last notes ring on for this many seconds. */
 const RING = 2.4;
+/** Below this share of the night carriage, nothing in it is played. */
+const HEARD = 0.02;
 /** How far ahead the tune is planned. Longer than the longest frame we expect. */
 const AHEAD = 0.14;
 /** Seconds without a new note after which the melody counts as resting. Its longest notes last about as long. */
@@ -99,6 +102,9 @@ export class Soundscape {
   readonly #journey: Journey;
   readonly #loops = new Map<string, Loop>();
   readonly #spots = new Spots();
+  readonly #sleepers = new Sleepers();
+  /** How far the ear is in the night carriage and not in that of the day, 0 to 1. */
+  #night = 0;
   #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
 
   constructor(context: BaseAudioContext, bank: Bank) {
@@ -114,7 +120,7 @@ export class Soundscape {
     const now = this.#context.currentTime;
     this.#listener = listener;
     this.#strips = state.strips;
-    this.mixer.setInside(listener.inside);
+    this.mixer.setInside(listener.inside, this.#nightShare(listener, now));
     this.mixer.setOutdoors(listener.outdoors ?? 0);
     // The next run starts the tune from its first note, as if nothing had been heard yet.
     if (events.some(({ type }) => type === 'run-began')) this.#hasRun = false;
@@ -150,6 +156,33 @@ export class Soundscape {
       if (this.#running) this.#planAhead(main, state, now);
       else if (this.#hasRun && waits) this.#holdOn(now);
       this.#setLoops(hasArrived(state));
+    }
+    this.#hearSleepers(state, now);
+  }
+
+  /** Glides over once somebody has sat down there, and stays until they are out in the shed again. */
+  #nightShare({ inside, seat }: Listener, now: number): number {
+    if (seat === 'day' || inside < 0.02) this.#night = 0;
+    else if (seat === 'night') this.#night += (1 - this.#night) * (1 - Math.exp(-(now - this.#lastHeard) / 0.35));
+    return this.#night;
+  }
+
+  #hearSleepers(state: ReadonlyState, now: number): void {
+    if (this.#night < HEARD || hasArrived(state)) {
+      this.#sleepers.leave();
+      return;
+    }
+    for (const { recording, take, time, strength, rate, pan } of this.#sleepers.breathe(now, AHEAD)) {
+      const buffer = this.#bank.recording(recording, take);
+      if (!buffer) continue;
+      this.player.play({
+        buffer, time, rate, pan,
+        gain: (recording === 'snore' ? 0.05 : 0.07) * strength,
+        group: 'cues',
+        channel: 'ambience',
+        place: 'berth',
+        weight: 0.01,
+      });
     }
   }
 
@@ -318,6 +351,7 @@ export class Soundscape {
   }
 
   #sound(note: PlannedNote, time: number, secondsPerBeat: number): void {
+    if (note.place === 'berth' && this.#night < HEARD) return;
     const found = this.#bank.note(note.instrument, note.midi);
     if (!found) return;
     const { release } = INSTRUMENTS[note.instrument];
@@ -337,15 +371,16 @@ export class Soundscape {
     const knock = knockAt(BELT, cell, this.#clock.rate);
     const buffer = knock && this.#bank.recording(BELT.recording, knock.second ? 1 : 0);
     if (!buffer) return;
+    const night = this.#night > 0.5;
     this.player.play({
       buffer,
       time: this.#clock.timeOf(cell) + LAG,
-      gain: BELT.level * knock.strength,
-      // The second wheel of each pair is a little lighter, so it knocks a little higher.
-      rate: knock.second ? 1.12 : 1,
+      gain: BELT.level * knock.strength * (night ? 0.35 : 1),
+      // The second wheel of each pair is a little lighter, so it knocks a little higher. Through a mattress, both are dull.
+      rate: (knock.second ? 1.12 : 1) * (night ? 0.72 : 1),
       group: 'cues',
       channel: 'effects',
-      place: BELT.place,
+      place: night ? 'berth' : BELT.place,
       weight: 0.1,
     });
   }
@@ -523,11 +558,12 @@ export class Soundscape {
       }
       if (machines.size > 0) working.set(kind, machines.size);
     }
+    const night = state.night !== null;
     if (isWindingDown(state)) {
       // The band packs up one by one, until only the music box of the first minute is left.
       const share = strip.speed / (this.#cruising ?? (speedLimits(state).fastest * CELLS_PER_SECTION) / 60);
       const staying = [...working].slice(0, Math.floor(working.size * share));
-      return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false };
+      return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false, night };
     }
     return {
       working,
@@ -535,6 +571,7 @@ export class Soundscape {
       spliced: strip.joined,
       jubilee: strip.joined && strip.steps - state.splicedAt < cellCount(strip),
       mountains: state.strips.length > 1,
+      night,
     };
   }
 
@@ -544,15 +581,20 @@ export class Soundscape {
     // Once the train has arrived, even the air falls silent.
     this.#loop('shed', 'ambience', 'shed')?.set(silent ? 0 : 0.2, 1, silent ? 0.7 : 0.4);
     this.#loop('carriage', 'ambience', 'carriage')?.set(silent ? 0 : 0.2, 1, silent ? 0.5 : 0.4);
+    if (this.#night < HEARD) return;
+    // The belt goes by right outside, and the lamps are out.
+    this.#loop('belt', 'effects', 'berth')?.set(0.16 * Math.sqrt(share), 0.55 + 0.35 * share);
+    this.#loop('carriage', 'ambience', 'berth')?.set(silent ? 0 : 0.1, 0.8, silent ? 0.5 : 0.4);
   }
 
-  #loop(recording: string, channel: Channel, place: 'shed' | 'carriage'): Loop | undefined {
-    const known = this.#loops.get(recording);
+  #loop(recording: string, channel: Channel, place: Place): Loop | undefined {
+    const key = `${recording} ${place}`;
+    const known = this.#loops.get(key);
     if (known) return known;
     const buffer = this.#bank.recording(recording);
     if (!buffer) return undefined;
     const loop = new Loop(this.#context, this.mixer, buffer, channel, place);
-    this.#loops.set(recording, loop);
+    this.#loops.set(key, loop);
     return loop;
   }
 

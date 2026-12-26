@@ -53,13 +53,14 @@ describe('readLine', () => {
 });
 
 describe('the band', () => {
-  const nobody: Factory = { working: new Map(), undercroft: false, spliced: false, jubilee: false, mountains: false };
+  const nobody: Factory = { working: new Map(), undercroft: false, spliced: false, jubilee: false, mountains: false, night: false };
   const all: Factory = {
     working: new Map(['crimper', 'planter', 'flocker', 'shepherd', 'village-press', 'weather-loft', 'shaker'].map((kind) => [kind, 2])),
     undercroft: true,
     spliced: true,
     jubilee: false,
     mountains: true,
+    night: true,
   };
   it('says how high each note of the melody lies', () => {
     const heights = everyBar.flatMap((bar) => playBar(bar, all).flatMap(({ height }) => height ?? []));
@@ -78,6 +79,16 @@ describe('the band', () => {
     const quietBars = (...kinds: string[]) => solo.filter((bar) => !playBar(bar, { ...nobody, working: new Map(kinds.map((kind) => [kind, 1])) }).some(({ height }) => height !== undefined)).length;
     expect([quietBars(), quietBars('crimper'), quietBars('crimper', 'flocker'), quietBars('crimper', 'shepherd', 'shaker')]).toEqual([0, 0, 0, 0]);
     expect(quietBars('crimper', 'flocker', 'planter')).toBe(solo.length);
+  });
+
+  it('gives the night carriage the tune on a music box in every block, and nothing without one', () => {
+    const inBerth = (bar: number, factory: Factory) => playBar(bar, factory).filter(({ place }) => place === 'berth');
+    const phrases = everyBar.filter((bar) => bar % 2 === 0).map((bar) => [...inBerth(bar, all), ...inBerth(bar + 1, all)]);
+    for (const notes of phrases) {
+      expect(new Set(notes.map(({ instrument }) => instrument))).toEqual(new Set(['musicBox']));
+      expect(notes.length).toBeGreaterThan(8);
+    }
+    expect(everyBar.flatMap((bar) => inBerth(bar, { ...all, night: false }))).toEqual([]);
   });
 
   it('gives every kind of machine something to play', () => {
