@@ -28,9 +28,12 @@ function rocking({ travel, speed, time }: AnimationInput): number {
   return at < 1.3 ? Math.sin((at / 1.3) * Math.PI * 4) * Math.sin((at / 1.3) * Math.PI) * 0.2 : 0;
 }
 
+/** How far the crank has gone round when the belt has moved so many cells, in radians from straight up. */
+export const crankAt = (travel: number): number => WAITING - (travel / CELLS_PER_TURN) * Math.PI * 2;
+
 function turnOf(input: AnimationInput): number {
   const { travel, working, amount } = input;
-  const crank = WAITING - (travel / CELLS_PER_TURN) * Math.PI * 2 + rocking(input);
+  const crank = crankAt(travel) + rocking(input);
   const lever = LEVER.shut + (LEVER.open - LEVER.shut) * amount;
   // Comes to rest at the lever's place by the way it was turning.
   const whole = Math.PI * 2;

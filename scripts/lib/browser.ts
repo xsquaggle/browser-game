@@ -22,7 +22,18 @@ export function launchBrowser(): Promise<Browser> {
   });
 }
 
-/** The same, with a profile folder, so that what sites store survives closing the browser. */
+/**
+ * Opens a window that draws with the computer's own graphics card, to measure how fast that is. `free` does not wait for the
+ * screen, so that a frame takes as long as it needs and no longer.
+ */
+export function launchOnGraphicsCard(free: boolean): Promise<Browser> {
+  const path = process.env['FIREFOX_PATH'];
+  if (path) return firefox.launch({ channel: 'moz-firefox', executablePath: path, headless: false, firefoxUserPrefs: free ? { 'layout.frame_rate': 0 } : {} });
+  const args = ['--mute-audio', '--force_high_performance_gpu', ...(free ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [])];
+  return explain(chromium.launch({ ...whichChrome(), headless: false, args }));
+}
+
+/** Chrome with software WebGL and a profile folder, so that what sites store survives closing the browser. */
 export function launchChromeProfile(folder: string): Promise<BrowserContext> {
   return explain(chromium.launchPersistentContext(folder, { ...whichChrome(), args: ARGS }));
 }

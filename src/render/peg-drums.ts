@@ -37,7 +37,7 @@ function turnAt(travel: number, place: number): number {
 }
 
 /** The middle of a machine's drum in the world. The drum stands upright on hanging runs too. */
-function drumAt(machine: Matrix4, at: Vector3): Vector3 {
+export function drumAt(machine: Matrix4, at: Vector3): Vector3 {
   const { x, y, z } = FITTINGS[MODEL];
   return at.set(x, y, z).applyMatrix4(machine);
 }

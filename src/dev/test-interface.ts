@@ -6,7 +6,7 @@ import type { Model } from '../models/types.ts';
 import type { PageName } from '../interface/index.ts';
 import { baysOf } from '../render/bays.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
-import type { BuildStatus, Builder, CameraMode, OnShow, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
+import type { BuildStatus, Builder, CameraMode, Detail, OnShow, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
 import { TICKS_PER_SECOND, createState, hashState, pathPoints, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
 import type { SaveStatus } from '../storage/index.ts';
@@ -65,6 +65,11 @@ export interface TestInterface {
   /** Draws no pictures until told otherwise. Everything else goes on, and much faster without a graphics card. */
   setDrawing(on: boolean): void;
 
+  /** Sets how much goes into a picture, or leaves it to the game with `auto`. Scripts begin with `high`. */
+  setDetail(detail: Detail | 'auto'): void;
+  /** How much goes into it now. */
+  detail(): Detail;
+
   /** Pretends that something covers the edges of the canvas, in pixels. The works make room. */
   setMargins(margins: Parameters<View['setMargins']>[0]): void;
   /** Puts a bay in the spotlight, or none. */
@@ -74,6 +79,8 @@ export interface TestInterface {
   building(): BuildStatus & { peg: Builder['peg'] };
   /** Every machine, with the middle of its peg drum on the page. */
   drums(): (PageSpot & { machine: number })[];
+  /** The middle of the station's top on the page. Null before its first part. */
+  station(): PageSpot | null;
   /** The middle of the night carriage's lower edge on the page. Null while there is none. */
   night(): PageSpot | null;
   /** The axle of the crank, or of the regulator that it has become, on the page. */
@@ -200,11 +207,15 @@ export function installTestInterface(game: Game): void {
       game.view.renderer.render = on ? draw : () => {};
     },
 
+    setDetail: (detail) => game.view.setDetail(detail),
+    detail: () => game.view.detail,
+
     setMargins: (margins) => game.view.setMargins(margins),
     markBay: (bay) => game.view.markBay(bay),
 
     building: () => ({ ...game.view.builder.status, peg: game.view.builder.peg }),
     drums: () => game.simulation.state.machines.map(({ id }) => ({ machine: id, ...game.view.machineOnScreen(id)! })),
+    station: () => game.view.stationOnScreen(),
     night: () => game.view.machineOnScreen('night'),
     lever: () => {
       const { state } = game.simulation;

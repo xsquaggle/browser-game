@@ -105,7 +105,7 @@ export const BLOCKS = {
   settingOff: block('Setting off', HOME, SETTING_OFF, HOME_BASS, HOME_STRINGS),
   settlingIn: block('Settling in', HOME, SETTLING_IN, HOME_BASS, HOME_STRINGS),
   farHills: block('Far hills', AWAY, FAR_HILLS, AWAY_BASS, AWAY_STRINGS),
-  /** No melody. The machines have the floor. */
+  /** No melody. The machines have the floor, if there are enough of them. */
   shedSolo: block('Shed solo', HOME, '', HOME_BASS, HOME_STRINGS),
 } as const;
 

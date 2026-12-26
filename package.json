@@ -20,6 +20,7 @@
     "check:saving": "node scripts/check-saving.ts",
     "check:playing": "node scripts/check-playing.ts",
     "check:budgets": "node scripts/check-budgets.ts",
+    "measure": "node scripts/measure.ts",
     "shots": "node scripts/screenshot.ts",
     "shots:model": "node scripts/screenshot.ts --model",
     "shots:scene": "node scripts/scenes.ts",

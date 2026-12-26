@@ -267,6 +267,7 @@ function cuesFor(cars: number): Cue[] {
     { at: BEATS.whistle, name: 'whistle' },
     { at: BEATS.go, name: 'train' },
     ...coupled,
+    ...(cars > 1 ? [{ at: setDownAt(cars - 1) + 0.1, name: 'unhooked' }] : []),
     { at: whenRolled(JOURNEY.whole - JOURNEY.braking), name: 'brakes' },
   ];
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { playBar } from './conductor.ts';
 import type { Factory } from './conductor.ts';
 import { INSTRUMENTS } from './instruments/index.ts';
-import { BARS_PER_BLOCK, FORM, UNDER_DELAY_BARS, blockAt, chordAt, inBar, readLine, underInBar } from './score.ts';
+import { BARS_PER_BLOCK, BLOCKS, FORM, UNDER_DELAY_BARS, blockAt, chordAt, inBar, readLine, underInBar } from './score.ts';
 import { CHORDS, isChordTone, midiOf, upsideDown } from './theory.ts';
 
 const BARS = FORM.length * BARS_PER_BLOCK;
@@ -71,6 +71,13 @@ describe('the band', () => {
 
   it('starts with a music box alone', () => {
     expect([...players(nobody)]).toEqual(['musicBox']);
+  });
+
+  it('leaves the tune out only when there are enough machines to do without it', () => {
+    const solo = everyBar.filter((bar) => blockAt(bar).block === BLOCKS.shedSolo);
+    const quietBars = (...kinds: string[]) => solo.filter((bar) => !playBar(bar, { ...nobody, working: new Map(kinds.map((kind) => [kind, 1])) }).some(({ height }) => height !== undefined)).length;
+    expect([quietBars(), quietBars('crimper'), quietBars('crimper', 'flocker'), quietBars('crimper', 'shepherd', 'shaker')]).toEqual([0, 0, 0, 0]);
+    expect(quietBars('crimper', 'flocker', 'planter')).toBe(solo.length);
   });
 
   it('gives every kind of machine something to play', () => {

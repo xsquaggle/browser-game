@@ -9,6 +9,7 @@ export { throughKeys } from './camera/shots.ts';
 export type { Key, Shot } from './camera/shots.ts';
 export { turnedOver } from './turntable.ts';
 export type { OnShow, TurntablePose } from './turntable.ts';
+export type { Detail } from './quality.ts';
 export { View } from './view.ts';
 export type { PageSpot } from './view.ts';
 export { HOUSE } from './fixtures.ts';
