@@ -4,9 +4,9 @@ import type { Remark } from './chatter.ts';
 import type { Notice, Outlook, Passing } from './outlook.ts';
 
 const cover = { hill: 0, grass: 0, trees: 0, sheep: 0, houses: 0, snow: 0 };
-const bare: Passing = { scene: 'bare', snowy: false, cover, because: 'fresh' };
-const downs: Passing = { scene: 'downs', snowy: false, cover: { ...cover, hill: 1, grass: 1 }, because: 'fresh' };
-const wood: Passing = { scene: 'wood', snowy: false, cover: { ...cover, grass: 1, trees: 1 }, because: 'fresh' };
+const bare: Passing = { scene: 'bare', snowy: false, cover, because: 'fresh', loose: null };
+const downs: Passing = { scene: 'downs', snowy: false, cover: { ...cover, hill: 1, grass: 1 }, because: 'fresh', loose: null };
+const wood: Passing = { scene: 'wood', snowy: false, cover: { ...cover, grass: 1, trees: 1 }, because: 'fresh', loose: null };
 const thinWood: Passing = { ...wood, cover: { ...cover, grass: 1, trees: 0.5 } };
 
 const outlook = (passed: readonly Passing[], changes: Partial<Outlook> = {}): Outlook => ({
@@ -66,6 +66,13 @@ describe('Chatter', () => {
     const thin = [thinWood, thinWood, thinWood];
     expect(new Chatter().notice(outlook(thin), passed)?.condition).toBe('thin-trees');
     expect(new Chatter().notice(outlook(thin, { outpaced: new Set(['trees']) }), passed)?.condition).toBe('late-trees');
+  });
+
+  it('sees what sways, and has the cap say what it wants', () => {
+    const swaying = outlook([{ ...wood, loose: 'tree' }]);
+    const heard = listen(new Chatter(), swaying, 120);
+    expect(heard[0]).toMatchObject({ condition: 'sway-trees', voice: 'sailor' });
+    expect(heard[1]).toMatchObject({ condition: 'sway-trees', voice: 'cap' });
   });
 
   it('does not complain of sameness before the land can vary', () => {

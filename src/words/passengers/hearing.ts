@@ -135,9 +135,9 @@ export class Hearing {
 const isPadded = ({ machines }: ReadonlyState): boolean =>
   machines.every(({ kind, strip, fitting }) => kind !== 'shaker' || strip !== MAIN || fitting === 'felt');
 
-function passing({ sight, cover, because }: Pick<SectionSeen, 'sight' | 'cover' | 'because'>): Passing {
+function passing({ sight, cover, because, loose }: Pick<SectionSeen, 'sight' | 'cover' | 'because' | 'loose'>): Passing {
   const [scene = '', snow] = sight.split('+');
-  return { scene: scene.replace(/^scene-/, '') as Passing['scene'], snowy: snow === 'snow', cover, because };
+  return { scene: scene.replace(/^scene-/, '') as Passing['scene'], snowy: snow === 'snow', cover, because, loose };
 }
 
 /** What the regulator shows. While the crank turns the belt, it moves or it does not. */

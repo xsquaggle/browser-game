@@ -103,7 +103,7 @@ function play(): Journey {
   // Too fast for one of each, then slow again.
   j.do(speed(36)).letLandPass().ride(60);
   j.do(speed(10)).ride(120);
-  // Everything on the floor run from here on, with time to set.
+  // Everything on the floor run from here on, with time to hold.
   j.do({ type: 'move', machineId: crimper, strip: 'near', run: 'floor', bay: 0 });
   j.do({ type: 'move', machineId: flocker, strip: 'near', run: 'floor', bay: 1 });
   const press = j.place('village-press', 'floor', 2, all);
@@ -149,7 +149,7 @@ function play(): Journey {
   compose(none, none, none, none);
   compose(none, none, all, none);
   compose(none, none, all, none);
-  // Slowly, so that houses set. Then nothing shakes them off any more, but a plough comes.
+  // Slowly, so that houses hold. Then nothing shakes them off any more, but a plough comes.
   j.do(speed(16));
   compose(none, all, none, none);
   compose(none, all, none, none);
