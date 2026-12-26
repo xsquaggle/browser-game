@@ -1,7 +1,7 @@
 /** The public face of the simulation. Other folders import from here only. */
 export { isIdleSpot } from './advice.ts';
 export { FixedClock } from './clock.ts';
-export { canLetGo, cellsToStation, hasArrived, readCountry } from './ending.ts';
+export { canLetGo, cellsToStation, hasArrived, readCountry, secondsToLetGo } from './ending.ts';
 export type { CountryCell } from './ending.ts';
 export { BARE, MUDDLE, SNOW, STATION, backdrop, countrySights, lookAt, sceneOf } from './fares.ts';
 export { hashState } from './hash.ts';

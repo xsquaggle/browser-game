@@ -2,6 +2,7 @@
  * What happens to the land each time a strip has moved on by one cell: the strip turns over,
  * things fall, hoists lift them out of the nets and machines work. "The belt rules" in docs/game-bible.md.
  */
+import { hurry } from './ending.ts';
 import { FITTINGS, HOIST_REACH, SET_TICKS, tuning } from './numbers.ts';
 import type { Fitting } from './numbers.ts';
 import { bayPlace } from './path.ts';
@@ -32,10 +33,10 @@ export function randomSeed(state: SimState): number {
 const fittingOf = ({ fitting }: DeepReadonly<Pick<Machine, 'fitting'>>): Fitting | undefined =>
   (fitting === null ? undefined : FITTINGS.get(fitting));
 
-/** Lets every machine get ready for more work. Hoists can bring it as much again, and no more. */
-export function chargeMachines(state: SimState): void {
+/** Lets every machine get ready for more work, at so many times its pace. Hoists can bring it as much again, and no more. */
+export function chargeMachines(state: SimState, times: number): void {
   for (const machine of state.machines) {
-    const cells = (machinePace(state, machine.kind, machine) * CELLS_PER_SECTION) / 60 / TICKS_PER_SECOND;
+    const cells = (times * machinePace(state, machine.kind, machine) * CELLS_PER_SECTION) / 60 / TICKS_PER_SECOND;
     machine.charge = Math.min(MAX_CHARGE, machine.charge + cells);
     machine.lift = Math.min(CELLS_PER_SECTION, machine.lift + cells);
   }
@@ -95,8 +96,17 @@ function stand(state: SimState, strip: Strip, slot: number, thing: Thing, setMul
   if (land.grass[slot] === 0 || land[thing][slot] !== 0) return false;
   land[thing][slot] = 1;
   land.torn[slot] = 0;
-  land[SET_AT[thing]][slot] = state.tick + Math.round(SET_TICKS[thing] * setMultiplier);
+  land[SET_AT[thing]][slot] = state.tick + Math.floor(Math.round(SET_TICKS[thing] * setMultiplier) / hurry(state));
   return true;
+}
+
+/** Lets whatever is still loose set so many times sooner. */
+export function setSooner(state: SimState, times: number): void {
+  for (const { land } of state.strips) {
+    for (const field of Object.values(SET_AT)) {
+      land[field] = land[field].map((at) => (at > state.tick ? state.tick + Math.floor((at - state.tick) / times) : at));
+    }
+  }
 }
 
 function work(state: SimState, strip: Strip, machine: Machine, emit: Emit): void {
