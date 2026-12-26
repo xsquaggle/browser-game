@@ -13,7 +13,7 @@ import { RAIL } from './measures.ts';
 import type { BuildModel } from './types.ts';
 
 /** The mast is bolted to the back of the machines' rail. */
-const MAST = { z: -(RAIL.z + 0.53), foot: -3.9, half: 0.1 } as const;
+export const MAST = { z: -(RAIL.z + 0.53), foot: -3.9, half: 0.1 } as const;
 /** Where that is under the wheel, for a machine that stands and for one that hangs. */
 const CLAMPS = [-3.78, -0.62] as const;
 

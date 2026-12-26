@@ -19,7 +19,7 @@ import { ModelBatch } from './model-batch.ts';
 import { PegDrums } from './peg-drums.ts';
 import { idleInput } from './motion.ts';
 import { Stage } from './stage.ts';
-import { FILLS, distanceTo, movesOf, roomFor } from './table-room.ts';
+import { FILLS, FILLS_NEAR, distanceNow, distanceTo, movesOf, roomFor } from './table-room.ts';
 import type { Room } from './table-room.ts';
 
 export interface TurntablePose {
@@ -153,8 +153,11 @@ export class Turntable {
     const { width, height, x, y } = roomIn(covered);
     const half = Math.tan((camera.fov * Math.PI) / 360);
     const down = (tilt * Math.PI) / 180;
-    const distance = distanceTo(this.#room, hanging ? -down : down, half * height * FILLS, half * aspect * width * FILLS);
     const around = (AROUND * Math.PI) / 180;
+    const near = this.#display?.near;
+    const fills = half * (near ? FILLS_NEAR : FILLS);
+    const free = [height * fills, aspect * width * fills] as const;
+    const distance = near ? distanceNow(this.#room, turned + around - Math.PI / 2, down, ...free) : distanceTo(this.#room, hanging ? -down : down, ...free);
     camera.position
       .set(Math.cos(down) * Math.cos(around), Math.sin(down), Math.cos(down) * Math.sin(around))
       .multiplyScalar(distance)

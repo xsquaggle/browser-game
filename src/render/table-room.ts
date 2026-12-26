@@ -16,6 +16,8 @@ export function movesOf(model: string): Animation | null {
 
 /** How much of the free part of the picture a model fills. */
 export const FILLS = 0.88;
+/** The same for a display to which the camera comes as near as it can. */
+export const FILLS_NEAR = 0.96;
 /** Moments of the demonstration from which one sees how far everything moves, and the seconds between them. `amount` goes up in four. */
 const MOMENTS = 14;
 const STEP = 0.31;
@@ -32,6 +34,8 @@ export interface Room {
   reach: number;
   /** The same for each slice from `low` to `high`. */
   reaches: readonly number[];
+  /** The corners of a box around it, seen from the axis. */
+  corners: readonly Vector3[];
   /** What is over the middle of the table, in the model's own space. */
   middleAt: (...one: Parameters<Put>) => Vector3;
 }
@@ -106,7 +110,20 @@ export function roomFor(show: (seconds: number, put: Put) => void, { follow, bes
     const slice = Math.min(SLICES - 1, Math.floor(((at.y - low) / (high - low || 1)) * SLICES));
     reaches[slice] = Math.max(reaches[slice]!, Math.hypot(at.x - axis.x, at.z - axis.z));
   });
-  return { low, high, reach: Math.max(...reaches), reaches, middleAt: (...one) => travelled(...one).add(axis) };
+  const corners = [box.min.x, box.max.x].flatMap((x) => [low, high].flatMap((y) => [box.min.z, box.max.z].map((z) => new Vector3(x, y, z).sub(axis))));
+  return { low, high, reach: Math.max(...reaches), reaches, corners, middleAt: (...one) => travelled(...one).add(axis) };
+}
+
+/** The same for one way of turning it. `turned` is the angle from the camera's direction to the front of the model. */
+export function distanceNow({ low, high, corners }: Room, turned: number, down: number, up: number, across: number): number {
+  let distance = 0;
+  for (const { x, y, z } of corners) {
+    const near = z * Math.cos(turned) - x * Math.sin(turned), side = x * Math.cos(turned) + z * Math.sin(turned);
+    const rise = y - (low + high) / 2;
+    const towards = near * Math.cos(down) + rise * Math.sin(down);
+    distance = Math.max(distance, towards + Math.abs(rise * Math.cos(down) - near * Math.sin(down)) / up, towards + Math.abs(side) / across);
+  }
+  return distance;
 }
 
 /**

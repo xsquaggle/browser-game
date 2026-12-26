@@ -295,7 +295,7 @@ shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks th
 The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places, as are `plot`, `bench`, `organ`, `drive-corner`,
-`governor-stand`, `shaft-rail`, `porthole-wall` and `dolls-house`: each says so in its first line.
+`governor-stand`, `shaft-rail`, `hoist-foot`, `porthole-wall` and `dolls-house`: each says so in its first line.
 
 **The model room** shows every finished model of the game, and `exhibits.test.ts` beside `src/interface/menu/exhibits.ts` fails if one is
 missing. An entry of the manifest with a model gets its place by itself, under the heading that `shelfOf()` finds for it. Anything else
@@ -306,7 +306,8 @@ Some models say nothing alone, such as a crane without a load. `src/render/displ
 that places them in the works: `displays` has the crane with each machine under its sheet, the passengers on their benches, the train,
 the engine room, and the whole house without its land. A display goes by the name of its main model, and then stands in for it on the
 table. It may say how high over the floor it hangs (`over`), where the floor cuts it off (`ground`), what may run out of the picture
-(`beside`), what has to be in it (`within`), and how many seconds it takes to see everything (`lasts`). `src/render/table-room.ts` measures what is on the table.
+(`beside`), what has to be in it (`within`), that the camera comes as near as it can at every turn (`near`), and how many seconds it
+takes to see everything (`lasts`). `src/render/table-room.ts` measures what is on the table.
 
 A machine is shown complete, with its peg drum and its lamp. It works for six pegs and rests for two, with its drum in front when it
 rests. Switched off, it finishes its stroke, the lamp goes out and the pegs sink while the land goes on. Passengers fall asleep, and

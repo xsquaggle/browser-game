@@ -46,6 +46,8 @@ export interface Display {
   over?: number;
   /** Where the floor is in the display's own space, if something reaches below it, out of sight. */
   ground?: number;
+  /** For something long: the camera comes as near as it can at every turn, and does not stay where all of it fits however it is turned. */
+  near?: boolean;
   /** Seconds after which all of it has been seen that moves, if that is more than a few. */
   lasts?: number;
   /** `off` is for how many seconds it has been switched off, less than 0 while it is at work. */
@@ -246,6 +248,7 @@ function netAtWork(input: AnimationInput, put: Put): void {
 /** The hoist with its cart nearly up, and with as many houses as fit into it. */
 function hoist(input: AnimationInput, put: Put): void {
   const amount = 0.35 - 0.3 * Math.cos(input.time * 0.9);
+  put('hoist-foot', at(0, 0, 0), input);
   put('hoist', at(0, 0, 0), { ...input, amount });
   for (const [seat, model] of ['house', 'house-2', 'house-3'].entries()) put(model, seatFor('house', seat, 1, new Matrix4()).premultiply(at(0, -UP - CART.ring - amount, 0)), input);
 }
@@ -336,10 +339,10 @@ export const displays: Readonly<Record<string, Display>> = {
     lasts: ROUND.lasts,
     show: netAtWork,
   },
-  hoist: { firstLook: { turn: 10 }, over: 0.4, lasts: 7, show: hoist },
+  hoist: { firstLook: { turn: 10 }, lasts: 7, show: hoist },
   'mountain-frame': { show: mountainWorks },
   'draw-bar': { firstLook: { turn: -20 }, lasts: HOLDS + 1, show: drawBar },
-  shed: { firstLook: { turn: 40, tilt: 12 }, show: dollsHouse },
+  shed: { firstLook: { turn: 40, tilt: 12 }, near: true, show: dollsHouse },
   ...Object.fromEntries(Object.entries(PLOTS).flatMap(([id, { size, firstLook }]) => varietiesOf(id).map((each) => [each, onLand(each, size, firstLook)]))),
   ...Object.fromEntries(Object.entries(HOLES).map(([id, size]) => [id, onLand(id, size, { tilt: 34 })])),
 };
