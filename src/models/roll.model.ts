@@ -188,7 +188,8 @@ function table(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fixture',
-  firstLook: { turn: -70 },
+  // Full.
+  firstLook: { turn: -70, seconds: 4, beside: ['stand'] },
   parts: [
     { name: 'stand', material: 'solid', position: new Vector3(at, 0, 0), geometry: join(stand(), table()) },
     { name: 'bearings', material: 'solid', position: new Vector3(at, 0, 0), geometry: bearings() },

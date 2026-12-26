@@ -29,7 +29,7 @@ import type { Stage } from './stage.ts';
 import { NO_STAGING } from './staging.ts';
 import type { Staging } from './staging.ts';
 import { Turntable } from './turntable.ts';
-import type { TurntablePose } from './turntable.ts';
+import type { OnShow, TurntablePose } from './turntable.ts';
 import { viewpoints } from './viewpoints.ts';
 import type { ViewpointName } from './viewpoints.ts';
 import { World } from './world.ts';
@@ -92,11 +92,11 @@ export class View {
 
   /**
    * Swaps the world for a single model, also while the game runs. showWorld() and lookFrom() swap
-   * it back. Until then mouse and keyboard do not reach the works.
+   * it back. Until then mouse and keyboard do not reach the works. With `onShow` it is as the model room shows it.
    */
-  showModel(modelId: string): (pose: TurntablePose) => void {
+  showModel(modelId: string, onShow: OnShow | null = null): (pose: TurntablePose) => void {
     this.#leaveTurntable();
-    const turntable = new Turntable(modelId);
+    const turntable = new Turntable(modelId, onShow);
     this.#turntable = turntable;
     this.controls.suspended = true;
     return (pose) => {

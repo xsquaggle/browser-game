@@ -292,10 +292,16 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places.
 
-**The model room** starts a machine from the left, over its drum, and everything else with its front to the player. A model that
-looks better from another side says so itself, with `firstLook`: the Shaker, for one, starts hanging. "Hanging" turns the piece over
-and keeps the same side in view (`turnedOver()` in `src/render/turntable.ts`), by moonlight unless the player has switched the night
-off or the piece says that it is too dark for that (`byDay`). The pictures of `shots:model` and `shots:review` do not use `firstLook`, so that they stay comparable.
+**The model room** (`src/interface/menu/exhibits.ts` says what stands in it) shows a machine complete, with its peg drum and its lamp.
+It works for six pegs and rests for two, with its drum in front when it rests. Switched off, it finishes its stroke, the lamp goes out
+and the pegs sink while the land goes on. A machine starts from the left with its drum in sight, everything else with its front to the
+player. A model that looks better otherwise says so itself, with `firstLook` in `types.ts`: from which side, how far into its movement,
+which travelling part the table goes along with, which parts may run out of the picture, and which are left out because they hide the rest. The Shaker, for one, starts hanging.
+"Hanging" is there only for what hangs in the game. It turns the piece over and keeps the same side in view (`turnedOver()` in
+`src/render/turntable.ts`), by moonlight unless the player has switched the night off.
+
+The table frames a model by its own size, however it is turned and wherever it moves. The pictures of `shots:model` and `shots:review`
+show the bare model and use none of `firstLook`, so that they stay comparable.
 
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.

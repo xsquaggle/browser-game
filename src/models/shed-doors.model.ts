@@ -43,7 +43,7 @@ const build: BuildModel = () => {
   const x = DOOR_X;
   return {
     class: 'fixture',
-    firstLook: { turn: -70, byDay: true },
+    firstLook: { turn: -70 },
     parts: [
       { name: 'near-leaf', material: 'hall', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z + HALF), geometry: near },
       { name: 'far-leaf', material: 'hall', castsShadow: false, position: new Vector3(x, DOOR.sill, DOOR.z - HALF), geometry: far },

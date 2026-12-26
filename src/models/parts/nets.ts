@@ -45,6 +45,8 @@ export const netOver = (back: number, front: number): BuildModel => () => {
   );
   return {
     class: 'fixture',
+    // Open.
+    firstLook: { seconds: 4 },
     parts: [
       { name: 'posts', material: 'solid', castsShadow: false, geometry: join(...posts) },
       { name: 'net', material: 'solid', castsShadow: false, position: new Vector3(0, NET.sag, -back), geometry: join(...cords) },
