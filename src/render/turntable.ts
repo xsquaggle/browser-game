@@ -69,12 +69,24 @@ const LOOK: InstanceLook = { glow: 1, snow: 0, highlight: 0, seed: 0.5 };
 /** The model that shows what snow does. */
 const SNOWED = 'snow';
 
+const UP = { x: 0, y: 1, z: 0 } as const;
+/** Down is up for whoever is upside down. */
+const plumb = (input: AnimationInput, hanging: boolean): AnimationInput => (hanging ? { ...input, hangs: UP, trails: UP } : input);
+
 /** What a machine wears on show. */
 interface Worn {
   drums: PegDrums;
   /** The drum knows no turned machines, so the table turns it. */
   table: Group;
   lamp: ModelBatch;
+}
+
+/** What a table is set up for. */
+interface Table {
+  room: Room;
+  /** How far the model is raised, so that what a machine has below the strip clears the floor. */
+  lift: number;
+  hanging: boolean;
 }
 
 /** One model on its own, framed to fit and lit like the game. Also serves the gallery. */
@@ -87,12 +99,12 @@ export class Turntable {
   /** What is drawn, by model. */
   readonly #batches = new Map<string, ModelBatch>();
   readonly #far: InstancePool | null = null;
-  readonly #room: Room;
+  #table: Table;
+  /** The same for the other way up, once it has been turned over. */
+  #other: Table | null = null;
   readonly #strip: Mesh | null = null;
   readonly #worn: Worn | null = null;
   readonly #onShow: OnShow | null;
-  /** How far the model is raised, so that what a machine has below the strip clears the floor. */
-  readonly #lift: number;
 
   constructor(modelId: string, onShow: OnShow | null = null) {
     this.#onShow = onShow;
@@ -115,27 +127,39 @@ export class Turntable {
         this.#worn = { table, drums: new PegDrums(table), lamp: new ModelBatch(this.stage.content, 'work-lamp', null) };
       }
     }
-    this.#room = roomFor((seconds, put) => this.#show(this.#inputAt(seconds), -Infinity, put), {
-      ...((onShow && model?.firstLook) || this.#display),
+    this.#table = this.#measure(this.#display?.firstLook?.hanging ?? false);
+  }
+
+  /** What hangs from somebody hangs the other way when the table is turned over, and takes another room. Nothing else does. */
+  #turnTo(hanging: boolean): void {
+    if (!this.#display?.firstLook?.hanging || this.#table.hanging === hanging) return;
+    [this.#table, this.#other] = [this.#other ?? this.#measure(hanging), this.#table];
+  }
+
+  #measure(hanging: boolean): Table {
+    const model = this.#display ? null : getModel(this.#modelId);
+    const room = roomFor((seconds, put) => this.#show(plumb(this.#inputAt(seconds), hanging), -Infinity, put), {
+      ...((this.#onShow && model?.firstLook) || this.#display),
       stands: model?.class === 'machine' || model?.class === 'scenery',
       worn: this.#worn ? cornersOfWorn() : model?.class === 'scenery' ? cornersOf(model.far) : (this.#display?.within ?? []),
     });
-    const { low, high, reach } = this.#room;
+    const { low, high, reach } = room;
     // A single model keeps its height, unless it reaches below the floor.
-    if (model) this.#lift = model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
-    else this.#lift = (this.#display?.over ?? 0) - low;
-    this.stage.light.aimSun(new Vector3(0, (low + high) / 2 + this.#lift, 0), Math.hypot(reach, (high - low) / 2) * 1.5);
+    const lift = !model ? (this.#display?.over ?? 0) - low : model.class === 'scenery' ? 0 : Math.max(0, -boundsOf(model).min.y);
+    this.stage.light.aimSun(new Vector3(0, (low + high) / 2 + lift, 0), Math.hypot(reach, (high - low) / 2) * 1.5);
+    return { room, lift, hanging };
   }
 
   pose({ turn, tilt, seconds, hanging = false, far = false, light = 'day', off = Infinity }: TurntablePose, aspect: number, covered: Readonly<Margins> = NOTHING): void {
-    const input = this.#inputAt(seconds, off);
-    const { low, high } = this.#room;
-    const center = new Vector3(0, (low + high) / 2 + this.#lift, 0);
+    const input = plumb(this.#inputAt(seconds, off), hanging);
+    this.#turnTo(hanging);
+    const { room, lift } = this.#table;
+    const center = new Vector3(0, (room.low + room.high) / 2 + lift, 0);
     const turned = (turn * Math.PI) / 180;
-    const place = new Matrix4().setPosition(0, hanging ? center.y * 2 - this.#lift : this.#lift, 0);
+    const place = new Matrix4().setPosition(0, hanging ? center.y * 2 - lift : lift, 0);
     if (hanging) place.multiply(new Matrix4().makeRotationZ(Math.PI));
     this.#wear(place, turned, input, Math.max(0, Math.min(1, 1 - (seconds - off) / SINKS)));
-    place.premultiply(new Matrix4().makeRotationY(turned)).multiply(new Matrix4().setPosition(this.#room.middleAt(this.#modelId, new Matrix4(), input).negate()));
+    place.premultiply(new Matrix4().makeRotationY(turned)).multiply(new Matrix4().setPosition(room.middleAt(this.#modelId, new Matrix4(), input).negate()));
     this.#strip?.matrix.copy(place);
     this.#switchTo(light, place, input.working);
 
@@ -157,7 +181,7 @@ export class Turntable {
     const near = this.#display?.near;
     const fills = half * (near ? FILLS_NEAR : FILLS);
     const free = [height * fills, aspect * width * fills] as const;
-    const distance = near ? distanceNow(this.#room, turned + around - Math.PI / 2, down, ...free) : distanceTo(this.#room, hanging ? -down : down, ...free);
+    const distance = near ? distanceNow(room, turned + around - Math.PI / 2, down, ...free) : distanceTo(room, hanging ? -down : down, ...free);
     camera.position
       .set(Math.cos(down) * Math.cos(around), Math.sin(down), Math.cos(down) * Math.sin(around))
       .multiplyScalar(distance)

@@ -3,7 +3,7 @@ import { manifest } from '../../content/manifest.ts';
 import type { ManifestEntry } from '../../content/schema.ts';
 import { getModel, hasModel, varietiesOf } from '../../models/registry.ts';
 import { cranes } from '../../render/index.ts';
-import { passengerPlaques, plaques, shelves } from '../../words/index.ts';
+import { passengerPlaques, plaques, shelves, sleeperPlaques } from '../../words/index.ts';
 
 type Shelf = keyof typeof shelves;
 
@@ -30,7 +30,7 @@ const ORDER: readonly Shelf[] = ['works', 'onBoard', 'inTheShed', 'drive', 'land
 /** Entries that show the model of another entry once more. */
 const TWICE: readonly string[] = ['splice'];
 /** What hangs in the game, next to machines, fittings and all that stands on the land. The nets stay upright under it. */
-const HANGS: readonly string[] = ['mountain-strip', 'station', 'torn'];
+const HANGS: readonly string[] = ['mountain-strip', 'station', 'torn', 'night-carriage'];
 /** What has no entry in the manifest, and so has its words in `plaques`, and where it stands: before all others under its heading. */
 const EXTRA: Readonly<Record<keyof typeof plaques, Shelf>> = {
   passengers: 'onBoard', conductor: 'onBoard',
@@ -39,7 +39,7 @@ const EXTRA: Readonly<Record<keyof typeof plaques, Shelf>> = {
   torn: 'land',
 };
 /** Entries of the manifest that are neither machines, fittings nor land, in the order in which one gets on. All others stand in the shed. */
-const ON_BOARD: readonly string[] = ['locomotive', 'carriage', 'crank', 'regulator', 'clack-wheel'];
+const ON_BOARD: readonly string[] = ['locomotive', 'carriage', 'night-carriage', 'crank', 'regulator', 'clack-wheel'];
 const ON_LAND: readonly string[] = ['mountain-strip', 'station'];
 
 /** What stands behind the arrows, if it is not just the model and its varieties. */
@@ -52,6 +52,7 @@ const MODELS: Readonly<Record<string, readonly string[]>> = {
   drive: ['corner', 'line-shaft'],
   torn: ['torn-house', 'torn-tree', 'torn-sheep'],
   carriage: ['carriage', 'carriages', 'carriage-truck', 'coupling'],
+  'night-carriage': ['night-carriage', ...Object.keys(sleeperPlaques)],
   'great-wheel': ['wheel-stand', 'wheel-small'],
   splicer: ['splicer', 'draw-bar'],
   nets: ['net', 'hoist', 'net-mountain'],
@@ -78,9 +79,10 @@ export function exhibits(): Exhibit[] {
       id, name, description: typeof description === 'string' ? description : '', shelf: shelfOf(entry),
       models: MODELS[id] ?? varietiesOf(model),
       hangs: kind === 'resource' || kind === 'fitting' || getModel(model).class === 'machine' || HANGS.includes(id),
-      rests: getModel(model).class === 'machine' || id === 'carriage',
+      rests: getModel(model).class === 'machine' || id === 'carriage' || id === 'night-carriage',
       // The regulator was the crank in the first minute, and is the same model.
       ...(id === 'crank' && { working: 0 }),
+      ...(id === 'night-carriage' && { lines: sleeperPlaques }),
     }];
   });
   const rank = ({ id }: Exhibit) => ON_BOARD.indexOf(id);

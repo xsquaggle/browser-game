@@ -4,19 +4,21 @@
  *
  * A display wins over a model of the same name. `src/interface/menu/exhibits.ts` says which of them stand in the room.
  */
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { ROWS, SEATS } from '../models/bench.model.ts';
 import { BAYS as SHAFT_BAYS } from '../models/shaft-rail.model.ts';
 import { BAY, WHEEL_RADIUS } from '../models/measures.ts';
 import { FACES } from '../models/parts/cast.ts';
 import { CART, HOIST_RAIL, UP } from '../models/parts/hoist-measures.ts';
 import { FLYWHEEL, GOVERNOR, LINE } from '../models/parts/drive-measures.ts';
+import { PLACES } from '../models/parts/night-measures.ts';
+import type { Place } from '../models/parts/night-measures.ts';
 import { ORGAN } from '../models/parts/organ-measures.ts';
 import { LEVEL, MOUNTAINS_Z, RUN } from '../models/parts/shed-measures.ts';
 import { CARRIAGE_SIZE, STOREY, TRAIN } from '../models/parts/train-parts.ts';
 import { firstLookOf as firstLookOfModel, getModel, varietiesOf } from '../models/registry.ts';
 import type { FirstLook } from '../models/types.ts';
-import { stateWith } from '../sim/index.ts';
+import { CELL_LENGTH, stateWith } from '../sim/index.ts';
 import type { AnimationInput } from '../techart/animation.ts';
 import { raised } from '../techart/animations/crane.animation.ts';
 import { CROWNS, strapsFor } from '../techart/animations/sling.animation.ts';
@@ -30,6 +32,8 @@ import { fixturesOf, trainAt } from './fixtures.ts';
 import { seatFor } from './hoist-seats.ts';
 import { HOP, hopInto } from './hoists.ts';
 import { idleInput } from './motion.ts';
+import { NIGHT, NIGHT_MODEL, TRUCK, hangAt, nightBay } from './night.ts';
+import { phaseOf, seatOf, sideOf } from './sleepers.ts';
 import { CORNERS } from './scenes/arrivals/mountains.ts';
 import { movesOf } from './table-room.ts';
 import { worksOf } from './works.ts';
@@ -68,14 +72,17 @@ const share = (i: number) => (i * 0.618) % 1;
 const LIVELY: readonly Mood[] = ['looking', 'hat-up', 'chat', 'applause', 'looking', 'delight', 'puzzled', 'hat-up', 'looking', 'applause'];
 const FEELS_FOR = 3.4;
 
+/** The same by night: they wake, look, and nod off again. */
+const DROWSY: readonly Mood[] = ['looking', 'startled', 'looking', 'bored', 'asleep', 'asleep', 'startled', 'delight', 'looking', 'bored'];
+
 /** What somebody on show feels. Off work, one after the other falls asleep. */
-function feeling(input: AnimationInput, who: number, off: number): AnimationInput {
+function feeling(input: AnimationInput, who: number, off: number, moods = LIVELY): AnimationInput {
   const phase = share(who);
   const own = { ...input, phase, side: who % 2 ? -1 : 1, toLever: 0 };
   const asleep = off - phase * 1.6;
   const time = input.time - Math.max(0, asleep) + who * FEELS_FOR * 3 + phase * FEELS_FOR;
   const turn = Math.floor(time / FEELS_FOR);
-  const moodAt = (i: number) => LIVELY[((i % LIVELY.length) + LIVELY.length) % LIVELY.length]!;
+  const moodAt = (i: number) => moods[((i % moods.length) + moods.length) % moods.length]!;
   if (asleep > 0) return { ...own, mood: 'asleep', moodBefore: moodAt(turn), sinceMood: asleep };
   return { ...own, mood: moodAt(turn), moodBefore: moodAt(turn - 1), sinceMood: time - turn * FEELS_FOR };
 }
@@ -203,13 +210,60 @@ const carriages = (storeys: number): Display => ({
   },
 });
 
+/** How far the night carriage rolls to each side, in metres, how fast it goes to and fro, and the seconds in which it stops. */
+const ROLLS = { far: 0.28, pace: 1.7, stops: 3 } as const;
+/** How far the caps swing while it does, in radians, and how much the tip lags behind. A cap two metres long is slower. */
+const SWINGS = { short: 0.3, long: 0.42, lag: 0.7 } as const;
+
+/**
+ * Somebody of the night carriage, in a seat at `seat`. Their cap hangs straight down, whichever way up the table shows them,
+ * and swings while they are moved.
+ */
+function sleeper(input: AnimationInput, put: Put, place: Place, seat: Matrix4, off: number): void {
+  const who = PLACES.indexOf(place);
+  const phase = phaseOf(who);
+  const swings = (place.out ? SWINGS.long : SWINGS.short) * (1 - between(off, 0, ROLLS.stops + 1));
+  const back = new Quaternion().setFromRotationMatrix(seat).invert();
+  // They lag behind, so the other way up they swing the other way.
+  const plumb = (late: number) => new Vector3().copy(input.hangs as Vector3)
+    .applyAxisAngle(ACROSS, -input.hangs.y * swings * Math.sin(input.time * ROLLS.pace - late - phase * 0.8)).applyQuaternion(back);
+  const own = feeling(input, who, off, DROWSY);
+  put(place.model, seat, { ...own, phase, side: sideOf(phase), hangs: plumb(SWINGS.lag), trails: plumb(SWINGS.lag * 2) });
+}
+const ACROSS = new Vector3(0, 0, 1);
+/** A child stands up on the berth, and has no legs. So far down in the mattress nobody sees that. */
+const KNEE = 0.2;
+
+function nightCar(input: AnimationInput, put: Put, car: Matrix4, off: number): void {
+  const own = { ...input, amount: 0 };
+  put(NIGHT_MODEL, car, own);
+  for (const side of [-1, 1]) put(TRUCK, at(side * NIGHT.truck, 0, 0).premultiply(car), own);
+  for (const place of PLACES) sleeper(input, put, place, seatOf(place, new Matrix4()).premultiply(car), off);
+}
+
+/** With all ten in it, on a piece of its rail. It rolls to and fro, so that one sees what the caps do. */
+const nightCarriage: Display = {
+  firstLook: { turn: 40, tilt: -6, hanging: true },
+  near: true,
+  show(input, put, off) {
+    const rolled = ROLLS.far * Math.sin(input.time * ROLLS.pace) * (1 - between(off, 0, ROLLS.stops));
+    put('night-track', at(0, 0, 0), input);
+    // As in the works, where it is the other way up: see `NightCarriage`.
+    nightCar({ ...input, travel: -rolled / CELL_LENGTH }, put, at(rolled, 0, 0), off);
+  },
+};
+
+/** So close up one sees whether the ropes touch the rims. In metres. */
+const BITES = 0.3;
+
 /** The mountains' own wheels and girders, which came with them, on the ropes that let them down. */
 function mountainWorks(input: AnimationInput, put: Put): void {
   const up = 0.6 * Math.sin(input.time * 0.8);
-  const own = { ...input, amount: 0 };
+  // The ropes have hold of the rims, so the wheels stand still.
+  const own = { ...input, amount: 0, travel: 0, speed: 0 };
   put('mountain-frame', at(0, up, 0), own);
   for (const x of [0, RUN]) put('wheel-mountain', at(x, LEVEL.stage - WHEEL_RADIUS.great + up, MOUNTAINS_Z), own);
-  for (const { x, y, z } of CORNERS) put('mountain-rope', at(x, y + up, z), own);
+  for (const { x, y, z } of CORNERS) put('mountain-rope', at(x, y + up - BITES, z), own);
 }
 
 /** The bar behind the splicer holds the strip for a while, and lets go of it. */
@@ -261,17 +315,24 @@ function hoist(input: AnimationInput, put: Put): void {
 const FINISHED: Readonly<Record<string, number>> = { 'return-frame': 1, 'sky-cloth': 1, splicer: 1, net: 1, 'net-mountain': 1 };
 /** Its wall has gone down into the floor, and the lever is only there for the player. */
 const AWAY = ['undercroft-wall', 'regulator'];
-let finished: ReturnType<typeof fixturesOf> | undefined;
+/** The bay at the middle of the night carriage. There it hides neither wheel. */
+const NIGHT_BAY = 5;
+let finished: { fixtures: ReturnType<typeof fixturesOf>; night: Matrix4 } | undefined;
 
 /** The whole house after the splice, as in a doll's house, with everything in it but the land and the machines. */
-function dollsHouse(input: AnimationInput, put: Put): void {
+function dollsHouse(input: AnimationInput, put: Put, off: number): void {
   if (!finished) {
     const state = stateWith({ phase: 'loop', sectionsPerMinute: 30, machines: [] });
     const works = worksOf(state);
     const origin = at(-works.stage.from, -works.stage.y, 0);
-    finished = fixturesOf(state, works).filter(({ model }) => !AWAY.includes(model)).map((placed) => ({ ...placed, at: origin.clone().multiply(placed.at) }));
+    const bay = new Vector3().setFromMatrixPosition(nightBay(state, NIGHT_BAY)!.matrix);
+    finished = {
+      fixtures: fixturesOf(state, works).filter(({ model }) => !AWAY.includes(model)).map((placed) => ({ ...placed, at: origin.clone().multiply(placed.at) })),
+      night: hangAt(bay.x, bay.y, undefined).premultiply(origin),
+    };
   }
-  for (const { model, at: place } of finished) put(model === 'shed' ? 'dolls-house' : model, place, { ...input, amount: FINISHED[model] ?? 0 });
+  for (const { model, at: place } of finished.fixtures) put(model === 'shed' ? 'dolls-house' : model, place, { ...input, amount: FINISHED[model] ?? 0 });
+  nightCar(input, put, finished.night, off);
   put('main-drive', at(0, 0, 0), { ...input, amount: 0.6 });
   const { x, y, z } = ORGAN.at;
   organPipes(input, put, x, y, z);
@@ -323,6 +384,14 @@ export const displays: Readonly<Record<string, Display>> = {
   locomotive: { firstLook: { turn: 100 }, show: locomotive },
   carriage: carriages(1),
   carriages: carriages(3),
+  [NIGHT_MODEL]: nightCarriage,
+  ...Object.fromEntries(PLACES.map((place) => [place.model, {
+    firstLook: { turn: 94, tilt: -4, hanging: true },
+    show(input, put, off) {
+      put('berth', at(0, 0, 0), input);
+      sleeper(input, put, place, at(0, place.hat === 'bear' ? -KNEE : 0, 0), off);
+    },
+  } satisfies Display])),
   'wheel-stand': {
     firstLook: { turn: 18 },
     show(input, put) {

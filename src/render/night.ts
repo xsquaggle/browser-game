@@ -18,7 +18,7 @@ import type { Staging } from './staging.ts';
 export type Chosen = number | 'night';
 
 export const NIGHT_MODEL = 'night-carriage';
-const TRUCK = 'carriage-truck';
+export const TRUCK = 'carriage-truck';
 const RUN = 'return';
 
 /**

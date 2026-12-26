@@ -150,8 +150,9 @@ the nets takes one from it. What nobody can use yet waits in the nets.
 the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
 a house and 3 for a sheep, until a machine works there or something stands there again.
 
-**A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
-peg out, on the side that others like it on the same strip have left free.
+**A new machine** has the pegs of the last one of its kind on the strip. The first of a kind has all of them in, but once the drums are
+open, one that stands things on the land arrives with every other peg out. It takes the side where fewer sections would get a third
+thing, counting hills, trees, houses and sheep, or else the side that others like it have left free.
 
 **Randomness** is used for the `seed` of new cells and for the keepsakes on offer, and is part of the state.
 
@@ -163,11 +164,15 @@ everywhere else. The first part takes the section that is about to come onto the
 | `arrival` | What happens | Left by |
 |---|---|---|
 | `running` | The usual | the command `stop`, once the station has all of its parts |
-| `stopping` | The belt runs on until the station is as far from the window as braking takes | `let-go` calls it off |
+| `stopping` | The belt gathers speed for two seconds, up to the fastest that the gears allow, until the station is as far from the window as braking takes. `state.regulator` stays as it was | `let-go` calls it off |
 | `braking` | Even braking for 20 seconds, then a crawl of a section and a half. The speed cannot be changed | `let-go`: near the station (`canLetGo()`) it pulls the train in, and before that it calls the stop off |
 | `letting-go` | The last bit, at twice the crawl | itself |
 | `arrived` | The belt stands with the station in the middle of the window. All other rules have ended | the command `cut` |
 | `cut` | The same, for as long as the last scene takes. `offered` holds three keepsakes | the command `next-run` with one of them |
+
+`secondsToLetGo()` says how long it takes from Stop until `canLetGo()`, 90 seconds at most with all gears. While the belt runs faster
+than the regulator says, machines work and things set as many times faster (`hurry()`), so the land comes out as it would have. `strip.speed`
+is the speed to show.
 
 Whoever never lets go arrives all the same. A game saved at any of these points opens there again, so the last scene can be
 played from `arrivalSince`, or from its beginning.
@@ -294,20 +299,21 @@ shape, `measures.ts` the sizes, and `npm run check` fails a model that breaks th
 
 The land itself is drawn by `src/render/ground.ts` and has no model. For the model room there are pieces cut from the strip:
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
-They are fixtures that the game never places, as are `plot`, `bench`, `organ`, `drive-corner`,
-`governor-stand`, `shaft-rail`, `hoist-foot`, `porthole-wall` and `dolls-house`: each says so in its first line.
+They are fixtures that the game never places, as are `plot`, `bench`, `berth`, `organ`, `drive-corner`, `governor-stand`, `shaft-rail`,
+`night-track`, `hoist-foot`, `porthole-wall` and `dolls-house`: each says so in its first line.
 
 **The model room** shows every finished model of the game, and `exhibits.test.ts` beside `src/interface/menu/exhibits.ts` fails if one is
 missing. An entry of the manifest with a model gets its place by itself, under the heading that `shelfOf()` finds for it. Anything else
 goes into `MODELS`, behind the arrows of the piece that it belongs to, or into `LEFT_OUT` in the test, with the reason. A piece without
 an entry has its words in `src/words/model-room.ts`.
 
-Some models say nothing alone, such as a crane without a load. `src/render/displays.ts` puts these together from several, with the code
-that places them in the works: `displays` has the crane with each machine under its sheet, the passengers on their benches, the train,
-the engine room, and the whole house without its land. A display goes by the name of its main model, and then stands in for it on the
-table. It may say how high over the floor it hangs (`over`), where the floor cuts it off (`ground`), what may run out of the picture
-(`beside`), what has to be in it (`within`), that the camera comes as near as it can at every turn (`near`), and how many seconds it
-takes to see everything (`lasts`). `src/render/table-room.ts` measures what is on the table.
+Some models say nothing alone, such as a crane without a load. `src/render/displays.ts` puts these together from several, with the
+code that places them in the works: `displays` has the crane with each machine under its sheet, the passengers on their benches, the
+train, the night carriage with its sleepers, the engine room, and the whole house without its land. A display goes by the name of
+its main model, and then stands in for it on the table. It may say how high over the floor it hangs (`over`), where the floor cuts
+it off (`ground`), what may run out of the picture (`beside`), what has to be in it (`within`), that the camera comes as near as it
+can at every turn (`near`), and how many seconds it takes to see everything (`lasts`). `src/render/table-room.ts` measures what is
+on the table. What hangs loose goes by `hangs` in its input, which is up while the table is turned over.
 
 A machine is shown complete, with its peg drum and its lamp. It works for six pegs and rests for two, with its drum in front when it
 rests. Switched off, it finishes its stroke, the lamp goes out and the pegs sink while the land goes on. Passengers fall asleep, and
@@ -382,6 +388,8 @@ follow from the path. A new one needs a line here first.
 | `till`, where fares land | The middle of its mouth, at `TILL` from the middle of the lowest carriage | 1 the moment a coin lands, then fading to 0. `working` from 1 to 0 draws the arm in and leaves the porthole shut |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1. Then it slides aside along `slideAt()` |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
+| `night-carriage`, without its wheels | As the carriage, standing on its wheels. In the works, `hangAt()` turns it over | not used |
+| Sleepers, `sleeper` to `sleeper-10` | On the berth, under the middle. They face +x. `PLACES` in `parts/night-measures.ts` says who sits where | not used. They take `hangs` and `trails`: which way a cap hangs, and its tip |
 | Station, `station-1` to `station-6` | On the land, in the middle of its section. All six share it. `station-1` is one cell of the platform: lay eight, 0.5 m apart, each square to the strip | not used |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
@@ -487,6 +495,12 @@ them, and `view.act(voice, mood)` moves the one who speaks. While the player has
 out in the open (`outside` in its `Staging`, unless `train.shades` is off because somebody looks out of the carriage), they
 lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
 hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
+
+**The sleepers** in the night carriage have the same moods and postures. `src/render/sleepers.ts` seats them wherever
+`NightCarriage.matrix` is, in one draw call, and lets them go by `night-seen`: land that is new to them lifts their heads and sets
+their caps swinging, and over land that they know they nod off and the caps hang still. Every cap is a small pendulum
+(`pendulum.ts`), so it also flies back when the player rolls the carriage along, and stays plumb while the crane turns it over. A
+scene has to do nothing for that. `Sleepers.jolt()` makes them all hop. Four of them have a voice: `nightcap`, `curlers`, `eye-mask` and `bear`.
 
 ## The camera
 
@@ -660,7 +674,7 @@ machine that fits in a bay would achieve nothing there.
 
 | Command | Notes |
 |---|---|
-| `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
+| `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind. The first one of a kind that was under a sheet is in the sheet's price, so `machinePrice()` is 0 for it, and nothing comes back |
 | `set-pegs` | All eight at once |
 | `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
@@ -811,8 +825,8 @@ graphics card.
 
 | | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
-| Draw calls | 250 | 236 |
-| Triangles | 2,500,000 | 2,272,946 |
+| Draw calls | 250 | 239 |
+| Triangles | 2,500,000 | 2,334,270 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -829,17 +843,14 @@ shadow of their far shape. All trees do so in one draw call, all houses in anoth
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 236 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 239 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Night carriage: the car | 3 | 40,000 | Train |
-| Night carriage: ten sleepers | 1 | 40,000 | Train |
 | Left and right halves of one shape, turned instead of mirrored: `shepherd`, `shaker` | -2 | | Who models them |
-| All of it | 2 | 80,000 | |
 
-That makes 238 and 2.3 million, which leaves twelve. If it gets tight: the six shadows of the hills could be one, as those of
+That makes 237 and 2.3 million, which leaves thirteen. If it gets tight: the six shadows of the hills could be one, as those of
 the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
 would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
 of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
