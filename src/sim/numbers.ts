@@ -176,6 +176,7 @@ export const ROLL_CELLS = number('roll', 'sections') * CELLS_PER_SECTION;
 export const STATION_PRICES = list<number>('station', 'partPrices');
 export const STATION_FARE = { first: number('station', 'fare'), perPart: number('station', 'farePerPart') };
 export const ARRIVAL = {
+  gatherSeconds: number('arrival', 'gatherSeconds'),
   brakeSeconds: number('arrival', 'brakeSeconds'),
   crawlSectionsPerMinute: number('arrival', 'crawlSectionsPerMinute'),
   letGoWithinSections: number('arrival', 'letGoWithinSections'),

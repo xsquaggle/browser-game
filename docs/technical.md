@@ -150,8 +150,9 @@ the nets takes one from it. What nobody can use yet waits in the nets.
 the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
 a house and 3 for a sheep, until a machine works there or something stands there again.
 
-**A new machine** has all of its pegs in. Once the drums are open, one that stands things on the land arrives with every other
-peg out, on the side that others like it on the same strip have left free.
+**A new machine** has the pegs of the last one of its kind on the strip. The first of a kind has all of them in, but once the drums are
+open, one that stands things on the land arrives with every other peg out. It takes the side where fewer sections would get a third
+thing, counting hills, trees, houses and sheep, or else the side that others like it have left free.
 
 **Randomness** is used for the `seed` of new cells and for the keepsakes on offer, and is part of the state.
 
@@ -163,11 +164,15 @@ everywhere else. The first part takes the section that is about to come onto the
 | `arrival` | What happens | Left by |
 |---|---|---|
 | `running` | The usual | the command `stop`, once the station has all of its parts |
-| `stopping` | The belt runs on until the station is as far from the window as braking takes | `let-go` calls it off |
+| `stopping` | The belt gathers speed for two seconds, up to the fastest that the gears allow, until the station is as far from the window as braking takes. `state.regulator` stays as it was | `let-go` calls it off |
 | `braking` | Even braking for 20 seconds, then a crawl of a section and a half. The speed cannot be changed | `let-go`: near the station (`canLetGo()`) it pulls the train in, and before that it calls the stop off |
 | `letting-go` | The last bit, at twice the crawl | itself |
 | `arrived` | The belt stands with the station in the middle of the window. All other rules have ended | the command `cut` |
 | `cut` | The same, for as long as the last scene takes. `offered` holds three keepsakes | the command `next-run` with one of them |
+
+`secondsToLetGo()` says how long it takes from Stop until `canLetGo()`, 90 seconds at most with all gears. While the belt runs faster
+than the regulator says, machines work and things set as many times faster (`hurry()`), so the land comes out as it would have. `strip.speed`
+is the speed to show.
 
 Whoever never lets go arrives all the same. A game saved at any of these points opens there again, so the last scene can be
 played from `arrivalSince`, or from its beginning.
@@ -655,7 +660,7 @@ machine that fits in a bay would achieve nothing there.
 
 | Command | Notes |
 |---|---|
-| `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind |
+| `place`, `move`, `remove` | Moving is free and keeps everything about a machine. Onto a taken bay it swaps the two. Removing pays back the price of the last one of its kind. The first one of a kind that was under a sheet is in the sheet's price, so `machinePrice()` is 0 for it, and nothing comes back |
 | `set-pegs` | All eight at once |
 | `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |

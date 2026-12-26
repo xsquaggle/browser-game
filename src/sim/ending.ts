@@ -10,11 +10,14 @@ import { cellsTravelled, shedOf } from './shed.ts';
 import { cellCount, cellNumber, clearCell, slotAt } from './strip.ts';
 import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
 import type { Arrival, Country, DeepReadonly, ReadonlyState, SimState, Strip } from './types.ts';
-import { mainStrip } from './works.ts';
+import { mainStrip, speedLimits } from './works.ts';
 
 /** Cells per tick at one section per minute. */
 const PACE = CELLS_PER_SECTION / 60 / TICKS_PER_SECOND;
 const BRAKE_TICKS = ARRIVAL.brakeSeconds * TICKS_PER_SECOND;
+const GATHER_TICKS = ARRIVAL.gatherSeconds * TICKS_PER_SECOND;
+/** Cells per tick at the end of braking. */
+const CRAWL = ARRIVAL.crawlSectionsPerMinute * PACE;
 const LET_GO_CELLS = ARRIVAL.letGoWithinSections * CELLS_PER_SECTION;
 
 /**
@@ -72,31 +75,68 @@ export function canLetGo(state: ReadonlyState): boolean {
   return state.arrival === 'braking' && cellsToStation(state)! <= LET_GO_CELLS;
 }
 
+/** How much faster than the regulator says the belt runs at its fastest once a stop has been asked for. 1 before that. */
+export function hurry(state: ReadonlyState): number {
+  return state.arrival === 'running' ? 1 : Math.max(1, speedLimits(state).fastest / state.regulator);
+}
+
+/** What the belt does in one tick between Stop and the station. */
+interface Move {
+  arrival: 'stopping' | 'braking';
+  cells: number;
+}
+
+/**
+ * After Stop the belt gathers speed until it runs as fast as the gears allow. It brakes evenly, so its
+ * speed then follows from the distance that is left. `ticks` counts from Stop.
+ */
+function nextMove(state: ReadonlyState, arrival: Move['arrival'], ticks: number, left: number): Move {
+  const usual = state.regulator * PACE;
+  const top = speedLimits(state).fastest * PACE;
+  const slowing = (top - CRAWL) / BRAKE_TICKS;
+  const braked = left > LET_GO_CELLS ? Math.sqrt(CRAWL * CRAWL + 2 * slowing * (left - LET_GO_CELLS)) : CRAWL;
+  if (arrival === 'braking') return { arrival, cells: Math.min(top, braked) };
+
+  const gathering = (top - usual) / GATHER_TICKS;
+  const cells = Math.min(top, usual + gathering * ticks);
+  // Between two ticks the brakes can't be missed by more than this. If they are, the station is too near, and goes round once more.
+  const missed = 1.5 * (gathering + slowing);
+  const brakes = left > LET_GO_CELLS && braked <= cells && braked > cells - missed;
+  return brakes ? { arrival: 'braking', cells: braked } : { arrival, cells };
+}
+
+/** Seconds until `canLetGo`, at the speed that is set now. 0 from then on, and null unless a stop has been asked for. */
+export function secondsToLetGo(state: ReadonlyState): number | null {
+  let { arrival } = state;
+  if (arrival !== 'stopping' && arrival !== 'braking') return null;
+  const lap = cellCount(mainStrip(state));
+  let left = cellsToStation(state)!;
+  let ticks = 0;
+  while (arrival === 'stopping' || left > LET_GO_CELLS) {
+    ticks += 1;
+    const move = nextMove(state, arrival, state.tick - state.arrivalSince + ticks, left);
+    arrival = move.arrival;
+    left -= move.cells;
+    if (left <= 0) left += lap;
+  }
+  return ticks / TICKS_PER_SECOND;
+}
+
 export function setArrival(state: SimState, now: Arrival, emit: Emit): void {
   state.arrival = now;
   state.arrivalSince = state.tick;
   emit({ type: 'arrival', now });
 }
 
-/**
- * How far the belt moves in this tick once the player has asked for a stop, and whether that takes
- * it to the station. It brakes evenly, so its speed follows from the distance that is left.
- */
+/** How far the belt moves in this tick once the player has asked for a stop, and whether that takes it to the station. */
 export function approach(state: SimState, emit: Emit): { cells: number; arrives: boolean } {
-  const full = state.regulator * PACE;
-  const crawl = Math.min(full, ARRIVAL.crawlSectionsPerMinute * PACE);
   const left = cellsToStation(state)!;
-  if (state.arrival === 'stopping') {
-    const brakesAt = LET_GO_CELLS + ((full + crawl) / 2) * BRAKE_TICKS;
-    // If the station is nearer than that already, the belt takes it round once more.
-    if (left > brakesAt || left <= brakesAt - full) return { cells: full, arrives: false };
-    setArrival(state, 'braking', emit);
-  }
-  let cells = crawl;
-  if (state.arrival === 'letting-go') cells = crawl * ARRIVAL.pulledInFaster;
-  else if (left > LET_GO_CELLS) {
-    const slowing = (full - crawl) / BRAKE_TICKS;
-    cells = Math.min(full, Math.sqrt(crawl * crawl + 2 * slowing * (left - LET_GO_CELLS)));
+  let cells = CRAWL * ARRIVAL.pulledInFaster;
+  if (state.arrival === 'stopping' || state.arrival === 'braking') {
+    const move = nextMove(state, state.arrival, state.tick - state.arrivalSince, left);
+    if (move.arrival !== state.arrival) setArrival(state, move.arrival, emit);
+    if (move.arrival === 'stopping') return { cells: move.cells, arrives: false };
+    cells = move.cells;
   }
   return cells < left ? { cells, arrives: false } : { cells: left, arrives: true };
 }

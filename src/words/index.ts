@@ -8,7 +8,7 @@ export type { EndingLine } from './ending.ts';
 export { fill } from './fill.ts';
 export * as labels from './labels.ts';
 export { map, stations } from './map.ts';
-export { passengerPlaques, plaques, shelves } from './model-room.ts';
+export { passengerPlaques, plaques, shelves, sleeperPlaques } from './model-room.ts';
 export { newJourney, noWebGL, notices, saveChoices, saveNotices } from './notices.ts';
 export type { Notice, NoticeId } from './notices.ts';
 export { CAST, NIGHT_CAST } from './passengers/cast.ts';

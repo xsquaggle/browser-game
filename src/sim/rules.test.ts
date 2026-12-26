@@ -446,27 +446,37 @@ describe('buying', () => {
 
   it('makes each further machine of a kind dearer, and pays the last price back', () => {
     const sim = rich();
-    expect(machinePrice(sim.state, 'planter')).toBe(200);
-    sim.dispatch(buy('planter', 0));
-    expect(machinePrice(sim.state, 'planter')).toBe(260);
-    sim.dispatch(buy('planter', 1));
-    expect(sim.state.money).toBe(1e6 - 460);
+    expect(machinePrice(sim.state, 'flocker')).toBe(12);
+    sim.dispatch(buy('flocker', 0));
+    expect(machinePrice(sim.state, 'flocker')).toBe(16);
+    sim.dispatch(buy('flocker', 1));
+    expect(sim.state.money).toBe(1e6 - 28);
     sim.dispatch({ type: 'remove', machineId: sim.state.machines[0]!.id });
     sim.dispatch({ type: 'remove', machineId: sim.state.machines[0]!.id });
     expect(sim.state.money).toBe(1e6);
   });
 
-  it('gives the first Shaker away, and nothing back for it', () => {
-    const sim = rich();
-    expect(machinePrice(sim.state, 'shaker')).toBe(0);
-    sim.dispatch(buy('shaker', 0, 'ceiling'));
-    expect(machinePrice(sim.state, 'shaker')).toBe(3250);
-    sim.dispatch({ type: 'remove', machineId: sim.state.machines[0]!.id });
-    expect(sim.state.money).toBe(1e6);
-  });
+  it.each([['shaker', 'ceiling', 3250], ['shepherd', 'floor', 156], ['planter', 'floor', 260], ['village-press', 'floor', 1170], ['weather-loft', 'floor', 3250]] as const)(
+    'gives the first %s away with its unlock, and nothing back for it',
+    (kind, run, second) => {
+      const sim = rich();
+      const remove = () => sim.dispatch({ type: 'remove', machineId: sim.state.machines[0]!.id });
+      expect(machinePrice(sim.state, kind)).toBe(0);
+      sim.dispatch(buy(kind, 0, run));
+      expect(sim.state.money).toBe(1e6);
+      expect(machinePrice(sim.state, kind)).toBe(second);
+      sim.dispatch(buy(kind, 1, run));
+      expect(sim.state.money).toBe(1e6 - second);
+      expect(remove()).toEqual({ ok: true });
+      expect(sim.state.money).toBe(1e6);
+      expect(remove()).toEqual({ ok: true });
+      expect(sim.state.money).toBe(1e6);
+      expect(machinePrice(sim.state, kind)).toBe(0);
+    },
+  );
 
   it.each<[string, Command]>([
-    ['money', buy('planter', 0)],
+    ['money', buy('crimper', 0)],
     ['steam', buy('flocker', 0)],
     ['wrong-way-up', buy('planter', 0, 'ceiling')],
     ['wrong-way-up', buy('shaker', 0, 'floor')],
@@ -480,7 +490,7 @@ describe('buying', () => {
       { phase: 'undercroft', sectionsPerMinute: 10, levels: {}, machines: [on('crimper', 9, undefined, 'floor')] },
       (state) => {
         state.unlocked.push('shaker');
-        state.money = reason === 'money' ? 199 : 1e6;
+        state.money = reason === 'money' ? 9 : 1e6;
         // The first boiler has steam for four machines.
         if (reason === 'steam') for (const bay of [6, 7, 8]) state.machines.push({ ...state.machines[0]!, id: 90 + bay, bay });
       },
@@ -537,10 +547,32 @@ describe('buying', () => {
     const pegs = (sim: Simulation) => sim.state.machines.map((m) => m.pegs.map(Number).join(''));
     const sim = rich([on('planter', 0, '10100000', 'floor')]);
     for (const [i, kind] of ['shepherd', 'village-press', 'planter', 'flocker', 'weather-loft'].entries()) sim.dispatch(buy(kind, 1 + i));
-    expect(pegs(sim)).toEqual(['10100000', '01010101', '10101010', '01010101', '11111111', '11111111']);
+    expect(pegs(sim)).toEqual(['10100000', '01010101', '10101010', '10100000', '11111111', '11111111']);
     // The mountains take turns among themselves.
     sim.dispatch({ type: 'place', kind: 'planter', strip: 'far', run: 'stage', bay: 0 });
     expect(pegs(sim).at(-1)).toBe('10101010');
+  });
+
+  it('delivers a machine with the pegs of the last one of its kind on the strip', () => {
+    const sim = rich([on('crimper', 0, '11110000', 'floor'), on('crimper', 1, '11000000', 'floor'), on('flocker', 2, '11011011', 'floor')]);
+    sim.dispatch(buy('crimper', 3));
+    sim.dispatch(buy('flocker', 4));
+    sim.dispatch({ type: 'place', kind: 'crimper', strip: 'far', run: 'stage', bay: 0 });
+    expect(sim.state.machines.slice(3).map((m) => m.pegs.map(Number).join(''))).toEqual(['11000000', '11011011', '11111111']);
+  });
+
+  it('delivers the first of a kind on the side where fewer sections would get a third thing', () => {
+    const arrives = (kind: string, machines: Placed[]) => {
+      const sim = rich(machines.map((machine) => ({ ...machine, run: 'floor' })));
+      sim.dispatch(buy(kind, 9));
+      return sim.state.machines.at(-1)!.pegs.map(Number).join('');
+    };
+    // Hills with sheep on one side, so the Press goes to the other, although sheep and trees leave its usual one free.
+    expect(arrives('village-press', [on('crimper', 0, '10101010'), on('shepherd', 1, '10100000'), on('planter', 2, '01010101')])).toBe('01010101');
+    expect(arrives('village-press', [on('crimper', 0, '01010101'), on('shepherd', 1, '01010000'), on('planter', 2, '10101010')])).toBe('10101010');
+    // Two of a kind are one thing. Nothing is full here, so the side with fewer pegs in use decides.
+    expect(arrives('planter', [on('shepherd', 0, '10101010'), on('shepherd', 1, '10101010')])).toBe('01010101');
+    expect(arrives('planter', [on('crimper', 0, '10101010')])).toBe('10101010');
   });
 
   it('swaps two machines when one is moved onto the other, if both can work there', () => {
