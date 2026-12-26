@@ -60,6 +60,8 @@ const build: BuildModel = () => ({
     // None lower than the lowest of the morning's: below that a bag hangs in the light of the stage, and prints orange.
     bag: (rope) => ({ reach: rope === 0 ? 2 : rope === 6 ? -2 : -0.9, low: TOP + 1.2 + ((rope * 3 + 2) % 4) * 0.45 }),
   }),
+  // In the model room the cloth fills the picture, and its ropes and sandbags come along.
+  firstLook: { beside: ['hauling', 'weights'] },
 });
 
 export default build;

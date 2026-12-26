@@ -71,10 +71,11 @@ export const inks = {
   // The evening cloth. Its stars are skyCloud.
   eveHigh: flat('#2b3f86'),
   eveMid: flat('#7450a0'),
-  // The pink is lighter than the red of the carriages, and the palest is apricot: yellow is brass and the sun.
+  // The pink is lighter than the red of the carriages. The palest is rose: yellow is brass and the sun, and apricot
+  // is the morning.
   eveLow: flat('#f08ca8'),
   eveWarm: flat('#ff9a5a'),
-  eveEdge: flat('#ffcca0'),
+  eveEdge: flat('#ffc3bb'),
   eveCloud: flat('#7a3f7c'),
   eveCloudLit: flat('#ffe08a'),
 } as const satisfies Record<string, Ink>;

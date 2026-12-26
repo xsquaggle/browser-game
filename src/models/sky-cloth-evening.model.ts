@@ -1,7 +1,8 @@
 /**
  * The third sky: evening, with the first stars. It is let down in front of the noon after the splice. Its palest
- * band reaches above the locomotive's hats from every place in the shed, and is no yellow: brass and the sun are.
- * So the boiler, the hats and the sun keep their edge, and from the seat the sky is one calm colour behind the land.
+ * band reaches above the locomotive's hats from every place in the shed, and is rose. Yellow is brass and the sun,
+ * and from the seat apricot was the morning once more: a player who sits there after the splice has to see that
+ * the day has moved on. So the boiler, the hats and the sun keep their edge.
  */
 import type { BufferGeometry } from 'three';
 import { arc } from './parts/ironwork.ts';
@@ -21,12 +22,13 @@ const SKY: Bands = [
 ];
 
 /**
- * Long bars of cloud: middle, height, width, thickness. None hangs under the sun's wire, where the sun slides to
- * when the player leaves the carriage: a bar over the sun is a lampshade. The last is small and low, whole in the
- * middle window beside the sun, as the noon has its one small cloud there.
+ * Long bars of cloud: middle, height, width, thickness. The first four are for the shed. None of them hangs under
+ * the sun's wire, where the sun slides to when the player leaves the carriage: a bar over the sun is a lampshade.
+ * The last four are for the seat, low in the three windows and behind the train from the shed. Art direction set
+ * them: a single small one beside the sun was a flying saucer.
  */
 const BARS: readonly (readonly [number, number, number, number])[] = [
-  [42.5, 9.6, 13, 0.9], [31, 11.3, 7, 0.55], [46.5, 7.3, 6, 0.5], [22.5, 13.1, 7.5, 0.55], [37.3, 3.35, 3.4, 0.34],
+  [42.5, 9.6, 13, 0.9], [31, 11.3, 7, 0.55], [46.5, 7.3, 6, 0.5], [22.5, 13.1, 7.5, 0.55], [38.6, 3.55, 6.4, 0.42], [36.9, 2.75, 3.6, 0.3], [27.2, 3.3, 5.4, 0.4], [46.2, 3.7, 6, 0.42],
 ];
 const STARS: readonly (readonly [number, number, number])[] = [
   [17, 14.6, 0.1], [20.5, 15.1, 0.07], [26, 14.9, 0.08], [31, 13.6, 0.11], [36.5, 14.6, 0.07],
@@ -62,6 +64,7 @@ const build: BuildModel = () => ({
     // Beyond the bags of the morning, and the two at the ends beyond those of the noon.
     bag: (rope) => ({ reach: rope === 0 ? 3.2 : rope === 6 ? -3.2 : 2, low: TOP + 1.3 + ((rope * 7 + 1) % 4) * 0.5 }),
   }),
+  firstLook: { beside: ['hauling', 'weights'] },
 });
 
 export default build;
