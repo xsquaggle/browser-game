@@ -133,6 +133,18 @@ export function createHallMaterial(placement?: Placement): ShaderMaterial {
 }
 
 /**
+ * For a cloth that is let down from above. Nothing of it is printed above the height in `uSlot`, so it seems to
+ * come out of the dark under the gallery. The uniform belongs to this material alone.
+ */
+export function createLetDownMaterial(): ShaderMaterial {
+  const material = createPosterMaterial();
+  material.name = 'poster let down';
+  material.defines['LET_DOWN'] = '';
+  material.uniforms['uSlot'] = { value: 1e6 };
+  return material;
+}
+
+/**
  * Shows where something would stand: a sprayed outline in cream, or in red where it cannot
  * go. `highlight` in instanceLook says which, 1 for fits and 0 for does not.
  */

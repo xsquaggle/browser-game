@@ -62,6 +62,24 @@ export const inks = {
   skyLow: flat('#dbe5ba'),
   skyWarm: flat('#ffdf9e'),
   skyEdge: flat('#fcb878'),
+  // The noon cloth, and what is painted on it.
+  noonHigh: flat('#2f97cf'),
+  noonMid: flat('#5bbddb'),
+  noonLow: flat('#8fd6da'),
+  noonWarm: flat('#bfe7d2'),
+  noonEdge: flat('#e9f3c8'),
+  skyCloud: flat('#fff4da'),
+  skyCloudShade: flat('#b9c8f2'),
+  // The evening cloth. Its stars are skyCloud.
+  eveHigh: flat('#2b3f86'),
+  eveMid: flat('#7450a0'),
+  // The pink is lighter than the red of the carriages. The palest is rose: yellow is brass and the sun, and apricot
+  // is the morning.
+  eveLow: flat('#f08ca8'),
+  eveWarm: flat('#ff9a5a'),
+  eveEdge: flat('#ffc3bb'),
+  eveCloud: flat('#7a3f7c'),
+  eveCloudLit: flat('#ffe08a'),
 } as const satisfies Record<string, Ink>;
 
 export type InkName = keyof typeof inks;

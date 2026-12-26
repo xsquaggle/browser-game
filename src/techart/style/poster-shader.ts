@@ -60,7 +60,8 @@ export const vertexShader = (placement: string) => /* glsl */ `
       // The pace is rounded to tenths, so that the seconds can begin again after 20 pi without a jump.
       float pace = max(0.1, floor(31.3 / sqrt(sway.w) + 0.5) * 0.1);
       // Each thing has its own moment, by where it hangs. Lamps stand a bay apart, and no two bays may agree.
-      float turn = uSway.y * pace + fract(sin(dot(where + sway.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 6.2832;
+      // The height it hangs from is left out, so that a sandbag keeps its moment while it is hauled up.
+      float turn = uSway.y * pace + fract(sin(dot(where + vec3(sway.x, 0.0, sway.z), vec3(12.9898, 78.233, 37.719))) * 43758.5453) * 6.2832;
       // Mostly along the hall, and a little towards the audience, so that the weight goes round and not to and fro.
       vec2 angle = uSway.x * SWING * vec2(sin(turn), 0.35 * cos(turn + 0.9));
       vec2 c = cos(angle);
@@ -108,6 +109,10 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   uniform vec3 uStageMax;
   /** Width in metres of the grain where the stage ends. */
   uniform float uStageFade;
+  #ifdef LET_DOWN
+    /** A cloth that is let down shows only below this height: it comes out under the gallery. */
+    uniform float uSlot;
+  #endif
   /** The great doors. x: their plane, with day beyond it, y: how far the day comes in, z: the floor. */
   uniform vec3 uDoor;
   /** Their arch. x: the middle, y: half the width, z: where the curve begins, w: the crown. */
@@ -259,6 +264,10 @@ export const fragmentShader = (paper: number, lit: readonly (readonly [off: numb
   }
 
   void main() {
+    #ifdef LET_DOWN
+      // The rest of the cloth is still up in the dark.
+      if (vWorld.y > uSlot) discard;
+    #endif
     vec3 n = normalize(gl_FrontFacing ? vFacing : -vFacing);
     vec2 grain = grainHere();
     float tone = vToneBlend.x;

@@ -5,56 +5,20 @@
  */
 import { Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
-import type { InkName } from '../techart/style/inks.ts';
-import { hung, ink, join, rod, turned } from './kit.ts';
-import { arc, sheet, slab, surface } from './parts/ironwork.ts';
+import { ink, join, rod, turned } from './kit.ts';
+import { arc, sheet, slab } from './parts/ironwork.ts';
 import { CLOTH_Z } from './parts/shed-measures.ts';
+import { BAG, ENDS, GALLERY, HALF, MIDDLE, ROPES, TOP, along, bands, bare, counterweight, pole } from './parts/sky.ts';
+import type { Bands } from './parts/sky.ts';
 import type { BuildModel } from './types.ts';
 
-const MIDDLE = 32.6;
-const HALF = 18.5;
-/** Radius of the curve at each end, and how far it goes round: under 45 degrees, where the grain changes direction. */
-const BEND = 5;
-const ROUND = 0.75;
-const BOTTOM = -2.5;
-const TOP = 16.3;
-/** How far the upper edge hangs through between two ropes. */
-const SAG = 0.85;
-const ROPES = 7;
-const GALLERY = { y: 21.2, z: CLOTH_Z - 1.1 };
-/** A sandbag hangs this far beside the rope that it balances, from a sheave of this radius. */
-const BAG = { out: 0.85, sheave: 0.16 };
 /** Hangs in the middle window of the first carriage, seen from the crank. Agreed with whoever models the train. */
 const SUN = { x: 32.6, y: 2.6, z: CLOTH_Z + 0.4, radius: 1.5 };
 /** The wire it hangs on, from there up to the left, over the locomotive. */
 const WIRE = { from: [36, 5.3], to: [13.2, 13.2] } as const;
 
-const LENGTH = HALF * 2 + BEND * ROUND * 2;
-/** How far the curved ends reach beyond the flat part. */
-const ENDS = BEND * Math.sin(ROUND);
-
-/** A spot on the cloth, seen from above: `u` runs from its left end to its right one. */
-function along(u: number): [x: number, z: number] {
-  const bend = BEND * ROUND;
-  let way = u * LENGTH;
-  if (way < bend) {
-    const angle = (bend - way) / BEND;
-    return [MIDDLE - HALF - BEND * Math.sin(angle), CLOTH_Z + BEND - BEND * Math.cos(angle)];
-  }
-  way -= bend;
-  if (way < HALF * 2) return [MIDDLE - HALF + way, CLOTH_Z];
-  const angle = (way - HALF * 2) / BEND;
-  return [MIDDLE + HALF + BEND * Math.sin(angle), CLOTH_Z + BEND - BEND * Math.cos(angle)];
-}
-
-/** Height of the upper edge. It is held at the ropes and hangs between them. */
-function edge(u: number): number {
-  const between = (u * (ROPES - 1)) % 1;
-  return TOP - SAG * 4 * between * (1 - between);
-}
-
-/** From the horizon up. A band goes over to the next colour in its upper part, in a spray. */
-const SKY: readonly [from: number, to: number, InkName, InkName][] = [
+/** From the horizon up. */
+const SKY: Bands = [
   [0, 0.2, 'skyEdge', 'skyEdge'],
   [0.2, 0.34, 'skyEdge', 'skyWarm'],
   [0.34, 0.5, 'skyWarm', 'skyLow'],
@@ -63,29 +27,7 @@ const SKY: readonly [from: number, to: number, InkName, InkName][] = [
 ];
 
 function cloth(): BufferGeometry[] {
-  const height = TOP - BOTTOM;
-  const columns = (ROPES - 1) * 8;
-  const at = (u: number, share: number): [number, number, number] => {
-    const [x, z] = along(u);
-    return [x, Math.min(BOTTOM + height * share, edge(u)), z];
-  };
-  const bands = SKY.map(([from, to, low, high], i) =>
-    ink(surface(columns, i === SKY.length - 1 ? 4 : 2, (u, v) => at(u, from + (to - from) * v)), low, {
-      to: high,
-      blend: ({ y }) => (low === high ? 0 : Math.max(0, (((y - BOTTOM) / height - from) / (to - from) - 0.36) / 0.64)),
-    }),
-  );
-  // The back of it is bare canvas.
-  const back = surface(columns, 1, (u, v) => {
-    const [x, y, z] = at(1 - u, v);
-    return [x, y, z - 0.08];
-  });
-  return [
-    ...bands,
-    ink(back, 'timber', { tone: -0.1 }),
-    // A pole sewn into the lower edge keeps it straight.
-    ink(rod(Array.from({ length: 49 }, (_, i) => { const [x, z] = along(i / 48); return [x, BOTTOM, z] as const; }), 0.13, { sides: 6 }), 'timber'),
-  ];
+  return [...bands(SKY), bare(), pole()];
 }
 
 /** Height of the wire over a spot along the strip. */
@@ -140,19 +82,8 @@ function rigging(): BufferGeometry[] {
     );
     // Sandbags hang beside the rope at different heights, as if each bag had been weighed by hand.
     const low = TOP + 1.2 + ((i * 5) % 4) * 0.62;
-    // They swing when the hall shakes, each on its own length of rope. So the rope runs on over a small sheave, far
-    // enough for a swinging bag to miss the rope of the cloth. The last bag hangs inboard, clear of the end rope.
-    const side = i === ROPES - 1 ? -1 : 1;
-    const out = x + side * BAG.out;
-    const sheave = [out - side * BAG.sheave, y + 0.25, z + 0.95] as const;
-    const leaves = [out, sheave[1], z + 0.95] as const;
-    const rope = leaves[1] - (low + 0.4);
-    pieces.push(
-      ink(rod([[x, y + 0.55, z + 0.95], [sheave[0], sheave[1] + BAG.sheave, z + 0.95]], 0.04, { sides: 4 }), 'paper', { tone: -0.4 }),
-      ink(turned([[BAG.sheave, -0.08], [BAG.sheave, 0.08], [0, 0.08]], 10).rotateX(Math.PI / 2).translate(...sheave), 'brass'),
-      hung(ink(rod([[...leaves], [out, low + 0.9, z + 0.95]], 0.04, { sides: 4 }), 'paper', { tone: -0.4 }), leaves, rope),
-      hung(ink(turned([[0.05, -0.1], [0.3, 0], [0.4, 0.22], [0.36, 0.5], [0.16, 0.8], [0.09, 0.88], [0.17, 1.02]], 12).translate(out, low, z + 0.95), 'timber'), leaves, rope),
-    );
+    // The last bag hangs inboard, clear of the end rope.
+    pieces.push(...counterweight(x, i === ROPES - 1 ? -BAG.out : BAG.out, low));
   }
   return pieces;
 }
