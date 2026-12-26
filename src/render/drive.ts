@@ -47,6 +47,12 @@ interface Line {
   ring: number;
 }
 
+/**
+ * So many metres past the end of the return run is its flywheel, because in front of the last bays the night carriage needs the
+ * room. It just fits between that and the splicer, which stands behind its other side.
+ */
+const PAST_THE_END = 0.34;
+
 /** What the return run rests on. It lies on the floor of the cellar until the splice, and its shaft comes up with it. */
 const FRAME = 'return-frame';
 const pose: PartPose = { position: new Vector3(), rotation: new Euler(), scale: new Vector3() };
@@ -214,12 +220,14 @@ export class Drive {
     for (let along = 0; along < line.length; along += BAY) {
       this.#add('shaft-hanger', this.#on(line, lift, along, 0, 0), 0);
     }
-    this.#flywheel(line, lift);
+    this.#flywheel(run, line, lift);
   }
 
   /** At the far end, where the whole hall can see whether the shaft is fast. */
-  #flywheel(line: Line, lift: number): void {
-    const x = line.length - FLYWHEEL.end;
+  #flywheel(run: ShaftRun, line: Line, lift: number): void {
+    const x = line.length + (run === 'return' ? PAST_THE_END : -FLYWHEEL.end);
+    const more = x - line.length;
+    if (more > 0) this.#add('line-shaft', this.#on(line, lift, line.length, LINE.y, LINE.z).multiply(turn.makeScale(more / LINE.length, 1, 1)), line.turned);
     this.#add('shaft-hanger', this.#on(line, lift, x - 0.8, 0, 0), 0);
     this.#add('machine-foot', this.#on(line, lift, x, LINE.y, LINE.z).multiply(FACING_ALONG), line.turned);
     this.#add('run-flywheel', this.#on(line, lift, x, LINE.y, LINE.z), line.turned);

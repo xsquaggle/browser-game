@@ -4,6 +4,7 @@ import { Builder } from './builder.ts';
 import type { BuildStatus } from './builder.ts';
 import type { CameraDirector } from './camera/director.ts';
 import type { Handle } from './handles.ts';
+import type { Chosen } from './night.ts';
 import type { Works } from './works.ts';
 
 /** Pixels that the pointer may wander during a click. */
@@ -25,7 +26,7 @@ const ARROWS: Readonly<Record<string, readonly [right: number, up: number]>> = {
 
 type Gesture =
   | { type: 'none' }
-  | { type: 'press'; machine: number | null }
+  | { type: 'press'; machine: Chosen | null }
   | { type: 'pan' }
   | { type: 'carry' }
   | { type: 'orbit' }
