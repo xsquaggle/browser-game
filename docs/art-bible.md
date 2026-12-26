@@ -210,6 +210,8 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
   Undercroft opens, evening after the splice. A new run starts in the morning. It is only changed while the player is in the
   shed. The new colours stay on the cloth, the light on stage and land does not follow. Its lowest band is pale up to the
   locomotive's bowler hat, because an orange boiler is lost before an orange sky. From the seat no painted cloud is cut off.
+  Each sky has a colour of its own **from the seat** too, where players spend the run: peach in the morning, pale green at noon,
+  rose in the evening.
 - **The sun hangs on a wire.** It is whole in the middle window while the camera is in the carriage, and slides along to
   above the locomotive when the camera leaves. Do not hide the trick: the wire and its pulleys are there to be seen.
 - **The first view goes close.** While only the stage exists, the whole roll, the machines, the face of the locomotive and the
@@ -324,6 +326,8 @@ thing you chose, a ticket for anything you can press, a red notice when the Comp
 - **A used ticket is punched.** A view that was seen last lap is printed in lilac, with one round hole through it.
 - **A peg on paper is the peg on the drum.** What it misses is as dark as an empty hole, inside a thin lilac rim.
 - **Icons are the machine's silhouette** in two or three inks from the palette, drawn in code, readable at 32 px. No outlines.
+- **Dashed means only thought of:** a part that a machine could carry, a piece of the station still to be built. One line around
+  the whole shape, none inside.
 - State never depends on colour alone: a peg that is off is a hole, a chosen ticket stands higher and has a red edge.
 
 Jost is by the Jost Project Authors, under the SIL Open Font License 1.1. It is installed as `@fontsource-variable/jost`.
