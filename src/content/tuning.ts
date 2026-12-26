@@ -41,6 +41,8 @@ export const tuning = {
   fares: {
     /** Something must cover this share of a section, two cells of eight, to be part of its scene. */
     presentShare: 0.25,
+    /** A thing that has not set yet still sways, and counts this much in the fare of its scene. */
+    looseShare: 0.5,
     /** Per section and passenger, for more than two things on the grass. About what one thing pays. */
     muddle: 3,
     /** Everything pays this much more on the first lap after the splice. */

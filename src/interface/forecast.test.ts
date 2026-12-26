@@ -73,7 +73,8 @@ describe('comparing fittings', () => {
   ];
 
   it('finds that a Planter earns nothing by waiting for trees that nobody planted', () => {
-    const { state } = worksAfter(130);
+    // Slowly enough for its trees to hold.
+    const { state } = worksAfter(130, { ...works, sectionsPerMinute: 14 });
     const machine = machineOf(state, 'planter');
     const forecast = new Forecast();
     forecast.update(state, 'planter', [machine], optionsFor(machine.id), null, Infinity);

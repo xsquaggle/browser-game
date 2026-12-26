@@ -283,11 +283,62 @@ describe('scenes and fares', () => {
     for (let i = 0; i < 4; i++) strip.land.tree[i] = 1;
     expect(lookAt(strip, 0)).toEqual({
       sight: 'scene-wood', fare: 3 * 0.75, cover: { grass: 1, hill: 0, trees: 0.5, houses: 0, sheep: 0, snow: 0 },
+      sways: { trees: 0, houses: 0, sheep: 0 }, loose: null, firmShare: 1,
     });
     for (let i = 0; i < 8; i++) strip.land.snow[i] = 1;
     expect(lookAt(strip, 0)).toMatchObject({ sight: 'scene-wood+snow', fare: 3 * 0.75 * SNOW_MULTIPLIER });
     for (let i = 0; i < 8; i++) strip.land.house[i] = strip.land.ground[i] = 1;
     expect(lookAt(strip, 0).sight).toBe('muddle+snow');
+  });
+
+  it('count what still sways by half, and name what costs the most', () => {
+    const { land } = mainStrip(createState());
+    const stand = (thing: 'tree' | 'house' | 'sheep', cells: number, setAt: number) => {
+      for (let i = 0; i < 8; i++) [land[thing][i], land[`${thing}SetAt`][i]] = i < cells ? [1, setAt] : [0, 0];
+    };
+    land.grass.fill(1, 0, 8);
+    stand('tree', 8, 100);
+    // Grass in full and trees by half. In the tick in which they set, they hold.
+    expect(lookAt({ land }, 0, 99)).toMatchObject({ sight: 'scene-wood', fare: 3 * 0.75, cover: { trees: 1 }, sways: { trees: 1 }, loose: 'tree', firmShare: 0.75 });
+    expect(lookAt({ land }, 0, 100)).toMatchObject({ fare: 3, sways: { trees: 0 }, loose: null, firmShare: 1 });
+    expect(lookAt({ land }, 0)).toMatchObject({ fare: 3, sways: { trees: 0 }, loose: null, firmShare: 1 });
+
+    // Two cells are still a wood, although they count as one.
+    stand('tree', 2, 100);
+    expect(lookAt({ land }, 0, 0)).toMatchObject({ sight: 'scene-wood', fare: (3 * (1 + 0.125)) / 2, loose: 'tree' });
+    // A single one is no part of the scene, so it can cost nothing.
+    stand('tree', 1, 100);
+    expect(lookAt({ land }, 0, 0)).toMatchObject({ sight: 'scene-meadow', fare: 1, sways: { trees: 0.125 }, loose: null, firmShare: 1 });
+
+    stand('tree', 4, 100);
+    stand('house', 6, 100);
+    expect(lookAt({ land }, 0, 0).loose).toBe('house');
+    stand('house', 6, 0);
+    expect(lookAt({ land }, 0, 0).loose).toBe('tree');
+    // Nobody sees sheep under snow.
+    stand('tree', 0, 0);
+    stand('house', 0, 0);
+    stand('sheep', 8, 100);
+    land.snow.fill(1, 0, 8);
+    expect(lookAt({ land }, 0, 0)).toMatchObject({ sight: 'scene-meadow+snow', fare: SNOW_MULTIPLIER, sways: { sheep: 0 }, loose: null });
+    land.station[0] = 3;
+    expect(lookAt({ land }, 0, 0)).toMatchObject({ sight: 'station', loose: null });
+  });
+
+  it('pay more for trees that a mallet has knocked in, if they reach the window soon', () => {
+    const seen = (sectionsPerMinute: number, fitting?: string) => {
+      const sim = stage([on('flocker', 0), on('planter', 1)], sectionsPerMinute, { ...quick, levels: { ...quick.levels, gearing: 3 } });
+      if (fitting) (sim.state.machines[1] as { fitting: string | null }).fitting = fitting;
+      roll(sim, 16);
+      return of(roll(sim, 2), 'section-seen')[1]!;
+    };
+    // Seven sections from the Planter to the window.
+    expect(seen(24)).toMatchObject({ sight: 'scene-wood', loose: null });
+    const [swaying, firm] = [seen(36), seen(36, 'mallet')];
+    expect(swaying).toMatchObject({ sight: 'scene-wood', loose: 'tree', cover: firm.cover });
+    expect(firm).toMatchObject({ sight: 'scene-wood', loose: null });
+    expect(swaying.firmShare).toBeCloseTo((firm.cover.grass + firm.cover.trees / 2) / (firm.cover.grass + firm.cover.trees));
+    expect(swaying.paid / firm.paid).toBeCloseTo(swaying.firmShare);
   });
 
   it('pay half when a scene repeats the one before it, except for bare ground', () => {

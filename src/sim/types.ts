@@ -310,6 +310,7 @@ export interface ThingHoisted {
 
 /** The share of a section, 0 to 1, that each thing covers. Sheep under snow count as 0. */
 export type Cover = Record<'grass' | 'hill' | 'trees' | 'houses' | 'sheep' | 'snow', number>;
+export type Sways = Pick<Cover, 'trees' | 'houses' | 'sheep'>;
 
 /** A section has passed the window, and passengers have paid for it. */
 export interface SectionSeen {
@@ -321,6 +322,12 @@ export interface SectionSeen {
   /** What this place looked like when passengers last saw it, by day or by night. Empty if they never have since the splice. */
   last: Sight;
   cover: Cover;
+  /** The share of the section, 0 to 1, whose things still swayed, not having set yet. Never more than `cover`. */
+  sways: Sways;
+  /** The kind that cost the most by it. Null if swaying cost nothing. */
+  loose: Thing | null;
+  /** What is left of the fare, 0 to 1, after swaying is marked down. */
+  firmShare: number;
   /** `first`: never seen before in this game. `repeat`: like the section before it. */
   because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
   /** What is left of the fare, 0 to 1, after repeats and memories are marked down. */

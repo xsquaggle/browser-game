@@ -35,7 +35,7 @@ export const entries = [
   {
     id: 'tree',
     kind: 'resource',
-    design: { layer: 'standing', setSeconds: 10 },
+    design: { layer: 'standing', setSeconds: 15 },
     introducedBy: 'The Planter stabs the first one in at about minute 4.',
   },
   {
@@ -259,7 +259,7 @@ export const entries = [
     id: 'mallet',
     kind: 'fitting',
     design: { fits: ['shepherd', 'planter', 'village-press'], price: 500, needs: ['undercroft'], setSecondsMultiplier: 0.5 },
-    introducedBy: 'Offered the first time something falls because it had not set, usually soon after the Undercroft opens.',
+    introducedBy: 'Offered the first time something falls because it had not set, or still sways as it passes the window, once the Undercroft is open.',
   },
   {
     id: 'feeler',
