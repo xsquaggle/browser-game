@@ -74,6 +74,8 @@ export interface TestInterface {
   building(): BuildStatus & { peg: Builder['peg'] };
   /** Every machine, with the middle of its peg drum on the page. */
   drums(): (PageSpot & { machine: number })[];
+  /** The middle of the night carriage's lower edge on the page. Null while there is none. */
+  night(): PageSpot | null;
   /** The axle of the crank, or of the regulator that it has become, on the page. */
   lever(): { x: number; y: number };
   /** Every bay, with the spot on the page that points at it. */
@@ -203,6 +205,7 @@ export function installTestInterface(game: Game): void {
 
     building: () => ({ ...game.view.builder.status, peg: game.view.builder.peg }),
     drums: () => game.simulation.state.machines.map(({ id }) => ({ machine: id, ...game.view.machineOnScreen(id)! })),
+    night: () => game.view.machineOnScreen('night'),
     lever: () => {
       const { state } = game.simulation;
       const { x, y, z } = regulatorAt(worksOf(state), state.locomotive ? 1 : 0);

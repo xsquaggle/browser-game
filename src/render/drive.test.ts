@@ -1,4 +1,4 @@
-import { InstancedMesh, Object3D } from 'three';
+import { Box3, InstancedMesh, Matrix4, Object3D } from 'three';
 import { describe, expect, it, test } from 'vitest';
 import { manifest } from '../content/manifest.ts';
 import { ORGAN } from '../models/parts/organ-measures.ts';
@@ -6,6 +6,7 @@ import { stateWith } from '../sim/index.ts';
 import { TEETH } from '../techart/gearing.ts';
 import { findBay } from './bays.ts';
 import { Drive } from './drive.ts';
+import { nightAt } from './night.ts';
 import type { Staging } from './staging.ts';
 import { worksOf } from './works.ts';
 
@@ -51,4 +52,26 @@ describe('a loop with a machine on the stage and one on the floor', () => {
     expect(Object.values(drawn({ outside: true })).filter((count) => count > 0)).toEqual([]);
     expect(drawn({ hidden: new Set(['organ-pipe']) })['organ-pipe'] ?? 0).toBe(0);
   });
+});
+
+it('leaves the night carriage its room wherever it can hang', () => {
+  for (let night = 1; night <= 8; night++) {
+    const state = stateWith({ phase: 'loop', sectionsPerMinute: 12, night, machines: [{ kind: 'shaker', run: 'return', bay: night > 4 ? 0 : 9 }] });
+    const parent = new Object3D();
+    const drive = new Drive(parent);
+    drive.begin(state, worksOf(state), 1, { now: 0, passed: 0 }, 0, {});
+    for (const machine of state.machines) drive.machine(machine, findBay(state, machine)!, 1);
+    drive.end(state);
+    const room = nightAt(state)!;
+    const at = new Matrix4();
+    const inTheWay = parent.children.flatMap((mesh) => {
+      if (!(mesh instanceof InstancedMesh)) return [];
+      mesh.geometry.computeBoundingBox();
+      return Array.from({ length: mesh.count }, (_, copy) => {
+        mesh.getMatrixAt(copy, at);
+        return new Box3().copy(mesh.geometry.boundingBox!).applyMatrix4(at);
+      }).filter((box) => box.intersectsBox(room)).map(() => mesh.name);
+    });
+    expect(inTheWay, `bay ${night}`).toEqual([]);
+  }
 });

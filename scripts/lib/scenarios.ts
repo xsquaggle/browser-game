@@ -1,5 +1,5 @@
 import { manifest } from '../../src/content/manifest.ts';
-import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, stateWith } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, mainStrip, nightBays, stateWith } from '../../src/sim/index.ts';
 import type { Layout, Placed, SimState } from '../../src/sim/index.ts';
 
 /** A factory to photograph: a state to start from, then time to pass. */
@@ -65,6 +65,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
       ...row('ceiling', 4, 'shaker 00100000'),
       ...row('return', 2, 'shaker 10010001'),
     ],
+    night: 7,
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),
   }),
   /** The belt stands, with the finished station at the window. */
@@ -91,9 +92,9 @@ function arrived(): SimState {
   return structuredClone(sim.state) as SimState;
 }
 
-/** The most there can ever be: both strips at full length, a machine in every bay with something fitted to it, and hills, a tree, a house and a sheep on every cell. */
+/** The most there can ever be: both strips at full length, a machine in every bay with something fitted to it, the night carriage in the place of three of them, and hills, a tree, a house and a sheep on every cell. */
 function largest(): SimState {
-  const start = stateWith({ phase: 'loop', sectionsPerMinute: 54, machines: [] });
+  const start = stateWith({ phase: 'loop', sectionsPerMinute: 54, machines: [], night: 5 });
   const kinds = {
     stage: ['crimper', 'flocker', 'planter', 'shepherd', 'village-press', 'weather-loft'],
     return: ['shaker', 'flocker', 'crimper'],
@@ -103,6 +104,7 @@ function largest(): SimState {
     for (const [run, wanted] of [['stage', kinds.stage], ['floor', kinds.stage], ['ceiling', kinds.return], ['return', kinds.return]] as const) {
       const bays = run === 'stage' ? 4 : strip.path.pieces.some((piece) => piece.id === run) ? 10 : 0;
       for (let bay = 0; bay < bays; bay++) {
+        if (strip === mainStrip(start) && run === 'return' && nightBays(start.night!).includes(bay)) continue;
         const kind = wanted[bay % wanted.length]!;
         const fit = fittings.filter(({ fits }) => fits.includes(kind));
         start.machines.push({
