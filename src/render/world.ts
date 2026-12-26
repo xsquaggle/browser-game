@@ -27,12 +27,13 @@ import type { Look } from './looks.ts';
 import { ModelBatch } from './model-batch.ts';
 import { JUMP, MachineMotions, idleInput, travelOf } from './motion.ts';
 import type { Moment } from './motion.ts';
+import { storeysOf } from './feelings.ts';
 import { NIGHT, NightCarriage } from './night.ts';
-import { Passengers } from './passengers.ts';
+import { Passengers, STACKED } from './passengers.ts';
 import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
 import type { Quality } from './quality.ts';
-import { ShedLight } from './shed-light.ts';
+import { ShedLight, lampOver } from './shed-light.ts';
 import { NO_STAGING } from './staging.ts';
 import type { Staging } from './staging.ts';
 import { Stage } from './stage.ts';
@@ -207,13 +208,16 @@ export class World {
   /** Upper carriages that had come down at the last frame. */
   #landed = 0;
 
+  /** True if the carriage that has just been bought had come down at the last frame. */
+  #set = false;
+
   /** Who pointed out of the window at the last frame. */
   #pointing: string | null = null;
 
   /** True if the train was on its way at the last frame. */
   #travelled = false;
 
-  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, outside = false }: Staging): void {
+  #syncPassengers(real: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, events: readonly SimEvent[], { state = real, train, newest, outside = false }: Staging): void {
     // Until the train stands in the next shed, they are who they were when it left. Their clock is always the game's own.
     const riding = train?.there ? state : real;
     const moment = { now: real.tick - 1 + alpha, passed: this.#moment.passed };
@@ -226,7 +230,11 @@ export class World {
     if (train?.points && train.points !== this.#pointing) this.#passengers.act(train.points, 'delight');
     this.#pointing = train?.points ?? null;
     if (!train) {
-      this.#passengers.sync(riding, events, works, moment, travel, eye, undefined, { ridingOn });
+      const top = storeysOf(real) - 1;
+      if (newest?.landed && !this.#set) this.#passengers.jolt(top);
+      this.#set = newest?.landed ?? false;
+      const carriages = newest && STACKED.map(({ x, y }, i) => ({ x, y: i === top ? y + newest.up : y }));
+      this.#passengers.sync(riding, events, works, moment, travel, eye, carriages, { ridingOn });
       return;
     }
     const { min, max } = works.carriage;
@@ -370,11 +378,6 @@ export class World {
     }
     return machines;
   }
-}
-
-function lampOver(bay: Bay, power: number): Lamp {
-  const { x, y, z } = bulb.copy(FITTINGS[LAMP]).applyMatrix4(bay.matrix);
-  return { x, y, z, power, up: bay.hanging };
 }
 
 /** Stands behind the whole bay, in place of the lamp of a machine there. */
