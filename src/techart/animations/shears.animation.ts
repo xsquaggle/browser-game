@@ -13,9 +13,9 @@ export const CUTS = 7;
 /** As SHEARS in src/models/parts/shears-measures.ts. */
 export const FROM = -10;
 export const TO = -0.9;
-export const PIVOT = 7.25;
+export const PIVOT = 7.75;
 export const RAIL = 13;
-export const RISE = 1.8;
+export const RISE = 1.3;
 
 /** Height of the pivot over the strip, with the blades open and closed. */
 const OPEN_AT = 2.75;

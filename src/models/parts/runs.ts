@@ -9,6 +9,9 @@ import { RUN, SHED } from './shed-measures.ts';
 export const POSTS = [0, 8, 16, 24, 32, 40] as const;
 export const POST_Z = -4.25;
 
+/** Cross beams lie here. None may lie at the ends, because there every run goes round a wheel, and the spokes sweep through. */
+export const BEAMS = [4, 8, 16, 24, 32] as const;
+
 /**
  * A rail in front of the strip and one behind. `up` is 1 for upright land and -1 for hanging. Over
  * hanging land the shaker's beaters stand behind the front rail, so that one is only as tall as its flange.
@@ -24,7 +27,7 @@ export function rails(level: number, up: 1 | -1, from = 0, to = RUN, z = RAIL.z,
     pieces.push(
       ink(block(to - from + 0.5, 0.13, 0.42, { bevel: 0.03 }).translate((from + to) / 2, up > 0 ? top - 0.13 : top, at), 'bottle', { tone: 0.2 }),
       // A slim rail hangs from the cross beams instead.
-      ...(slim ? POSTS.filter((x) => x >= from && x <= to).map((x) => web(x, 0.3)) : [web((from + to) / 2, to - from + 0.4)]),
+      ...(slim ? BEAMS.filter((x) => x >= from && x <= to).map((x) => web(x, 0.3)) : [web((from + to) / 2, to - from + 0.4)]),
     );
     // Brass studs mark where one bay ends and the next begins.
     for (let x = from; x <= to + 0.01; x += BAY) {
@@ -34,10 +37,16 @@ export function rails(level: number, up: 1 | -1, from = 0, to = RUN, z = RAIL.z,
   return pieces;
 }
 
-/** Under the strip, or over it where it hangs, from the post to the front rail. */
-export function crossBeam(x: number, level: number, up: 1 | -1): BufferGeometry {
+/** Under the strip, or over it where it hangs, from the posts to the front rail. */
+export function crossBeams(level: number, up: 1 | -1): BufferGeometry[] {
   const y = level + up * (RAIL.foot - 0.42);
-  return ink(block(0.3, 0.32, 8.1, { bevel: 0.05 }).translate(x, up > 0 ? y - 0.32 : y, -0.35), 'bottle', { tone: -0.05 });
+  const beam = (x: number, back: number, front: number) =>
+    ink(block(0.3, 0.32, front - back, { bevel: 0.05 }).translate(x, up > 0 ? y - 0.32 : y, (back + front) / 2), 'bottle', { tone: -0.05 });
+  return [
+    ...BEAMS.map((x) => beam(x, -4.4, 3.7)),
+    // At the ends only a stub, from the post to the rear rail.
+    ...POSTS.filter((x) => x === 0 || x === RUN).map((x) => beam(x, -4.4, -3.56)),
+  ];
 }
 
 /** A slender post from the cellar floor up to a run. */
