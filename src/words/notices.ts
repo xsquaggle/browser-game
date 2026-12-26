@@ -88,7 +88,7 @@ export const notices = {
   },
   'station-offered': {
     when: 'Two laps after the splice, once the child has asked.',
-    text: 'A child has asked when the train arrives. The Company has never been asked this, and will build a station.',
+    text: 'A child has asked when the train arrives. The Company has checked: once you have built a station. Low fares need not delay it.',
   },
   'station-finished': {
     when: 'The last part of the station stands.',

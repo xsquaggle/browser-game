@@ -163,8 +163,8 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     description: 'The land has no more end. From now on, everything comes back.',
   },
   station: {
-    name: 'Nearly',
-    description: 'A station, in six parts. It rides on the land and comes round once a lap.',
+    name: 'Nearly Station',
+    description: 'A station, in six parts. Once all six stand, the train can arrive. It has never tried.',
   },
   arrival: {
     name: 'Arrival',

@@ -66,6 +66,9 @@ know that it is night. They too speak only of what passes, and name what is wron
 - British spelling, sentence case. Titles alone may be set in capitals.
 - No name, slogan or famous phrase of a real railway.
 - The station is called **Nearly**. A child asks "Are we nearly there?" long before anyone says so.
+  Its ticket says "Nearly Station", because "Nearly" alone told nobody what was for sale.
+- What the station is for is said without a joke, on its ticket and in the notice: with the sixth part, the train
+  can arrive. The first newcomer had the money for eight minutes and did not know.
 
 ## The ending
 
