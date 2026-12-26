@@ -242,8 +242,9 @@ export const conditions = {
   },
   flying: passing('remark', (_, o) => o.mph >= 45),
 
+  // Not before there are pegs: the first land of all was never broken, only new.
   mended: passing('at-once', (here, o) =>
-    !poor(here) && o.passed.length >= 8
+    o.canVary && !poor(here) && o.passed.length >= 8
     && o.passed.slice(1, 3).every((p) => !poor(p))
     && o.passed.slice(3, 8).every(poor)),
 

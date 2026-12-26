@@ -3,10 +3,10 @@
  * words. The land is in land.ts, the passengers in fares.ts, and prices and limits in works.ts.
  */
 import {
-  approach, buildStationPart, canLetGo, countryOf, drawKeepsakes, hasArrived, isBraking, setArrival,
+  approach, buildStationPart, canLetGo, countryOf, drawKeepsakes, hasArrived, hurry, isBraking, setArrival,
 } from './ending.ts';
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
-import { HILL, STANDS, chargeMachines, landStep, randomSeed } from './land.ts';
+import { HILL, STANDS, chargeMachines, landStep, randomSeed, setSooner } from './land.ts';
 import type { Emit } from './land.ts';
 import { canHangAt, hasRoomForNight, nightBays } from './night.ts';
 import {
@@ -86,16 +86,27 @@ function addMachine(state: SimState, kind: string, { strip, run, bay }: Spot, gi
 }
 
 /**
- * Once there are peg drums, whatever stands things on the land arrives with every other peg out, on
- * the side that others like it have left free. With all pegs in, the first Planter would cover
- * everything and make fares fall.
+ * A new machine does what the last one of its kind on the strip does. The first one that stands things on
+ * the land arrives with every other peg out, once there are peg drums: with all pegs in, a first Planter
+ * would cover everything and make fares fall. It takes the side where fewer sections would get a third
+ * thing, or else the side that others like it have left free.
  */
 function firstPegs(state: SimState, kind: string, strip: string): boolean[] {
-  if (!STANDS[kind] || !state.unlocked.includes('peg-drums')) return new Array<boolean>(PEGS).fill(true);
+  const all = new Array<boolean>(PEGS).fill(true);
+  if (!state.unlocked.includes('peg-drums')) return all;
+  const others = state.machines.filter((machine) => machine.strip === strip);
+  const last = others.findLast((machine) => machine.kind === kind);
+  if (last) return [...last.pegs];
+  if (!STANDS[kind]) return all;
+
   const usual = Array.from(tuning.machines.arrivalPegs, (peg) => peg === '1');
-  const others = state.machines.filter((machine) => machine.strip === strip && STANDS[machine.kind]);
-  const inUse = (side: boolean) => others.reduce((sum, m) => sum + m.pegs.filter((on, i) => on && usual[i] === side).length, 0);
-  return inUse(false) < inUse(true) ? usual.map((on) => !on) : usual;
+  const makers = others.filter((machine) => STANDS[machine.kind] || machine.kind === 'crimper');
+  const things = all.map((_, peg) => new Set(makers.filter(({ pegs }) => pegs[peg]).map((machine) => machine.kind)).size);
+  const full = (side: boolean) => things.filter((count, peg) => count >= 2 && usual[peg] === side).length;
+  const standing = makers.filter((machine) => STANDS[machine.kind]);
+  const inUse = (side: boolean) => standing.reduce((sum, { pegs }) => sum + pegs.filter((on, peg) => on && usual[peg] === side).length, 0);
+  const better = full(true) - full(false) || inUse(true) - inUse(false);
+  return better > 0 ? usual.map((on) => !on) : usual;
 }
 
 /**
@@ -177,7 +188,8 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (!isUpgrade(command.id)) return 'invalid';
       const next = nextUpgrade(state, command.id);
       if (!next) return 'done';
-      if (next.needs) return 'locked';
+      // The brakes count on the speed that the gears allow.
+      if (next.needs || (command.id === 'gearing' && isBraking(state))) return 'locked';
       return next.price > state.money ? 'money' : null;
     }
     case 'splice': {
@@ -304,6 +316,8 @@ export function applyCommand(state: SimState, command: Command, emit: Emit): Com
       break;
     case 'stop':
       setArrival(state, 'stopping', emit);
+      // The belt runs faster from now on. What sets in time for its next turn must still do so.
+      setSooner(state, hurry(state));
       break;
     case 'let-go':
       setArrival(state, canLetGo(state) ? 'letting-go' : 'running', emit);
@@ -338,11 +352,13 @@ export function tickState(state: SimState, emit: Emit): void {
     return;
   }
   countSecond(state);
-  chargeMachines(state);
 
   const main = mainStrip(state);
   const mountains = state.strips.find((strip) => strip.id === MOUNTAINS);
-  const { cells, arrives } = state.arrival === 'running' ? { cells: beltCells(state), arrives: false } : approach(state, emit);
+  const usual = beltCells(state);
+  const { cells, arrives } = state.arrival === 'running' ? { cells: usual, arrives: false } : approach(state, emit);
+  // After Stop the machines keep up with the belt, so that the land comes out as it did before.
+  chargeMachines(state, state.arrival === 'running' ? 1 : Math.max(1, cells / usual));
   const step = (strip: Strip) => () => {
     landStep(state, strip, emit);
     watch(state, strip, emit);

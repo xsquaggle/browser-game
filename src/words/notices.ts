@@ -30,6 +30,23 @@ export const notices = {
     when: 'Something falls anywhere in the works because it had not set, the first time.',
     text: 'Some scenery has left early. It wants more time the right way up before it is turned over.',
   },
+  // In place of `first-fall`: each names what falls, and what would hold it.
+  'tree-fell': {
+    when: 'A tree falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Trees that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed.',
+  },
+  'sheep-fell': {
+    when: 'A sheep falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Sheep that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed.',
+  },
+  'house-fell': {
+    when: 'A house falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Houses that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed. Nobody was in.',
+  },
+  mallet: {
+    when: 'Something falls because it did not hold yet, and a mallet can be bought. After the notice about what fell.',
+    text: "The Company has found a mallet. Fit it on a machine's label, and whatever that machine puts down holds in half the time.",
+  },
   undercroft: {
     when: 'The Undercroft has opened.',
     text: 'The Company has found a floor under the floor. Land may now be made downstairs, and will come up upside down.',
@@ -40,11 +57,11 @@ export const notices = {
   },
   fittings: {
     when: 'A fitting can be bought for the first time.',
-    text: 'The Company has found a drawer of parts. A machine can carry one, and only one, so it will have to choose.',
+    text: 'The Company has found a drawer of parts. Some machines can carry one, and only one. Turn over the label to choose.',
   },
   shafts: {
     when: 'Line shafts have been bought for the first time.',
-    text: 'Every shaft now has a lever. The Company asks that they not all be pulled, and has made sure of it.',
+    text: 'Each lever makes its row work twice as fast. The Company asks that they not all be pulled, and has made sure of it.',
   },
   mountains: {
     when: 'The mountain strip has arrived.',
@@ -76,7 +93,7 @@ export const notices = {
   },
   'second-lap': {
     when: 'The first lap after the splice is over.',
-    text: 'The land is coming back with everything still on it. The Shaker removes it, and the Company will say it was never there.',
+    text: 'The land is coming back, and passengers remember it. Shaken off and built the same, it is the same. Built differently, it is new.',
   },
   felt: {
     when: 'A Shaker has beaten grass off the land along with what stood on it, and felt can be bought.',
@@ -88,7 +105,7 @@ export const notices = {
   },
   'station-offered': {
     when: 'Two laps after the splice, once the child has asked.',
-    text: 'A child has asked when the train arrives. The Company has never been asked this, and will build a station.',
+    text: 'A child has asked when the train arrives. The Company has checked: once you have built a station. Low fares need not delay it.',
   },
   'station-finished': {
     when: 'The last part of the station stands.',

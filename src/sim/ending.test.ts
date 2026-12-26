@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, bayPlace, canLetGo, cellCount, cellNumber, cellsToStation, cellsTravelled,
-  countrySights, createState, lookAt, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, pieceStart, placeOf, readCountry, readSave, rollCells, sectionOf, slotAt,
+  countrySights, createState, hasArrived, lookAt, machinePrice, machineRefund, mainStrip, nextUnlock, nextUpgrade, pieceStart, placeOf, readCountry, readSave, rollCells, secondsToLetGo, sectionOf, slotAt,
   stateWith, writeSave,
 } from './index.ts';
 import type { Arrival, Command, Layout, SimEvent, SimState } from './index.ts';
@@ -141,6 +141,50 @@ describe('the arrival', () => {
     }
   });
 
+  it('gathers speed after Stop until the gears allow no more, so that nobody waits for long', () => {
+    const sim = loop({ ...layout, sectionsPerMinute: 10 }, (state) => { mainStrip(state).steps += 80; });
+    const speeds: number[] = [];
+    order(sim, { type: 'stop' });
+    for (let i = 0; i < 3 * TICKS_PER_SECOND; i++) {
+      sim.step();
+      speeds.push((main(sim).speed * 60) / CELLS_PER_SECTION);
+    }
+    expect(speeds[0]).toBeLessThan(12);
+    expect(speeds[TICKS_PER_SECOND - 1]).toBeCloseTo(32);
+    expect(speeds.at(-1)).toBeCloseTo(54);
+    expect(sim.state.regulator).toBe(10);
+    // Called off, it goes back to what the regulator says.
+    order(sim, { type: 'let-go' });
+    sim.step();
+    expect((main(sim).speed * 60) / CELLS_PER_SECTION).toBeCloseTo(10);
+
+    for (let cells = 0; cells < 58 * CELLS_PER_SECTION; cells += 23) {
+      const later = loop({ ...layout, sectionsPerMinute: 10 }, (state) => { mainStrip(state).steps += cells; });
+      order(later, { type: 'stop' });
+      expect(secondsToLetGo(later.state)).toBeLessThan(90);
+    }
+  });
+
+  it('leaves the land after Stop as it would have become at the old speed', () => {
+    const at = (kind: string, run: string, bay: number, pegs = '11111111') => ({ kind, run, bay, pegs });
+    const works = [
+      at('crimper', 'floor', 0, '11110000'), at('flocker', 'floor', 1), at('village-press', 'floor', 4, '10101010'),
+      at('planter', 'floor', 7, '01010101'), at('shepherd', 'stage', 2, '11001100'), at('shaker', 'return', 5),
+    ];
+    const [stopped, running] = [0, 1].map(() => {
+      const sim = loop({ ...layout, sectionsPerMinute: 10, machines: works });
+      sim.fastForward(1500 * TICKS_PER_SECOND);
+      return sim;
+    });
+    order(stopped!, { type: 'stop' });
+    while (!hasArrived(stopped!.state)) stopped!.step();
+    while (main(running!).steps < main(stopped!).steps) running!.step();
+    const stands = (sim: Simulation) => ['ground', 'grass', 'tree', 'house', 'sheep', 'torn'].map((field) =>
+      main(sim).land[field as 'tree'].map((it) => Number(it !== 0)).join(''));
+    expect(stands(stopped!)).toEqual(stands(running!));
+    expect(stands(stopped!)[3]).toContain('1111');
+  });
+
   it('brakes evenly for 20 seconds and then crawls', () => {
     const sim = loop({ ...layout, sectionsPerMinute: 54 });
     order(sim, { type: 'stop' });
@@ -158,6 +202,25 @@ describe('the arrival', () => {
     expect(speeds[speeds.length / 2 | 0]).toBeCloseTo(4, 1);
     const crawl = run(sim, reaches('arrived'));
     expect(crawl.length).toBeGreaterThan(0);
+  });
+
+  it('knows all along how long it takes until the lever can be let go', () => {
+    for (const sectionsPerMinute of [10, 13.7, 25, 54]) {
+      for (const sections of [0, 3, 20, 41]) {
+        const sim = loop({ ...layout, sectionsPerMinute }, (state) => { mainStrip(state).steps += sections * CELLS_PER_SECTION + 3; });
+        expect(secondsToLetGo(sim.state)).toBeNull();
+        order(sim, { type: 'stop' });
+        const said: number[] = [];
+        while (!canLetGo(sim.state)) {
+          said.push(secondsToLetGo(sim.state)!);
+          sim.step();
+        }
+        for (const [tick, seconds] of said.entries()) expect(Math.abs(seconds - (said.length - tick) / TICKS_PER_SECOND)).toBeLessThan(0.2);
+        expect(secondsToLetGo(sim.state)).toBe(0);
+        order(sim, { type: 'let-go' });
+        expect(secondsToLetGo(sim.state)).toBeNull();
+      }
+    }
   });
 
   it('is called off by letting go too early, and pulled in by letting go near the station', () => {

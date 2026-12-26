@@ -101,7 +101,7 @@ describe('the first shift', () => {
     expect(play(90, {}, 'rest')?.idle).toBe(true);
     expect(play(20)).toBeNull();
     expect(course.isOver).toBe(true);
-    expect(seen).toEqual(['crank', 'works', 'crimper', 'hills', 'flocker', 'follow', 'ticket', 'seat', 'back', 'save', 'fetch', 'save', 'shepherd', 'repeat', 'drums', 'peg', 'turns', 'change', 'rest']);
+    expect(seen).toEqual(['crank', 'works', 'crimper', 'hills', 'flocker', 'follow', 'ticket', 'seat', 'back', 'save', 'fetch', 'shepherd', 'repeat', 'drums', 'peg', 'turns', 'change', 'rest']);
   });
 
   it('never holds back a player who is ahead of it', () => {

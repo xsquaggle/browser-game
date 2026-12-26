@@ -36,14 +36,14 @@ const words = (text: string) => text.split(/\s+/).length;
 
 const {
   credits, endingLines, arrivalCard, labels, laterLessons, lessonCard, lessonPage, lessons, map, newJourney, noWebGL, notices, passengerPlaques, plaques,
-  postcards, prospects, saveChoices, saveNotices, shelves, signs, stations,
+  postcards, prospects, saveChoices, saveNotices, shelves, signs, sleeperPlaques, stations,
 } = all;
 const named = manifest.flatMap(({ id, name, description }) =>
   Object.entries({ name, description }).flatMap(([field, text]) => (typeof text === 'string' ? [[`${id}.${field}`, text] as [string, string]] : [])));
 
 const company = texts({ notices, saveNotices, newJourney, noWebGL });
 const short = texts({ labels, saveChoices, shelves });
-const onPlaques = texts({ plaques, passengerPlaques });
+const onPlaques = texts({ plaques, passengerPlaques, sleeperPlaques });
 const taught = Object.entries({ ...lessons, ...laterLessons });
 const onLessons = texts({ lessons, laterLessons, lessonCard, lessonPage, prospects });
 const everything = [...company, ...short, ...named, ...onPlaques, ...onLessons, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];

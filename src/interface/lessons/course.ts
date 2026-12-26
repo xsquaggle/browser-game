@@ -3,7 +3,7 @@
  * done the thing, however they came to do it, and whoever is ahead of the lessons is never held back.
  */
 import { tuning } from '../../content/tuning.ts';
-import { CELLS_PER_SECTION, MAIN, PEGS, bayPlace, cellCount, machinePrice, mainStrip, nextUnlock } from '../../sim/index.ts';
+import { CELLS_PER_SECTION, MAIN, PEGS, bayPlace, cellCount, mainStrip, nextUnlock } from '../../sim/index.ts';
 import type { DeepReadonly, Machine, ReadonlyState } from '../../sim/index.ts';
 import type { LessonId } from '../../words/index.ts';
 import type { Journal } from '../journal.ts';
@@ -264,7 +264,8 @@ function bring({ bay, place }: Situation, kind: 'crimper' | 'flocker', meanwhile
 function shepherd({ state, inHand }: Situation): Card | null {
   const next = nextUnlock(state);
   if (has(state, 'shepherd')) {
-    if (inHand !== 'shepherd') return machinePrice(state, 'shepherd') > state.money ? { id: 'save', idle: true } : { id: 'shepherd', target: { on: 'rack' } };
+    // The first one came with the sheet, so it only has to be picked up.
+    if (inHand !== 'shepherd') return { id: 'shepherd', target: { on: 'rack' } };
     const bay = freeBay(state);
     return { id: 'shepherd', ...(bay !== null && { target: { on: 'bay', strip: MAIN, run: 'stage', bay } }) };
   }
