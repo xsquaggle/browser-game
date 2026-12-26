@@ -4,7 +4,7 @@
  */
 import { BARE, PEGS, cellCount, isStationOffered, mainStrip, nextUpgrade } from '../sim/index.ts';
 import type { ReadonlyState, Refusal, SimEvent } from '../sim/index.ts';
-import { fill, notices, saveNotices } from '../words/index.ts';
+import { fill, labels, notices, saveNotices } from '../words/index.ts';
 import type { NoticeId } from '../words/index.ts';
 import { h, press, replay } from './dom.ts';
 import { coins } from './figures.ts';
@@ -72,13 +72,14 @@ export class Notices {
   #listen(state: ReadonlyState, events: readonly SimEvent[], seconds: number, saving: string): void {
     for (const event of events) {
       if (event.type === 'locomotive-started') this.#sinceStart = 0;
-      if (event.type === 'thing-fell' && event.cause === 'unset') this.#post('first-fall');
+      if (event.type === 'thing-fell' && event.cause === 'unset') this.#post(`${event.thing}-fell`);
       if (event.type === 'unlocked' && event.id === 'undercroft') this.#post('undercroft');
       if (event.type === 'unlocked' && event.id === 'peg-drums') this.#post('peg-drums');
       if (event.type === 'unlocked' && event.id === 'mountain-strip') this.#post('mountains');
       if (event.type === 'upgraded' && event.id === 'shafts') this.#post('shafts');
       if (event.type === 'roll-low') this.#post(event.warning === 1 ? 'roll-quarter' : 'roll-last');
       if (event.type === 'spliced') this.#post('spliced');
+      if (event.type === 'station-part-built' && event.parts === labels.stationParts.length) this.#post('station-finished');
       if (event.type === 'night-seen') {
         this.#post('return-tickets');
         this.#alike = event.because === 'seen-last-lap' && event.sight !== BARE ? this.#alike + 1 : 0;

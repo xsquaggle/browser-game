@@ -42,6 +42,8 @@ const FRESH_FOR = 20 * TICKS_PER_SECOND;
 export const MILLISECONDS = 3;
 /** Less than this share of all fares is no difference that anybody could plan with. */
 const NOTICED = 0.005;
+/** With pegs that fall on another place in each lap, one lap can be worth twice what the next one is. */
+const LAPS_JUDGED = 2;
 /** No run ahead takes longer, however slow the belt. */
 const MOST_TICKS = 24_000;
 
@@ -61,8 +63,8 @@ function spanOfOne(state: ReadonlyState, machine: Place): Span {
   const main = mainStrip(state);
   const strip = state.strips.find(({ id }) => id === machine.strip)!;
   const cells = cellCount(main);
-  // Land that comes round again is judged by a whole lap, once a lap has carried the change.
-  const judged = main.joined ? cells : PEGS * CELLS_PER_SECTION;
+  // Land that comes round again is judged by whole laps, once a lap has carried the change.
+  const judged = main.joined ? cells * LAPS_JUDGED : PEGS * CELLS_PER_SECTION;
   if (strip.id !== MAIN) {
     // Mountains count as a whole, so all of them have to pass the machine first.
     const share = main.moved > 0 ? strip.moved / main.moved : 1;
@@ -143,6 +145,11 @@ export class Forecast {
     return this.#ready.get(id) ?? null;
   }
 
+  /** Whether everything asked for has been worked out. */
+  get isDone(): boolean {
+    return this.#running === null && this.#waiting.length === 0;
+  }
+
   /** The works if nothing is changed. */
   get asItIs(): Comparison | null {
     return this.of(AS_IT_IS);
@@ -192,10 +199,12 @@ function compare({ tickets, nights, perMinute }: Outlook, asItIs: Outlook): Comp
   };
 }
 
-/** Everything that the player can change about the works. */
-function keyOf({ machines, regulator, levels, unlocked, shafts, night }: ReadonlyState, options: readonly Option[]): string {
+const keyOf = (state: ReadonlyState, options: readonly Option[]): string => `${options.map(({ id }) => id)} ${worksOf(state)}`;
+
+/** Everything that the player can change about the works, in a word that changes with it. */
+export function worksOf({ machines, regulator, levels, unlocked, shafts, night }: ReadonlyState): string {
   return JSON.stringify([
-    regulator, levels, unlocked.length, night, Object.values(shafts).map(({ setFast }) => Number(setFast)), options.map(({ id }) => id),
+    regulator, levels, unlocked.length, night, Object.values(shafts).map(({ setFast }) => Number(setFast)),
     machines.map(({ id, run, bay, pegs, fitting, feels }) => [id, run, bay, pegs.map(Number).join(''), fitting, feels]),
   ]);
 }

@@ -46,6 +46,12 @@ describe('parts that the Company finds', () => {
     expect(mentioned(works, [], 400)).not.toContain('plough');
   });
 
+  it('thinks of a mallet when something falls that had not set', () => {
+    const late: Layout = { ...works, machines: [...works.machines.slice(0, 3), { kind: 'planter', run: 'floor', bay: 8 }] };
+    expect(mentioned(late, [], 400)).toContain('mallet');
+    expect(mentioned(works, [], 400)).not.toContain('mallet');
+  });
+
   it('thinks of felt when a Shaker beats the grass off with the trees', () => {
     const shaken: Layout = { ...works, machines: [...works.machines, { kind: 'shaker', run: 'ceiling', bay: 3 }] };
     expect(mentioned(shaken, [], 400)).toContain('felt');

@@ -54,12 +54,14 @@ export class ShaftLever {
     return { type: 'set-shaft', run: this.run, fast: !this.#isFast };
   }
 
-  update(state: ReadonlyState): void {
+  /** `isFound` says that no part, and no other shaft, would bring as much as this one if it went fast. */
+  update(state: ReadonlyState, isFound: boolean): void {
     const { setFast, fast } = state.shafts[this.run];
     this.#isFast = setFast;
     setAttribute(this.#button, 'aria-checked', String(setFast));
     setClass(this.#button, 'stuck', !this.#link.check(this.#command).ok);
     setClass(this.root, 'fast', fast);
+    setClass(this.root, 'found', isFound);
   }
 
   /** What there is to say about it while the player points at it. Runs the works ahead to find out. */

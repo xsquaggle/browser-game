@@ -1,11 +1,13 @@
-import { CELLS_PER_SECTION, canLetGo, mainStrip, nextUpgrade, speedLimits } from '../sim/index.ts';
+import { CELLS_PER_SECTION, canLetGo, mainStrip, nextUpgrade, secondsToLetGo, speedLimits } from '../sim/index.ts';
 import type { Arrival, Command, CommandResult, ReadonlyState } from '../sim/index.ts';
 import { h, press, replay, setAttribute, setClass, setText, show } from './dom.ts';
 import { pounds } from './figures.ts';
 import { drawIcon } from './icon.ts';
 import { nameOf } from './names.ts';
-import { labels } from '../words/index.ts';
+import type { Step } from './nudge.ts';
+import { fill, labels } from '../words/index.ts';
 import { refusalText } from './refusals.ts';
+import { drawStation } from './station-picture.ts';
 
 export interface RegulatorLink {
   dispatch(command: Command): CommandResult;
@@ -39,9 +41,14 @@ export class Regulator {
   /** Stop, once there is somewhere to stop, and then Let go. */
   readonly #order: HTMLButtonElement;
   readonly #orderName = h('b', 'name');
+  /** Between the two: how long the belt still runs until the station has come round. */
+  readonly #wait = h('b', 'name n');
+  readonly #waiting = h('div', 'sheet on-its-way', drawStation(labels.stationParts.length), this.#wait);
   readonly #dial: SVGElement;
   /** The dial alone, without what is offered above it. */
   readonly dial = h('div', 'dial-stand');
+  /** The next gearing, while it is on offer. */
+  steps: readonly Step[] = [];
   #slowest = 0;
   #fastest = 1;
   #set = 0;
@@ -65,7 +72,7 @@ export class Regulator {
     this.#offer = press('ticket small offer', () => this.#buyGears(), h('span', 'picture', drawIcon('gearing')), h('span', 'text', h('b', 'name', nameOf('gearing')), this.#offerPrice));
     this.#order = press('ticket small offer go order', () => (this.#arrival === 'running' ? this.#stop() : this.#letGo()),
       h('span', 'picture', drawIcon('arrival')), h('span', 'text', this.#orderName));
-    this.root = h('section', 'regulator', this.#order, this.#offer, this.dial, h('div', 'speed', this.#speed, h('small', '', labels.units.speed.replace('{n}', '').trim())));
+    this.root = h('section', 'regulator', this.#order, this.#waiting, this.#offer, this.dial, h('div', 'speed', this.#speed, h('small', '', labels.units.speed.replace('{n}', '').trim())));
     this.dial.append(this.#dial);
     this.root.hidden = true;
     this.#listen();
@@ -96,6 +103,7 @@ export class Regulator {
     // Offered once the lever has been pushed to its stop.
     const offered = next !== null && !next.needs && !stopping && state.regulator >= fastest - 0.5;
     show(this.#offer, offered);
+    this.steps = offered ? [{ key: `gearing ${state.levels.gearing}`, price: next.price, ticket: this.#offer }] : [];
     if (next) {
       setText(this.#offerPrice, pounds(next.price));
       setClass(this.#offer, 'far', next.price > state.money);
@@ -109,6 +117,9 @@ export class Regulator {
     const letGo = canLetGo(state);
     const before = this.#order.hidden;
     show(this.#order, letGo || (this.#canStop && state.arrival === 'running'));
+    const wait = letGo ? null : secondsToLetGo(state);
+    show(this.#waiting, wait !== null);
+    if (wait !== null) setText(this.#wait, fill(labels.regulator.waiting, { n: Math.ceil(wait) }));
     setText(this.#orderName, letGo ? labels.regulator.letGo : labels.regulator.stop);
     // Whoever has just pressed Stop can press again without looking for the button.
     if (letGo && before) this.#order.focus({ preventScroll: true });

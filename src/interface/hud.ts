@@ -14,11 +14,13 @@ import { MachineLabel } from './label.ts';
 import { NightLabel } from './night-label.ts';
 import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
+import { Nudge } from './nudge.ts';
 import { Offers } from './offers.ts';
 import { Opening } from './opening.ts';
 import { Rack } from './rack.ts';
 import { refusalText } from './refusals.ts';
 import { Regulator } from './regulator.ts';
+import { Scout } from './scout.ts';
 import { Hint, Speech } from './slips.ts';
 import { Timetable } from './timetable.ts';
 
@@ -36,6 +38,8 @@ export class Hud {
   readonly #rack: Rack;
   readonly #regulator: Regulator;
   readonly #offers: Offers;
+  readonly #nudge = new Nudge();
+  readonly #scout = new Scout();
   readonly #label: MachineLabel;
   readonly #nightLabel: NightLabel;
   readonly #notices: Notices;
@@ -77,9 +81,9 @@ export class Hud {
       },
       markPeg: (column) => link.view.markPeg(column?.strip ?? MAIN, column?.peg ?? null),
     });
-    this.#rack = new Rack({ dispatch, playCue, tell, choose: (kind) => builder.choose(kind) });
+    this.#rack = new Rack({ dispatch, playCue, tell, choose: (kind) => builder.choose(kind), hasRoom: (kind) => this.#hasRoom(kind) });
     this.#regulator = new Regulator({ dispatch, playCue, tell });
-    this.#offers = new Offers({ dispatch, playCue, tell });
+    this.#offers = new Offers({ dispatch, playCue, tell, stationOnScreen: () => link.view.stationOnScreen() });
     const freeOnLeft = (bottom: number) => {
       const { top, left, right } = this.#timetable.root.getBoundingClientRect();
       return top < bottom ? right + left : left;
@@ -111,6 +115,7 @@ export class Hud {
     this.root = h('div', 'ui',
       this.#label.tag.string,
       this.#nightLabel.tag.string,
+      this.#offers.string,
       h('div', 'top',
         h('div', 'top-left', this.#board.root, this.#offers.root),
         h('div', 'top-middle', this.#notices.root),
@@ -145,7 +150,8 @@ export class Hud {
       event.stopImmediatePropagation();
     }, { capture: true });
 
-    const watch = new ResizeObserver(() => this.makeRoom());
+    // A frame later, because it changes the height of the timetable, which no observer may do while others are being told.
+    const watch = new ResizeObserver(() => requestAnimationFrame(() => this.makeRoom()));
     for (const paper of [this.root, this.#board.root, this.#timetable.root, this.#regulator.root, this.#offers.root]) watch.observe(paper);
   }
 
@@ -160,6 +166,7 @@ export class Hud {
     }
     const covered = (paper: HTMLElement) => (paper.offsetParent ? paper.getBoundingClientRect() : null);
     const board = covered(this.#board.root);
+    this.#timetable.fit(covered(this.#offers.root)?.bottom ?? board?.bottom ?? 0);
     const timetable = covered(this.#timetable.root);
     if (this.#stageOnly) {
       this.#link.view.setMargins({ top: board?.bottom ?? 0, right: 0, bottom: timetable ? height - timetable.top : 0, left: 0 });
@@ -183,6 +190,7 @@ export class Hud {
     if (state.tick < (this.#state?.tick ?? 0)) {
       this.#speech.hush();
       this.#unsaid = null;
+      this.#nudge.forget();
     }
     this.#state = state;
     this.#journal.update(state, events);
@@ -202,20 +210,26 @@ export class Hud {
     show(this.#menu, !this.#board.root.hidden);
     const strip = peg && state.machines.find(({ id }) => id === peg.machine)?.strip;
     const lit = strip ? { strip, peg: peg.peg } : null;
-    this.#timetable.update(state, this.#journal, status.selected, lit);
+    // An open label works out the figures of its own machine.
+    if (status.selected === null && !seated && state.arrival === 'running') this.#scout.update(state);
+    this.#timetable.update(state, this.#journal, status.selected, lit, this.#scout.find);
     // Once the timetable has the rows of this game, because the camera is told how much of the page it covers.
     const stageOnly = !state.unlocked.includes('undercroft');
     if (stageOnly !== this.#stageOnly) {
       this.#stageOnly = stageOnly;
       this.makeRoom();
     }
+    // Nothing is counted down that nobody can see.
+    const isStaged = this.#link.view.bare === true;
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
-    const urgent = this.#offers.update(state, this.#journal, seconds);
-    this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent);
+    const urgent = this.#offers.update(state, this.#journal, isStaged ? 0 : seconds);
+    const nudged = this.#nudge.update([...this.#regulator.steps, ...this.#offers.steps], {
+      money: state.money, rate: this.#journal.rate(state), seconds, quiet: stops || urgent || seated || isStaged,
+    });
+    this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent || nudged);
     const chosen = status.tool === 'hand' ? status.selected : null;
     this.#label.update(state, this.#journal, chosen === 'night' ? null : chosen);
     this.#nightLabel.update(state, this.#journal, chosen === 'night', this.#timetable.pointedAt('night'));
-    const isStaged = this.#link.view.bare === true;
     this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged });
 
     this.#passengers.seat = seated ? 'day' : null;
@@ -233,6 +247,12 @@ export class Hud {
     // Before the locomotive has started nothing is explained. What does not fit is seen in the picture.
     const { spot, kind } = status;
     this.#hint.update(seconds, state.locomotive && spot && !spot.fits && spot.reason ? refusalText(spot.reason, { kind: kind ?? '', run: spot.run, short: this.#rack.short(kind) }) : null);
+  }
+
+  /** Whether a machine of this kind could stand anywhere. */
+  #hasRoom(kind: string): boolean {
+    return (this.#state?.strips ?? []).some(({ id: strip, path }) => path.pieces.some((piece) => piece.kind === 'run'
+      && Array.from({ length: piece.sections }, (_, bay) => bay).some((bay) => this.#link.check({ type: 'place', kind, strip, run: piece.id, bay }).ok)));
   }
 
   /** Everything that lies on the picture and stays there for a while. */

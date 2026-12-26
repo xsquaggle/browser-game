@@ -13,7 +13,7 @@ const IN_A_ROW = 16;
 export function drawMap(state: ReadonlyState): HTMLElement[] {
   const { countries } = state;
   const here = h('div', 'line-drawn', h('span', 'here', drawIcon('locomotive'), h('small', '', words.here)), h('i', 'rails'));
-  if (countries.length === 0) return [here, h('p', '', words.empty)];
+  if (countries.length === 0) return [here, h('p', '', state.locomotive ? words.underway : words.empty)];
   const list = h('div', 'countries', ...countries.map((country, i) => {
     const sights = countrySights(country);
     const newest = i === countries.length - 1;

@@ -4,8 +4,10 @@ import type { Layout, SimState } from '../sim/index.ts';
 import { Journal, bestWithin, reasonFor, scenes } from './journal.ts';
 import type { Ticket } from './journal.ts';
 
-function play(layout: Layout, seconds: number) {
-  const simulation = new Simulation(stateWith(layout));
+function play(layout: Layout, seconds: number, change?: (state: SimState) => void) {
+  const state = stateWith(layout);
+  change?.(state);
+  const simulation = new Simulation(state);
   const journal = new Journal();
   journal.update(simulation.state, []);
   for (let tick = 0; tick < seconds * 20; tick++) {
@@ -31,6 +33,13 @@ describe('Journal', () => {
     expect(journal.rate(simulation.state) / earned).toBeCloseTo(1, 0);
     expect(journal.losses(simulation.state)[0]!.cause).toBe('repeat');
     for (const ticket of journal.tickets) expect(ticket!.seen).toBe(false);
+  });
+
+  it('remembers the best fares, and not that the first lap after the splice pays double', () => {
+    const { simulation, journal } = play({ phase: 'loop', sectionsPerMinute: 20, machines: [crimper, flocker] }, 60, (state) => {
+      state.splicedAt = state.strips[0]!.steps;
+    });
+    expect(journal.rate(simulation.state) / journal.best).toBeCloseTo(2, 0);
   });
 
   it('knows a machine that cannot keep up', () => {

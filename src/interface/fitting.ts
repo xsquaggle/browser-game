@@ -9,11 +9,11 @@ import { fill, labels } from '../words/index.ts';
 import { h, press, replay, setAttribute, setClass, setText } from './dom.ts';
 import { coins, signed } from './figures.ts';
 import { Forecast, MILLISECONDS, isWorthSaying } from './forecast.ts';
-import type { Option } from './forecast.ts';
 import { drawIcon, drawShapes } from './icon.ts';
 import { feelPictures } from './icons/feels.ts';
 import type { Ticket } from './journal.ts';
 import { descriptionOf, nameOf } from './names.ts';
+import { TAKEN_OFF, optionId, optionsOf } from './options.ts';
 import { refusalText } from './refusals.ts';
 import { drawTicket } from './ticket.ts';
 
@@ -42,11 +42,6 @@ interface Choice {
   /** What is missing to pay for it. */
   short: number;
 }
-
-/** The option of carrying nothing any more. */
-const TAKEN_OFF = 'off';
-/** One id for a fitting, or for a fitting with a setting. */
-const optionId = (id: string, feel?: Feel) => (feel ? `${id} ${feel}` : id);
 
 export class FittingSide {
   readonly root: HTMLElement;
@@ -225,18 +220,6 @@ export class FittingSide {
 
 /** Only what is to be seen. What it pays is said by the figure over it. */
 const plain = (ticket: Ticket): Ticket => ({ ...ticket, seen: false, repeated: false, change: null });
-
-type Fittings = ReturnType<typeof fittingsFor>;
-
-/** Everything that can be done about it: each part with every setting it has, or none. */
-function optionsOf({ id: machineId, fitting }: ReadonlyMachine, fittings: Fittings): Option[] {
-  const off: Option[] = fitting === null ? [] : [{ id: TAKEN_OFF, commands: [{ type: 'fit', machineId, id: null }] }];
-  return [...off, ...fittings.flatMap(({ id, feels }): Option[] => {
-    const fit: Command = { type: 'fit', machineId, id };
-    if (feels.length === 0) return [{ id: optionId(id), commands: [fit] }];
-    return feels.map((feel) => ({ id: optionId(id, feel), commands: [fit, { type: 'set-feeler', machineId, feels: feel }] }));
-  })];
-}
 
 /** A setting as the end of a sentence that its heading has begun. */
 function asEnding(words: string): string {
