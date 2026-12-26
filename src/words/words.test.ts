@@ -34,13 +34,14 @@ function texts(value: unknown, path = ''): [string, string][] {
 }
 const words = (text: string) => text.split(/\s+/).length;
 
-const { credits, endingLines, arrivalCard, labels, map, newJourney, noWebGL, notices, postcards, saveChoices, saveNotices, signs, stations } = all;
+const { credits, endingLines, arrivalCard, labels, laterLessons, lessonCard, lessonPage, lessons, map, newJourney, noWebGL, notices, postcards, prospects, saveChoices, saveNotices, signs, stations } = all;
 const named = manifest.flatMap(({ id, name, description }) =>
   Object.entries({ name, description }).flatMap(([field, text]) => (typeof text === 'string' ? [[`${id}.${field}`, text] as [string, string]] : [])));
 
 const company = texts({ notices, saveNotices, newJourney, noWebGL });
 const short = texts({ labels, saveChoices });
-const everything = [...company, ...short, ...named, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
+const taught = Object.entries({ ...lessons, ...laterLessons });
+const everything = [...company, ...short, ...texts({ lessons, laterLessons, lessonCard, lessonPage, prospects }), ...named, ...texts({ arrivalCard, credits, endingLines, map, postcards, signs, stations }), ...said.map((line) => [line.condition, line.words] as const)];
 
 describe('everything the player reads', () => {
   it('never says what the passengers must not hear, or what the bible rules out', () => {
@@ -69,6 +70,18 @@ describe('everything the player reads', () => {
     expect(long).toEqual([]);
     for (const [, text] of texts({ ticketReasons, losses, refusals, shafts: { slow, fast, gain, loss } })) expect(words(text)).toBeLessThanOrEqual(10);
     expect(title.name).toBe('The Stationary Express');
+  });
+});
+
+describe('the lessons', () => {
+  it.each(taught)('%s fits on its card', (_, { todo, why }) => {
+    expect(words(todo)).toBeLessThanOrEqual(6);
+    expect(words(why)).toBeLessThanOrEqual(16);
+    for (const text of [todo, why]) expect(text).toMatch(/^[A-Z{].*\.$/);
+  });
+
+  it('are told apart by their first line', () => {
+    expect(new Set(taught.map(([, { todo }]) => todo)).size).toBe(taught.length);
   });
 });
 

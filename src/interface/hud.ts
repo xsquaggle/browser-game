@@ -56,9 +56,9 @@ export class Hud {
   constructor(parent: HTMLElement, link: InterfaceLink, kept: Kept, save: () => void, openMenu: () => void) {
     this.#link = link;
     const { builder } = link.view;
-    this.#lessons = new Lessons({ view: link.view, kept, save, playCue: (name) => link.playCue(name), page: () => this.root });
     const playCue = link.playCue.bind(link);
     const tell = (text: string) => this.#hint.tell(text);
+    this.#lessons = new Lessons({ view: link.view, kept, save, playCue, tell, page: () => this.root });
     this.#notices = new Notices(kept, save, playCue);
     const dispatch: InterfaceLink['dispatch'] = (command) => {
       const result = link.dispatch(command);

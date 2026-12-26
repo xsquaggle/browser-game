@@ -1,4 +1,4 @@
-import { album, fill, labels, map as words } from '../../words/index.ts';
+import { album, fill, labels, lessonPage, map as words } from '../../words/index.ts';
 import { h, press, setText, show } from '../dom.ts';
 import { drawIcon } from '../icon.ts';
 import { drawMap } from './map.ts';
@@ -24,6 +24,7 @@ export function titlePage(link: MenuLink): Page {
     h('nav', 'entries',
       row(text.postcards, 'postcards', count),
       row(text.gallery, 'gallery'),
+      row(lessonPage.title, 'lessons'),
       row(text.settings, 'settings'),
       row(text.credits, 'credits'),
       again,

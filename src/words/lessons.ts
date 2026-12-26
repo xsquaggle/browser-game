@@ -30,7 +30,7 @@ export const lessons = {
   hills: {
     when: 'The Crimper stands, and the second machine cannot be paid for yet.',
     todo: 'There goes your first hill.',
-    why: 'Ground comes off the roll on the left, and passes every machine on its way to the train.',
+    why: 'Ground comes off the roll, and passes every machine on its way to the train.',
   },
   flocker: {
     when: 'The crane holds out the Flocker.',
@@ -114,7 +114,7 @@ export const laterLessons = {
   slow: {
     when: 'A machine has missed cells for a while. {name} is the machine.',
     todo: 'The {name} cannot keep up.',
-    why: 'A bitten peg is a section it could not finish. Give it fewer, or slow the land.',
+    why: 'A bitten peg is a section it left unfinished. Give it fewer, or slow the land.',
   },
   steam: {
     when: 'All the steam is in use, and a larger boiler is on offer.',
@@ -161,6 +161,10 @@ export const prospects = {
 export const lessonCard = {
   from: 'From the conductor',
   skip: 'Skip the lessons',
+  /** What is said when they have been skipped. */
+  skipped: 'They are in the menu, under Lessons.',
+  /** For the cross on a later note. */
+  putAway: 'Put away',
 } as const;
 
 /** The page in the menu on which all of them can be read again. */
@@ -168,6 +172,10 @@ export const lessonPage = {
   title: 'Lessons',
   first: 'The first shift',
   later: 'Later on',
+  /** In place of what has not come up yet. */
+  notYet: 'More when it matters',
   again: 'Show the lessons again',
   shown: 'They begin with the next journey',
+  /** In a note that names a machine, where it means any of them. */
+  anyMachine: 'machine',
 } as const;

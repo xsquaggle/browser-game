@@ -10,7 +10,7 @@ import type { Journal } from '../journal.ts';
 
 /** What a lesson is about. The string is tied to it. */
 export type Target =
-  | { readonly on: 'crank' | 'seat' | 'sheet' | 'boiler' | 'lever' }
+  | { readonly on: 'crank' | 'seat' | 'sheet' | 'rack' | 'boiler' | 'lever' }
   | { readonly on: 'bay'; readonly strip: string; readonly run: string; readonly bay: number }
   /** A spot on the land of the main strip, which moves on with it. */
   | { readonly on: 'land'; readonly place: number }
@@ -33,6 +33,8 @@ export interface Situation {
   readonly place: 'carriage' | 'shed' | 'between';
   /** The bay in which the crane would like to see the machine that it holds out, or null. */
   readonly bay: number | null;
+  /** The kind of machine that the player is about to set down, or null. */
+  readonly inHand: string | null;
   /** The player has pointed at a ticket for long enough to have read it. */
   readonly hasReadTicket: boolean;
 }
@@ -125,7 +127,6 @@ export class Course {
   #since = 0;
 
   constructor(done: Iterable<string>) {
-    this.done = new Set(done);
     this.#steps = [
       { id: 'crank', isPast: hasMoved, card: ({ place }) => (place === 'carriage' ? { id: 'crank', target: { on: 'crank' } } : null) },
       { id: 'crimper', isPast: (state) => stands(state, 'crimper'), card: (now) => (this.#since < LOOK.works && now.place !== 'carriage' ? { id: 'works' } : bring(now, 'crimper', 'works')) },
@@ -141,6 +142,7 @@ export class Course {
       { id: 'change', isPast: (state) => has(state, 'undercroft'), isDone: ({ state }) => this.#hasArrived(state), card: ({ state }) => this.#change(state) },
       { id: 'rest', isPast: (state) => has(state, 'undercroft'), isDone: () => this.#since > LOOK.rest, card: () => ({ id: 'rest', idle: true }) },
     ];
+    this.done = new Set([...done].filter((id) => this.#steps.some((step) => step.id === id)));
   }
 
   /** How many lessons the card has places for. */
@@ -252,12 +254,12 @@ function bring({ bay, place }: Situation, kind: 'crimper' | 'flocker', meanwhile
   return bay === null ? { id: meanwhile } : { id: kind, target: { on: 'bay', strip: MAIN, run: 'stage', bay } };
 }
 
-function shepherd({ state }: Situation): Card | null {
+function shepherd({ state, inHand }: Situation): Card | null {
   const next = nextUnlock(state);
   if (has(state, 'shepherd')) {
-    const isShort = machinePrice(state, 'shepherd') > state.money;
+    if (inHand !== 'shepherd') return machinePrice(state, 'shepherd') > state.money ? { id: 'save', idle: true } : { id: 'shepherd', target: { on: 'rack' } };
     const bay = freeBay(state);
-    return isShort || bay === null ? { id: 'save', idle: true } : { id: 'shepherd', target: { on: 'bay', strip: MAIN, run: 'stage', bay } };
+    return { id: 'shepherd', ...(bay !== null && { target: { on: 'bay', strip: MAIN, run: 'stage', bay } }) };
   }
   if (next?.id !== 'shepherd') return null;
   return next.price > state.money ? { id: 'save', target: { on: 'sheet' }, idle: true } : { id: 'fetch', target: { on: 'sheet' } };

@@ -5,6 +5,7 @@ import type { ReadonlyState } from '../../sim/index.ts';
 import type { InterfaceLink } from '../index.ts';
 import type { Journal } from '../journal.ts';
 import type { Kept } from '../kept.ts';
+import { lessonCard } from '../../words/index.ts';
 import { nameOf } from '../names.ts';
 import { ConductorCard, ProspectLine } from './card.ts';
 import { Course } from './course.ts';
@@ -32,6 +33,7 @@ export interface LessonsLink {
   readonly kept: Kept;
   save(): void;
   playCue(name: string): void;
+  tell(text: string): void;
   /** The whole page, in which the things are that a lesson can mean. */
   page(): HTMLElement;
 }
@@ -57,6 +59,10 @@ export class Lessons {
   #reading = 0;
   #isOnTicket = false;
   #looked = 0;
+  /** The bay that this has lit, as text, or an empty one. */
+  #lit = '';
+  /** The list that this has kept. If another one lies there, somebody has asked for the lessons again. */
+  #kept: readonly string[];
   /** The first shift is on, and not over. */
   #isTeaching = false;
   #tick = -1;
@@ -64,6 +70,7 @@ export class Lessons {
 
   constructor(link: LessonsLink) {
     this.#link = link;
+    this.#kept = link.kept.lessons.done;
     this.#course = new Course(link.kept.lessons.done);
     this.#later = new Later(link.kept.lessons.done);
     this.#card = new ConductorCard(Course.LESSONS, (name) => link.playCue(name), () => this.#putAway());
@@ -87,25 +94,26 @@ export class Lessons {
   }
 
   update(state: ReadonlyState, journal: Journal, seconds: number, { bay, isAway }: Around): void {
-    if (state.tick < this.#tick) this.#startOver();
+    if (state.tick < this.#tick || this.#link.kept.lessons.done !== this.#kept) this.#startOver();
     this.#tick = state.tick;
     this.#listen();
+    if (isAway) seconds = 0;
     this.#looked += seconds;
     this.#reading = this.#isOnTicket ? this.#reading + seconds : 0;
 
-    const { mode } = this.#link.view.director;
+    const { director: { mode }, builder: { status } } = this.#link.view;
     const place = mode === 'shot' ? 'between' : mode;
-    const isOn = !this.#link.kept.lessons.off && state.arrival === 'running';
-    const now = { state, journal, place, bay, hasReadTicket: this.#reading >= TICKET_READ } as const;
+    const { lessons: { off, asked }, read } = this.#link.kept;
+    const isOn = !off && state.arrival === 'running';
+    const now = { state, journal, place, bay, inHand: status.tool === 'place' ? status.kind : null, hasReadTicket: this.#reading >= TICKET_READ } as const;
     // Whoever has been through a whole journey knows the first shift.
-    const isNew = state.countries.length === 0;
+    const isNew = state.countries.length === 0 || asked;
     const isTeaching = isOn && isNew && !this.#course.isOver;
     let card = isTeaching ? this.#course.update(now, seconds) : null;
     this.#isTeaching = isTeaching;
     const isLater = !isTeaching;
-    if (isOn && isNew && isLater) card = this.#later.update(now, isAway ? 0 : seconds);
+    if (isOn && isNew && isLater) card = this.#later.update(now, seconds);
     if (card?.id === 'crank' && this.#looked < FIRST_LOOK && this.#course.count === 0) card = null;
-    const { read } = this.#link.kept;
     if (card?.id === 'drums' && !read.includes(SAME_AS_DRUMS)) read.push(SAME_AS_DRUMS);
     this.#remember();
 
@@ -115,13 +123,14 @@ export class Lessons {
     this.#card.update(seconds);
     this.#line.show(card || isAway || isTeaching || place !== 'shed' ? null : this.#prospect(state));
     this.#point();
+    this.#light(this.#isUp ? card?.target : undefined, bay);
   }
 
   /** What the player is saving for. It rests while a red ticket says something else, which would be a second answer. */
   #prospect(state: ReadonlyState): { id: string; name: string; share: number } | null {
     const next = nextUnlock(state);
     if (!next || !state.locomotive || mainStrip(state).joined) return null;
-    if (this.#link.page().querySelector('.ticket.go:not(.covered)')) return null;
+    if ([...this.#link.page().querySelectorAll<HTMLElement>('.ticket.go:not(.covered)')].some(({ offsetParent }) => offsetParent)) return null;
     return { id: next.id, name: nameOf(next.id), share: state.money / next.price };
   }
 
@@ -137,6 +146,15 @@ export class Lessons {
     const middle = from.left + from.width / 2;
     // It comes out from behind the lower edge, on the side where the thing is.
     this.pointer.tie({ x: middle + Math.max(-0.42, Math.min(0.42, (x - middle) / from.width)) * from.width, y: from.bottom - 6 }, end);
+  }
+
+  /** The bay that is meant is in the light, as the crane's own bays are in the first minute. */
+  #light(target: Target | undefined, already: number | null): void {
+    const meant = target?.on === 'bay' && already === null ? { strip: target.strip, run: target.run, bay: target.bay } : null;
+    const lit = meant ? Object.values(meant).join() : '';
+    if (lit === this.#lit) return;
+    this.#lit = lit;
+    if (meant || already === null) this.#link.view.markBay(meant);
   }
 
   /** Where on the page that is now. Null while it cannot be seen. */
@@ -163,6 +181,8 @@ export class Lessons {
       case 'ticket': return this.#paper(`.tickets .slot[data-column='${target.column}'] .printed-ticket`);
       case 'peg': return this.#paper(`.rows .peg[data-machine='${target.machine}'][data-column='${target.column}'] i`);
       case 'seat': return this.#paper('.passes .pass:not(.menu-button)');
+      // The one that has never been used.
+      case 'rack': return this.#paper('.rack .ticket.go:not(.covered)');
       case 'sheet': return this.#paper('.rack .ticket.covered');
       case 'boiler': return this.#paper('.offers .offer.go');
       case 'lever': return this.#paper('.gear');
@@ -188,7 +208,10 @@ export class Lessons {
   /** The button on the card: no more lessons, or, after the first shift, not this one. */
   #putAway(): void {
     if (this.#course.isOver) this.#later.putAway();
-    else this.#link.kept.lessons.off = true;
+    else {
+      this.#link.kept.lessons.off = true;
+      this.#link.tell(lessonCard.skipped);
+    }
     this.#remember();
     this.#link.save();
     this.#link.playCue('close');
@@ -198,15 +221,17 @@ export class Lessons {
     const { kept } = this.#link;
     const done = [...this.#course.done, ...this.#later.done];
     if (done.length === kept.lessons.done.length) return;
-    kept.lessons.done = done;
+    this.#kept = kept.lessons.done = done;
     this.#link.save();
   }
 
-  /** Another game. Whoever has not come to the end of the first shift begins it again. */
+  /** Another game, in which whoever had not come to the end of the first shift begins it again. Or the player asked for all of it. */
   #startOver(): void {
     const { lessons } = this.#link.kept;
-    if (!this.#course.isOver) lessons.done = lessons.done.filter((id) => this.#later.done.has(id));
-    this.#course = new Course(lessons.done.filter((id) => !this.#later.done.has(id)));
+    if (lessons.done === this.#kept && !this.#course.isOver) lessons.done = [...this.#later.done];
+    this.#kept = lessons.done;
+    this.#course = new Course(lessons.done);
+    this.#later = new Later(lessons.done);
     this.#shown = null;
     this.#since = 0;
     this.#looked = 0;

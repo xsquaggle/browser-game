@@ -14,7 +14,9 @@
 .lesson-stub { display: block; width: 100%; margin-top: -0.5px; }
 .lesson-stub .paper { fill: var(--sheet-shade); fill-rule: evenodd; }
 .lesson-stub .open { fill: none; stroke: var(--sheet-lilac); stroke-width: 1.1; }
-.lesson.later .lesson-stub { display: none; }
+.lesson.later .lesson-stub, .lesson:not(.later) .lesson-away i, .lesson.later .lesson-away span { display: none; }
+/* A later note has a cross instead, like a notice. */
+.lesson-away i { display: block; width: 0.95rem; height: 0.95rem; margin: 0.2rem 0 0 0.4rem; background: currentcolor; clip-path: polygon(16% 0, 50% 34%, 84% 0, 100% 16%, 66% 50%, 100% 84%, 84% 100%, 50% 66%, 16% 100%, 0 84%, 34% 50%, 0 16%); }
 .lesson.later .lesson-paper { padding-bottom: 0.6rem; }
 .lesson.laid { animation: laid 0.2s steps(5, end); }
 
@@ -43,7 +45,7 @@
 /* Between lessons. The paper fills up with what has been saved. */
 .prospect { position: relative; display: flex; gap: 0.7rem; align-items: baseline; padding: 0.42rem 1.1rem 0.62rem; white-space: nowrap; }
 .prospect b { font-size: 1.1rem; }
-.prospect .saved { position: absolute; left: 0; bottom: 0; height: 0.26rem; width: var(--saved, 0%); background: var(--ink); }
+.prospect .saved { position: absolute; left: 0; bottom: 0; height: 0.26rem; width: var(--saved, 0%); background: var(--brass); }
 
 /* While a lesson asks for something, its string is the only red on the page. */
 .ui.calm .ticket.go { --bg: var(--sheet); color: var(--ink); }

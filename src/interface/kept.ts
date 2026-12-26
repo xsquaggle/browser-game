@@ -10,8 +10,11 @@ export interface Kept {
   detail: Detail;
   /** Notices that this game has already had. */
   read: string[];
-  /** `off` once the player has had enough of the lessons, and what they have learned so far. */
-  lessons: { off: boolean; done: string[] };
+  /**
+   * `off` once the player has had enough of the lessons, and what they have learned so far. Whoever has been through a
+   * whole journey gets none, unless they `asked` for them.
+   */
+  lessons: { off: boolean; asked: boolean; done: string[] };
 }
 
 const KEY = 'stationary-express:interface';
@@ -22,7 +25,7 @@ export function defaults(): Kept {
     lessMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     detail: 'auto',
     read: [],
-    lessons: { off: false, done: [] },
+    lessons: { off: false, asked: false, done: [] },
   };
 }
 
@@ -38,7 +41,8 @@ export function recall(): Kept {
     if (typeof stored.lessMotion === 'boolean') kept.lessMotion = stored.lessMotion;
     if (stored.detail && DETAILS.includes(stored.detail)) kept.detail = stored.detail;
     if (Array.isArray(stored.read)) kept.read = stored.read.filter((id) => typeof id === 'string');
-    if (typeof stored.lessons?.off === 'boolean') kept.lessons.off = stored.lessons.off;
+    kept.lessons.off = stored.lessons?.off === true;
+    kept.lessons.asked = stored.lessons?.asked === true;
     if (Array.isArray(stored.lessons?.done)) kept.lessons.done = stored.lessons.done.filter((id) => typeof id === 'string');
   } catch {
     // Storage is switched off, or holds something else. The game goes on without it.

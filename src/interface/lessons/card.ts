@@ -42,7 +42,7 @@ export class ConductorCard {
   constructor(places: number, playCue: (name: string) => void, away: () => void) {
     this.#places = places;
     this.#playCue = playCue;
-    this.#away = press('lesson-away', away, lessonCard.skip);
+    this.#away = press('lesson-away', away, h('span', '', lessonCard.skip), h('i'));
     [this.#stub, this.#paper, this.#open] = drawStub();
     this.#arm = h('div', 'arm', drawShapes(ARM.open, 'open', ARM.box), drawShapes(ARM.closed, 'closed', ARM.box));
     this.root = h('section', 'lesson',
@@ -63,6 +63,7 @@ export class ConductorCard {
     const isNew = this.root.hidden;
     show(this.root, true);
     setClass(this.root, 'later', isLater);
+    setAttribute(this.#away, 'aria-label', isLater ? lessonCard.putAway : null);
     if (isNew) replay(this.root, 'laid');
     const isFewer = count < this.#punched;
     if (count > this.#punched && !isLater && this.#punching === null) {

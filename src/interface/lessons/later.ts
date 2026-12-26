@@ -105,7 +105,7 @@ export class Later {
   #apart = 0;
 
   constructor(done: Iterable<string>) {
-    this.done = new Set(done);
+    this.done = new Set([...done].filter((id) => NOTES.some((note) => note.id === id)));
   }
 
   /** What to show now, or null. */
