@@ -6,7 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace, pathPoints } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent, ThingFell } from '../sim/index.ts';
 import { BeltClock, sameMoment } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
@@ -20,7 +20,7 @@ import type { Play } from './engine/player.ts';
 import { Fittings } from './fittings.ts';
 import type { Listener, TuneNote } from './index.ts';
 import { Journey } from './journey.ts';
-import { JUBILEE_LIFT, LEVELS, playBar } from './music/conductor.ts';
+import { JUBILEE_LIFT, LEVELS, WAIT, holdOn, playBar } from './music/conductor.ts';
 import type { Factory } from './music/conductor.ts';
 import { INSTRUMENTS } from './music/instruments/index.ts';
 import type { PlannedNote } from './music/parts.ts';
@@ -30,12 +30,13 @@ import type { Channel } from './places.ts';
 import { Reactions } from './reactions.ts';
 import type { CueChange } from './reactions.ts';
 import type { TunedNote } from './sound.ts';
-
-type Strip = ReadonlyState['strips'][number];
-type Spot = { x: number; y: number; z: number };
+import { Spots } from './spots.ts';
+import type { Spot, Strip } from './spots.ts';
 
 /** Sound follows the picture by this much, so that a blow is known about before it is due. */
 const LAG = 0.035;
+/** While the belt only waits for the next turn of the crank, its last notes ring on for this many seconds. */
+const RING = 2.4;
 /** How far ahead the tune is planned. Longer than the longest frame we expect. */
 const AHEAD = 0.14;
 /** Seconds without a new note after which the melody counts as resting. Its longest notes last about as long. */
@@ -66,6 +67,8 @@ export class Soundscape {
   #bar: { index: number; notes: PlannedNote[] } | null = null;
   #running = false;
   #hasRun = false;
+  /** While the belt waits: how many chords have been held, and when the next one is due. */
+  #held = { count: 0, next: 0 };
   /** The latest notes of the melody, and those already planned. */
   #melody: { time: number; height: number }[] = [];
   /** Half-tones by which the bar now playing is raised. */
@@ -93,7 +96,7 @@ export class Soundscape {
   readonly #fittings = new Fittings();
   readonly #journey: Journey;
   readonly #loops = new Map<string, Loop>();
-  readonly #paths = new Map<string, { key: string; points: Spot[] }>();
+  readonly #spots = new Spots();
   #listener: Listener = { alpha: 1, inside: 0, position: { x: 0, y: 0, z: 0 }, right: { x: 1, y: 0, z: 0 } };
 
   constructor(context: BaseAudioContext, bank: Bank) {
@@ -116,7 +119,8 @@ export class Soundscape {
 
     const still = listener.still ?? false;
     const [main, ...others] = state.strips;
-    if (main) this.#followBelt(main, listener, now);
+    const waits = state.arrival === 'running' && !still;
+    if (main) this.#followBelt(main, listener, waits ? RING : 0.5, now);
     for (const strip of others) {
       const clock = this.#others.get(strip.id) ?? new BeltClock();
       this.#others.set(strip.id, clock);
@@ -141,6 +145,7 @@ export class Soundscape {
     this.#journey.hear(listener.rolling, listener.outdoors ?? 0, now);
     if (main) {
       if (this.#running) this.#planAhead(main, state, now);
+      else if (this.#hasRun && waits) this.#holdOn(now);
       this.#setLoops(hasArrived(state));
     }
   }
@@ -218,7 +223,8 @@ export class Soundscape {
     };
   }
 
-  #followBelt(strip: Strip, { alpha, still }: Listener, now: number): void {
+  /** `ring` is how many seconds the last notes have when the belt stops. */
+  #followBelt(strip: Strip, { alpha, still }: Listener, ring: number, now: number): void {
     const cell = still ? this.#clock.cellAt(now) : drawnCell(strip, alpha);
     const speed = still ? 0 : strip.moved * TICKS_PER_SECOND;
     const jumped = this.#clock.follow(now, cell, speed);
@@ -233,8 +239,12 @@ export class Soundscape {
     }
 
     const running = !this.#clock.still;
-    if (this.#running && !running) this.player.release('music', 0.5);
+    if (this.#running && !running) {
+      this.player.release('music', ring);
+      this.#held = { count: 0, next: now };
+    }
     if (!this.#running && running) {
+      this.player.release('music', 2);
       const from = this.#clock.cellAt(now);
       if (!this.#hasRun && cell - cellCount(strip) < CELLS_PER_SECTION) {
         this.#meter.begin(from, strip.speed);
@@ -287,13 +297,26 @@ export class Soundscape {
     }
   }
 
+  /** Keeps the works from falling silent while the player's hand is off the crank. */
+  #holdOn(now: number): void {
+    const { count, next } = this.#held;
+    if (now < next) return;
+    const bar = Math.floor(this.#meter.beatAt(this.#clock.cellAt(now)) / BEATS_PER_BAR + 1e-9);
+    // Each chord is held twice, and then the harmony moves on, very slowly.
+    for (const note of holdOn(bar + Math.floor(count / 2))) this.#sound(note, now + LAG + note.beat, 1);
+    this.#held = { count: count + 1, next: now + WAIT };
+  }
+
   #playNote(note: PlannedNote, beat: number): void {
-    const found = this.#bank.note(note.instrument, note.midi);
-    if (!found) return;
-    const secondsPerBeat = this.#meter.cellsPerBeat / Math.max(0.5, this.#clock.rate);
-    const { release } = INSTRUMENTS[note.instrument];
     const time = this.#clock.timeOf(this.#meter.cellAt(beat)) + LAG;
     if (note.height !== undefined) this.#melody = [...this.#melody.slice(-MELODY_KEPT), { time, height: note.height }];
+    this.#sound(note, time, this.#meter.cellsPerBeat / Math.max(0.5, this.#clock.rate));
+  }
+
+  #sound(note: PlannedNote, time: number, secondsPerBeat: number): void {
+    const found = this.#bank.note(note.instrument, note.midi);
+    if (!found) return;
+    const { release } = INSTRUMENTS[note.instrument];
     this.player.play({
       ...found,
       time,
@@ -349,7 +372,7 @@ export class Soundscape {
     if (!fitting && event.outcome !== 'struck' && event.outcome !== 'busy') return;
 
     const mainCell = this.#mainCellOf(event, state);
-    const spot = this.#spotOf(strip, event.place);
+    const spot = this.#spots.of(strip, event.place);
     const distance = this.#distanceGain(spot);
     const common = { group: 'machines', channel: 'effects', place: 'shed', pan: this.#panOf(spot) } as const;
     // The busier the shed, the softer and shorter each blow. That leaves air between them.
@@ -430,7 +453,7 @@ export class Soundscape {
     const now = this.#context.currentTime;
     if (!found || !strip || this.#shoved.get(found.machine.id) === now) return;
     this.#shoved.set(found.machine.id, now);
-    const spot = this.#spotOf(strip, event.place);
+    const spot = this.#spots.of(strip, event.place);
     const buffer = this.#bank.recording(found.sound.recording, strip.steps);
     if (!buffer) return;
     const crowd = 1 / Math.sqrt(1 + this.#density / 12);
@@ -529,20 +552,9 @@ export class Soundscape {
     return loop;
   }
 
-  #spotOf(strip: Strip, place: number): Spot {
-    const { path } = strip;
-    const key = `${path.x} ${path.y} ${path.z} ${path.pieces.map(({ id, sections }) => `${id}${sections}`).join(' ')}`;
-    let known = this.#paths.get(strip.id);
-    if (known?.key !== key) {
-      known = { key, points: pathPoints(path).map(({ x, y }) => ({ x, y, z: path.z })) };
-      this.#paths.set(strip.id, known);
-    }
-    return known.points[Math.min(place, known.points.length - 1)]!;
-  }
-
   #panAt(id: string, place: number): number {
     const strip = this.#strips.find((candidate) => candidate.id === id);
-    return strip ? this.#panOf(this.#spotOf(strip, place)) : 0;
+    return strip ? this.#panOf(this.#spots.of(strip, place)) : 0;
   }
 
   #panOf(spot: Spot): number {

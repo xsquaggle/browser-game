@@ -22,8 +22,8 @@ export interface Checks {
   names(): { wanted: string[]; present: string[]; cues: string[]; machines: string[]; instruments: string[] };
   /** Measures what is left after taking away `without`, if it is given. */
   measure(seconds: number, moments: readonly Moment[], without?: readonly Moment[]): Promise<Measurement>;
-  /** Loudness of each stretch of the given length, in decibels. */
-  levels(seconds: number, moments: readonly Moment[], stretch: number): Promise<number[]>;
+  /** Loudness of each stretch of the given length, in decibels. With `above`, of what lies above this frequency. */
+  levels(seconds: number, moments: readonly Moment[], stretch: number, above?: number): Promise<number[]>;
   /** Share of the energy above a frequency, in decibels against the whole. */
   brightness(seconds: number, moments: readonly Moment[], above: number): Promise<number>;
   /**
@@ -82,23 +82,15 @@ export function createChecks(): Checks {
     }),
     measure: async (seconds, moments, without) =>
       measured(without ? await difference(seconds, moments, without) : await render(bank, seconds, moments)),
-    levels: async (seconds, moments, stretch) => {
-      const { channels } = await render(bank, seconds, moments);
+    levels: async (seconds, moments, stretch, above) => {
+      const rendered = await render(bank, seconds, moments);
+      const channels = above === undefined ? rendered.channels : [await highPart(rendered.channels[0]!, above)];
       const size = stretch * RATE;
       return Array.from({ length: Math.floor(seconds / stretch) }, (_, i) => level(channels, i * size, (i + 1) * size));
     },
     brightness: async (seconds, moments, above) => {
       const { channels } = await render(bank, seconds, moments);
-      const context = new OfflineAudioContext(1, channels[0]!.length, RATE);
-      const buffer = new AudioBuffer({ length: channels[0]!.length, sampleRate: RATE });
-      buffer.copyToChannel(channels[0]! as Float32Array<ArrayBuffer>, 0);
-      const source = new AudioBufferSourceNode(context, { buffer });
-      const first = new BiquadFilterNode(context, { type: 'highpass', frequency: above });
-      const second = new BiquadFilterNode(context, { type: 'highpass', frequency: above });
-      source.connect(first).connect(second).connect(context.destination);
-      source.start();
-      const high = (await context.startRendering()).getChannelData(0);
-      return level([high]) - level([channels[0]!]);
+      return level([await highPart(channels[0]!, above)]) - level([channels[0]!]);
     },
     landings: async (seconds, moments, without, due) => {
       const { channels } = await difference(seconds, moments, without);
@@ -120,4 +112,16 @@ export function createChecks(): Checks {
       return btoa(text);
     },
   };
+}
+
+/** What lies above a frequency. */
+async function highPart(channel: Float32Array, above: number): Promise<Float32Array> {
+  const context = new OfflineAudioContext(1, channel.length, RATE);
+  const buffer = new AudioBuffer({ length: channel.length, sampleRate: RATE });
+  buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, 0);
+  const source = new AudioBufferSourceNode(context, { buffer });
+  const [first, second] = [0, 1].map(() => new BiquadFilterNode(context, { type: 'highpass', frequency: above }));
+  source.connect(first!).connect(second!).connect(context.destination);
+  source.start();
+  return (await context.startRendering()).getChannelData(0);
 }
