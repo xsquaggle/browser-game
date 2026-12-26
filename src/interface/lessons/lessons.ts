@@ -23,7 +23,9 @@ const TICKET_READ = 1;
 const READ = { least: 2, letter: 0.07 };
 /** Seconds without a card between two lessons, for which nothing else may come up either. */
 const BREATH = 4;
-/** Around a loop, as a share of what is inside it, and at least so many pixels. */
+/** How far over the ground the picture's own spot for a bay is, by the length of a bay. */
+const OVER_BAY = 0.23;
+/** Pixels around whatever paper is in a loop. */
 const ROOM = 5;
 /** The notice that says the same as the lesson about the drums. */
 const SAME_AS_DRUMS = 'peg-drums';
@@ -163,7 +165,9 @@ export class Lessons {
     switch (target.on) {
       case 'bay': {
         const spot = view.bayOnScreen(target);
-        return spot?.visible ? spot : null;
+        const next = view.bayOnScreen({ ...target, bay: target.bay + 1 });
+        // Down on the ground, where its light falls.
+        return spot?.visible ? { x: spot.x, y: spot.y + (next ? Math.abs(next.x - spot.x) * OVER_BAY : 0) } : null;
       }
       case 'crank': {
         const spot = view.crankOnScreen();

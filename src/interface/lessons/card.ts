@@ -90,7 +90,7 @@ export class ConductorCard {
     if (before <= PUNCH.bites && this.#punching > PUNCH.bites && this.#next) {
       this.#punched = this.#next.count;
       this.#print();
-      this.#playCue('peg-in');
+      this.#playCue('punch');
       this.#write(this.#next.card);
     }
     if (this.#punching > PUNCH.gone) this.#punching = null;

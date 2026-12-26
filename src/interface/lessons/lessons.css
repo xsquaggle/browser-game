@@ -23,7 +23,8 @@
 /* From the top edge of the page, and never further than the card. */
 .arm { position: absolute; left: calc(var(--at, 0.05) * 100%); top: -1.7rem; width: 5.4rem; margin-left: -2.7rem; translate: 0 -110%; pointer-events: none; }
 .arm svg { display: block; width: 100%; }
-.arm .closed { display: none; }
+.arm svg + svg { position: absolute; left: 0; top: 0; }
+.arm .closed { visibility: hidden; }
 .arm.reaching { animation: reach 0.62s step-end; }
 .arm.reaching .open { animation: bite-open 0.62s step-end; }
 .arm.reaching .closed { animation: bite-closed 0.62s step-end; }
@@ -31,8 +32,8 @@
   0% { translate: 0 -70%; } 9% { translate: 0 -36%; } 18% { translate: 0 -10%; } 27% { translate: 0 0; }
   48% { translate: 0 1%; } 58% { translate: 0 -5%; } 70% { translate: 0 -24%; } 82% { translate: 0 -56%; } 92% { translate: 0 -88%; } 100% { translate: 0 -110%; }
 }
-@keyframes bite-open { 0% { display: block; } 45% { display: none; } 70% { display: block; } }
-@keyframes bite-closed { 0% { display: none; } 45% { display: block; } 70% { display: none; } }
+@keyframes bite-open { 0% { visibility: visible; } 45% { visibility: hidden; } 70% { visibility: visible; } }
+@keyframes bite-closed { 0% { visibility: hidden; } 45% { visibility: visible; } 70% { visibility: hidden; } }
 .less-motion .arm { display: none; }
 
 .pointer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }

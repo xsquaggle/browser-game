@@ -15,42 +15,47 @@ export function clover(x: number, y: number, size: number): string {
   return `M${at(shoulder.x, shoulder.y)}${arc(stalk, hip)}L${at(stalk * 2.4, size * 1.08)}L${at(-stalk * 2.4, size * 1.08)}L${at(-stalk, hip)}${arc(-shoulder.x, shoulder.y)}${arc(shoulder.x, shoulder.y)}Z`;
 }
 
-/** The jaws meet here. */
-const BITE = { x: 45, y: 158 };
+/** The rivet of the punch. Below it, the closed jaws go around the place that they cut. */
+const RIVET = { x: 45, y: 118 };
+const JAW = { wide: 20, high: 26, thick: 7.5 };
 
-const sleeve: Icon = [
-  ['navy', shape([20, 0], [66, 0], [64, 62], [24, 62])],
-  ['bottle-dark', shape([20, 0], [31, 0], [33, 62], [24, 62])],
-  ['brass', box(23, 44, 42, 4.5) + box(23.4, 53, 41.4, 4.5)],
-  ['lilac-light', shape([27, 62], [61, 62], [63, 71], [25, 71])],
-];
+/** One half of the punch, turned by so many radians: a handle, and on the other side of the rivet its jaw. */
+function half(side: 1 | -1, open: number): { jaw: string; handle: string } {
+  const [cos, sin] = [Math.cos(open * side), Math.sin(open * side)];
+  const turn = (x: number, y: number): [number, number] => [RIVET.x + cos * x + sin * y, RIVET.y - sin * x + cos * y];
+  const along = (wide: number, high: number) => Array.from({ length: 15 }, (_, i) => {
+    const angle = (i / 14) * Math.PI;
+    return turn(side * wide * Math.sin(angle), JAW.high * 1.02 - high * Math.cos(angle));
+  });
+  const [x, y] = turn(-side * 13, -48);
+  return {
+    jaw: shape(...along(JAW.wide, JAW.high), ...along(JAW.wide - JAW.thick, JAW.high - JAW.thick * 0.8).reverse()),
+    handle: bar(...turn(0, 4), x, y, 7.5),
+  };
+}
 
-/** The fist, and its fingers around the handles. */
-const glove: Icon = [
-  ['lilac', disc(45, 86, 19)],
-  ['lilac-light', disc(48, 84, 17)],
-  ['lilac-light', bar(30, 78, 57, 77, 9.5) + bar(29, 88, 58, 88, 9.5) + bar(31, 98, 56, 98, 9)],
-  ['lilac', bar(31, 83, 56, 82.6, 1.7) + bar(31, 93, 56, 93, 1.7)],
-];
+/** A bar with round ends. */
+const finger = (x1: number, y1: number, x2: number, y2: number, width: number) =>
+  bar(x1, y1, x2, y2, width) + disc(x1, y1, width / 2) + disc(x2, y2, width / 2);
 
-/** The punch, with its handles this far apart. */
-function punch(apart: number): Icon {
-  const pivot = { x: 45, y: 122 };
-  const handle = (side: number) => bar(pivot.x - side * 2, pivot.y, 45 + side * (9 + apart), 90, 7);
-  const jaw = (side: number) => shape(
-    [pivot.x - side * 6, pivot.y - 5], [pivot.x + side * (8 + apart * 0.7), pivot.y + 6], [BITE.x + side * (9 + apart), BITE.y - 12],
-    [BITE.x + side * (7 + apart), BITE.y + 4], [BITE.x + side * (apart * 0.8), BITE.y + 4], [BITE.x + side * (1.5 + apart * 0.8), BITE.y - 14], [pivot.x, pivot.y + 8],
-  );
+/** The arm and the punch. The fist closes with it. */
+function arm(open: number): Icon {
+  const [left, right] = [half(1, open), half(-1, open)];
+  const grip = 9 + open * 52;
   return [
-    ['brass-dark', handle(1) + jaw(-1)],
-    ['brass', handle(-1) + jaw(1)],
-    ['navy', disc(pivot.x, pivot.y, 4.4)],
-    ['brass', disc(pivot.x, pivot.y, 2)],
+    ['brass-dark', right.handle + right.jaw],
+    // The heel of the hand lies behind the handles, and the fingers over them.
+    ['lilac', shape([27, 58], [63, 58], [48 + grip, 74], [46 + grip * 0.8, 99], [44 - grip * 0.8, 95], [42 - grip, 74])],
+    ['brass', left.handle + left.jaw],
+    ['navy', disc(RIVET.x, RIVET.y, 5)],
+    ['paper', disc(RIVET.x, RIVET.y, 2.2)],
+    ['lilac-light', [0, 1, 2, 3].map((i) => finger(41 - i, 71 + i * 9.4, 46 + grip - i * 1.6, 70 + i * 9.4, 8.2)).join('')],
+    ['lilac-light', finger(31 - open * 26, 65, 39 - grip * 0.5, 90, 11.5)],
+    ['navy', shape([18, 0], [68, 0], [66, 50], [24, 50])],
+    ['bottle-dark', shape([18, 0], [30, 0], [34, 50], [24, 50])],
+    ['brass', box(23.4, 33, 43.4, 4.5) + box(24, 42, 42.4, 4.5)],
+    ['lilac-light', shape([27, 50], [63, 50], [65, 60], [25, 60])],
   ];
 }
 
-export const ARM: { box: string; open: Icon; closed: Icon } = {
-  box: '0 0 90 166',
-  open: [...punch(7), ...sleeve, ...glove],
-  closed: [...punch(0), ...sleeve, ...glove],
-};
+export const ARM: { box: string; open: Icon; closed: Icon } = { box: '0 0 90 172', open: arm(0.23), closed: arm(0) };
