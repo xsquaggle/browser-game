@@ -65,6 +65,9 @@ export interface TestInterface {
   /** Draws no pictures until told otherwise. Everything else goes on, and much faster without a graphics card. */
   setDrawing(on: boolean): void;
 
+  /** Gets everything ready that the running game prepares bit by bit after it has started. Returns the milliseconds that each step took. */
+  warmUp(): Promise<number[]>;
+
   /** Sets how much goes into a picture, or leaves it to the game with `auto`. Scripts begin with `high`. */
   setDetail(detail: Detail | 'auto'): void;
   /** How much goes into it now. */
@@ -108,8 +111,11 @@ export interface TestInterface {
 
   /** What the last frame drew, and what the graphics card is holding. Quick, unlike inspectFrame(). */
   cost(): { drawCalls: number; triangles: number; geometries: number; textures: number; programs: number };
-  /** Draws once more, and says what each model costs, its shadow included. The dearest comes first. */
-  bill(): { name: string; drawCalls: number; shadows: number; triangles: number }[];
+  /**
+   * Plays on without sending anything to the canvas, which is quick. Returns the most draw calls and the most triangles that
+   * a frame took, and what each model costs in the one with the most draw calls, its shadow included. The dearest comes first.
+   */
+  busiestFrame(seconds: number): { drawCalls: number; triangles: number; bill: { name: string; drawCalls: number; shadows: number; triangles: number }[] };
   /**
    * Plays on at 60 frames a second without drawing, and times what our own code does for each
    * frame, in milliseconds: the simulation's tick, if one is due, and the preparing.
@@ -207,6 +213,17 @@ export function installTestInterface(game: Game): void {
       game.view.renderer.render = on ? draw : () => {};
     },
 
+    warmUp: async () => {
+      const steps: number[] = [];
+      for (let done = false; !done;) {
+        const began = performance.now();
+        done = game.view.warmUp();
+        steps.push(performance.now() - began);
+        await new Promise((next) => setTimeout(next));
+      }
+      return steps;
+    },
+
     setDetail: (detail) => game.view.setDetail(detail),
     detail: () => game.view.detail,
 
@@ -273,7 +290,29 @@ export function installTestInterface(game: Game): void {
         programs: programs?.length ?? 0,
       };
     },
-    bill: () => billOf(game.view),
+    busiestFrame: (seconds) => {
+      game.stop();
+      const { view, simulation } = game;
+      const gl = view.renderer.getContext() as WebGL2RenderingContext;
+      const calls = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const;
+      const busiest = { drawCalls: 0, triangles: 0, bill: [] as Row[] };
+      try {
+        // Our own properties hide those of the context until they are deleted.
+        for (const call of calls) gl[call] = () => {};
+        for (let i = 0; i < seconds * TICKS_PER_SECOND; i++) {
+          simulation.step();
+          view.prepare(simulation.state, 1, 1 / TICKS_PER_SECOND, simulation.takeEvents());
+          const bill = billOf(view);
+          const { calls: drawCalls, triangles } = view.renderer.info.render;
+          if (drawCalls > busiest.drawCalls) Object.assign(busiest, { drawCalls, bill });
+          busiest.triangles = Math.max(busiest.triangles, triangles);
+        }
+      } finally {
+        for (const call of calls) delete (gl as Partial<typeof gl>)[call];
+      }
+      game.draw();
+      return busiest;
+    },
     timeFrames: (frames) => {
       game.stop();
       const times = { tick: [] as number[], prepare: [] as number[] };
@@ -294,12 +333,14 @@ export function installTestInterface(game: Game): void {
   window.testInterface = api;
 }
 
+type Row = ReturnType<TestInterface['busiestFrame']>['bill'][number];
+
 /** Everything goes through renderBufferDirect(), so the difference before and after is what one object costs. */
-function billOf(view: View): ReturnType<TestInterface['bill']> {
+function billOf(view: View): Row[] {
   const { renderer } = view;
   const { render } = renderer.info;
   const draw = renderer.renderBufferDirect;
-  const rows = new Map<string, ReturnType<TestInterface['bill']>[number]>();
+  const rows = new Map<string, Row>();
   renderer.renderBufferDirect = (...args) => {
     const { calls, triangles } = render;
     draw(...args);

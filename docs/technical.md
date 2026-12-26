@@ -807,13 +807,14 @@ frame. Nobody has measured a laptop yet.
 
 `npm run check:budgets` fails when the largest factory goes over: the finished loop with a machine in every
 bay, the night carriage in the place of three of them, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in
-between. Then it builds, removes and changes views over and over, and fails if anything is left behind on the
+between. From each viewpoint it plays for six seconds and counts the dearest frame, because a still picture lacks what falls, flies
+and rolls. Then it builds, removes and changes views over and over, and fails if anything is left behind on the
 graphics card.
 
 | | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
-| Draw calls | 250 | 239 |
-| Triangles | 2,500,000 | 2,334,270 |
+| Draw calls | 250 | 230 |
+| Triangles | 2,500,000 | 2,300,184 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -821,26 +822,35 @@ graphics card.
 Preparing a frame is the slowest one in twenty, in a container without a graphics card. Half of all frames take
 1 ms or less there.
 
-`npm run check:budgets -- --bill window` lists what each model costs from a viewpoint, the dearest first.
+`npm run check:budgets -- --bill window` lists what each model costs in the dearest frame from a viewpoint, the most triangles first.
+
+**Several shapes in one draw call.** From afar all eight hills and foothills are one mesh, and so are the six mountain ranges. Each copy
+says which shape it shows, and the vertices of the others shrink to a point (`allIn()` in `varieties.ts`, `severalBent` and
+`severalThings` in `strip-placement.ts`). That suits shapes of a hundred triangles, not of a thousand. What falls through the air is drawn
+with the pools for the nets (`net-loads.ts`), as the models are the same.
+
+**Nothing is prepared at the moment in which it is first seen.** Compiling a shader or building a model then stops the picture. So
+`view.warmUp()` in `warm-up.ts` compiles all shaders and builds all models in small steps, one per frame, while the title is open. The
+check fails if a shader comes later. A new material or placement is found by itself if its mesh is in the scene from the start, also
+an empty one. If it is made later, let `World.prepare()` make it.
 
 **Shadows** are drawn only for what stands in the sun, which is the run past the windows. Whatever lies more than about
 3.5 m below it casts none (`isSunny()` in `near-sections.ts`, `casts` in `InstancePool.add()`). Things on the land cast the
-shadow of their far shape. All trees do so in one draw call, all houses in another and all sheep in a third: `ThingShadows` in
-`things.ts` holds every variety, and each copy keeps its own. All looks of a hill share one shadow. The upper carriages cast none either, or each new one would put
+shadow of their far shape. All trees do so in one draw call, all houses in another, all sheep in a third and all hills in a fourth. What
+falls casts one only as high up as the sun reaches. The upper carriages cast none either, or each new one would put
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 239 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 230 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
 | Left and right halves of one shape, turned instead of mirrored: `shepherd`, `shaker` | -2 | | Who models them |
 
-That makes 237 and 2.3 million, which leaves thirteen. If it gets tight: the six shadows of the hills could be one, as those of
-the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
-would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
-of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
+That makes 228 and 2.3 million, which leaves 22 draw calls and 200,000 triangles. If it gets tight: the Shepherd casts six
+shadows where two would do. The station needs nothing extra, since it takes the place of land and machines. Nor does the bell on
+the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer
 shadows is the first place to look: the bill says how many each model draws, and `NO_SHADOW` in `fixtures.ts` names those that do without.
 
 Triangles per model, as proposed by art direction, with the numbers they allow for:

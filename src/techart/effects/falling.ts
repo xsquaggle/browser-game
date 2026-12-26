@@ -1,6 +1,6 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import type { BufferGeometry, Object3D } from 'three';
-import { EffectPool, Ring, chance } from './pool.ts';
+import type { BufferGeometry } from 'three';
+import { Ring, chance } from './pool.ts';
 
 /** What a thing lands on. The simulation decides, this only shows it. */
 export type Landing = 'land' | 'boards' | 'net' | 'pit';
@@ -142,40 +142,37 @@ export function fallPose(fall: Fall, t: number, out: Matrix4): boolean {
   return true;
 }
 
-const matrix = new Matrix4();
-
-/** Trees, houses and sheep that lose hold of the land. One draw call for each model that falls. */
+/**
+ * Trees, houses and sheep that lose hold of the land. It only knows where they are. Whoever has copies of the same models
+ * draws these along with its own, so that they cost no draw calls.
+ */
 export class Falling {
-  readonly #parent: Object3D;
   readonly #falls: Ring<Fall>;
-  readonly #size: number;
-  readonly #pools = new Map<BufferGeometry, EffectPool>();
+  readonly #seen: { geometry: BufferGeometry; at: Matrix4 }[] = [];
 
-  constructor(parent: Object3D, size = 48) {
-    this.#parent = parent;
-    this.#size = size;
+  /** Of more than `size` things in the air the oldest are forgotten. */
+  constructor(size = 48) {
     this.#falls = new Ring(size);
   }
 
   /** The matrices are copied, so the caller may reuse its own. */
   add(fall: Fall): void {
-    if (!this.#pools.has(fall.geometry)) this.#pools.set(fall.geometry, new EffectPool(this.#parent, fall.geometry, this.#size, true));
     this.#falls.push({ ...fall, from: fall.from.clone(), to: fall.to.clone() });
   }
 
-  update(now: number): void {
-    for (const pool of this.#pools.values()) pool.begin();
-    for (const fall of this.#falls) if (fallPose(fall, now - fall.at, matrix)) this.#pools.get(fall.geometry)!.add(matrix);
-    for (const pool of this.#pools.values()) pool.end();
+  /** What to draw, and where. `now` is the game time in seconds. The next call reuses the matrices. */
+  seen(now: number): readonly Readonly<{ geometry: BufferGeometry; at: Matrix4 }>[] {
+    let count = 0;
+    for (const fall of this.#falls) {
+      const one = (this.#seen[count] ??= { geometry: fall.geometry, at: new Matrix4() });
+      one.geometry = fall.geometry;
+      if (fallPose(fall, now - fall.at, one.at)) count += 1;
+    }
+    this.#seen.length = count;
+    return this.#seen;
   }
 
   clear(): void {
     this.#falls.clear();
-  }
-
-  dispose(): void {
-    for (const pool of this.#pools.values()) pool.dispose();
-    this.#pools.clear();
-    this.clear();
   }
 }

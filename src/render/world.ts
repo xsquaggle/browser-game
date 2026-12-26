@@ -136,6 +136,12 @@ export class World {
     return this.#passengers.overHead(hat, worksOf(state), eye) ?? this.#sleepers.overHead(hat, this.#night);
   }
 
+  /** Makes what is otherwise made when it is first needed. */
+  prepare(): void {
+    this.#strips.prepare();
+    this.#preview.prepare();
+  }
+
   setQuality(quality: Quality): void {
     this.#strips.setQuality(quality);
     this.#light.setQuality(quality);

@@ -1,4 +1,4 @@
-/** What lies in the nets under the return run, until a hoist fetches it. */
+/** What falls off the land, and what lies in the nets under the return run until a hoist fetches it. */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
 import { BAY } from '../models/measures.ts';
@@ -10,7 +10,7 @@ import { fallLasts, fallPose } from '../techart/effects/index.ts';
 import type { Fall } from '../techart/effects/index.ts';
 import { materialFor } from '../techart/materials.ts';
 import { baysOf } from './bays.ts';
-import { InstancePool } from './instance-pool.ts';
+import { InstancePool, PLAIN_LOOK } from './instance-pool.ts';
 import { stripWidth } from './land.ts';
 import { pointsOf } from './route.ts';
 import { pickVariety } from './varieties.ts';
@@ -20,6 +20,8 @@ import { SHED } from './works.ts';
 export function netFloor({ path }: DeepReadonly<Strip>): number {
   return pointsOf(path)[pieceStart(path, 'stage')!]!.y + SHED.cellar + NET.floor;
 }
+/** Metres below the stage that the sun reaches. */
+const SUNLIT = 1.5;
 /** Of each kind in each net, no more than these are drawn. */
 const MOST = 6;
 
@@ -34,6 +36,9 @@ export interface Lying {
   /** The tick from which it lies there. Before that it is still in the air. */
   since: number;
 }
+
+/** One of the things of the land, anywhere but on it. */
+type Loose = Readonly<Pick<Lying, 'geometry' | 'at'>>;
 
 const UP = new Vector3(0, 1, 0);
 const place = new Vector3(), size = new Vector3(), turned = new Quaternion();
@@ -88,17 +93,16 @@ export class NetLoads {
     return load.shift()!;
   }
 
-  /** `carried` is what else is drawn, on its way out of the nets. */
-  sync(strips: ReadonlyState['strips'], now: number, carried: Iterable<Pick<Lying, 'geometry' | 'at'>> = []): void {
+  /** `carried` is on its way out of the nets, and `falling` on its way there or somewhere else. */
+  sync(strips: ReadonlyState['strips'], now: number, carried: Iterable<Loose> = [], falling: Iterable<Loose> = []): void {
     if (strips !== this.#strips) {
       this.#loads.clear();
       this.#kept.clear();
     }
     this.#strips = strips;
-    // Without a net they would hang in the air.
-    if (!hasModel('net')) return;
     for (const pool of this.#pools.values()) pool.begin();
-    for (const strip of strips) {
+    // Without a net they would hang in the air.
+    for (const strip of hasModel('net') ? strips : []) {
       for (const thing of THINGS) {
         for (const [bay, lying] of strip.nets[thing].entries()) {
           const count = lying + (this.#kept.get(keyOf({ strip: strip.id, thing, bay })) ?? 0);
@@ -106,7 +110,10 @@ export class NetLoads {
         }
       }
     }
-    for (const { geometry, at } of carried) this.#poolOf(geometry).add(at);
+    for (const { geometry, at } of carried) this.#poolOf(geometry).add(at, PLAIN_LOOK, false);
+    const { path } = strips[0]!;
+    const dark = pointsOf(path)[pieceStart(path, 'stage')!]!.y - SUNLIT;
+    for (const { geometry, at } of falling) this.#poolOf(geometry).add(at, PLAIN_LOOK, at.elements[13]! > dark);
     for (const pool of this.#pools.values()) pool.end();
   }
 
@@ -115,14 +122,14 @@ export class NetLoads {
     // What has lain there longest is fetched first.
     load.splice(0, load.length - Math.min(count, MOST));
     while (load.length < Math.min(count, MOST)) load.push(this.#madeUp(strip, thing, bay, load.length));
-    for (const { geometry, at, since } of load) if (now >= since) this.#poolOf(geometry).add(at);
+    for (const { geometry, at, since } of load) if (now >= since) this.#poolOf(geometry).add(at, PLAIN_LOOK, false);
   }
 
   #poolOf(geometry: BufferGeometry): InstancePool {
     let pool = this.#pools.get(geometry);
     if (!pool) {
-      this.#pools.set(geometry, (pool = new InstancePool(this.#parent, geometry, materialFor('solid').surface, false)));
-      pool.name = 'in the nets';
+      this.#pools.set(geometry, (pool = new InstancePool(this.#parent, geometry, materialFor('solid').surface)));
+      pool.name = 'falling, or in the nets';
       pool.begin();
     }
     return pool;

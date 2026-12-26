@@ -66,12 +66,11 @@ describe('falling', () => {
   });
 
   it('keeps a fixed number and lets the oldest go first', () => {
-    const effects = new Effects();
-    for (let i = 0; i < 60; i++) effects.falling.add(fall('land', { at: i < 20 ? 0 : 0.1, seed: i }));
-    effects.update(0.05);
-    expect(drawn(effects)).toBe(8);
-    effects.update(0.2);
-    expect(drawn(effects)).toBe(48);
+    const { falling } = new Effects();
+    for (let i = 0; i < 60; i++) falling.add(fall('land', { at: i < 20 ? 0 : 0.1, seed: i }));
+    expect(falling.seen(0.05)).toHaveLength(8);
+    expect(falling.seen(0.2)).toHaveLength(48);
+    expect(falling.seen(60)).toHaveLength(0);
   });
 });
 
