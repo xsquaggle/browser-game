@@ -3,7 +3,9 @@
  * and at last the land on top, which stops where a horizon belongs. A player in the carriage sees it from there.
  */
 import { Matrix4, Vector3 } from 'three';
-import { HOISTED } from '../../../techart/animations/mountain-ropes.animation.ts';
+import { MOUNTAIN_WIDTH } from '../../../models/measures.ts';
+import { LEVEL, MOUNTAINS_Z, RUN } from '../../../models/parts/shed-measures.ts';
+import { LENGTH } from '../../../techart/animations/mountain-rope.animation.ts';
 import type { ReadonlyState } from '../../../sim/index.ts';
 import type { CameraPose } from '../../camera/pose.ts';
 import { pointsOf } from '../../route.ts';
@@ -19,6 +21,12 @@ const COMES = 0.2;
 const STANDS = 4.3;
 const LETS_GO = 4.8;
 const GONE = 6.2;
+
+/** Metres from which they are let down, out of sight. */
+const HOISTED = 44;
+/** The corners of their frame, on top of the girders under the land, counted from the house. */
+const EYE = LEVEL.stage - 0.3;
+const CORNERS = [1.2, RUN - 1.2].flatMap((x) => [-1, 1].map((side) => ({ x, z: MOUNTAINS_Z + side * (MOUNTAIN_WIDTH / 2 + 0.35) })));
 
 const matrix = new Matrix4();
 const at = new Vector3();
@@ -54,7 +62,9 @@ export class MountainsArrival extends Arrival {
   protected stage({ state, works: { stage } }: SceneFrame, t: number, props: Props): Staging {
     const up = hangAt(t);
     const lift = HOISTED * share(t, LETS_GO, GONE) ** 2;
-    props.add('mountain-ropes', matrix.makeTranslation(stage.from, stage.y, 0), { amount: (up + lift) / HOISTED });
+    for (const { x, z } of CORNERS) {
+      props.add('mountain-rope', matrix.makeTranslation(stage.from + x, stage.y + EYE + up + lift, z), { amount: 1 - (up + lift) / LENGTH });
+    }
     const path = state.strips.at(-1)!.path;
     if (!this.#route || this.#up !== up) {
       this.#up = up;
