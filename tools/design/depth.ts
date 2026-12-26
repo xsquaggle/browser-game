@@ -72,6 +72,7 @@ function plain(s: Situation, layout: Layout) {
   return {
     sectionsPerMinute: layout.speed,
     fast: RUNS.filter((_, run) => ((layout.fast ?? 0) >> run) & 1),
+    ...(layout.night !== undefined && { night: layout.night + 1 }),
     machines: list(layout.machines, pathOf(s.phase).places),
     mountains: list(layout.far, buildPath('far').places),
   };
@@ -82,11 +83,16 @@ function without(layout: Layout, kind: Kind): Layout {
   return { ...layout, machines: layout.machines.filter(keep), far: layout.far.filter(keep) };
 }
 
-/** The best that one layout can do in a new situation when only its speed may change. */
+/**
+ * The best that one layout can do in a new situation when only its speed may change. The night carriage hangs
+ * itself with its middle in the eighth bay, or as near to it as it can.
+ */
 function carriedOver(to: Situation, layout: Layout): number {
+  const places = to.night && layout.night === undefined ? [7, 8, 6, 5, 4, 3, 2, 1] : [];
+  const night = places.find((bay) => fits(RULES, to, { ...layout, night: bay }));
   let best = 0;
   for (let speed = number('regulator', 'slowestSectionsPerMinute'); speed <= to.maxSpeed; speed += 2) {
-    const l = { ...layout, speed };
+    const l = { ...layout, speed, ...(night !== undefined && { night }) };
     if (fits(RULES, to, l)) best = Math.max(best, evaluate(RULES, to.phase, l).fares);
   }
   return best;

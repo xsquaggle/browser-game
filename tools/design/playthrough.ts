@@ -1,7 +1,7 @@
 /**
  * Plays a first run with scripted players on the game's own simulation, and prints when everything happens.
  * Run: node tools/design/playthrough.ts                          a table of all players
- *      node tools/design/playthrough.ts planner|casual|hasty [seed]   one run in detail
+ *      node tools/design/playthrough.ts planner|casual|hasty|newcomer [seed]   one run in detail
  *
  * The players think with the model in rules.ts, as a person pictures what a change would do, and act
  * through the same commands as a real player. They buy whatever pays for itself soonest, then rearrange
@@ -37,6 +37,7 @@ export const PLAYERS: Record<string, Player> = {
   planner: { name: 'planner', thought: 260, seconds: 7, slips: 0, puzzled: 30 },
   casual: { name: 'casual', thought: 60, seconds: 12, slips: 0.35, puzzled: 75 },
   hasty: { name: 'hasty', thought: 18, seconds: 9, slips: 0.6, puzzled: 60 },
+  newcomer: { name: 'newcomer', thought: 10, seconds: 40, slips: 0.6, puzzled: 240 },
 };
 
 /** `income` is what passengers really paid in the last minute. */
@@ -60,6 +61,7 @@ export function play(player: Player, seed: number): Run {
   const sim = new Simulation(createState(seed));
   const moments: Moment[] = [];
   const layouts: string[] = [];
+  let rethinkAt = Infinity;
   let layout: Layout = { machines: [], far: [], speed: number('regulator', 'slowestSectionsPerMinute') };
 
   const { state } = sim;
@@ -78,6 +80,7 @@ export function play(player: Player, seed: number): Run {
     parts: FITTINGS,
     fittings: Infinity,
     fastRuns: level('shafts', extra.shafts ?? 0),
+    night: spliced() && has('night-carriage'),
   });
   const expected = (l: Layout, s = situation()) => evaluate(RULES, s.phase, l).fares * level('carriage');
   const note = (what: string) =>
@@ -105,11 +108,20 @@ export function play(player: Player, seed: number): Run {
     ];
     const old = all.filter(({ m }) => m.id !== undefined);
     // Swapping can need more than one round, because a machine may not hang where another stood.
-    for (let round = 0; round < 4; round++) for (const { m, strip, path } of old) {
+    for (let round = 0; round < 8; round++) for (const { m, strip, path } of old) {
       const machine = state.machines.find(({ id }) => id === m.id)!;
       const goal = spot(m, strip, path);
       if (machine.strip !== goal.strip || machine.run !== goal.run || machine.bay !== goal.bay)
         sim.dispatch({ type: 'move', machineId: m.id!, ...goal });
+      if (to.night !== undefined && state.night !== to.night) sim.dispatch({ type: 'hang-night', bay: to.night });
+      // Where carriage and machines want each other's bays, the carriage steps aside first.
+      if (round > 0 && to.night !== undefined && state.night !== to.night) sim.dispatch({ type: 'hang-night', bay: 1 + Math.floor(rnd() * 8) });
+    }
+    if (to.night !== undefined && state.night !== to.night) issue({ type: 'hang-night', bay: to.night });
+    for (const { m, strip, path } of old) {
+      const machine = state.machines.find(({ id }) => id === m.id)!;
+      const goal = spot(m, strip, path);
+      if (machine.strip !== goal.strip || machine.run !== goal.run || machine.bay !== goal.bay) issue({ type: 'move', machineId: m.id!, ...goal });
     }
     for (const { m, strip, path } of all) {
       if (m.id === undefined) {
@@ -195,6 +207,19 @@ export function play(player: Player, seed: number): Run {
     return best ? arrange(best, s, tries) : null;
   };
 
+  /** Pictures the night carriage at every place on the way home, and what could be changed before it. */
+  const withNight = (s: Situation, tries: number) => {
+    let best: { layout: Layout; fares: number } | null = null;
+    const next = { ...s, night: true };
+    for (let night = 1; night <= 8; night++) {
+      const l = { ...layout, night };
+      if (!fits(RULES, next, l)) continue;
+      const fares = evaluate(RULES, s.phase, l).fares;
+      if (!best || fares > best.fares) best = { layout: l, fares };
+    }
+    return best && arrange(best.layout, next, tries);
+  };
+
   /** Lets the game run. The splice may come in the middle, and then the player has something to think about. */
   const wait = (seconds: number) => {
     const before = spliced();
@@ -216,15 +241,12 @@ export function play(player: Player, seed: number): Run {
     });
     layout = { ...layout, machines };
     layouts.push(`before rethinking: ${describe('loop', layout)}`);
-    // The first lap still shows the old land, and pays double.
-    const lap = (to.places.length / state.regulator) * 60;
-    sim.fastForward(Math.round((lap + player.puzzled) * TICKS_PER_SECOND));
-    note('the second lap, nothing changed');
+    // The first lap still shows the old land, and pays double. The player looks at the new run and hangs the free Shaker.
+    sim.fastForward(Math.round((player.puzzled / 2) * TICKS_PER_SECOND));
     const free = withMachine('shaker', situation(), player.thought);
-    const next = arrange(free?.layout ?? layout, situation(), player.thought * 3);
-    carryOut(next.layout);
-    sim.fastForward(Math.round(lap * TICKS_PER_SECOND));
-    note('rearranged for the loop, one lap later');
+    if (free) carryOut(free.layout);
+    note('the free Shaker hangs');
+    rethinkAt = state.splicedAt + to.places.length * 8;
   };
 
   // The first minute: a hand crank, a few coins, two machines, each three seconds after its dust sheet falls.
@@ -245,6 +267,14 @@ export function play(player: Player, seed: number): Run {
   note('the locomotive starts');
 
   while (time() < LONGEST) {
+    if (mainStrip(state).steps >= rethinkAt) {
+      // The land comes round again, and what is wrong with it shows.
+      rethinkAt = Infinity;
+      sim.fastForward(Math.round((player.puzzled / 2) * TICKS_PER_SECOND));
+      const next = arrange(layout, situation(), player.thought * 3);
+      if (next.fares * level('carriage') > expected(layout)) carryOut(next.layout);
+      note('second lap, rearranged for the loop');
+    }
     const s = situation();
     const paid = expected(layout, s);
     const offers: Offer[] = [];
@@ -284,10 +314,25 @@ export function play(player: Player, seed: number): Run {
       offers.push({ what: `${id} ${state.levels[id] + 1}`, price: step.price, gain, buy: () => issue({ type: 'upgrade', id }) });
     }
     const sheet = nextUnlock(state);
+    /** The night carriage needs three free bays beside each other. */
+    const hasRoom = (id: string) => {
+      const result = sim.check({ type: 'unlock', id });
+      return result.ok || result.reason === 'money';
+    };
+    const tempting = (id: string) => {
+      const found = id === 'night-carriage' ? withNight(s, player.thought / 4) : null;
+      return {
+        gain: found ? Math.max(paid * 0.35, found.fares * level('carriage') - paid) : paid * 0.35,
+        buy: () => {
+          issue({ type: 'unlock', id });
+          if (found) carryOut(found.layout);
+        },
+      };
+    };
     const part = stationPartPrice(state);
     // Whatever is under the next dust sheet is always tempting, and so is the way to the end.
-    if (sheet?.delivered) offers.push({
-      what: `UNLOCK ${sheet.id}`, price: sheet.price, gain: paid * 0.35, buy: () => issue({ type: 'unlock', id: sheet.id }),
+    if (sheet?.delivered && hasRoom(sheet.id)) offers.push({
+      what: `UNLOCK ${sheet.id}`, price: sheet.price, ...tempting(sheet.id),
     });
     if (isStationOffered(state) && part !== null) offers.push({
       what: `STATION part ${state.stationParts + 1}`, price: part, gain: paid * 0.2, buy: () => issue({ type: 'build-station-part' }),
@@ -331,13 +376,13 @@ export function summary({ moments, end }: Run): string {
     const m = moments.find((x) => x.what.includes(what));
     return m ? clock(m.at) : '  -  ';
   };
-  const marks = ['shepherd', 'peg-drums', 'UNLOCK planter', 'UNLOCK undercroft', 'UNLOCK village', 'mountain', 'runs out', 'UNLOCK weather', 'part 1'];
+  const marks = ['shepherd', 'peg-drums', 'UNLOCK planter', 'UNLOCK undercroft', 'UNLOCK village', 'mountain', 'runs out', 'UNLOCK night', 'UNLOCK weather', 'part 1'];
   const shown = moments.filter((m) => m.at > 60);
   const gaps = shown.map((m, i) => m.at - (shown[i - 1]?.at ?? 60));
   const longest = gaps.indexOf(Math.max(...gaps));
   const dip = moments.findIndex((m) => m.what === 'the roll runs out');
   // The first lap pays double, so what follows the splice counts from the lap after rearranging.
-  const [old, later] = [moments[dip]!, moments.slice(dip + 2)];
+  const [old, later] = [moments[dip]!, moments.slice(dip + 1).filter((m) => m.at > moments[dip]!.at + 240)];
   const lowest = Math.min(...later.map((m) => m.income));
   const back = later.find((m) => m.income >= old.income);
   return [
@@ -370,7 +415,7 @@ if (!isMainThread && workerData && 'player' in workerData) {
       }
     };
     await Promise.all(Array.from({ length: availableParallelism() }, work));
-    console.log('player | shepherd | pegs | planter | undercroft | press | mountains | roll out | weather | station | arrival | longest wait | lowest after the splice | back to old fares after');
+    console.log('player | shepherd | pegs | planter | undercroft | press | mountains | roll out | night | weather | station | arrival | longest wait | lowest after the splice | back to old fares after');
     for (const [i, { player, seed }] of runs.entries()) console.log(`${player} ${seed} | ${lines[i]}`);
   }
 }
