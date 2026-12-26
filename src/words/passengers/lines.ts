@@ -8,6 +8,7 @@ import type { Condition } from './conditions.ts';
  * - True of the land outside at that moment. If it could be wrong, it needs another condition.
  * - Under a trouble, every line names what is wrong. The cap says it plainly and comes second.
  * - They believe that they are travelling. Nobody hints at a shed, a machine or the player.
+ * - By night the curlers say it plainly. Nobody there ever remarks on hanging upside down.
  */
 export const lines: Readonly<Record<Condition, Sayings>> = {
   // ─── The first minute ────────────────────────────────────────────────────────────────
@@ -614,5 +615,97 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     pillbox: ['Did I miss anything?'],
     sailor: ['You were asleep.'],
     scarf: ['You missed lunch.'],
+  },
+
+  // ─── The night carriage ──────────────────────────────────────────────────────────────
+  'night-begins': {
+    'eye-mask': ['Wake me at Nearly.'],
+    bear: ['Bear wants the window side.'],
+    nightcap: ['A little hush, if you please.'],
+    curlers: ['Clean sheets. I did check.'],
+  },
+  'night-moves': {
+    nightcap: ['Did my berth just move?'],
+    curlers: ['That was the whole carriage.'],
+    'eye-mask': ['I felt that.'],
+    bear: ['Again! Do it again!'],
+  },
+  'night-as-by-day': {
+    nightcap: ['We had this one by day.'],
+    curlers: ['Same as by day. Change something.'],
+    bear: ["Bear's seen that one."],
+    'eye-mask': ["As by day? I'll sleep, then."],
+  },
+  'night-repeats': {
+    'eye-mask': ['Is it still that?'],
+    curlers: ['All alike tonight. Vary it.'],
+    nightcap: ['That again. Goodnight.'],
+    bear: ['Bear wants a different one.'],
+  },
+  'night-bare': {
+    nightcap: ['Nothing out there. Nothing at all.'],
+    curlers: ['Cleared too soon. Leave us some.'],
+    bear: ['Where did it all go?'],
+    'eye-mask': ['I can hear nothing out there.'],
+  },
+  'night-muddle': {
+    bear: ["Bear thinks it's a monster."],
+    curlers: ['Too much at once. Two things.'],
+    nightcap: ['Whatever that is, tidy it up.'],
+    'eye-mask': ['That sounded like a muddle.'],
+  },
+  'night-changed': {
+    curlers: ['It was different by day.'],
+    bear: ['It changes when we sleep!'],
+    nightcap: ['Worth sitting up for.'],
+    'eye-mask': ['Describe it to me.'],
+  },
+  'night-hills': {
+    nightcap: ['A hill. Very restful.'],
+    curlers: ['Moonlight suits that hill.'],
+    bear: ['Is the hill asleep?'],
+    'eye-mask': ['I felt that hill go by.'],
+  },
+  'night-trees': {
+    bear: ['Do trees sleep standing up?'],
+    nightcap: ['Not an owl among them. Good.'],
+    curlers: ['Nice and dark, that wood.'],
+    'eye-mask': ['Rustling. I heard rustling.'],
+  },
+  'night-sheep': {
+    nightcap: ['One sheep. Two sheep. Three.'],
+    'eye-mask': ["Don't tell me how many."],
+    bear: ["Bear's up to a hundred sheep."],
+    curlers: ['Somebody put those out for us.'],
+  },
+  'night-houses': {
+    'eye-mask': ['Shh. People live there.'],
+    curlers: ['All in bed, I should hope.'],
+    bear: ['Who tucks the houses in?'],
+    nightcap: ['At least they are quiet.'],
+  },
+  'night-station': {
+    nightcap: ['Was that our stop?'],
+    curlers: ['Nobody got off. I looked.'],
+    bear: ['A station! In the dark!'],
+    'eye-mask': ['Did somebody say Nearly?'],
+  },
+  'night-banging': {
+    nightcap: ['Carpets! At this hour!'],
+    bear: ['That banging was not Bear.'],
+    curlers: ['Next door is at it again.'],
+    'eye-mask': ['What is that banging?'],
+  },
+  'night-flying': {
+    'eye-mask': ['That was quick, whatever it was.'],
+    curlers: ['My curlers are coming out.'],
+    nightcap: ['Must we hurry? I am asleep.'],
+    bear: ['Faster! Bear likes it!'],
+  },
+  'night-asleep': {
+    nightcap: ['(Snores.)'],
+    curlers: ['Somebody snores. I know who.'],
+    'eye-mask': ['(Snores, but politely.)'],
+    bear: ['Are you asleep? Are you?'],
   },
 };

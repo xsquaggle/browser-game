@@ -47,6 +47,18 @@ Twelve hats, one way of looking each. A line should be recognisable by its speak
 | Turban | Has the guidebook | "The guidebook doesn't mention this." |
 | Headscarf | Washing, weather, lunch | "No washing out. Odd." |
 
+## The night passengers
+
+Four of the ten in the night carriage speak. They hang upside down and never notice, so no line may come near it. They
+know that it is night. They too speak only of what passes, and name what is wrong with it.
+
+| Nightwear | Who | For example |
+|---|---|---|
+| Long nightcap | Paid for quiet | "Carpets! At this hour!" |
+| Curlers | Misses nothing. Says it plainly, as the flat cap does by day | "Same as by day. Change something." |
+| Eye mask | Has not looked | "Describe it to me." |
+| Teddy bear | A child who speaks for the bear | "Bear's seen that one." |
+
 ## Words
 
 - **Say** land, ground, country, scenery, section, lap, fares, steam, fitting, shaft, row (of machines), mph, the shed, the works.

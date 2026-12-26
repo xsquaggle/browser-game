@@ -66,6 +66,14 @@ export const notices = {
     when: 'The splice is done.',
     text: 'The ground now has no end. Passengers are delighted, and paying double until it comes round again.',
   },
+  'return-tickets': {
+    when: 'The night carriage hangs for the first time, once the crane has let go of it.',
+    text: 'The Company now sells return tickets. The carriage hangs upside down, and passengers are not to be told.',
+  },
+  'seen-by-day': {
+    when: 'Eight sections in a row have passed the night carriage and looked as they did by day.',
+    text: 'Night passengers have recognised the country from the window, and paid half. It may be changed on its way home.',
+  },
   'second-lap': {
     when: 'The first lap after the splice is over.',
     text: 'The land is coming back with everything still on it. The Shaker removes it, and the Company will say it was never there.',

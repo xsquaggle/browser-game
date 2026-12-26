@@ -5,7 +5,7 @@
  */
 import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate } from './kit.ts';
-import { POSTS, crossBeam, post, rails } from './parts/runs.ts';
+import { POSTS, crossBeams, post, rails } from './parts/runs.ts';
 import { span } from './parts/ironwork.ts';
 import { LEVEL, TRACK } from './parts/shed-measures.ts';
 import type { BuildModel } from './types.ts';
@@ -48,7 +48,7 @@ const build: BuildModel = () => ({
     {
       name: 'frame',
       material: 'solid',
-      geometry: join(...POSTS.map((x) => post(x, LEVEL.stage)), ...rails(LEVEL.stage, 1), ...POSTS.map((x) => crossBeam(x, LEVEL.stage, 1))),
+      geometry: join(...POSTS.map((x) => post(x, LEVEL.stage)), ...rails(LEVEL.stage, 1), ...crossBeams(LEVEL.stage, 1)),
     },
     { name: 'trestle', material: 'solid', geometry: join(...trestle()) },
   ],

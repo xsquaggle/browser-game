@@ -1,5 +1,5 @@
 /**
- * What passengers know: only what has gone past the window, and how fast. Conditions read this
+ * What passengers know: only what has gone past their window, and how fast. Conditions read this
  * and nothing else, which is what keeps passengers from remarking on things they cannot see.
  */
 
@@ -20,7 +20,10 @@ export interface Passing {
   readonly snowy: boolean;
   /** Share of the section each thing covers, 0 to 1. Sheep under snow count as 0. */
   readonly cover: Readonly<Record<Thing | 'snow', number>>;
-  /** Why it pays what it pays. `first`: nobody has ever seen this scene before. */
+  /**
+   * Why it pays what it pays. `first`: nobody has ever seen this scene before. `seen-last-lap`: it looks
+   * as it did when a passenger last saw it, which by night means as it did by day.
+   */
   readonly because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
 }
 
@@ -34,6 +37,12 @@ export type Notice =
   | { type: 'mountains-arrived' }
   | { type: 'spliced' }
   | { type: 'station-passed' }
+  /** The night carriage hangs for the first time, or has been moved. */
+  | { type: 'night-began' }
+  | { type: 'night-moved' }
+  /** Land, or the station, has passed the night carriage. */
+  | { type: 'night-passed' }
+  | { type: 'night-station-passed' }
   /** Off the stage and over the Great Wheel, in front of the train. Nothing else that falls is seen. */
   | { type: 'fell'; thing: string }
   /** Once the regulator has come to rest. */
@@ -46,6 +55,10 @@ export interface Outlook {
   readonly passed: readonly Passing[];
   /** What the land now at the window showed a lap ago. Null before the splice and for a lap after. */
   readonly lapAgo: Passing | null;
+  /** Land that has passed the night carriage, newest first. */
+  readonly nights: readonly Passing[];
+  /** A Shaker beats on the way home, close enough to be heard in bed. */
+  readonly banging: boolean;
   /** The mountains that passed last. Null while there are none. */
   readonly behind: Passing | null;
   /** Things that a machine has lately had no time to make. */
@@ -68,6 +81,9 @@ export interface Outlook {
   /** Parts of the station that stand, of six. */
   readonly stationParts: number;
 }
+
+/** What only the night carriage notices. Its passengers and those by day do not hear each other. */
+export const isByNight = ({ type }: Notice): boolean => type.startsWith('night-');
 
 /** How much land passengers remember: two turns of a peg drum. */
 export const MEMORY = 16;

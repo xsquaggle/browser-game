@@ -80,10 +80,14 @@ const thin = (thing: Thing): ConditionRule =>
 const late = (thing: Thing): ConditionRule =>
   about('gaps', passing('trouble', (here, o) => gapsIn(thing, here, o) && o.outpaced.has(thing)));
 
-/** The same scene in the same place as a lap ago. */
+/**
+ * The same scene in the same place as a lap ago. If a night passenger has seen another one there since, or
+ * the other way round, whoever sits at the window by day cannot know it.
+ */
 const seen = (thing?: Thing): ConditionRule =>
-  about('seen', passing('trouble', (here) =>
-    here.because === 'seen-last-lap' && here.scene !== 'bare' && (!thing || here.cover[thing] >= PRESENT)));
+  about('seen', passing('trouble', (here, o) =>
+    here.because === 'seen-last-lap' && here.scene !== 'bare' && (o.lapAgo ?? here).scene === here.scene
+    && (!thing || here.cover[thing] >= PRESENT)));
 
 /** Land that passengers know has lost a thing since the last lap, or gained it. */
 const unlikeLastLap = (thing: Thing, gained: boolean): ConditionRule =>
@@ -104,6 +108,16 @@ const stationWith = (parts: number): ConditionRule => ({
   again: 40,
   when: (o, notice) => notice.type === 'station-passed' && o.stationParts === parts,
 });
+
+/** Asked for each section that passes the night carriage. */
+const byNight = (manner: Manner, when: (here: Passing, o: Outlook) => boolean, again?: number): ConditionRule => ({
+  manner,
+  ...(again === undefined ? {} : { again }),
+  when: (o, notice) => notice.type === 'night-passed' && o.nights[0] !== undefined && when(o.nights[0], o),
+});
+/** Something to look at from bed. Only one of these a minute, whichever has come up least. */
+const bedtime = (thing: Thing): ConditionRule =>
+  about('bedtime', byNight('remark', (here) => here.scene !== 'muddle' && here.cover[thing] >= PRESENT));
 
 /** Something is wrong with it that passengers would remark on. */
 const poor = (p: Passing): boolean =>
@@ -250,6 +264,23 @@ export const conditions = {
   'station-5': stationWith(5),
   'station-6': stationWith(6),
 
+  'night-begins': happened('once', 'night-began'),
+  'night-moves': happened('at-once', 'night-moved'),
+  'night-as-by-day': byNight('trouble', (here) => here.because === 'seen-last-lap' && here.scene !== 'bare'),
+  'night-repeats': byNight('trouble', (here) => here.because === 'repeat' && here.scene !== 'bare' && here.scene !== 'muddle'),
+  /** Cleared on its way. Where it was bare by day as well, those who sat at the window have said so. */
+  'night-bare': byNight('trouble', (here, o) => here.scene === 'bare' && !o.passed.some((p) => p.scene === 'bare')),
+  'night-muddle': byNight('trouble', (here) => here.scene === 'muddle'),
+  'night-changed': byNight('remark', wellMade),
+  'night-hills': bedtime('hill'),
+  'night-trees': bedtime('trees'),
+  'night-sheep': bedtime('sheep'),
+  'night-houses': bedtime('houses'),
+  'night-station': { manner: 'at-once', again: 40, when: (_, notice) => notice.type === 'night-station-passed' },
+  'night-banging': byNight('remark', (_, o) => o.banging, 150),
+  'night-flying': byNight('remark', (_, o) => o.mph >= 45, 150),
+  'night-asleep': byNight('remark', () => true, 150),
+
   'more-passengers': happened('at-once', 'carriage-added'),
   'back-again': happened('at-once', 'came-back'),
 } as const satisfies Record<string, ConditionRule>;
@@ -285,6 +316,15 @@ const MOOD_FOR: Readonly<Partial<Record<Condition, Mood>>> = {
   'wants-to-arrive': 'bored',
   'station-2': 'delight',
   'station-6': 'hat-up',
+  'night-begins': 'startled',
+  'night-moves': 'startled',
+  'night-repeats': 'bored',
+  'night-muddle': 'puzzled',
+  'night-bare': 'puzzled',
+  'night-sheep': 'asleep',
+  'night-banging': 'startled',
+  'night-flying': 'startled',
+  'night-asleep': 'asleep',
   'more-passengers': 'chat',
   'back-again': 'chat',
 };
