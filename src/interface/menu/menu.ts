@@ -8,12 +8,13 @@ import type { InterfaceLink } from '../index.ts';
 import type { Kept } from '../kept.ts';
 import { h, show } from '../dom.ts';
 import { creditsPage } from './credits.ts';
+import { lessonsPage } from './lessons.ts';
 import { ModelRoom } from './model-room.ts';
 import { postcardsPage } from './postcards.ts';
 import { settingsPage } from './settings.ts';
 import { titlePage } from './title.ts';
 
-export type PageName = 'title' | 'postcards' | 'gallery' | 'settings' | 'credits';
+export type PageName = 'title' | 'postcards' | 'gallery' | 'lessons' | 'settings' | 'credits';
 
 export interface Page {
   readonly root: HTMLElement;
@@ -59,6 +60,7 @@ export class Menu {
       title: titlePage(own),
       postcards: postcardsPage(own),
       gallery: new ModelRoom(own),
+      lessons: lessonsPage(own),
       settings: settingsPage(own),
       credits: creditsPage(own),
     };

@@ -1,6 +1,6 @@
 /**
- * The first minute, as far as the interface leads through it. There is no text, no arrow and no
- * menu: the camera draws back by itself, and the crane holds out one machine at a time.
+ * The first minute, as far as the picture leads through it: the camera draws back by itself, and the crane holds out
+ * one machine at a time. What the conductor writes about it is in lessons/.
  */
 import { MAIN, bayPlace, machinePrice, mainStrip } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
@@ -21,6 +21,11 @@ export class Opening {
 
   constructor(view: InterfaceLink['view']) {
     this.#view = view;
+  }
+
+  /** The bay on the stage that is lit for the machine on the crane, or null. */
+  get bay(): number | null {
+    return this.#marked < 0 ? null : this.#marked;
   }
 
   update(state: ReadonlyState, events: readonly SimEvent[], seconds: number): void {

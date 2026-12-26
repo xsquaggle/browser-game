@@ -7,6 +7,8 @@ export { arrivalCard, endingLines, signs } from './ending.ts';
 export type { EndingLine } from './ending.ts';
 export { fill } from './fill.ts';
 export * as labels from './labels.ts';
+export { laterLessons, lessonCard, lessonPage, lessons, prospects } from './lessons.ts';
+export type { Lesson, LessonId } from './lessons.ts';
 export { map, stations } from './map.ts';
 export { passengerPlaques, plaques, shelves, sleeperPlaques } from './model-room.ts';
 export { newJourney, noWebGL, notices, saveChoices, saveNotices } from './notices.ts';

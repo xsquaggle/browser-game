@@ -1,0 +1,55 @@
+/* A long ticket from the conductor, the arm that punches it, and the red string to the thing that is meant. */
+
+.lesson { position: relative; z-index: 2; width: 30rem; max-width: 100%; }
+.lesson-sheet { pointer-events: auto; filter: drop-shadow(var(--shadow)); }
+.lesson-paper {
+  position: relative; box-sizing: border-box; display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; padding: 0.42rem 1.3rem 0.28rem;
+  background: var(--sheet); clip-path: polygon(0.7rem 0, calc(100% - 0.7rem) 0, 100% 0.7rem, 100% 100%, 0 100%, 0 0.7rem);
+}
+.lesson .from { line-height: 1.2rem; }
+.lesson .todo { grid-column: span 2; font-size: 1.42rem; font-weight: 700; line-height: 1.55rem; }
+.lesson .why { grid-column: span 2; margin: 0; font-size: 1.06rem; line-height: 1.3rem; text-wrap: balance; }
+.lesson-away { font-size: 0.88rem !important; line-height: 1.2rem; color: var(--quiet) !important; text-decoration: underline; text-underline-offset: 0.16em; }
+.lesson-away:hover { color: var(--ink) !important; }
+/* The stub is torn off along a line of small holes. */
+.lesson-stub { display: block; width: 100%; margin-top: -0.5px; }
+.lesson-stub .paper { fill: var(--sheet-shade); fill-rule: evenodd; }
+.lesson-stub .open { fill: none; stroke: var(--sheet-lilac); stroke-width: 1.1; }
+.lesson.later .lesson-stub, .lesson:not(.later) .lesson-away i, .lesson.later .lesson-away span { display: none; }
+/* A later note has a cross instead, like a notice. */
+.lesson-away i { display: block; width: 0.95rem; height: 0.95rem; margin: 0.2rem 0 0 0.4rem; background: currentcolor; clip-path: polygon(16% 0, 50% 34%, 84% 0, 100% 16%, 66% 50%, 100% 84%, 84% 100%, 50% 66%, 16% 100%, 0 84%, 34% 50%, 0 16%); }
+.lesson.later .lesson-paper { padding-bottom: 0.6rem; }
+.lesson.laid { animation: laid 0.2s steps(5, end); }
+
+/* From the top edge of the page, and never further than the card. Its nose is on the row of holes, however much there is to read. */
+.arm { position: absolute; left: calc(var(--at, 0.05) * 100%); bottom: 0.1rem; width: 5.4rem; margin-left: -2.7rem; translate: 0 -110%; pointer-events: none; filter: drop-shadow(var(--shadow)); }
+.arm svg { display: block; width: 100%; }
+.arm svg + svg { position: absolute; left: 0; top: 0; }
+.arm .closed { visibility: hidden; }
+.arm.reaching { animation: reach 0.62s step-end; }
+.arm.reaching .open { animation: bite-open 0.62s step-end; }
+.arm.reaching .closed { animation: bite-closed 0.62s step-end; }
+@keyframes reach {
+  0% { translate: 0 -70%; } 9% { translate: 0 -36%; } 18% { translate: 0 -10%; } 27% { translate: 0 0; }
+  48% { translate: 0 1%; } 58% { translate: 0 -5%; } 70% { translate: 0 -24%; } 82% { translate: 0 -56%; } 92% { translate: 0 -88%; } 100% { translate: 0 -110%; }
+}
+@keyframes bite-open { 0% { visibility: visible; } 45% { visibility: hidden; } 70% { visibility: visible; } }
+@keyframes bite-closed { 0% { visibility: hidden; } 45% { visibility: visible; } 70% { visibility: hidden; } }
+.less-motion .arm { display: none; }
+
+.pointer { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.pointer path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 0.56rem; stroke: var(--sheet); }
+.pointer .shadow { stroke: var(--cast); translate: 0.14rem 0.18rem; }
+.pointer .red { stroke: var(--red); stroke-width: 0.26rem; }
+.pointer .knot { stroke-width: 1.15rem; }
+.pointer .red.knot { stroke-width: 0.8rem; }
+
+/* Between lessons. The paper fills up with what has been saved. */
+.prospect { position: relative; display: flex; gap: 0.7rem; align-items: baseline; padding: 0.42rem 1.1rem 0.62rem; white-space: nowrap; }
+.prospect b { font-size: 1.1rem; }
+.prospect .saved { position: absolute; left: 0; bottom: 0; height: 0.26rem; width: var(--saved, 0%); background: var(--brass); }
+
+/* While a lesson asks for something, its string is the only red on the page. */
+.ui.calm .ticket.go { --bg: var(--sheet); color: var(--ink); }
+.ui.calm .ticket.go :is(kbd, small) { color: var(--quiet); }
+.ui.calm .goal.go .notches i { --sheet-shade: inherit; --ink: inherit; }

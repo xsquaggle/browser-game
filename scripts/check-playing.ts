@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 import type {} from '../src/dev/test-interface.ts';
 import { nameOf } from '../src/interface/names.ts';
 import { mainStrip, rollCells, writeSave } from '../src/sim/index.ts';
+import { newPlayer, oldHands } from './interface/lessons.ts';
 import { firstView, fittings, guidance, letters, nightPapers, shafts, speech } from './interface/playing.ts';
 import { collectProblems, launchBrowser } from './lib/browser.ts';
 import { ROOT } from './lib/paths.ts';
@@ -38,6 +39,9 @@ async function main(): Promise<void> {
       await drawOne(page);
     }
     failures.push(...problems.map((problem) => `page: ${problem}`));
+    // Each in a browser that remembers nothing, at the same time.
+    const url = server.resolvedUrls!.local[0]!;
+    await Promise.all([newPlayer(browser, url, expect), oldHands(browser, url, expect)]);
   } finally {
     await browser.close();
     await server.close();

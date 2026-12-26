@@ -714,6 +714,20 @@ start afresh. `hushed` silences them at any other time. Nothing about passengers
 
 To add a line, put it under a condition in `lines.ts`. To add a condition, make the journey reach it.
 
+## Lessons
+
+`src/interface/lessons` shows the conductor's notes. `course.ts` (the first shift) and `later.ts` (what comes up afterwards)
+decide what to say, and touch nothing on the page, so tests can play them. A step ends when the state of the works shows that it was
+done, and everything before it with it. `lessons.ts` finds the thing that a note means on the page, and ties the string to it.
+
+- To add a note, write its words in `src/words/lessons.ts` and an entry in `NOTES` in `later.ts`. They are in order of urgency,
+  come up once each, and never two within 15 seconds.
+- While a note asks for something, the page has the class `calm`, in which no ticket is red, and the Company's notices wait.
+  Only trouble with saving goes first. A new red thing in the interface needs a rule for `.calm`.
+- What the player has learned is kept in the browser beside the settings, and not in the save: `kept.lessons`.
+- `scripts/interface/lessons.ts` plays a newcomer who does what the notes say, with a real mouse. `check:playing` uses it, and so do
+  the pictures `npm run shots:interface -- lesson-peg` and the like.
+
 ## Saving
 
 `src/storage` keeps one game in localStorage, which, unlike IndexedDB, can still be written while a tab

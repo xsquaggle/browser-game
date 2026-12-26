@@ -17,6 +17,7 @@ import { createState, stateWith, writeSave } from '../../src/sim/index.ts';
 import type { Layout, SimState } from '../../src/sim/index.ts';
 import { collectProblems, launchBrowser } from '../lib/browser.ts';
 import { ROOT } from '../lib/paths.ts';
+import { followLessons, play } from './lessons.ts';
 import { underWay } from './playing.ts';
 
 const { values: options, positionals } = parseArgs({
@@ -41,6 +42,8 @@ interface Scene {
   /** A page of the menu to turn to. */
   page?: PageName;
   act?: (page: Page) => Promise<void>;
+  /** Milliseconds into whatever moves on the paper. Without it, all of that has come to rest. */
+  moment?: number;
 }
 
 const early: Layout = {
@@ -143,6 +146,14 @@ const turnOver = (name: string, then: (page: Page) => Promise<void>) => async (p
   await then(page);
 };
 
+/** A new player does what the conductor writes until this note comes, and then for so many seconds more. */
+const taught = (lesson: Parameters<Parameters<typeof followLessons>[2]>[0], seconds: number) => async (page: Page) => {
+  await page.evaluate(() => window.testInterface!.setDrawing(false));
+  await followLessons(page, 8, async (shown) => shown === lesson);
+  await play(page, seconds);
+  await page.evaluate(() => window.testInterface!.setDrawing(true));
+};
+
 /** Plays on until somebody says something, or cranks until then. */
 const untilSaid = (page: Page) => page.evaluate(() => {
   const game = window.testInterface!;
@@ -168,6 +179,30 @@ const scenes: Record<string, Scene> = {
   'minute-1': { layout: null, seconds: 0, sit: true, act: cranking(12, 0) },
   'minute-2': { layout: null, seconds: 0, sit: true, act: cranking(40, 1) },
   'minute-3': { layout: null, seconds: 0, sit: true, act: cranking(75, 2) },
+  // The conductor's notes, and the string to what they mean.
+  'lesson-crank': { layout: null, seconds: 0, sit: true, act: taught('crank', 1) },
+  'lesson-bay': { layout: null, seconds: 0, sit: true, act: taught('crimper', 1) },
+  // The arm has just punched the second one.
+  'lesson-punch': {
+    layout: null,
+    seconds: 0,
+    sit: true,
+    moment: 330,
+    act: async (page) => {
+      await taught('hills', 1)(page);
+      // By now it is over, so it comes once more.
+      await page.evaluate(() => {
+        const arm = document.querySelector<HTMLElement>('.arm')!;
+        arm.classList.remove('reaching');
+        void arm.offsetWidth;
+        arm.classList.add('reaching');
+      });
+    },
+  },
+  'lesson-hill': { layout: null, seconds: 0, sit: true, act: taught('follow', 8) },
+  'lesson-window': { layout: null, seconds: 0, sit: true, act: taught('follow', 26) },
+  'lesson-peg': { layout: null, seconds: 0, sit: true, act: taught('peg', 1) },
+  lessons: { layout: pegs, seconds: 10, page: 'lessons' },
   early: { layout: early, change: (state) => { lock('crimper', 'flocker')(state); state.money = 31; }, seconds: 90 },
   // Four machines hold all the steam there is, and the next boiler can be paid for.
   steam: {
@@ -465,7 +500,13 @@ async function shoot(name: string): Promise<void> {
   // The interface follows the picture, so what it changes in the picture shows one frame later.
   for (let i = 0; i < 2; i++) await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
   // Paper lies still in a picture.
-  await page.evaluate(() => document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).forEach((animation) => animation.finish()));
+  await page.evaluate((moment) => {
+    for (const animation of document.getAnimations()) {
+      if (moment !== undefined) animation.pause();
+      if (moment !== undefined) animation.currentTime = moment;
+      else if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish();
+    }
+  }, scene.moment);
   const file = join(out, `interface-${name}-${options.size}.png`);
   await page.screenshot({ path: file });
   console.log(relative(ROOT, file));

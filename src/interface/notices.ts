@@ -53,8 +53,15 @@ export class Notices {
     if (reason === 'steam') this.#post('no-steam');
   }
 
-  /** `wait` while a scene plays: what happens in it is told afterwards. */
-  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, { saving, wait }: { saving: string; wait: boolean }): void {
+  get isShown(): boolean {
+    return this.#shown !== null;
+  }
+
+  /**
+   * `wait` while a scene plays: what happens in it is told afterwards. `hold` while somebody else has the player's
+   * attention: then only trouble with saving is told.
+   */
+  update(state: ReadonlyState, events: readonly SimEvent[], seconds: number, { saving, wait, hold }: { saving: string; wait: boolean; hold: boolean }): void {
     // Another game starts without anything having been said.
     if (state.tick < this.#tick || (this.#tick < 0 && !state.locomotive)) this.#forget();
     this.#tick = state.tick;
@@ -64,7 +71,8 @@ export class Notices {
     this.#left -= seconds;
     if (this.#shown && this.#left <= 0) this.#putAway();
     if (!this.#shown && this.#left <= -APART) {
-      const next = this.#queue.shift();
+      const urgent = this.#queue.findIndex(({ id }) => id === 'unavailable' || id === 'failing');
+      const [next] = this.#queue.splice(Math.max(0, urgent), hold && urgent < 0 ? 0 : 1);
       if (next) this.#lay(next);
     }
   }

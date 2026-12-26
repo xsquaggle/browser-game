@@ -11,6 +11,7 @@ import type { InterfaceLink } from './index.ts';
 import { Journal } from './journal.ts';
 import type { Kept } from './kept.ts';
 import { MachineLabel } from './label.ts';
+import { Lessons } from './lessons/lessons.ts';
 import { NightLabel } from './night-label.ts';
 import { steamOf } from './machines.ts';
 import { Notices } from './notices.ts';
@@ -47,6 +48,7 @@ export class Hud {
   readonly #hint = new Hint();
   readonly #opening: Opening;
   readonly #ending: Ending;
+  readonly #lessons: Lessons;
   readonly #seat: HTMLButtonElement;
   readonly #seatName = h('span');
   readonly #menu: HTMLButtonElement;
@@ -62,6 +64,7 @@ export class Hud {
     const { builder } = link.view;
     const playCue = link.playCue.bind(link);
     const tell = (text: string) => this.#hint.tell(text);
+    this.#lessons = new Lessons({ view: link.view, kept, save, playCue, tell, page: () => this.root });
     this.#notices = new Notices(kept, save, playCue);
     const dispatch: InterfaceLink['dispatch'] = (command) => {
       const result = link.dispatch(command);
@@ -116,9 +119,10 @@ export class Hud {
       this.#label.tag.string,
       this.#nightLabel.tag.string,
       this.#offers.string,
+      this.#lessons.pointer.root,
       h('div', 'top',
         h('div', 'top-left', this.#board.root, this.#offers.root),
-        h('div', 'top-middle', this.#notices.root),
+        h('div', 'top-middle', this.#notices.root, this.#lessons.root),
         h('div', 'top-right', h('div', 'passes', this.#seat, this.#menu), this.#label.tag.root, this.#nightLabel.tag.root),
       ),
       h('div', 'desk',
@@ -224,17 +228,23 @@ export class Hud {
     const stops = this.#regulator.update(state) || state.arrival !== 'running';
     const urgent = this.#offers.update(state, this.#journal, isStaged ? 0 : seconds);
     const nudged = this.#nudge.update([...this.#regulator.steps, ...this.#offers.steps], {
-      money: state.money, rate: this.#journal.rate(state), seconds, quiet: stops || urgent || seated || isStaged,
+      money: state.money, rate: this.#journal.rate(state), seconds, quiet: stops || urgent || seated || isStaged || this.#lessons.asks,
     });
     this.#rack.update(state, status.tool === 'place' ? status.kind : null, stops || urgent || nudged);
     const chosen = status.tool === 'hand' ? status.selected : null;
     this.#label.update(state, this.#journal, chosen === 'night' ? null : chosen);
     this.#nightLabel.update(state, this.#journal, chosen === 'night', this.#timetable.pointedAt('night'));
-    this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged });
+    this.#notices.update(state, events, seconds, { saving: this.#link.saving.status, wait: isStaged, hold: this.#lessons.isBusy });
+    const isAway = isStaged || this.root.inert || this.#notices.isShown;
+    this.#lessons.update(state, this.#journal, seconds, { bay: this.#opening.bay, isAway });
+    setClass(this.root, 'calm', this.#lessons.isOnlyRed);
 
     this.#passengers.seat = seated ? 'day' : null;
     this.#unsaid = this.#passengers.update(state, events, seconds) ?? this.#unsaid;
-    if (isStaged) this.#speech.hush();
+    if (isStaged || this.#lessons.wantsQuiet) {
+      this.#speech.hush();
+      if (!isStaged) this.#unsaid = null;
+    }
     else if (this.#unsaid) {
       this.#speech.say(this.#unsaid);
       this.#link.view.act(this.#unsaid.voice, this.#unsaid.mood);
@@ -257,7 +267,7 @@ export class Hud {
 
   /** Everything that lies on the picture and stays there for a while. */
   #papers(): DOMRect[] {
-    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#seat, this.#menu, this.#label.tag.root, this.#nightLabel.tag.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
+    const roots = [this.#board.root, this.#offers.root, this.#notices.root, this.#lessons.root, this.#seat, this.#menu, this.#label.tag.root, this.#nightLabel.tag.root, this.#timetable.root, this.#rack.root, this.#regulator.dial];
     return roots.map((root) => root.getBoundingClientRect()).filter(({ width }) => width > 0);
   }
 
