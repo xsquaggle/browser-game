@@ -88,7 +88,9 @@ function nightcap({ main, tassel: [colour, radius], tail, thin: [thick, thin], f
   let done = 0;
   tail.forEach((piece, i) => {
     const at = (y: number) => thick + ((done + y) / total) * (thin - thick);
-    const pieces = knitted([[-0.012, at(0)], [piece, at(piece)]], main, [0, Math.min(PALE, 1 - BAND / piece), 1], 14);
+    // The first piece of a short tail is mostly inside the bend, and a band on it would be a sliver.
+    const bands = i === 0 && piece < thick + BAND ? [0, 1] : [0, Math.min(PALE, 1 - BAND / piece), 1];
+    const pieces = knitted([[-0.012, at(0)], [piece, at(piece)]], main, bands, 14);
     if (i === tail.length - 1) pieces.push(ink(ball(radius, 14, 10).translate(0, piece + radius * 0.75, 0), colour));
     const position = i === 0 ? new Vector3(0, SOFT.y, flop * SOFT.z) : new Vector3(0, tail[i - 1]!, 0);
     parts.push({ ...part, name: `tail-${i + 1}`, parent: i === 0 ? 'hat' : `tail-${i}`, position: position.multiplyScalar(size), geometry: sized(join(...pieces)) });
