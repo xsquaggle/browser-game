@@ -408,6 +408,7 @@ follow from the path. A new one needs a line here first.
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
 | `crane-carriages`, for every new carriage and the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof. `time` is how many seconds ago it let go: the chains fall together | how far the hook is let down, by 7.2 m |
+| `crane-night`, for the night carriage | Height of the house and depth of the carriage, at any x along the works. Its plate holds the middle of the carriage's front | how far the hook is let down, by 36 m. `working` is how far the plate has turned, 0 to 1, and `time` how many seconds ago it let go: the claws slide apart |
 | `mountain-rope`, four while the mountains come down | Beside the rims of their two wheels | not used |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
@@ -587,6 +588,8 @@ game runs on all the while. A new one says what it counts, for how long it lasts
 lights the new bays one after another. Lamps for that come from `lampOver(bay, power)` in `shed-light.ts`: a lamp at any
 other height may shine on the machines and not on the land below them. `mountains.ts` lets the mountains down on ropes behind
 the train, with their wheels and their land, and whoever sits in the carriage sees that from there (`fromTheSeat`).
+`night.ts` turns the night carriage over on its crane, in front of everything, and brings it in below the stops of its rail
+before it goes up to it. Once it hangs (`hung`), its sleepers and their caps get a jolt.
 `station.ts` rides along with the station while its next part unfolds. `viewOf()` picks a view in which neither the train nor
 a machine stands in the way. The lamp that goes along `follows`, so it belongs to every run and shines round the wheels too.
 Once the camera is back, the white cone that calls the player to a bay stands behind the station until it is clear of the train,

@@ -36,3 +36,17 @@ export const CARRIAGE_CRANE = {
   /** Two storeys. */
   down: STOREY * 2,
 } as const;
+
+/** The crane that turns the night carriage over. It holds it by one point, the middle of its front. */
+export const TURNING_CRANE = {
+  /** Height of that point over the stage at first, and how far down it can go. */
+  top: 14,
+  down: 36,
+  /** From there up to the hook: more than half the carriage's length, so that it can go round. */
+  arm: 6.9,
+  /** From the middle of the carriage to its front, and on to the arm that stands before it. */
+  front: 1.18,
+  before: 1.95,
+  /** The bar reaches from the skirt to the eaves, counted from the middle. */
+  bar: { from: -1.25, to: 1.6 },
+} as const;

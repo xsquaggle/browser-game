@@ -1,5 +1,6 @@
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { NIGHT_RAIL } from '../../../models/parts/shed-measures.ts';
 import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, pieceStart, stateWith } from '../../../sim/index.ts';
 import type { Command, Layout, ReadonlyState, SimState } from '../../../sim/index.ts';
 import { CameraDirector } from '../../camera/director.ts';
@@ -13,6 +14,7 @@ import { CALLED } from '../ending/stopping.ts';
 import { Scenes } from '../scenes.ts';
 import { CarriageArrival, hangsAt } from './carriage.ts';
 import { MountainsArrival, hangAt } from './mountains.ts';
+import { BEATS, NightArrival, awayAt, turnedAt } from './night.ts';
 import type { View } from './station.ts';
 import { STAYS, StationArrival, UNFOLDS, lookAt, stationAt, viewOf } from './station.ts';
 import { UndercroftArrival, litAt } from './undercroft.ts';
@@ -34,7 +36,7 @@ function play(start = rich(), { calm = false, seated = false } = {}) {
   director.calm = calm;
   if (seated) director.startInCarriage();
   const stage = new Group();
-  const scenes = new Scenes(stage, director, [new UndercroftArrival(), new CarriageArrival(), new MountainsArrival(), new StationArrival()]);
+  const scenes = new Scenes(stage, director, [new UndercroftArrival(), new CarriageArrival(), new MountainsArrival(), new NightArrival(), new StationArrival()]);
   const heard: string[] = [];
   const frame = (): Staging => {
     const works = worksOf(sim.state);
@@ -46,6 +48,11 @@ function play(start = rich(), { calm = false, seated = false } = {}) {
   frame();
   return {
     director, scenes, heard, stage, frame,
+    /** As if the night carriage had just been bought. */
+    hang(bay: number): Staging {
+      (sim.state as SimState).night = bay;
+      return frame();
+    },
     buy(command: Command): Staging {
       expect(sim.dispatch(command)).toMatchObject({ ok: true });
       return frame();
@@ -229,6 +236,59 @@ describe('the mountains', () => {
     expect(game.scenes.bare).toBe(false);
     game.run(7);
     expect(game.director.mode).toBe('carriage');
+  });
+});
+
+describe('the night carriage', () => {
+  /** Half its length and half its height, with the middle at 0, and the cellar floor under its place on the rail. */
+  const [LONG, HIGH] = [5.4, 2.17];
+  /** Half its width, and the front of the girder that carries the rail. */
+  const [WIDE, GIRDER] = [1.3, 7.5];
+  const FLOOR = -26 + 20.505;
+  const from = (t: number) => awayAt(t, 34.5);
+  const every = (step: number) => Array.from({ length: Math.round(7 / step) + 1 }, (_, i) => i * step);
+
+  it('is let down standing, hangs still for a moment, and is turned over once', () => {
+    expect(turnedAt(0)).toBe(0);
+    expect(turnedAt(BEATS.turns)).toBe(0);
+    expect(BEATS.turns - BEATS.down).toBeGreaterThan(0.4);
+    expect(from(BEATS.down).y).toBeCloseTo(from(BEATS.turns).y, 3);
+    expect(turnedAt((BEATS.turns + BEATS.turned) / 2)).toBeCloseTo(0.5, 1);
+    expect(turnedAt(6)).toBeCloseTo(1, 3);
+    for (const t of every(0.05)) expect(turnedAt(t)).toBeLessThan(1.03);
+  });
+
+  it('never touches the floor, and is turned in front of everything that hangs there', () => {
+    for (const t of every(0.02)) {
+      const angle = Math.PI * turnedAt(t);
+      const reach = LONG * Math.abs(Math.sin(angle)) + HIGH * Math.abs(Math.cos(angle));
+      const { y, z } = from(t);
+      expect(y - reach, `floor at ${t}`).toBeGreaterThan(FLOOR);
+      if (turnedAt(t) < 0.97) expect(z, `in front at ${t}`).toBeGreaterThan(4);
+      // It goes in under the rail, lower than the stops at its ends, and only then up to it.
+      if (t < BEATS.under && z < GIRDER - NIGHT_RAIL.z + WIDE) expect(y, `under the rail at ${t}`).toBeLessThan(-0.5);
+    }
+    expect(from(BEATS.meets)).toEqual({ y: 0, z: 0 });
+  });
+
+  it('is told to the rest of the picture until the crane has gone, and only when it is new', () => {
+    const game = play(rich('loop'));
+    expect(game.hang(7).night).toMatchObject({ x: 0, turned: 0, hung: false });
+    expect(game.director.mode).toBe('shot');
+    expect(game.run(5.3).night).toMatchObject({ y: 0, z: 0, hung: true });
+    expect(game.run(3).night).toBeUndefined();
+    expect(game.director.mode).toBe('shed');
+    expect(game.hang(4).night).toBeUndefined();
+    expect(game.heard).toEqual(['crane', 'gear-in', 'coupled', 'gear-out']);
+  });
+
+  it('hangs at once if the player rolls it away', () => {
+    const game = play(rich('loop'));
+    game.hang(7);
+    expect(game.run(2).night).toBeDefined();
+    expect(game.hang(4).night).toBeUndefined();
+    expect(game.run(1).night).toBeUndefined();
+    expect(game.director.mode).toBe('shed');
   });
 });
 

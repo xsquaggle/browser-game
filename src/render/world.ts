@@ -92,6 +92,8 @@ export class World {
   readonly #fixtures = new Fixtures(this.stage.content);
   readonly #drive = new Drive(this.stage.content);
   readonly #night = new NightCarriage();
+  /** Whether the scene that brings it has hung it up yet, or null while there is none. */
+  #nightHung: boolean | null = null;
   readonly #bell = new Bell();
   readonly #passengers = new Passengers(this.stage.content);
   readonly #sleepers = new Sleepers(this.stage.content);
@@ -187,6 +189,8 @@ export class World {
     const { hovered, selected, tool } = builder.status;
     const highlight = selected === 'night' ? 1 : hovered === 'night' && tool === 'hand' ? 0.6 : 0;
     this.#night.sync(state, builder.nightHeldAt, highlight, this.#moment.now, seconds, staging);
+    if (staging.night?.hung && this.#nightHung === false) this.#sleepers.jolt();
+    this.#nightHung = staging.night?.hung ?? null;
     this.#fixtures.night = this.#night.parts;
   }
 

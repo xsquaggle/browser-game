@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { stitchLands } from '../../techart/effects/splice.ts';
 import * as crane from '../../techart/animations/crane.animation.ts';
 import * as carriageCrane from '../../techart/animations/crane-carriages.animation.ts';
+import * as nightCrane from '../../techart/animations/crane-night.animation.ts';
 import * as frame from '../../techart/animations/return-frame.animation.ts';
 import * as roll from '../../techart/animations/roll.animation.ts';
 import * as shears from '../../techart/animations/shears.animation.ts';
@@ -9,7 +10,7 @@ import * as splicer from '../../techart/animations/splicer.animation.ts';
 import * as wall from '../../techart/animations/undercroft-wall.animation.ts';
 import { LAND_TOP } from '../measures.ts';
 import { LOW } from '../return-frame.model.ts';
-import { CARRIAGE_CRANE, CRANE } from './crane-measures.ts';
+import { CARRIAGE_CRANE, CRANE, TURNING_CRANE } from './crane-measures.ts';
 import { HAMMER_SET, ROLL, TRIP_DROP, rollRadius } from './roll-measures.ts';
 import { SHEARS } from './shears-measures.ts';
 import { SHED } from './shed-measures.ts';
@@ -51,6 +52,7 @@ it('holds the carriages where their rings are', () => {
   expect(carriageCrane.FROM).toBeCloseTo(CARRIAGE_CRANE.rings.y + CARRIAGE_CRANE.above, 9);
   expect(carriageCrane.DOWN).toBeCloseTo(CARRIAGE_CRANE.down, 9);
   expect(carriageCrane.CHAIN).toEqual({ aside: CARRIAGE_CRANE.rings.x, below: CARRIAGE_CRANE.above });
+  expect([nightCrane.TOP, nightCrane.DOWN, nightCrane.HOOK]).toEqual([TURNING_CRANE.top, TURNING_CRANE.down, TURNING_CRANE.arm]);
 });
 
 it('brings the shears from their case to the edge of the stage', () => {
