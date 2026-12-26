@@ -43,9 +43,9 @@ export abstract class Arrival implements Scene {
   protected abstract count(state: ReadonlyState): number;
   /** Writes what the camera sees, `t` seconds after it was bought. */
   protected abstract look(frame: SceneFrame, t: number, pose: CameraPose): void;
-  /** Whether something solid lies on the way there. Asked once, as it comes. */
-  protected cuts(_frame: SceneFrame): boolean {
-    return false;
+  /** How the camera gets there: with a cut if something solid lies on the way, and not at all if there is nothing to see. Asked once, as it comes. */
+  protected way(_frame: SceneFrame): 'glide' | 'cut' | 'none' {
+    return 'glide';
   }
   /** What is different in the picture until then, and what the scene brings along. */
   protected abstract stage(frame: SceneFrame, t: number, props: Props): Staging;
@@ -66,9 +66,10 @@ export abstract class Arrival implements Scene {
     if (!this.#props) {
       this.#props = new Props(stage);
       const { mode } = director;
-      this.#cuts = this.cuts(frame);
+      const way = this.way(frame);
+      this.#cuts = way === 'cut';
       this.look(frame, t, this.#pose);
-      if (!frame.calm && mode !== 'shot' && !(this.fromTheSeat && mode === 'carriage')) {
+      if (way !== 'none' && !frame.calm && mode !== 'shot' && !(this.fromTheSeat && mode === 'carriage')) {
         this.#from = mode;
         // Of no length, so that it is held, and whoever takes hold of the camera gets it.
         director.play({ seconds: 0, frame: (pose) => void copyPose(pose, this.#pose) }, { then: 'hold', cut: this.#cuts || mode === 'carriage', glide: GLIDE });

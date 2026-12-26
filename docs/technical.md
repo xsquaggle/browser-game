@@ -390,7 +390,7 @@ follow from the path. A new one needs a line here first.
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
 | `crane-carriages`, for every new carriage and the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof. `time` is how many seconds ago it let go: the chains fall together | how far the hook is let down, by 7.2 m |
-| `mountain-rope`, four while the mountains come down | On a corner of the frame of the mountains | not used |
+| `mountain-rope`, four while the mountains come down | Beside the rims of their two wheels | not used |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
 The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the

@@ -17,23 +17,32 @@ import { Arrival } from './arrival.ts';
 
 /** Seconds after they were bought: they come into the picture, stand, and the ropes go up. */
 const COMES = 0.2;
+/** So long, and at this height. */
+const HELD = 2.3;
+const HOLD = 11.8;
 const STANDS = 4.3;
 const LETS_GO = 4.8;
 const GONE = 6.2;
 
 /** Metres from which they are let down, out of sight. */
 const HOISTED = 44;
-/** The corners of their frame, on top of the girders under the land, counted from the house. */
-const EYE = LEVEL.stage - 0.3;
-const CORNERS = [1.2, RUN - 1.2].flatMap((x) => [-1, 1].map((side) => ({ x, z: MOUNTAINS_Z + side * (MOUNTAIN_WIDTH / 2 + 0.35) })));
+/** Where they are held, counted from the house: by the rims of both wheels. Nearer to the middle, the ropes would end behind the train and seem to hold that. */
+const ASIDE = 6.5;
+const EYE = LEVEL.stage - 2.3;
+const CORNERS = [-ASIDE, RUN + ASIDE].flatMap((x) => [-1, 1].map((side) => ({ x, z: MOUNTAINS_Z + side * (MOUNTAIN_WIDTH / 2 + 0.35) })));
 
 const matrix = new Matrix4();
 const at = new Vector3();
 
-/** Metres over their place. Fast, then careful, and at the end they sink into their springs. */
+/**
+ * Metres over their place. They come into the picture and are held for a moment, with the peaks clear of the train, so that
+ * everybody sees what it is. Then they go all the way down, and hop once as they land.
+ */
 export function hangAt(t: number): number {
+  if (t < HELD) return HOLD + (HOISTED - HOLD) * (1 - share(t, COMES, HELD)) ** 1.7;
+  if (t < STANDS) return HOLD * (1 - ease(share(t, HELD, STANDS)) ** 1.15);
   const since = t - STANDS;
-  return since < 0 ? HOISTED * (1 - share(t, COMES, STANDS)) ** 1.8 : -0.07 * Math.exp(-5 * since) * Math.sin(15 * since);
+  return 0.32 * Math.exp(-4.5 * since) * Math.abs(Math.sin(11 * since));
 }
 
 export class MountainsArrival extends Arrival {
@@ -49,11 +58,11 @@ export class MountainsArrival extends Arrival {
   }
 
   protected look({ works: { stage } }: SceneFrame, t: number, pose: CameraPose): void {
-    // All of it at once, from the cellar to the sky, or nobody sees how large it is.
+    // All of it at once, from the feet on the cellar floor to the sky, or nobody sees how large it is.
     const u = ease(share(t, 1.5, 5.7));
     at.set(stage.from, stage.y, 0);
-    pose.eye.set(mix(17, 20, u), mix(1, 3, u), mix(62, 55, u)).add(at);
-    pose.target.set(mix(18.5, 20.5, u), mix(-3.2, -1.5, u), -4).add(at);
+    pose.eye.set(mix(17, 20, u), 1, 62).add(at);
+    pose.target.set(mix(18.5, 20.5, u), -3.2, -4).add(at);
     pose.fov = 40;
     pose.shift.x = pose.shift.y = 0;
   }

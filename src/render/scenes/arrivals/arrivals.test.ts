@@ -1,6 +1,6 @@
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, stateWith } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, stateWith } from '../../../sim/index.ts';
 import type { Command, Layout, SimState } from '../../../sim/index.ts';
 import { CameraDirector } from '../../camera/director.ts';
 import { createPose } from '../../camera/pose.ts';
@@ -282,9 +282,9 @@ describe('the station', () => {
       const { path } = sim.state.strips[0]!;
       const { stage } = worksOf(sim.state);
       const bays = MACHINES.map(({ run, bay }) => frameAt(path, bayPlace(path, run, bay)!, new Matrix4()).invert());
-      const seen = new Set<View>();
+      const seen = new Set<View | null>();
       /** Everything on the way there, four times a second, for one lap. */
-      const places: number[] = [], views: View[] = [];
+      const places: number[] = [], views: (View | null)[] = [];
       for (let i = 0; i < (4 * 60 * 58) / speed + 4 * STAYS; i++) {
         sim.fastForward(TICKS_PER_SECOND / 4);
         places.push(stationAt(sim.state, sim.state.tick)!);
@@ -293,6 +293,7 @@ describe('the station', () => {
       for (let start = 0; start + 4 * STAYS < places.length; start++) {
         const view = views[start]!;
         seen.add(view);
+        if (!view) continue;
         // From the front it may glide behind the locomotive as the camera is about to leave.
         const [from, to] = view === 'front' ? [1.25, 3.5] : [0, STAYS];
         for (let t = from; t <= to; t += 0.25) {
@@ -306,9 +307,11 @@ describe('the station', () => {
           const { x, y } = point.lerpVectors(pose.eye, pose.target, (TRAIN_SIDE - pose.eye.z) / (pose.target.z - pose.eye.z));
           const hidden = pose.eye.z > TRAIN_SIDE && Math.abs(pose.target.y - stage.y) < 2 && x > stage.from + 17 && x < stage.from + 40 && y > stage.y - 1;
           expect(hidden, `${where}, behind the train`).toBe(false);
+          const section = places[start + t * 4]! / CELLS_PER_SECTION;
+          if (view === 'front') expect(section > 8 && section < 16, `${where}, behind the spokes of the Great Wheel`).toBe(false);
         }
       }
-      expect([...seen].sort()).toEqual(parts === 2 ? expect.arrayContaining(['board', 'board-ahead', 'front', 'wheel']) : expect.arrayContaining(['ahead', 'along', 'close', 'front', 'wheel']));
+      expect([...seen].sort()).toEqual(parts === 2 ? expect.arrayContaining(['board', 'board-ahead', 'front', null]) : expect.arrayContaining(['ahead', 'along', 'close', 'front', null]));
     }
   });
 });
