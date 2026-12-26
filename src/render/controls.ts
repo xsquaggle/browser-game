@@ -9,6 +9,8 @@ import type { Works } from './works.ts';
 
 /** Pixels that the pointer may wander during a click. */
 const CLICK_SLOP = 5;
+/** Milliseconds within which two clicks are one double click, for nearly everybody. */
+const DOUBLE_CLICK = 500;
 /** Degrees that the camera swings per pixel. */
 const SWING = 0.22;
 /** Zoom per pixel of wheel travel. One notch of a common mouse is 100. */
@@ -58,6 +60,8 @@ export class Controls {
   /** Until the pointer moves again, the arrow keys carry the machine in hand, or it waits. */
   #still = false;
   #tool: BuildStatus['tool'] = 'hand';
+  /** When a click last chose another machine. */
+  #choseAt = -Infinity;
   #state: ReadonlyState | null = null;
   #works: Works | null = null;
 
@@ -181,7 +185,7 @@ export class Controls {
     } else if (gesture.type === 'orbit' && !wandered) {
       this.#builder.cancel();
     } else if (gesture.type === 'press') {
-      this.#click(event.shiftKey);
+      this.#click(event);
     }
   };
 
@@ -308,7 +312,7 @@ export class Controls {
     return this.#handles.find((handle) => this.#isInReach(handle) && ray.intersectsBox(handle.reach(this.#state!, this.#works!)!)) ?? null;
   }
 
-  #click(again: boolean): void {
+  #click({ shiftKey: again, timeStamp }: PointerEvent): void {
     if (!this.#state) return;
     if (this.#director.mode === 'shot') this.#director.takeControl();
     if (this.#director.mode !== 'shed') return;
@@ -316,7 +320,11 @@ export class Controls {
       this.#director.enterCarriage();
       return;
     }
+    // The second half of a double click must not turn a peg of the machine that the first one has chosen.
+    if (this.#builder.peg && timeStamp - this.#choseAt < DOUBLE_CLICK) return;
+    const before = this.#builder.status.selected;
     this.#builder.click(this.#state, again);
+    if (this.#builder.status.selected !== before) this.#choseAt = timeStamp;
   }
 
   #cursor(aiming: boolean): string {

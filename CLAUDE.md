@@ -22,6 +22,7 @@ Read the documents that apply to your task before you start:
 | `npm run check:saving` | Closes and reopens the game in Chrome, and tries damaged saves and two tabs. |
 | `npm run check:playing` | Plays in the browser with a real mouse and keyboard: camera, placing, moving and removing machines. |
 | `npm run check:budgets` | Holds the fullest factory to the budgets: draw calls, triangles, our own time per frame, memory. |
+| `npm run measure` | The true frame rate, on a computer with a graphics card and a screen. Opens a window for about three minutes. |
 | `npm run check:audio` | Loads and plays every sound in Chrome, and measures loudness, peaks, timing and silence. Add `-- --save <folder>` for WAV files to listen to. |
 | `npm run shots` | Pictures from every named viewpoint, into `screenshots/`. Add `-- --view window --scenario loop`. |
 | `npm run shots:model -- <id>` | One model on a turntable from every side, and all of it on one sheet, `model-<id>.png`. `all` does every model. |
@@ -34,7 +35,7 @@ The listening room plays every sound at any belt speed: `npm start`, then open `
 
 The browser scripts use the Chrome at `CHROME_PATH`, or the installed one. With `FIREFOX_PATH` set, all but
 `check:saving` and `check:audio` run in that Firefox, which needs a screen: `xvfb-run -a npm run check:playing`. They render without a
-GPU, so never quote a frame rate from them. They fail on a blank frame, a page error or a frame over
+GPU, so never quote a frame rate from them, only from `npm run measure`. They fail on a blank frame, a page error or a frame over
 budget. A pass does not mean that it looks right, so open the pictures.
 
 ## Who owns what
