@@ -76,7 +76,9 @@ function traits(s: Situation, { layout, outcome }: Found): Map<string, number> {
   for (const m of layout.machines) put(`${m.kind}@${RUNS[places[m.at]!.run]}`, 1);
   for (const m of layout.far) put(`${m.kind}@mountains`, 1);
   const machines = layout.machines.length + layout.far.length;
-  for (const [name, share] of Object.entries(outcome.scenes)) put(`shows ${name}`, share * machines);
+  const day = machines * (1 - outcome.night);
+  for (const [name, share] of Object.entries(outcome.scenes)) put(`shows ${name}`, share * day);
+  for (const [name, share] of Object.entries(outcome.nightScenes)) put(`shows ${name} at night`, share * machines * outcome.night);
   return counts;
 }
 

@@ -5,7 +5,7 @@
  */
 import { number, type Kind } from './content.ts';
 import {
-  buildPath, canStand, FEELERS, isFeeler, run, runFar, RUNS, steamUsed, takes,
+  buildPath, canStand, COLUMNS, nightTakes, FEELERS, isFeeler, run, runFar, RUNS, steamUsed, takes,
   type Fitting, type Layout, type Machine, type Outcome, type Path, type Phase, type Rules,
 } from './rules.ts';
 
@@ -23,6 +23,8 @@ export interface Situation {
   parts: readonly Fitting[];
   fittings: number;
   fastRuns: number;
+  /** Whether a night carriage hangs on the return run. */
+  night: boolean;
 }
 
 export interface Found {
@@ -71,7 +73,7 @@ export function look(outcome: Outcome): string {
   return main.map(([name]) => name).sort().join(', ') || 'a bit of everything';
 }
 
-/** How the land is made different from the last lap. */
+/** How a place is made to look different from when it was last seen. */
 export function refresh(layout: Layout, path: Path, outcome: Outcome): string {
   const uses = new Set<string>();
   for (const m of layout.machines) {
@@ -92,6 +94,12 @@ export function fits(rules: Rules, s: Situation, l: Layout): boolean {
   if (l.speed < SLOWEST || l.speed > s.maxSpeed || steamUsed(rules, l) > s.steam) return false;
   if (l.far.length && !s.far) return false;
   if (bits(l.fast ?? 0) > s.fastRuns) return false;
+  if ((l.night !== undefined) !== s.night) return false;
+  if (l.night !== undefined && (l.night < 1 || l.night > COLUMNS - 2)) return false;
+  if (l.night !== undefined) for (const m of l.machines) {
+    const p = pathOf(s.phase).places[m.at];
+    if (p?.run === 3 && nightTakes(rules, l.night, p.column)) return false;
+  }
   let fitted = 0;
   for (const m of l.machines) if (m.fit) {
     if (!takes(m.kind, m.fit)) return false;
@@ -189,6 +197,7 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
     const l: Layout = {
       machines: [], far: [], speed: SLOWEST + Math.floor(rnd() * (s.maxSpeed - SLOWEST + 1)),
     };
+    if (s.night) l.night = 1 + Math.floor(rnd() * (COLUMNS - 2));
     for (let k = 0; k < 8; k++) add(l.machines, pathOf(s.phase));
     return l;
   };
@@ -200,6 +209,10 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
     for (let i = 1 + Math.floor(rnd() * 3); i > 0; i--) {
       if (!onlyFar && s.fittings && l.machines.length && rnd() < 0.2) {
         refit(l.machines);
+        continue;
+      }
+      if (!onlyFar && s.night && rnd() < 0.06) {
+        l.night = rnd() < 0.5 ? Math.max(1, Math.min(COLUMNS - 2, l.night! + (rnd() < 0.5 ? 1 : -1))) : 1 + Math.floor(rnd() * (COLUMNS - 2));
         continue;
       }
       if (!onlyFar && s.fastRuns && rnd() < 0.05) {
@@ -242,6 +255,10 @@ export function variations(s: Situation, rnd: () => number, plans: Machine[][]) 
       ...from, machines: from.machines.map((m) => ({ ...m })), far: from.far.map((m) => ({ ...m })),
     };
     for (let i = 1 + Math.floor(rnd() * 2); i > 0; i--) {
+      if (s.night && rnd() < 0.06) {
+        l.night = 1 + Math.floor(rnd() * (COLUMNS - 2));
+        continue;
+      }
       if (s.fastRuns && rnd() < 0.05) {
         shift(l);
         continue;
@@ -280,8 +297,14 @@ export function search(
     const old = found.get(niche);
     if (!old || outcome.fares > old.outcome.fares) found.set(niche, { layout, outcome, niche });
   };
-  offer({ machines: [], far: [], speed: SLOWEST });
-  for (const l of starts) offer(l);
+  offer({ machines: [], far: [], speed: SLOWEST, ...(s.night && { night: 8 }) });
+  for (const l of starts) {
+    offer(l);
+    if (s.night && l.night === undefined) for (let c = 1; c < COLUMNS - 1; c++) offer({ ...l, night: c, machines: l.machines.filter((m) => {
+      const p = pathOf(s.phase).places[m.at]!;
+      return !(p.run === 3 && nightTakes(rules, c, p.column));
+    }) });
+  }
   for (let i = 0; i < 300; i++) offer(fresh());
   let all: Found[] = [];
   for (let i = 0; i < tries; i++) {
@@ -325,5 +348,5 @@ export function describe(phase: Situation['phase'], layout: Layout): string {
   const path = pathOf(phase);
   const far = layout.far.length ? ` || mountains: ${list(layout.far, FAR_PATH)}` : '';
   const fast = RUNS.filter((_, run) => ((layout.fast ?? 0) >> run) & 1);
-  return `speed ${layout.speed}${fast.length ? `, fast ${fast.join(' and ')}` : ''}: ${list(layout.machines, path)}${far}`;
+  return `${layout.night === undefined ? '' : `night at ${layout.night + 1}, `}speed ${layout.speed}${fast.length ? `, fast ${fast.join(' and ')}` : ''}: ${list(layout.machines, path)}${far}`;
 }
