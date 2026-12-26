@@ -291,8 +291,8 @@ export class Feelings {
     const { phase, hat } = person;
     // Sitting up, with an eye on the crank: before the first journey, and again when the land is drawn into the station.
     if (!hasMoved(state) || state.arrival === 'letting-go') return 'waiting';
-    // Nobody sleeps through the arrival.
-    if (state.arrival !== 'running' && state.arrival !== 'stopping') return 'looking';
+    // Nobody sleeps through the arrival. From Stop on, everyone looks out for the station.
+    if (state.arrival !== 'running') return 'looking';
     if (this.#dull <= Math.floor(phase * 3)) return 'looking';
     // He has farmed. He is up before all of them, and never dozes.
     const asleep = hat !== 'cap' && this.#now - this.#dullSince > SLEEPY * (1 + phase);

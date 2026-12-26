@@ -109,7 +109,7 @@ export class Reactions {
     if (strip !== MAIN) return;
 
     // Nobody is bored on the way into the station.
-    if (state.arrival !== 'running' && state.arrival !== 'stopping') this.#wonder = now;
+    if (state.arrival !== 'running') this.#wonder = now;
     if (because === 'repeat') this.#voice('yawn', now, SAME_AGAIN);
     else if (because === 'seen-last-lap') this.#voice('bored', now, SAME_AGAIN);
 

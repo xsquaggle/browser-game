@@ -3,7 +3,7 @@ import { Simulation, TICKS_PER_SECOND, stateWith } from '../../sim/index.ts';
 import type { Remark } from './chatter.ts';
 import { Passengers } from './passengers.ts';
 
-it('falls silent when the train brakes for the station, and starts afresh in the next shed', () => {
+it('falls silent once the player has asked for a stop, and starts afresh in the next shed', () => {
   const state = stateWith({
     phase: 'loop',
     sectionsPerMinute: 24,
@@ -28,7 +28,6 @@ it('falls silent when the train brakes for the station, and starts afresh in the
     return sim.state.stationParts === 6;
   });
   sim.dispatch({ type: 'stop' });
-  expect(ride(() => sim.state.arrival === 'braking')).not.toEqual([]);
   expect(ride(() => sim.state.arrival === 'arrived')).toEqual([]);
   sim.dispatch({ type: 'cut' });
   sim.dispatch({ type: 'next-run', keepsake: sim.state.offered[0]! });

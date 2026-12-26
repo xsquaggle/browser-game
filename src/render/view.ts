@@ -26,6 +26,7 @@ import { StationArrival } from './scenes/arrivals/station.ts';
 import { UndercroftArrival } from './scenes/arrivals/undercroft.ts';
 import { Crossing } from './scenes/ending/crossing.ts';
 import { Braking, Silence } from './scenes/ending/silence.ts';
+import { Stopping } from './scenes/ending/stopping.ts';
 import { Scenes } from './scenes/scenes.ts';
 import { Splice } from './scenes/splice/splice.ts';
 import type { EndingStatus } from './scenes/scenes.ts';
@@ -83,7 +84,7 @@ export class View {
     this.#link = link;
     const handles = [crank(link), regulator(link, () => this.#cues.push('lever')), splicerLever(link), shears(link)];
     this.controls = new Controls(canvas, this.#camera, this.director, this.builder, handles);
-    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Splice(), new Braking(), new Silence(), new Crossing(), new UndercroftArrival(), new CarriageArrival(), new MountainsArrival(), new StationArrival()]);
+    this.scenes = new Scenes(this.#world.stage.content, this.director, [new Splice(), new Stopping(), new Braking(), new Silence(), new Crossing(), new UndercroftArrival(), new CarriageArrival(), new MountainsArrival(), new StationArrival()]);
   }
 
   /** The viewpoints from which there is something to see. The underside is not there before anything hangs. */

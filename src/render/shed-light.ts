@@ -151,6 +151,6 @@ function withPool(lamp: Lamp): Lamp {
 }
 
 function same(a: readonly Lamp[], b: readonly Lamp[]): boolean {
-  const keys = ['x', 'y', 'z', 'power', 'calls'] as const;
+  const keys = ['x', 'y', 'z', 'power', 'calls', 'leans'] as const;
   return a.length === b.length && a.every((lamp, i) => keys.every((key) => lamp[key] === b[i]![key]));
 }

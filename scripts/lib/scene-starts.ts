@@ -159,6 +159,13 @@ export const sceneStarts: Readonly<Record<string, SceneStart>> = {
     seconds: 6,
     every: 0.5,
   },
+  // From Stop until the belt slows down.
+  stop: {
+    starts: { rich: () => building(manyMachines, 6, 134), poor: () => building(twoMachines, 6, 86) },
+    begins: { type: 'stop' },
+    seconds: 24,
+    every: 1.5,
+  },
   silence: {
     starts: { rich: () => arrived(scenarios['arrival']!.start), poor: () => arrived(poor()) },
     seconds: 22,

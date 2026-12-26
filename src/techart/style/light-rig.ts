@@ -22,6 +22,8 @@ export interface Lamp {
    * a machine is dark against it and an empty bay is an open stage. One at a time.
    */
   calls?: boolean;
+  /** Radians by which the cone that `calls` leans to the left, for land that goes round a wheel. It lights nothing then. */
+  leans?: number;
   /** Belongs to no run: it goes along with something that rides the strip, round the wheels too. */
   follows?: boolean;
 }
@@ -330,11 +332,12 @@ export class LightRig {
     // It is a light of its own, so it lights its whole bay whatever the lamps beside it do.
     const call = lamps.find((lamp) => lamp.calls && lamp.power > 0);
     this.#call.visible = call !== undefined;
-    this.#calling.row = call ? rowOf(call) : -1;
+    this.#calling.row = call && !call.leans ? rowOf(call) : -1;
     if (call) {
       this.#calling.light.set(call.x, call.y, call.z, call.up ? -call.power : call.power);
       this.#call.position.copy(call);
       this.#call.scale.set(call.power, call.up ? -1 : 1, call.power);
+      this.#call.rotation.z = call.leans ?? 0;
     }
   }
 

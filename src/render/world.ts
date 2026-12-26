@@ -275,9 +275,10 @@ export class World {
     this.#drums.begin();
     this.#lamps?.begin();
     this.#strips.headroom.begin();
-    const lamps: Lamp[] = [...staged];
     const { stage } = worksOf(state);
     const marked = this.markedBay && findBay(state, this.markedBay);
+    // There are never two cones at once, and a bay that calls goes first.
+    const lamps: Lamp[] = staged.filter(({ calls }) => !calls || !marked);
     for (const { batch } of this.#machines.values()) batch.begin();
     const { preview } = builder;
     // Where the machine in hand would go, or else the bay that calls for it.

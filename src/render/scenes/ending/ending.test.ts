@@ -1,17 +1,19 @@
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CELL_LENGTH, Simulation, TICKS_PER_SECOND, cellCount, hasArrived, stateWith } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, Simulation, TICKS_PER_SECOND, cellCount, hasArrived, pieceStart, stateWith } from '../../../sim/index.ts';
 import type { Placed, SimState } from '../../../sim/index.ts';
 import { CameraDirector } from '../../camera/director.ts';
 import { pointOn } from '../../route.ts';
 import type { Staging } from '../../staging.ts';
 import { worksOf } from '../../works.ts';
+import { stationAt } from '../arrivals/station.ts';
 import { Scenes } from '../scenes.ts';
 import { Crossing } from './crossing.ts';
 import { Lay } from './lay.ts';
 import { BEATS, CARD, CAR_PITCH, JOURNEY, NEXT_DOOR, STANDS, STOREY, carAt, craneAt, railheadAt, rolledAt, runOutAt, setDownAt, whenRolled } from './plan.ts';
 import { shears } from './by-hand.ts';
 import { Braking, SILENCE, Silence } from './silence.ts';
+import { CALLED, Stopping } from './stopping.ts';
 
 const STEP = 1 / 60;
 const times = (from: number, to: number, step = STEP) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
@@ -43,7 +45,7 @@ function cut(carriage = 2): SimState {
 function play(state: SimState, calm = false) {
   const director = new CameraDirector(new PerspectiveCamera());
   director.calm = calm;
-  const scenes = new Scenes(new Group(), director, [new Braking(), new Silence(), new Crossing()]);
+  const scenes = new Scenes(new Group(), director, [new Stopping(), new Braking(), new Silence(), new Crossing()]);
   const heard: string[] = [];
   const at = (seconds: number): Staging => {
     state.tick = state.arrivalSince + Math.floor(seconds * TICKS_PER_SECOND) + 1;
@@ -159,7 +161,7 @@ describe('the last scene', () => {
       expect(card).toBe(t >= CARD);
       if (line !== said.at(-1)) said.push(line);
     }
-    expect(said).toEqual([null, 2, null, 3, null, 4, null, 5, null]);
+    expect(said).toEqual([null, 3, null, 4, null, 5, null, 6, null]);
   });
 
   it('can be skipped, but not in its first seconds', () => {
@@ -217,12 +219,76 @@ describe('the last scene', () => {
   });
 });
 
+describe('from Stop until the belt slows down', () => {
+  /** A stop asked for `seconds` ago, with the station in the cellar and a long way off. */
+  function called(seconds = 0): SimState {
+    const sim = new Simulation(stateWith({ phase: 'loop', sectionsPerMinute: 16, stationParts: 6, machines: MACHINES, levels: { gearing: 1 } }));
+    const cellar = pieceStart(sim.state.strips[0]!.path, 'floor')! + 2 * CELLS_PER_SECTION;
+    while (Math.abs(stationAt(sim.state, sim.state.tick)! - cellar) > 1) sim.step();
+    expect(sim.dispatch({ type: 'stop' }).ok).toBe(true);
+    sim.fastForward(seconds * TICKS_PER_SECOND);
+    expect(sim.state.arrival).toBe('stopping');
+    return structuredClone(sim.state) as SimState;
+  }
+
+  it('shows the station within half a second, says where the train will stop, and gives the camera back', () => {
+    const { at, director, scenes, heard } = play(called());
+    director.startInShed();
+    at(0);
+    expect(heard).toEqual(['stop-called']);
+    at(CALLED.goes - 0.1);
+    expect(director.mode).toBe('shed');
+    for (const t of times(CALLED.goes, CALLED.back - 0.1)) at(t);
+    expect(director.mode).toBe('shot');
+    at(CALLED.said + 0.1);
+    expect(scenes.ending).toEqual({ line: 0, card: false, bare: false });
+    at(CALLED.back + 0.1);
+    expect(director.mode).toBe('shed');
+    expect(scenes.ending!.line).toBe(0);
+    at(CALLED.silent + 0.1);
+    expect(scenes.ending!.line).toBeNull();
+  });
+
+  it('lights the station from the first moment until the belt slows down, and calls the player to it', () => {
+    const { at } = play(called());
+    for (const t of times(1, 40, 0.5)) {
+      const { lamps } = at(t);
+      expect(lamps!.some(({ follows }) => follows)).toBe(true);
+      // Not in front of the camera while that is there.
+      if (t < CALLED.back) expect(lamps!.some(({ calls }) => calls)).toBe(false);
+    }
+    expect(at(CALLED.back + 1).lamps!.some(({ calls }) => calls)).toBe(true);
+  });
+
+  it('leaves the camera with the player who wants it, or who asked for less motion, or who opens the game later', () => {
+    const early = play(called());
+    early.director.startInShed();
+    early.at(1);
+    expect(early.scenes.skip()).toBe(true);
+    early.at(1.1);
+    expect(early.director.mode).toBe('shed');
+    early.at(1.2);
+    expect(early.director.mode).toBe('shed');
+
+    const calm = play(called(), true);
+    const late = play(called(10));
+    for (const { at, director } of [calm, late]) {
+      director.startInShed();
+      for (const t of times(director === late.director ? 10 : 0, 14, 0.25)) {
+        at(t);
+        expect(director.mode).toBe('shed');
+      }
+    }
+    expect([calm.heard, late.heard]).toEqual([['stop-called'], []]);
+  });
+});
+
 describe('the silence', () => {
   it('leaves the player alone with it, then opens the glass and waits for as long as it takes', () => {
     const { at, scenes, heard } = play(arrived(2));
     expect(at(1).amounts).toEqual({ shears: 0 });
     at(SILENCE.listen + 1);
-    expect(scenes.ending).toEqual({ line: 1, card: false, bare: true });
+    expect(scenes.ending).toEqual({ line: 2, card: false, bare: true });
     for (const t of times(SILENCE.listen + 1, SILENCE.ready + 1, 0.1)) at(t);
     expect(heard).toEqual(['glass', 'shears']);
     const waiting = at(SILENCE.ready + 1).amounts!['shears'];
