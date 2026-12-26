@@ -146,7 +146,7 @@ Now trees take 15 seconds, and what still sways at the window counts half. The s
 | | Trees 10 s | Trees 15 s, swaying counts half |
 |---|---|---|
 | Only the faster belt | +12% | -9% |
-| Then the best single step | fast floor +24% | mallet on the Planter +23%, or the Planter to the ceiling +22% |
+| Then the best single step | fast floor +24% | mallet on the Planter +23%, or the Planter to the first bay of the stage +17% |
 | Then the next | fast stage +13% | fast floor +24% |
 
 Before the splice, a mallet is worth 5% or more in 15 of 27 factories of scripted players whose belt runs at 22 or faster. With trees at 15 seconds
