@@ -158,7 +158,7 @@ rearranged for it, 24 to 69% in eleven of the twelve. The same amount of thought
 
 **Part of the wait was made by this script.** It used to make players leave everything alone for two laps after the splice, until fares
 had settled, and up to 278 seconds of waiting came from that. Now they act as soon as they can pay for something and rethink the whole
-works after one lap. With that alone the longest wait after the splice is 142 seconds, and with the night carriage 131.
+works after one lap. With that alone the longest wait after the splice is 142 seconds, and with the night carriage 121.
 
 ### Pace of a first run
 
@@ -173,18 +173,33 @@ Twelve runs by players who know the rules: planner, casual and hasty with seeds 
 | Mountains | 11:07 | 16:24 |
 | Roll empty, splice | 13:40 | 22:30 |
 | Night carriage | 14:09 | 23:45 |
-| Weather Loft | 15:31 | 25:02 |
-| First part of the station | 16:23 | 25:50 |
-| Arrival begins | 21:25 | 31:49 |
+| Weather Loft | 15:29 | 24:56 |
+| First part of the station | 16:20 | 25:34 |
+| Arrival begins | 20:50 | 31:59 |
 
 From the splice it takes 29 to 75 seconds to the night carriage, and 91 to 152 to the first layout that was made for the loop. When old
-land comes back, fares fall to between 42 and 70% of the first lap's. In eleven of the twelve runs that is still more than before the splice.
+land comes back, fares fall to between 40 and 68% of the first lap's. In eleven of the twelve runs that is still more than before the splice.
 Without the night carriage it is less in six of them, down to 63%.
 
-**The newcomer** takes 40 seconds over every purchase, tries only a handful of arrangements, misjudges more often than not and looks at
-the splice for two minutes before doing anything. Four runs reach the arrival after 33:26 to 36:46, which makes a first run of 36 to 40
-minutes. Without the night carriage the same player needs 40 to 42. For the practised players it hardly changes anything, half of them arrive
-before 25:34 with it and 26:33 without. So it helps those most who are slowest after the splice.
+**The newcomer** is slow, tries next to nothing in the head, mostly misjudges and looks at the splice for five minutes before settling. It is set to
+the pace of the first playtest by somebody who did not know the game, a Claude in a real browser, on the rules without the night carriage:
+
+| | Playtest | Scripted newcomer, same rules | With the night carriage |
+|---|---|---|---|
+| Splice | 15:17 | 17:10 to 21:20 | 17:10 to 21:20 |
+| First part of the station | 29:18 | 26:52 to 36:01 | 28:22 to 36:05 |
+| Arrival begins | 42:45 | 37:33 to 43:48 | 35:07 to 42:10 |
+
+So a first run should take a person 38 to 45 minutes. What cost the playtest most is not in any script: it had the money for the station seven
+and a half minutes before it bought the first part, because nothing had told it that the station is the goal.
+
+**The Weather Loft costs 12,000, not 20,000.** The higher price only kept it from following the night carriage at once, which the lap that it waits
+does as well. For the slowest newcomer it was a wall: arrival after 46:05, and after 42:10 without it.
+
+**By hand it still goes better.** The playtest moved all pegs on by one place once a lap, and that beat every part it could buy. The loop is two
+places longer than a multiple of eight, so every other peg meets itself again on each lap, and one place by hand makes everything new. For a
+simple factory that is worth 46% without the night carriage and 16% with it. A drum that steps on by itself would do the same. In the model it
+leaves the late loop as wide as it is, with six viable layouts in each of two searches against six and four. It is not built.
 
 ## Limits
 
