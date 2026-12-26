@@ -17,15 +17,20 @@ function grown(price: number, count: number): number {
   return Math.round(price);
 }
 
+/** Machines of a kind that come with its unlock: the first one is in the price of its sheet, and a Shaker comes with the splice. */
+function included(kind: string): number {
+  return kind === 'shaker' ? FREE_SHAKERS : Number(PAID_UNLOCKS.some(({ id }) => id === kind));
+}
+
 function priceAfter(kind: string, count: number): number {
-  return kind === 'shaker' && count < FREE_SHAKERS ? 0 : grown(MACHINES.get(kind)!.price, count);
+  return count < included(kind) ? 0 : grown(MACHINES.get(kind)!.price, count);
 }
 
 function bought(state: ReadonlyState, kind: string): number {
   return state.machines.filter((machine) => machine.kind === kind && !machine.given).length;
 }
 
-/** What the next machine of a kind costs. */
+/** What the next machine of a kind costs. Nothing for one that came with its unlock. */
 export function machinePrice(state: ReadonlyState, kind: string): number {
   return priceAfter(kind, bought(state, kind));
 }

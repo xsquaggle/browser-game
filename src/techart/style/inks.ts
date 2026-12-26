@@ -35,6 +35,8 @@ export const inks = {
   bottle: { day: ['#4b9a8f', '#22646a', '#123a55'], night: ['#5ea595', '#1f5a73', '#0f3159', '#4392a0'] },
   /** No lamp finds it: under one it keeps its night body. It is the inside of things, and the plate behind the pegs. */
   navy: { day: ['#3a5b8c', '#1d3768', '#0f1f48'], night: ['#13285c', '#13285c', '#0a1840', '#274684'] },
+  /** The night carriage and nothing else. Two steps lighter than the hall, or it would sink into it. */
+  midnight: { day: ['#5b86d6', '#2f5ab0', '#1d3a80'], night: ['#5f8ade', '#2d4fa6', '#1b2f78', '#4f78cc'] },
   timber: { day: ['#e08a55', '#b9583f', '#6b2a45'], night: ['#e2915c', '#663c5f', '#33224f', '#ab6c68'] },
   plum: { day: ['#95506a', '#64304f', '#361b41'], night: ['#a35c6e', '#432c5e', '#241745', '#77538d'] },
   // Skin.

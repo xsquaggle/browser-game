@@ -5,9 +5,9 @@ import type { InkName } from '../src/techart/style/inks.ts';
 
 const groups: [string, InkName[]][] = [
   ['Land', ['paper', 'cloud', 'kraft', 'lime', 'meadow', 'pine', 'wheat', 'rust', 'lilac']],
-  ['Works', ['vermilion', 'brass', 'bottle', 'navy', 'timber', 'plum', 'dusk']],
+  ['Works', ['vermilion', 'brass', 'bottle', 'navy', 'timber', 'plum', 'dusk', 'midnight']],
   ['People', ['fair', 'tan', 'umber']],
-  ['Light and marks', ['glow', 'bulb', 'pane', 'litPane', 'signal']],
+  ['Light and marks', ['glow', 'bulb', 'globe', 'pane', 'litPane', 'signal']],
   ['Painted sky', ['skyHigh', 'skyMid', 'skyLow', 'skyWarm', 'skyEdge']],
 ];
 const left = 130, wide = 104, gap = 26, tall = 34;
