@@ -1,7 +1,7 @@
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CELLS_PER_SECTION, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, stateWith } from '../../../sim/index.ts';
-import type { Command, Layout, SimState } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, pieceStart, stateWith } from '../../../sim/index.ts';
+import type { Command, Layout, ReadonlyState, SimState } from '../../../sim/index.ts';
 import { CameraDirector } from '../../camera/director.ts';
 import { createPose } from '../../camera/pose.ts';
 import { STACKED } from '../../passengers.ts';
@@ -254,9 +254,31 @@ describe('the station', () => {
     expect(lamp).toMatchObject({ power: 1, follows: true });
     const [later] = game.run(1).lamps!;
     expect(Math.hypot(later!.pool!.x - lamp!.pool!.x, later!.pool!.y - lamp!.pool!.y)).toBeGreaterThan(1.5);
-    expect(game.run(6)).toEqual({});
+    // Once the camera is back, the cone shows where in the works that was.
+    expect(game.director.mode).toBe('shot');
+    expect(game.run(2).lamps!.some(({ calls }) => calls)).toBe(true);
     expect(game.director.mode).toBe('shed');
-    expect(game.heard).toEqual(['place']);
+    expect(game.run(6)).toEqual({});
+    expect(game.heard).toEqual(['station-part']);
+  });
+
+  it('keeps its light behind the spokes of the Great Wheel until it has come out', () => {
+    const sim = new Simulation(begun(3));
+    const { path } = sim.state.strips[0]!;
+    const place = ({ state }: { state: ReadonlyState }) => stationAt(state, state.tick)!;
+    while (Math.abs(place(sim) - pieceStart(path, 'inner-wheel')!) > 1) sim.step();
+    expect(viewOf(sim.state, sim.state.tick)).toBeNull();
+    const game = play(structuredClone(sim.state) as SimState);
+    game.buy(PART);
+    let seconds = 0;
+    while (place({ state: game.state() }) < pieceStart(path, 'ceiling')! + 11 / CELL_LENGTH) {
+      expect(game.run(0.5).lamps!.length).toBeGreaterThan(0);
+      expect(game.director.mode).toBe('shed');
+      seconds += 0.5;
+    }
+    expect(seconds).toBeGreaterThan(5);
+    expect(game.run(1).lamps!.length).toBe(2);
+    expect(game.run(3)).toEqual({});
   });
 
   it('moves evenly also between two ticks and from one lap to the next', () => {

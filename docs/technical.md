@@ -576,6 +576,13 @@ other height may shine on the machines and not on the land below them. `mountain
 the train, with their wheels and their land, and whoever sits in the carriage sees that from there (`fromTheSeat`).
 `station.ts` rides along with the station while its next part unfolds. `viewOf()` picks a view in which neither the train nor
 a machine stands in the way. The lamp that goes along `follows`, so it belongs to every run and shines round the wheels too.
+Once the camera is back, the white cone that calls the player to a bay stands behind the station until it is clear of the train,
+and for a moment more. Round the wheels the cone `leans` with the land. Behind the spokes of the Great Wheel nothing can be
+seen, so there the camera stays with the player, and the light waits until the station has come out.
+
+**From Stop on** (`ending/stopping.ts`) the belt runs until the station comes round, which takes up to a lap. So the camera
+goes to the station at once, a passenger says where the train will stop, and the cone follows the station until the belt slows
+down. `Visit` in `scenes/visit.ts` is such a trip of the camera there and back, for any scene.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.
@@ -682,7 +689,7 @@ With 58 sections it is two higher each time, so patterns shift by two sections p
 Names and descriptions of things in the game are in `src/content/names.ts`, and read from the manifest. `fill(text, { n })` puts values into the gaps.
 
 **Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
-speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `braking`
+speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `stopping`
 on they fall silent by themselves, because the ending has its own lines in `ending.ts`, and after `run-began` they
 start afresh. `hushed` silences them at any other time. Nothing about passengers is saved.
 

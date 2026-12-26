@@ -5,7 +5,7 @@ import { Hearing } from './hearing.ts';
 import { isByNight } from './outlook.ts';
 
 /** From here on, the ending has the word. */
-const SILENT: readonly Arrival[] = ['braking', 'letting-go', 'arrived', 'cut'];
+const SILENT: readonly Arrival[] = ['stopping', 'braking', 'letting-go', 'arrived', 'cut'];
 
 /** The passengers. Watches what goes past the window and says something about it now and then. */
 export class Passengers {

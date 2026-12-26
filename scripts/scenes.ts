@@ -65,6 +65,14 @@ try {
     const loaded = game.load(save);
     if (!loaded.ok) throw new Error(`${loaded.reason}: ${loaded.detail}`);
   }, writeSave(start()));
+  // The papers are measured when the browser shows a frame, and the camera then makes room for them. Until
+  // that is over the view moves by itself, which looked like a fault of the scene.
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(async () => {
+      await new Promise((shown) => requestAnimationFrame(() => requestAnimationFrame(shown)));
+      window.testInterface!.advanceCamera(1);
+    });
+  }
   if (options.seated) {
     await page.evaluate(() => {
       window.testInterface!.moveCamera('sit');

@@ -39,7 +39,7 @@ const BEAM = 53;
 const DARK = CAR_AT - NEXT_DOOR + 10;
 
 /** In the order of `endingLines`, and how many seconds each is there to be read. */
-const LINES = { off: 2, goodbye: 3, question: 4, answer: 5 } as const;
+const LINES = { off: 3, goodbye: 4, question: 5, answer: 6 } as const;
 const SAID_FOR = 2.8;
 /** Seconds after the cut from which on it can be skipped. */
 const MAY_SKIP = 6;

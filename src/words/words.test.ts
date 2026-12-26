@@ -93,7 +93,7 @@ describe('names and descriptions', () => {
 
 describe('the ending', () => {
   it('says very little, and ends on Nearly', () => {
-    expect(endingLines.length).toBeLessThanOrEqual(6);
+    expect(endingLines.length).toBeLessThanOrEqual(7);
     for (const { words: text } of endingLines) expect(words(text)).toBeLessThanOrEqual(6);
     expect(endingLines.at(-1)?.words).toBe('Nearly.');
   });

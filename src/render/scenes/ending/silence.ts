@@ -19,7 +19,7 @@ import type { Framing, SceneShot } from '../shot-list.ts';
 import { ease, share } from './plan.ts';
 
 /** In the order of `endingLines`. */
-const LINES = { nearly: 0, listen: 1 } as const;
+const LINES = { nearly: 1, listen: 2 } as const;
 
 /** The last stretch: everyone is back in the carriage. */
 export class Braking implements Scene {
