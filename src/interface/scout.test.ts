@@ -3,7 +3,7 @@ import { Simulation, stateWith } from '../sim/index.ts';
 import type { Layout } from '../sim/index.ts';
 import { Scout } from './scout.ts';
 
-/** The Crimper meets old scenery on its second lap, so a plough would help it. */
+/** The Crimper meets old scenery on its second lap, so a plough would help it. The Planters have what they need. */
 const works: Layout = {
   phase: 'loop',
   sectionsPerMinute: 36,
@@ -12,10 +12,10 @@ const works: Layout = {
     { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' },
     { kind: 'flocker', run: 'floor', bay: 2 },
     { kind: 'flocker', run: 'floor', bay: 3 },
-    { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101' },
+    { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101', fitting: 'mallet' },
     { kind: 'village-press', run: 'floor', bay: 6, pegs: '01000010' },
     { kind: 'flocker', run: 'stage', bay: 1 },
-    { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110' },
+    { kind: 'planter', run: 'stage', bay: 2, pegs: '11010110', fitting: 'mallet' },
     { kind: 'weather-loft', run: 'stage', bay: 3, pegs: '00001100' },
     { kind: 'shaker', run: 'return', bay: 2, pegs: '10010001' },
   ],
