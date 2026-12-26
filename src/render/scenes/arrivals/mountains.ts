@@ -5,7 +5,6 @@
 import { Matrix4, Vector3 } from 'three';
 import { MOUNTAIN_WIDTH } from '../../../models/measures.ts';
 import { LEVEL, MOUNTAINS_Z, RUN } from '../../../models/parts/shed-measures.ts';
-import { LENGTH } from '../../../techart/animations/mountain-rope.animation.ts';
 import type { ReadonlyState } from '../../../sim/index.ts';
 import type { CameraPose } from '../../camera/pose.ts';
 import { pointsOf } from '../../route.ts';
@@ -63,7 +62,7 @@ export class MountainsArrival extends Arrival {
     const up = hangAt(t);
     const lift = HOISTED * share(t, LETS_GO, GONE) ** 2;
     for (const { x, z } of CORNERS) {
-      props.add('mountain-rope', matrix.makeTranslation(stage.from + x, stage.y + EYE + up + lift, z), { amount: 1 - (up + lift) / LENGTH });
+      props.add('mountain-rope', matrix.makeTranslation(stage.from + x, stage.y + EYE + up + lift, z));
     }
     const path = state.strips.at(-1)!.path;
     if (!this.#route || this.#up !== up) {
