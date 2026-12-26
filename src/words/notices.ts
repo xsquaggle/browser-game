@@ -41,7 +41,7 @@ export const notices = {
   },
   'house-fell': {
     when: 'A house falls anywhere in the works because it did not hold yet, the first time.',
-    text: 'Houses that still swayed have dropped off where the land turns over. The Company suggests an earlier bay. Nobody was in.',
+    text: 'Houses that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed. Nobody was in.',
   },
   mallet: {
     when: 'Something falls because it did not hold yet, and a mallet can be bought. After the notice about what fell.',

@@ -57,9 +57,9 @@ export const ticketReasons = {
   'thin-sheep': 'The flock has gaps. They pay for what they see.',
   'thin-houses': 'The houses have gaps. They pay for what they see.',
   /** What stands there does not hold yet. */
-  'sway-trees': 'Trees that still sway count half. Plant them earlier.',
-  'sway-sheep': 'Sheep that still sway count half. Put them down earlier.',
-  'sway-houses': 'Houses that still sway count half. Put them down earlier.',
+  'sway-trees': 'Swaying trees count half. Plant them earlier, or run slower.',
+  'sway-sheep': 'Swaying sheep count half. Put them earlier, or run slower.',
+  'sway-houses': 'Swaying houses count half. Put them earlier, or run slower.',
   muddle: 'Too much at once. Two things make a view.',
   bare: 'No grass. Hardly a view at all.',
   /** In place of the two about the last lap: at the window, if the night carriage has seen the place since. */
