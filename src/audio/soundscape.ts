@@ -161,9 +161,10 @@ export class Soundscape {
     const time = cell !== undefined ? this.#timeOf(cell) + after : cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
     const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
     let { steps = 0 } = change;
-    if (cue.climbs !== undefined) {
+    if (cue.climbs) {
       const last = this.#climbs.get(name);
-      const climbed = last && time - last.time <= cue.climbs ? last.steps + 1 : 0;
+      const { within, steps: highest = Infinity } = cue.climbs;
+      const climbed = last && time - last.time <= within && last.steps < highest ? last.steps + 1 : 0;
       this.#climbs.set(name, { time, steps: climbed });
       steps += climbed;
     }
