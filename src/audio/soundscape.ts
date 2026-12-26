@@ -6,7 +6,7 @@
  * the moment at which a machine's blow is heard. So the belt is the conductor, and when
  * it stands still there is no beat to play on.
  */
-import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace } from '../sim/index.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND, cellCount, hasArrived, machinePace, speedLimits } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, SimEvent, ThingFell } from '../sim/index.ts';
 import { BeltClock, sameMoment } from './beat/clock.ts';
 import { Meter, gearFor } from './beat/meter.ts';
@@ -67,6 +67,8 @@ export class Soundscape {
   #bar: { index: number; notes: PlannedNote[] } | null = null;
   #running = false;
   #hasRun = false;
+  /** Cells per second before the brakes took hold. Not known for a game that was loaded while they did. */
+  #cruising: number | undefined;
   /** While the belt waits: how many chords have been held, and when the next one is due. */
   #held = { count: 0, next: 0 };
   /** The latest notes of the melody, and those already planned. */
@@ -119,6 +121,7 @@ export class Soundscape {
 
     const still = listener.still ?? false;
     const [main, ...others] = state.strips;
+    if (main && !isWindingDown(state)) this.#cruising = main.speed;
     const waits = state.arrival === 'running' && !still;
     if (main) this.#followBelt(main, listener, waits ? RING : 0.5, now);
     for (const strip of others) {
@@ -161,9 +164,10 @@ export class Soundscape {
     const time = cell !== undefined ? this.#timeOf(cell) + after : cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
     const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
     let { steps = 0 } = change;
-    if (cue.climbs !== undefined) {
+    if (cue.climbs) {
       const last = this.#climbs.get(name);
-      const climbed = last && time - last.time <= cue.climbs ? last.steps + 1 : 0;
+      const { within, steps: highest = Infinity } = cue.climbs;
+      const climbed = last && time - last.time <= within && last.steps < highest ? last.steps + 1 : 0;
       this.#climbs.set(name, { time, steps: climbed });
       steps += climbed;
     }
@@ -521,7 +525,7 @@ export class Soundscape {
     }
     if (isWindingDown(state)) {
       // The band packs up one by one, until only the music box of the first minute is left.
-      const share = (strip.speed * 60) / CELLS_PER_SECTION / state.regulator;
+      const share = strip.speed / (this.#cruising ?? (speedLimits(state).fastest * CELLS_PER_SECTION) / 60);
       const staying = [...working].slice(0, Math.floor(working.size * share));
       return { working: new Map(staying), undercroft: share > 0.6, spliced: share > 0.4, jubilee: false, mountains: false };
     }

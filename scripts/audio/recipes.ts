@@ -168,6 +168,12 @@ export const recipes: readonly Recipe[] = [
     'One single crisp click of a railway ticket punch cutting through card',
     1, 1113, '1e162640-e836-4f44-99e9-a5420dce2dd4', [[2, 0.16, 0.16], [1, 0.55, 0.14]],
   )),
+  // Two takes, because jaws bite and then spring open. The cue puts them together.
+  blow('punch', { highpass: 200 }, request(
+    "One firm squeeze of a heavy steel railway conductor's ticket punch, two quick bright metal clicks right after each other as the jaws bite through thick card and spring open, tiny snip of paper, close microphone, dry, no reverb",
+    1, 4, 1701, 'e5a59b99-ffa0-4804-9002-2602f57df318', [[0, 0.625, 0.11], [2, 0.745, 0.09]],
+    NOT_SHORT + ', ringing, bell',
+  )),
   blow('hover', { highpass: 400 }, short(
     'One very quiet tick of a fingernail on thick card',
     1, 1114, '45830991-6d07-4b52-bc89-fdd5cf041f8a', [[3, 0.755, 0.08]],
@@ -226,6 +232,18 @@ export const recipes: readonly Recipe[] = [
   blow('warning', { tune: 1.0204, highpass: 150, fade: 1.2 }, long(
     'An old electric railway platform bell ringing urgently, clear steady hammer on brass, close microphone',
     4, 2, 1126, '04f9f26a-d816-450f-9322-3067f1388f0d', [[1, 0.27, 3.6]],
+  )),
+  // One stroke, brought to A. The cue strikes it twice.
+  blow('station-bell', { tune: 0.9244, highpass: 300, fade: 0.9 }, request(
+    'A small brass bell on the wall of a country railway station is struck twice by hand, two clear calm single strokes, each left to ring, close microphone, dry, no reverb',
+    3, 4, 1702, '3c294d14-af74-4ad3-ba07-c67c4f59ec8f', [[3, 0, 2]],
+    'music, melody, speech, words, reverb, echo, hum, background noise, alarm, fast ringing, electric bell, church bell, chimes',
+  )),
+  // Only the knock. The paper is that of `open`.
+  blow('stands', { highpass: 60 }, request(
+    'A big sheet of stiff card springs open like a pop-up book and stands up, quick crisp paper unfolding, then one single wooden knock as it locks into place, close microphone, dry, no reverb',
+    2, 4, 1703, '1d4993f8-9df9-4745-98f4-ddb18547d77d', [[0, 1.645, 0.22]],
+    NOT_SHORT + ', bell',
   )),
   phrase('undercroft', { highpass: 32, fade: 1 }, long(
     'Two enormous iron shutters and heavy chains rolling open in a vast hall, deep rumble, a long release of steam at the end',
