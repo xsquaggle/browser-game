@@ -65,9 +65,9 @@ export const windowPlaces: readonly number[] = Array.from(
 
 /**
  * A window outline: round at the top, nearly square at the bottom. Few points, because every
- * window has several frames.
+ * window has several frames. `steps` is the number of pieces in a corner at the top.
  */
-function windowPoints(x: number, y: number, width: number, height: number, round: number): Vector2[] {
+function windowPoints(x: number, y: number, width: number, height: number, round: number, steps: number): Vector2[] {
   const [left, bottom, right, top] = [x - width / 2, y - height / 2, x + width / 2, y + height / 2];
   const small = round * 0.4;
   const corner = (cx: number, cy: number, radius: number, from: number, steps: number) =>
@@ -76,21 +76,21 @@ function windowPoints(x: number, y: number, width: number, height: number, round
       return new Vector2(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
     });
   return [
-    ...corner(right - small, bottom + small, small, -Math.PI / 2, 2),
-    ...corner(right - round, top - round, round, 0, 5),
-    ...corner(left + round, top - round, round, Math.PI / 2, 5),
-    ...corner(left + small, bottom + small, small, Math.PI, 2),
+    ...corner(right - small, bottom + small, small, -Math.PI / 2, Math.round(steps * 0.4)),
+    ...corner(right - round, top - round, round, 0, steps),
+    ...corner(left + round, top - round, round, Math.PI / 2, steps),
+    ...corner(left + small, bottom + small, small, Math.PI, Math.round(steps * 0.4)),
   ];
 }
 
 /** The outline as a hole to cut. */
-export function windowPath(x: number, y: number, width: number, height: number, round = 0.3): Path {
-  return new Path(windowPoints(x, y, width, height, round).reverse());
+export function windowPath(x: number, y: number, width: number, height: number, round = 0.3, steps = 5): Path {
+  return new Path(windowPoints(x, y, width, height, round, steps).reverse());
 }
 
 /** The same outline, filled in. */
-export function windowShape(x: number, y: number, width: number, height: number, round = 0.3): Shape {
-  return new Shape(windowPoints(x, y, width, height, round));
+export function windowShape(x: number, y: number, width: number, height: number, round = 0.3, steps = 5): Shape {
+  return new Shape(windowPoints(x, y, width, height, round, steps));
 }
 
 /**

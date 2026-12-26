@@ -343,12 +343,17 @@ function sit(input: AnimationInput, child: boolean): void {
 }
 
 const bodyTurn = (angle: Euler): Euler => angle.set(now.tip, -now.turn, -now.lean);
+const headTurn = (angle: Euler): Euler => angle.set(now.tilt, -now.look, -now.nod);
 const armTurn = (angle: Euler, up: number, out: number, inwards: number, side: 1 | -1): Euler => angle.set(-side * out, side * inwards, up);
 
 const arm = (pose: PartPose, up: number, out: number, inwards: number, long: number, side: 1 | -1): void => {
   armTurn(pose.rotation, up, out, inwards, side);
   pose.scale.y = 1 + long;
 };
+
+/** How the body of whoever was posed last is turned, seen from the seat, and how the head on it is. */
+export const bodyFrame = (out: Quaternion): Quaternion => out.setFromEuler(bodyTurn(angles));
+export const headFrame = (out: Quaternion): Quaternion => bodyFrame(out).multiply(turned.setFromEuler(headTurn(angles)));
 
 /** All twelve share this. Children do some things standing on the bench. */
 export const passengerAnimation = (child: boolean): Animation => ({
@@ -360,7 +365,7 @@ export const passengerAnimation = (child: boolean): Animation => ({
     pose.scale.y = 1 + now.breath;
   },
   head(pose) {
-    pose.rotation.set(now.tilt, -now.look, -now.nod);
+    headTurn(pose.rotation);
   },
   hat(pose) {
     pose.position.y = now.hatUp;

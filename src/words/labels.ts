@@ -41,6 +41,8 @@ export const regulator = {
   /** The last notch, once the station is finished. */
   stop: 'Stop',
   letGo: 'Let go',
+  /** From Stop until the station has come round. */
+  waiting: 'Station in {n} s',
 } as const;
 
 /** Under the picture on a ticket: why that section paid what it did. */
@@ -95,6 +97,8 @@ export const losses = {
   muddle: 'Muddled land costs £{n} a minute',
   bare: 'Bare ground costs £{n} a minute',
   none: 'Passengers have no complaints',
+  /** Nothing is wrong, and yet they used to pay far more. */
+  less: 'No complaints, but they used to pay £{n} a minute',
 } as const;
 
 /** The luggage label on a machine that is chosen. */
@@ -201,6 +205,8 @@ export const fittings = {
   turnOver: 'Turn over',
   /** Over what each fitting would add to the fares, or cost. */
   gain: '£ a minute',
+  /** Under the name of the one machine that a part would help the most, with that part beside it. */
+  would: '+£{n} a minute',
   /** Over the tickets that would come past the window with it. */
   proof: 'What they would see',
   /** Heads the four settings, which finish the sentence. */
@@ -234,6 +240,8 @@ export const shop = {
   price: '£{n}',
   /** In place of a price of nothing. */
   free: 'Free',
+  /** The first machine of its kind, which comes with the drawing under the dust sheet. */
+  paid: 'Paid for',
   after: 'After: {name}',
   /** In place of the price, for something that is not delivered before the splice, whatever the player can pay. */
   afterSplice: 'After the splice',
@@ -243,13 +251,26 @@ export const shop = {
   boiler: 'Steam for {n}',
   gearing: 'Up to {n} mph',
   shafts: 'Fast shafts: {n}',
-  station: 'Next part: {name}',
   splice: 'Ground without an end',
   stationParts: '{n} of 6 built',
 } as const;
 
 /** The parts of the station, in the order they are built. */
 export const stationParts = ['Platform', 'Name board', 'Waiting room', 'Roof', 'Awning', 'Clock'] as const;
+
+/** What the station is for, on its ticket. One line for each number of parts that are built. */
+export const stationAims = {
+  left: [
+    'Six parts, and the train can arrive.',
+    'Five more parts, and the train can arrive.',
+    'Four more parts, and the train can arrive.',
+    'Three more parts, and the train can arrive.',
+    'Two more parts, and the train can arrive.',
+    'One clock, and the train can arrive.',
+  ],
+  /** For a while after a part has been built, while a string leads from the ticket to it. */
+  where: 'It rides on the land, and passes once a lap.',
+} as const;
 
 /** Why something cannot be done, by the refusal code of the simulation. */
 export const refusals = {

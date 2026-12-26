@@ -18,6 +18,12 @@ export interface EndingLine {
 
 export const endingLines = [
   {
+    when: 'The player has put the regulator to Stop, and the camera is with the station: `state.arrival` is `stopping`.',
+    voice: 'turban',
+    mood: 'looking',
+    words: 'Next stop, Nearly.',
+  },
+  {
     when: 'The belt has begun to wind down: `state.arrival` is `braking`.',
     voice: 'bowler',
     mood: 'looking',

@@ -3,14 +3,17 @@
  * cellar as well, and the camera rides along with it.
  */
 import { Matrix4, Vector3 } from 'three';
-import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, bayPlace, cellCount, pathSections, pieceStart } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, bayPlace, cellCount, pathSections, pieceStart, speedLimits } from '../../../sim/index.ts';
 import type { ReadonlyState } from '../../../sim/index.ts';
+import { CALL_HEIGHT, CALL_POWER } from '../../../techart/style/light-rig.ts';
+import type { Lamp } from '../../../techart/style/light-rig.ts';
 import type { CameraPose } from '../../camera/pose.ts';
 import { frameAt } from '../../route.ts';
 import type { Staging } from '../../staging.ts';
-import { ease, share } from '../ending/plan.ts';
+import { ease, mix, share } from '../ending/plan.ts';
 import type { Props } from '../props.ts';
 import type { Cue, SceneFrame } from '../scenes.ts';
+import type { Way } from '../visit.ts';
 import { Arrival } from './arrival.ts';
 
 /** Seconds after it was bought. By then the camera is there. */
@@ -47,7 +50,7 @@ const SPOKES = 11;
 
 /** The lamp that goes along: metres from the middle of the station, and how far its light reaches. */
 const LAMP = 3.2;
-const SPOT = 2.9;
+const SPOT = 3.2;
 
 const SECTION = CELLS_PER_SECTION * CELL_LENGTH;
 const matrix = new Matrix4();
@@ -67,13 +70,18 @@ export function stationAt({ strips, tick }: ReadonlyState, now: number): number 
 
 /** Seconds of the shot, from the purchase until the camera goes back. */
 export const STAYS = 4.4;
+/** After it, or after the station has come out from behind the train or the spokes, the light stays on it for so many more, and never longer than this. */
+const SHOWN = 2.5;
+const LONGEST = 60;
 
 /** From where to look at it, given where it will ride until the camera goes back. Null if it cannot be seen from anywhere. */
 export function viewOf(state: ReadonlyState, now: number): View | null {
   const { path, moved } = state.strips[0]!;
   const cells = pathSections(path) * CELLS_PER_SECTION;
   const place = stationAt(state, now)!;
-  const goes = moved * STAYS * TICKS_PER_SECOND;
+  const usual = moved * STAYS * TICKS_PER_SECOND;
+  // After Stop the belt gathers speed for two of these seconds.
+  const goes = state.arrival === 'stopping' ? mix(usual, (speedLimits(state).fastest * CELLS_PER_SECTION * STAYS) / 60, 0.8) : usual;
   /** Metres from the beginning of a run to the station when it stands there, and from there to the end of the run. */
   const past = (id: string) => (((place + goes * 0.6) % cells) - pieceStart(path, id)!) * CELL_LENGTH;
   const left = (id: string) => path.pieces.find((piece) => piece.id === id)!.sections * SECTION - past(id);
@@ -118,9 +126,42 @@ export function lookAt({ strips, stationParts }: ReadonlyState, place: number, v
   pose.shift.x = pose.shift.y = 0;
 }
 
+/**
+ * The lamp that goes along with the station, over the land wherever that is by then. Behind it stands the white cone
+ * that calls the player to a bay, as far as `cone` says. Round the wheels it leans with the land.
+ */
+export function lampsOn({ strips }: ReadonlyState, place: number, power: number, cone: number): Lamp[] {
+  frameAt(strips[0]!.path, place, matrix);
+  up.setFromMatrixColumn(matrix, 1);
+  at.setFromMatrixPosition(matrix);
+  const hanging = up.y < 0;
+  const over = hanging ? -1 : 1;
+  const lamps: Lamp[] = [];
+  if (cone > 0) {
+    // Counted from whichever way it points where the land lies flat, so that it lights that land there.
+    const leans = Math.atan2(-up.x * over, up.y * over);
+    const top = { x: at.x + up.x * CALL_HEIGHT, y: at.y + up.y * CALL_HEIGHT };
+    lamps.push({ ...top, z: 0, power: CALL_POWER * cone, up: hanging, calls: true, ...(Math.abs(leans) > 0.02 && { leans }) });
+  }
+  const { x, y } = at.addScaledVector(up, MIDDLE);
+  if (power > 0) lamps.push({ x, y: y + over * LAMP, z: 0, power, up: hanging, follows: true, pool: { x, y, z: 0.4, radius: SPOT } });
+  return lamps;
+}
+
+/** Seconds until the station has come out from behind the train or the spokes, if the strip goes on as it does now. */
+export function untilOut({ strips }: ReadonlyState, place: number): number {
+  const { path, moved } = strips[0]!;
+  const metres = (id: string, from: number) => pieceStart(path, id)! + from / CELL_LENGTH;
+  const floor = path.pieces.find(({ id }) => id === 'floor');
+  const hidden = [[metres('stage', TRAIN.from), metres('stage', TRAIN.to)]];
+  if (floor) hidden.push([metres('floor', floor.sections * SECTION - SPOKES), metres('ceiling', SPOKES)]);
+  const out = hidden.find(([from, to]) => place > from! && place < to!)?.[1] ?? place;
+  return moved > 0 ? (out - place) / moved / TICKS_PER_SECOND : 0;
+}
+
 export class StationArrival extends Arrival {
-  readonly cues: readonly Cue[] = [{ at: UNFOLDS, name: 'place' }];
-  protected readonly seconds = 4.9;
+  readonly cues: readonly Cue[] = [{ at: UNFOLDS, name: 'station-part' }];
+  protected seconds = STAYS + SHOWN;
   protected override readonly stays = STAYS;
   #view: View | null = null;
 
@@ -129,8 +170,9 @@ export class StationArrival extends Arrival {
   }
 
   /** Through the train or the works there is only a cut. */
-  protected override way(frame: SceneFrame): 'glide' | 'cut' | 'none' {
-    this.#view = viewOf(frame.state, frame.now);
+  protected override way({ state, now }: SceneFrame): Way {
+    this.#view = viewOf(state, now);
+    this.seconds = Math.max(this.#view ? STAYS : 0, Math.min(LONGEST, untilOut(state, stationAt(state, now)!))) + SHOWN;
     return this.#view === null ? 'none' : this.#view === 'front' ? 'glide' : 'cut';
   }
 
@@ -138,13 +180,10 @@ export class StationArrival extends Arrival {
     if (this.#view) lookAt(state, stationAt(state, now)!, this.#view, t, pose);
   }
 
-  protected stage({ state, now }: SceneFrame, t: number, _props: Props): Staging {
-    frameAt(state.strips[0]!.path, stationAt(state, now)!, matrix);
-    up.setFromMatrixColumn(matrix, 1);
-    at.setFromMatrixPosition(matrix).addScaledVector(up, MIDDLE);
-    const { x, y } = at;
-    const hanging = up.y < 0;
-    const power = share(t, 0.1, 0.7) * (1 - share(t, this.stays, this.seconds));
-    return { stationIn: UNFOLDS, lamps: [{ x, y: y + (hanging ? -LAMP : LAMP), z: 0, power, up: hanging, follows: true, pool: { x, y, z: 0.4, radius: SPOT } }] };
+  protected stage({ state, now, calm }: SceneFrame, t: number, _props: Props): Staging {
+    const power = share(t, 0.1, 0.7) * (1 - share(t, this.seconds - 0.5, this.seconds));
+    // Back where the player was, or never away from there, the cone shows where the station is.
+    const cone = power * (calm || this.#view === null ? 1 : share(t, STAYS, STAYS + 0.3));
+    return { stationIn: UNFOLDS, lamps: lampsOn(state, stationAt(state, now)!, power, cone) };
   }
 }

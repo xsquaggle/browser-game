@@ -69,11 +69,31 @@
 
 .top { position: absolute; left: 1.8rem; right: 1.9rem; top: 1.7rem; display: flex; gap: 1.4rem; align-items: flex-start; justify-content: space-between; }
 .top-left { display: grid; gap: 0.85rem; justify-items: start; }
-.offers { display: grid; grid-template-columns: repeat(2, 15.4rem); gap: 0.45rem 0.5rem; }
+/* As wide as the timetable is by the time there is a station. */
+.offers { display: grid; grid-template-columns: repeat(2, 16.7rem); gap: 0.45rem 0.5rem; }
 .offers .offer { box-sizing: border-box; margin: 0 !important; height: 3.2rem; padding: 0 1.05rem 0 0.8rem !important; }
 .offers .offer .text { flex: 1; grid-template-columns: 1fr auto; line-height: 1.12; }
 .offers .offer small { grid-column: span 2; line-height: 1.1; white-space: nowrap; }
 .offers .offer small:empty { display: none; }
+/* The station: the one paper that says what all of this is for. */
+.offers .goal { grid-column: span 2; box-sizing: border-box; height: 7.1rem; padding: 0 1.3rem 0 1.05rem; display: grid; grid-template-columns: 9.5rem 1fr; gap: 1rem; align-items: center; }
+.offers .goal .picture { height: 6.1rem; display: grid; align-items: end; background: var(--sheet); }
+.goal .text { display: grid; grid-template-columns: 1fr auto; gap: 0 0.6rem; align-items: baseline; line-height: 1.15; }
+.offers .goal .name { font-size: 1.4rem; line-height: 1.75rem; }
+.goal .aim, .goal .notches { grid-column: span 2; }
+.goal :is(.count, .price) { justify-self: end; }
+.goal .notches { gap: 0.25rem; margin: 0.4rem 0 0.35rem; }
+.goal .notches i { height: 0.75rem; background: linear-gradient(to right, var(--ink) var(--filled, 0%), var(--sheet-shade) 0); }
+.goal .notches .saving { background: linear-gradient(to right, var(--brass) var(--filled, 0%), var(--sheet-shade) 0); }
+.goal b:not(.name), .goal .price { font-size: 1.15rem; font-weight: 700; }
+.goal.laid { animation: laid 0.2s steps(5, end); }
+.goal.go .notches i { --sheet-shade: #8c1f42; --ink: var(--sheet); }
+.station-picture { position: relative; aspect-ratio: 152 / 96; width: 100%; }
+.station-picture svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.missing-parts path { fill: #cfc3e0; }
+.missing-parts path:first-child { stroke: var(--ink); stroke-width: 3; stroke-dasharray: 4 2.4; }
+.next-part path { fill: var(--brass); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 2.4; }
+.latest-part { animation: bolted 0.24s steps(6, end); }
 .top-middle { flex: 1; display: grid; justify-items: center; min-width: 0; }
 .top-right { display: grid; gap: 1.1rem; justify-items: end; }
 .desk { position: absolute; left: 1.8rem; right: 1.9rem; bottom: 1.9rem; display: flex; gap: 1.4rem; align-items: flex-end; justify-content: space-between; }
@@ -99,8 +119,8 @@
 
 .timetable { --column: 2.75rem; display: grid; }
 .timetable .row { display: grid; grid-template-columns: 9.95rem repeat(8, var(--column)); }
-/* Nine whole rows. Where there are more, a line under them counts what is hidden. */
-.rows { max-height: 23.4rem; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; scroll-snap-type: y mandatory; }
+/* Whole rows, nine at most, and as many as there is room for. A line under them counts what is hidden. */
+.rows { max-height: calc(var(--rows, 9) * 2.6rem); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; scroll-snap-type: y mandatory; }
 .rows .row { box-sizing: border-box; height: 2.6rem; border-bottom: 1px solid var(--rule); scroll-snap-align: start; }
 .beyond { display: flex !important; gap: 1.6rem; justify-content: center; align-items: center; height: 1.35rem; background: var(--sheet-shade) !important; font-weight: 600 !important; font-size: 0.92rem !important; line-height: 1; }
 .beyond:hover { background: var(--rule) !important; }
@@ -117,6 +137,13 @@
 .rows .place .icon { width: 1.6rem; height: 1.6rem; }
 .rows .row:is(:hover, .chosen, :focus-within) .place.free::before { content: ''; width: 1.05rem; height: 1.05rem; border: 0.1rem dashed var(--quiet); }
 .rows :is(.place:hover, .chosen .place) { background: var(--sheet-shade); }
+/* The one place where a part, or a fast shaft, would help the most. */
+.rows .place.found .icon { box-sizing: border-box; border: 0.1rem dashed var(--ink); width: 1.65rem; height: 1.65rem; padding: 0.05rem; margin-right: 0.2rem; }
+.rows .stop .gain { color: var(--pine); font-weight: 600; letter-spacing: -0.01em; }
+.beyond .told::before { display: none; }
+.beyond .told[data-side='below'] { order: 1; }
+.told > i { width: 1.1rem; height: 1.1rem; box-sizing: border-box; border: 0.1rem dashed var(--ink); background: var(--sheet); display: flex; align-items: center; justify-content: center; gap: 0.05rem; }
+.told .lever i { width: 0.32rem; height: 0.55rem; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 /* The line shaft of a run stands beside its rows. It turns twice as fast when it is fast. */
 .shaft { display: none; }
 .has-shafts .run { display: grid; grid-template-columns: 2.1rem auto; }
@@ -134,6 +161,8 @@
 .gear i:last-child { display: none; }
 .gear[aria-checked='true'] { background: var(--brass) !important; }
 .gear[aria-checked='true'] i { display: block; background: var(--ink); }
+.shaft.found .gear { background: var(--sheet) !important; box-shadow: none; outline: 0.1rem dashed var(--ink); }
+.shaft.found .gear i { display: block; background: var(--ink); }
 .gear.stuck { background: var(--sheet-lilac) !important; }
 .gear.stuck i { background: var(--ink); }
 .gear:hover { box-shadow: 0 0 0 0.16rem var(--ink); }
@@ -146,7 +175,6 @@
 .rows .stop small { white-space: nowrap; line-height: 1rem; overflow: hidden; text-overflow: ellipsis; }
 .rows .far .stop small { font-size: 0.82rem; }
 .row.chosen .stop { background: var(--sheet-shade); box-shadow: inset 0.3rem 0 0 var(--red); }
-.has-night .rows { max-height: 20.8rem; }
 
 .peg { background: var(--ink) !important; display: grid; place-items: center; position: relative; touch-action: none; }
 .peg i { position: relative; width: 1.45rem; height: 1.45rem; border-radius: 50%; background: #0a1536; box-shadow: inset 0.16rem 0.16rem 0 #060d24; }
@@ -254,19 +282,22 @@
 }
 .ticket.far { --bg: var(--sheet-lilac); }
 .ticket.far .price, .ticket.far small, .ticket.far kbd { color: var(--ink); }
-/* What cannot be had yet is printed in two inks only. */
-:is(.ticket, .choice-of-part).far, :is(.ticket, .choice-of-part).far .icon {
+/* What cannot be had yet is printed in two inks only. Of the station, some parts are there already. */
+:is(.ticket:not(.goal), .choice-of-part).far, :is(.ticket, .choice-of-part).far .icon {
   --bottle: var(--ink); --bottle-dark: var(--ink); --navy: var(--ink); --vermilion-dark: var(--ink); --plum: var(--ink); --timber: var(--ink);
   --vermilion: #57559b; --pine: #57559b; --brass-dark: #57559b; --meadow: #57559b;
   --brass: #d9cdf0; --wheat: #d9cdf0; --lilac: #d9cdf0; --lilac-light: #d9cdf0; --sky: #d9cdf0; --lime: #d9cdf0; --paper-dark: #d9cdf0;
 }
-.ui svg.want { display: none; width: 1.65rem; height: 1.65rem; }
-.ui svg.want path { fill: var(--ink) !important; }
-.ui .steamless svg.want { display: block; }
+/* The boiler that would help, struck through. */
+.want { display: none; width: 1.65rem; height: 1.65rem; position: relative; }
+.want path { fill: var(--ink) !important; }
+.want path:nth-child(n + 2) { fill: var(--sheet-lilac) !important; }
+.want::after { content: ''; position: absolute; left: 50%; top: -8%; width: 0.24rem; height: 116%; background: var(--sheet); rotate: 45deg; }
+.steamless .want { display: block; }
 .ticket .cost { display: flex; align-items: center; gap: 0.3rem; }
-.ticket.go { --bg: var(--red); color: var(--sheet); }
-.ticket.go kbd, .ticket.go small { color: var(--sheet); }
-.ticket.go .picture { background: var(--sheet); }
+.ticket:is(.go, .nudge) { --bg: var(--red); color: var(--sheet); }
+.ticket:is(.go, .nudge) :is(kbd, small) { color: var(--sheet); }
+.ticket:is(.go, .nudge) .picture { background: var(--sheet); }
 .ticket .name { font-size: 1.1rem; font-weight: 700; line-height: 1.15; }
 .ticket .price { font-weight: 600; }
 .ticket.chosen { translate: 0 -0.8rem; }
@@ -291,6 +322,8 @@
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .text { flex: 1; justify-items: center; align-content: space-between; line-height: 1; }
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .name { font-size: 0.95rem; line-height: 0.95; }
 .rack:is([data-count='7'], [data-count='8']) .name { font-size: 0.88rem; }
+/* There is no room for a price beside the mark, and without steam no price helps. */
+.rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .steamless .price { display: none; }
 /* What the sheet waits for takes two lines, where a price takes one. */
 .rack:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .waits .picture { height: 1.85rem; }
 .rack .waits .price { margin-top: 0.25rem; font-size: 0.92rem; line-height: 1; text-wrap: balance; }
@@ -322,6 +355,8 @@
 .speed { position: absolute; bottom: -1.15rem; background: var(--ink); color: var(--sheet); padding: 0 0.8rem 0.05rem; display: flex; gap: 0.35rem; align-items: baseline; }
 .speed b { font-size: 1.5rem; line-height: 1.8rem; }
 .speed small { color: var(--brass) !important; }
+/* Not a ticket, because there is nothing to press: the station is on its way. */
+.on-its-way { box-sizing: border-box; width: 13.4rem; display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.7rem; align-items: center; padding: 0.35rem 0.8rem; margin-bottom: 0.7rem; white-space: nowrap; }
 .at-the-stop .dial { animation: refused 0.2s steps(5, end); }
 .offer { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1.2rem 0.45rem 0.9rem !important; margin-bottom: 0.7rem !important; }
 .offer .picture { width: 2.2rem; height: 2.2rem; }
@@ -334,6 +369,7 @@
 .label.on-left { position: fixed; left: var(--left, 1.8rem); top: 7.4rem; }
 .label-paper { background: var(--sheet); clip-path: polygon(2.4rem 0, calc(100% - 2.4rem) 0, 100% 2.4rem, 100% 100%, 0 100%, 0 2.4rem); padding: 3.1rem 1.4rem 1.3rem; display: grid; }
 .eyelet { position: absolute; left: 50%; top: 0.95rem; width: 0.95rem; height: 0.95rem; margin-left: -0.78rem; border-radius: 50%; background: var(--cast); border: 0.3rem solid var(--red); }
+.label .does { margin: 0.55rem 0 0; line-height: 1.25; }
 .label dl { display: grid; grid-template-columns: 1fr auto; border-top: 0.12rem solid var(--ink); margin: 0.7rem 0 0.9rem; }
 .label dt, .label dd { margin: 0; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
 .label dd { font-weight: 600; text-align: right; }
@@ -400,8 +436,8 @@
 .proofs { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 0.12rem; background: linear-gradient(var(--ink) 0 0) top / 100% 0.12rem no-repeat; }
 .proofs.unknown { opacity: 0.4; }
 .proof { display: grid; justify-items: center; align-content: start; gap: 2px; }
-.figure { height: 1.25rem; line-height: 1.35rem; font-weight: 700; font-size: 0.88rem; letter-spacing: -0.05em; color: var(--navy); }
-.figure.less { color: var(--plum); }
+.proofs .figure { height: 1.25rem; line-height: 1.35rem; font-weight: 700; font-size: 0.88rem; letter-spacing: -0.05em; color: var(--navy); }
+.proofs .figure.less { color: var(--plum); }
 .proof :is(.ticket-paper, .no-ticket) { width: 1.8rem; height: 2rem; }
 .proof .ticket-paper { filter: none; }
 .proof .face { box-shadow: none; background: none; }

@@ -12,5 +12,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+    // Some tests build every model of the game, which takes three seconds on GitHub and twice that on a busy day.
+    testTimeout: 20_000,
   },
 });

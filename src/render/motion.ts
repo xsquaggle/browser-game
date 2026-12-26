@@ -38,6 +38,8 @@ export function travelOf(strip: DeepReadonly<Strip>, alpha: number): number {
   return strip.steps + strip.phase - strip.moved * (1 - alpha);
 }
 
+const DOWN = { x: 0, y: -1, z: 0 } as const;
+
 /** Inputs for something that is not a machine. */
 export function idleInput(): AnimationInput {
   return {
@@ -46,6 +48,7 @@ export function idleInput(): AnimationInput {
     across: 0, rise: 0, amount: 0,
     padded: 0, sinceFitted: 1e6, under: 0, found: 0, seeks: 0,
     mood: 'looking', moodBefore: 'looking', sinceMood: 1e6, side: 1, toLever: 0.7,
+    hangs: DOWN, trails: DOWN,
   };
 }
 

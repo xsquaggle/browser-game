@@ -1,7 +1,7 @@
 import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CELLS_PER_SECTION, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, stateWith } from '../../../sim/index.ts';
-import type { Command, Layout, SimState } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, MOUNTAINS, Simulation, TICKS_PER_SECOND, bayPlace, cellCount, nextUnlock, pieceStart, stateWith } from '../../../sim/index.ts';
+import type { Command, Layout, ReadonlyState, SimState } from '../../../sim/index.ts';
 import { CameraDirector } from '../../camera/director.ts';
 import { createPose } from '../../camera/pose.ts';
 import { STACKED } from '../../passengers.ts';
@@ -9,6 +9,7 @@ import { frameAt } from '../../route.ts';
 import type { Staging } from '../../staging.ts';
 import { worksOf } from '../../works.ts';
 import { STOREY } from '../ending/plan.ts';
+import { CALLED } from '../ending/stopping.ts';
 import { Scenes } from '../scenes.ts';
 import { CarriageArrival, hangsAt } from './carriage.ts';
 import { MountainsArrival, hangAt } from './mountains.ts';
@@ -254,9 +255,31 @@ describe('the station', () => {
     expect(lamp).toMatchObject({ power: 1, follows: true });
     const [later] = game.run(1).lamps!;
     expect(Math.hypot(later!.pool!.x - lamp!.pool!.x, later!.pool!.y - lamp!.pool!.y)).toBeGreaterThan(1.5);
-    expect(game.run(6)).toEqual({});
+    // Once the camera is back, the cone shows where in the works that was.
+    expect(game.director.mode).toBe('shot');
+    expect(game.run(2).lamps!.some(({ calls }) => calls)).toBe(true);
     expect(game.director.mode).toBe('shed');
-    expect(game.heard).toEqual(['place']);
+    expect(game.run(6)).toEqual({});
+    expect(game.heard).toEqual(['station-part']);
+  });
+
+  it('keeps its light behind the spokes of the Great Wheel until it has come out', () => {
+    const sim = new Simulation(begun(3));
+    const { path } = sim.state.strips[0]!;
+    const place = ({ state }: { state: ReadonlyState }) => stationAt(state, state.tick)!;
+    while (Math.abs(place(sim) - pieceStart(path, 'inner-wheel')!) > 1) sim.step();
+    expect(viewOf(sim.state, sim.state.tick)).toBeNull();
+    const game = play(structuredClone(sim.state) as SimState);
+    game.buy(PART);
+    let seconds = 0;
+    while (place({ state: game.state() }) < pieceStart(path, 'ceiling')! + 11 / CELL_LENGTH) {
+      expect(game.run(0.5).lamps!.length).toBeGreaterThan(0);
+      expect(game.director.mode).toBe('shed');
+      seconds += 0.5;
+    }
+    expect(seconds).toBeGreaterThan(5);
+    expect(game.run(1).lamps!.length).toBe(2);
+    expect(game.run(3)).toEqual({});
   });
 
   it('moves evenly also between two ticks and from one lap to the next', () => {
@@ -275,14 +298,36 @@ describe('the station', () => {
     }
   });
 
-  it('is never looked at through the train or from inside a machine, wherever it is bought', () => {
+  /** Says what is wrong with a view of the station at a place, `t` seconds into the shot, or null. */
+  function faultFinder(state: ReadonlyState): (place: number, view: View, t: number) => string | null {
     const point = new Vector3(), pose = createPose();
+    const { path } = state.strips[0]!;
+    const { stage } = worksOf(state);
+    const bays = MACHINES.map(({ run, bay }) => frameAt(path, bayPlace(path, run, bay)!, new Matrix4()).invert());
+    return (place, view, t) => {
+      lookAt(state, place, view, t, pose);
+      const where = `${view} at ${place.toFixed(0)}, ${t} s`;
+      for (const bay of bays) {
+        const { x, y, z } = point.copy(pose.eye).applyMatrix4(bay);
+        if (Math.abs(x) < 1.9 && Math.abs(z) < 3 && y > -0.5 && y < 6) return `${where}, inside a machine`;
+      }
+      // Where the line of sight goes through the near side of the train.
+      const { x, y } = point.lerpVectors(pose.eye, pose.target, (TRAIN_SIDE - pose.eye.z) / (pose.target.z - pose.eye.z));
+      const hidden = pose.eye.z > TRAIN_SIDE && Math.abs(pose.target.y - stage.y) < 2 && x > stage.from + 17 && x < stage.from + 40 && y > stage.y - 1;
+      if (hidden) return `${where}, behind the train`;
+      const section = place / CELLS_PER_SECTION;
+      return view === 'front' && section > 8 && section < 16 ? `${where}, behind the spokes of the Great Wheel` : null;
+    };
+  }
+  /** When to look. From the front it may glide behind the locomotive as the camera is about to leave. */
+  const shotOf = (view: View): [from: number, to: number] => (view === 'front' ? [1.25, 3.5] : [0, STAYS]);
+
+  it('is never looked at through the train or from inside a machine, wherever it is bought', () => {
     for (const parts of [2, 5]) for (const speed of [10, 30, 45]) {
       const sim = new Simulation(begun(parts, speed));
-      const { path } = sim.state.strips[0]!;
-      const { stage } = worksOf(sim.state);
-      const bays = MACHINES.map(({ run, bay }) => frameAt(path, bayPlace(path, run, bay)!, new Matrix4()).invert());
+      const faultOf = faultFinder(sim.state);
       const seen = new Set<View | null>();
+      const faults: string[] = [];
       /** Everything on the way there, four times a second, for one lap. */
       const places: number[] = [], views: (View | null)[] = [];
       for (let i = 0; i < (4 * 60 * 58) / speed + 4 * STAYS; i++) {
@@ -294,24 +339,37 @@ describe('the station', () => {
         const view = views[start]!;
         seen.add(view);
         if (!view) continue;
-        // From the front it may glide behind the locomotive as the camera is about to leave.
-        const [from, to] = view === 'front' ? [1.25, 3.5] : [0, STAYS];
+        const [from, to] = shotOf(view);
         for (let t = from; t <= to; t += 0.25) {
-          lookAt(sim.state, places[start + t * 4]!, view, t, pose);
-          const where = `${view} at ${places[start]!.toFixed(0)}, ${t} s, ${speed} a minute`;
-          for (const bay of bays) {
-            const { x, y, z } = point.copy(pose.eye).applyMatrix4(bay);
-            expect(Math.abs(x) < 1.9 && Math.abs(z) < 3 && y > -0.5 && y < 6, where).toBe(false);
-          }
-          // Where the line of sight goes through the near side of the train.
-          const { x, y } = point.lerpVectors(pose.eye, pose.target, (TRAIN_SIDE - pose.eye.z) / (pose.target.z - pose.eye.z));
-          const hidden = pose.eye.z > TRAIN_SIDE && Math.abs(pose.target.y - stage.y) < 2 && x > stage.from + 17 && x < stage.from + 40 && y > stage.y - 1;
-          expect(hidden, `${where}, behind the train`).toBe(false);
-          const section = places[start + t * 4]! / CELLS_PER_SECTION;
-          if (view === 'front') expect(section > 8 && section < 16, `${where}, behind the spokes of the Great Wheel`).toBe(false);
+          const fault = faultOf(places[start + t * 4]!, view, t);
+          if (fault) faults.push(`${fault}, ${speed} a minute`);
         }
       }
+      expect(faults).toEqual([]);
       expect([...seen].sort()).toEqual(parts === 2 ? expect.arrayContaining(['board', 'board-ahead', 'front', null]) : expect.arrayContaining(['ahead', 'along', 'close', 'front', null]));
+    }
+  });
+
+  it('is seen as well after Stop, while the belt gathers speed', () => {
+    for (const speed of [10, 45]) {
+      const sim = new Simulation(begun(6, speed));
+      const faultOf = faultFinder(sim.state);
+      const faults: string[] = [];
+      for (let section = 0; section < 58; section++) {
+        sim.fastForward((60 / speed) * TICKS_PER_SECOND);
+        const stopped = new Simulation(structuredClone(sim.state) as SimState);
+        expect(stopped.dispatch({ type: 'stop' }).ok).toBe(true);
+        stopped.fastForward(CALLED.goes * TICKS_PER_SECOND);
+        const view = viewOf(stopped.state, stopped.state.tick);
+        if (!view) continue;
+        const [, to] = shotOf(view);
+        for (let t = 0; t <= to; t += 0.25) {
+          const fault = faultOf(stationAt(stopped.state, stopped.state.tick)!, view, t);
+          if (fault && t >= shotOf(view)[0]) faults.push(`${fault}, ${speed} a minute`);
+          stopped.fastForward(TICKS_PER_SECOND / 4);
+        }
+      }
+      expect(faults).toEqual([]);
     }
   });
 });

@@ -56,6 +56,7 @@ so nobody models a night version. Need another colour? Ask art direction. Do not
   `lilac` for mountains, `paper` for wool, walls and snow. Bare land is `paper` too: a page not printed yet.
 - **Works:** `bottle`, `vermilion` and `brass` by rule 6. `timber` for boards and slats, `navy` for drum faces and holes.
 - **`dusk` is for the shed itself** and nothing else. It keeps the background quiet.
+- **`midnight` is the night carriage, and nothing else.** `navy` and `dusk` sink into the hall behind it.
 - **`cloud` is paper that stays pale by night.** Only for the cloud of the Weather Loft, which would sink into the navy.
 - **`kraft` is old wrapping paper**, for the bare land of the second-hand mountain strip and nothing else.
 - **`signal` is for marks the player must read**, such as pegs. It looks the same everywhere.

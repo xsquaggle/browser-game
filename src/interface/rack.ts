@@ -13,6 +13,8 @@ export interface RackLink {
   playCue(name: string): void;
   /** Takes a kind of machine in hand, or puts it away. */
   choose(kind: string): void;
+  /** Whether there is a bay for another machine of a kind. */
+  hasRoom(kind: string): boolean;
   /** Says a sentence to the player. */
   tell(text: string): void;
 }
@@ -36,6 +38,8 @@ export class Rack {
   readonly #tickets = new Map<string, Ticket>();
   readonly #sheet: Ticket;
   #next: string | null = null;
+  /** What has just been bought from under the sheet. */
+  #delivered: string | null = null;
   #nextPrice = 0;
   #money = 0;
   /** What each kind costs now. */
@@ -65,7 +69,9 @@ export class Rack {
     const next = nextUnlock(state);
     // The Company cannot deliver everything before the splice, whatever the player can pay.
     const unveil = next !== null && next.delivered && next.price <= state.money;
-    for (const { id, steam: needs } of placeable) {
+    const delivered = this.#delivered;
+    this.#delivered = null;
+    for (const { id, steam: needs, isSold } of placeable) {
       const { root, price } = this.#tickets.get(id)!;
       const unlocked = state.unlocked.includes(id);
       show(root, unlocked);
@@ -73,9 +79,11 @@ export class Rack {
       const cost = machinePrice(state, id);
       this.#prices.set(id, cost);
       const steamless = used + needs > available + 1e-6;
-      setText(price, priceOf(cost));
+      setText(price, cost === 0 && isSold ? labels.shop.paid : priceOf(cost));
       setClass(root, 'far', cost > state.money || steamless);
       setClass(root, 'steamless', steamless);
+      // Whoever buys a machine wants to put it down, and it hangs on the crane as if they could.
+      if (id === delivered && !inHand && cost <= state.money && !steamless && this.#link.hasRoom(id)) this.#link.choose(id);
       setClass(root, 'chosen', id === inHand);
       setAttribute(root, 'aria-pressed', String(id === inHand));
       // One red ticket at a time. A machine that has never been used comes before the next sheet.
@@ -102,7 +110,7 @@ export class Rack {
     const name = h('b', 'name', id && nameOf(id));
     const price = h('span', 'price n');
     const picture = h('span', 'picture', id && drawIcon(id));
-    const root = press('ticket', act, picture, h('span', 'text', name, h('span', 'cost', price, drawIcon('steam', 'icon want'))), key && h('kbd', '', key));
+    const root = press('ticket', act, picture, h('span', 'text', name, h('span', 'cost', price, h('span', 'want', drawIcon('boiler')))), key && h('kbd', '', key));
     root.addEventListener('pointerenter', () => this.#link.playCue('hover'));
     return { root, name, price };
   }
@@ -125,7 +133,8 @@ export class Rack {
   #unveil(): void {
     if (!this.#next) return;
     const result = this.#link.dispatch({ type: 'unlock', id: this.#next });
-    if (!result.ok) this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money, kind: this.#next }));
+    if (result.ok) this.#delivered = this.#next;
+    else this.#refuse(this.#sheet.root, refusalText(result.reason, { short: this.#nextPrice - this.#money, kind: this.#next }));
   }
 
   #refuse(ticket: HTMLElement, why: string): void {

@@ -64,7 +64,15 @@ export interface AnimationInput {
   side: number;
   /** Passengers: how far to their right the crank is, or the lever that it has become, in radians. */
   toLever: number;
+  /**
+   * Sleepers: which way the cap on their head hangs, and which way its tip does, which comes after. Seen from the seat, and
+   * with a length of 1. In the night carriage that is up.
+   */
+  hangs: Readonly<Direction>;
+  trails: Readonly<Direction>;
 }
+
+export interface Direction { x: number; y: number; z: number }
 
 /** How long a cell is, in metres. */
 const CELL = 0.5;

@@ -376,6 +376,8 @@ follow from the path. A new one needs a line here first.
 | `till`, where fares land | The middle of its mouth, at `TILL` from the middle of the lowest carriage | 1 the moment a coin lands, then fading to 0. `working` from 1 to 0 draws the arm in and leaves the porthole shut |
 | Regulator, which is the crank too | On its axle, which points at +z. The ledge is `REGULATOR.ledge` lower | how far it is open. `working` turns the crank, 0, into the lever, 1. Then it slides aside along `slideAt()` |
 | Passengers, `passenger` to `passenger-12` | On the seat, under the middle. They face +x | not used |
+| `night-carriage`, without its wheels | As the carriage, standing on its wheels. In the works, `hangAt()` turns it over | not used |
+| Sleepers, `sleeper` to `sleeper-10` | On the berth, under the middle. They face +x. `PLACES` in `parts/night-measures.ts` says who sits where | not used. They take `hangs` and `trails`: which way a cap hangs, and its tip |
 | Station, `station-1` to `station-6` | On the land, in the middle of its section. All six share it. `station-1` is one cell of the platform: lay eight, 0.5 m apart, each square to the strip | not used |
 | Shed, stage frame | The house: the stage's left end, on the strip's surface, in the middle of it | not used |
 | Sky cloth | The house | where its sun hangs: 0 in the window of the first carriage, 1 over the locomotive |
@@ -482,6 +484,12 @@ out in the open (`outside` in its `Staging`, unless `train.shades` is off becaus
 lean out of the windows on the audience's side. About half of them wave (`farewell`), the others look `ahead`, and one
 hat at a time goes up in each carriage. Note that `fastForward()` drops events, so passengers sit through it unmoved.
 
+**The sleepers** in the night carriage have the same moods and postures. `src/render/sleepers.ts` seats them wherever
+`NightCarriage.matrix` is, in one draw call, and lets them go by `night-seen`: land that is new to them lifts their heads and sets
+their caps swinging, and over land that they know they nod off and the caps hang still. Every cap is a small pendulum
+(`pendulum.ts`), so it also flies back when the player rolls the carriage along, and stays plumb while the crane turns it over. A
+scene has to do nothing for that. `Sleepers.jolt()` makes them all hop. Four of them have a voice: `nightcap`, `curlers`, `eye-mask` and `bear`.
+
 ## The camera
 
 `view.director` owns the camera, and everything that moves it goes through there. It has three modes.
@@ -582,6 +590,13 @@ other height may shine on the machines and not on the land below them. `mountain
 the train, with their wheels and their land, and whoever sits in the carriage sees that from there (`fromTheSeat`).
 `station.ts` rides along with the station while its next part unfolds. `viewOf()` picks a view in which neither the train nor
 a machine stands in the way. The lamp that goes along `follows`, so it belongs to every run and shines round the wheels too.
+Once the camera is back, the white cone that calls the player to a bay stands behind the station until it is clear of the train,
+and for a moment more. Round the wheels the cone `leans` with the land. Behind the spokes of the Great Wheel nothing can be
+seen, so there the camera stays with the player, and the light waits until the station has come out.
+
+**From Stop on** (`ending/stopping.ts`) the belt runs until the station comes round, which takes up to a lap. So the camera
+goes to the station at once, a passenger says where the train will stop, and the cone follows the station until the belt slows
+down. `Visit` in `scenes/visit.ts` is such a trip of the camera there and back, for any scene.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.
@@ -689,7 +704,7 @@ With 58 sections it is two higher each time, so patterns shift by two sections p
 Names and descriptions of things in the game are in `src/content/names.ts`, and read from the manifest. `fill(text, { n })` puts values into the gaps.
 
 **Passengers.** Call `passengers.update(state, events, seconds)` once per frame. It returns a `Remark` when someone
-speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `braking`
+speaks: `words`, `voice` (which hat), `mood` (which posture), and `seconds` to show it. Otherwise null. From `stopping`
 on they fall silent by themselves, because the ending has its own lines in `ending.ts`, and after `run-began` they
 start afresh. `hushed` silences them at any other time. Nothing about passengers is saved.
 
@@ -806,8 +821,8 @@ graphics card.
 
 | | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
-| Draw calls | 250 | 236 |
-| Triangles | 2,500,000 | 2,272,946 |
+| Draw calls | 250 | 239 |
+| Triangles | 2,500,000 | 2,334,270 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -824,17 +839,14 @@ shadow of their far shape. All trees do so in one draw call, all houses in anoth
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 236 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 239 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Night carriage: the car | 3 | 40,000 | Train |
-| Night carriage: ten sleepers | 1 | 40,000 | Train |
 | Left and right halves of one shape, turned instead of mirrored: `shepherd`, `shaker` | -2 | | Who models them |
-| All of it | 2 | 80,000 | |
 
-That makes 238 and 2.3 million, which leaves twelve. If it gets tight: the six shadows of the hills could be one, as those of
+That makes 237 and 2.3 million, which leaves thirteen. If it gets tight: the six shadows of the hills could be one, as those of
 the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which
 would save five more, but then one changes its looks as it lands. The station needs nothing extra, since it takes the place
 of land and machines. Nor does the bell on the roll, because the roll is gone in the fullest factory. If something needs more, casting fewer

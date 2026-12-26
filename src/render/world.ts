@@ -34,6 +34,7 @@ import { PegDrums } from './peg-drums.ts';
 import { PlacementPreview } from './preview.ts';
 import type { Quality } from './quality.ts';
 import { ShedLight, lampOver } from './shed-light.ts';
+import { Sleepers } from './sleepers.ts';
 import { NO_STAGING } from './staging.ts';
 import type { Staging } from './staging.ts';
 import { Stage } from './stage.ts';
@@ -93,6 +94,7 @@ export class World {
   readonly #night = new NightCarriage();
   readonly #bell = new Bell();
   readonly #passengers = new Passengers(this.stage.content);
+  readonly #sleepers = new Sleepers(this.stage.content);
   readonly #light = new ShedLight(this.stage.light);
   readonly #hallLife = new HallLife();
   readonly #preview = new PlacementPreview(this.stage.content);
@@ -116,7 +118,7 @@ export class World {
 
   /** The passenger with this hat does something, such as saying a line. */
   act(hat: string, mood: Mood): void {
-    this.#passengers.act(hat, mood);
+    if (!this.#sleepers.act(hat, mood)) this.#passengers.act(hat, mood);
   }
 
   /** Those who sit beside the lever look at the hand on it. Null once it lets go. */
@@ -131,7 +133,7 @@ export class World {
 
   /** A spot above the head of the passenger with this hat, or null if nobody wears it. */
   overHead(state: ReadonlyState, hat: string, eye: { x: number; y: number; z: number }): Vector3 | null {
-    return this.#passengers.overHead(hat, worksOf(state), eye);
+    return this.#passengers.overHead(hat, worksOf(state), eye) ?? this.#sleepers.overHead(hat, this.#night);
   }
 
   setQuality(quality: Quality): void {
@@ -168,6 +170,7 @@ export class World {
     this.#fixtures.coin = this.#happenings.coinAt(now);
     this.#fixtures.sinceBell = this.#bell.sync(state, events, now / TICKS_PER_SECOND);
     this.#syncNight(state, builder, seconds, staging);
+    this.#sleepers.sync(state, events, this.#night, this.#moment, seconds);
     this.#hallLife.sync(state.strips[0]!, this.#moment, seconds);
     this.#fixtures.sync(state, worksOf(state), alpha, this.#moment, inside, seconds, staging);
     this.#syncPassengers(real, alpha, eye, this.#told(events, staging), staging);
@@ -272,9 +275,10 @@ export class World {
     this.#drums.begin();
     this.#lamps?.begin();
     this.#strips.headroom.begin();
-    const lamps: Lamp[] = [...staged];
     const { stage } = worksOf(state);
     const marked = this.markedBay && findBay(state, this.markedBay);
+    // There are never two cones at once, and a bay that calls goes first.
+    const lamps: Lamp[] = staged.filter(({ calls }) => !calls || !marked);
     for (const { batch } of this.#machines.values()) batch.begin();
     const { preview } = builder;
     // Where the machine in hand would go, or else the bay that calls for it.

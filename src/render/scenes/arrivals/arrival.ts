@@ -7,17 +7,16 @@
 import type { Object3D } from 'three';
 import { TICKS_PER_SECOND } from '../../../sim/index.ts';
 import type { ReadonlyState } from '../../../sim/index.ts';
-import type { CameraDirector, CameraMode } from '../../camera/director.ts';
-import { copyPose, createPose } from '../../camera/pose.ts';
+import type { CameraDirector } from '../../camera/director.ts';
 import type { CameraPose } from '../../camera/pose.ts';
 import type { Staging } from '../../staging.ts';
 import { Props } from '../props.ts';
 import type { Cue, Scene, SceneFrame } from '../scenes.ts';
+import { Visit } from '../visit.ts';
+import type { Way } from '../visit.ts';
 
 /** A longer step than this between two frames, in seconds, and nobody was looking when it came. */
 const JUMP = 0.5;
-/** Seconds for the way there and back. Large things move slowly, and so does whoever looks at them. */
-const GLIDE = 1.6;
 
 export abstract class Arrival implements Scene {
   abstract readonly cues: readonly Cue[];
@@ -26,25 +25,19 @@ export abstract class Arrival implements Scene {
   protected readonly stays: number = Infinity;
   /** Whoever sits in the carriage sees it best from there, and stays. */
   protected readonly fromTheSeat: boolean = false;
-  readonly #pose = createPose();
+  readonly #visit = new Visit();
   /** The game as it was at the last frame. */
   #before: { strips: ReadonlyState['strips']; count: number; now: number } | null = null;
   /** Ticks since the game began when it came, or null. */
   #since: number | null = null;
   #props: Props | null = null;
-  /** Where the player was, or null if the camera does not go there. */
-  #from: Exclude<CameraMode, 'shot'> | null = null;
-  /** The camera is ours. */
-  #ours = false;
-  /** It is there and back without a move. */
-  #cuts = false;
 
   /** How many of them there are. It arrives when this grows. */
   protected abstract count(state: ReadonlyState): number;
   /** Writes what the camera sees, `t` seconds after it was bought. */
   protected abstract look(frame: SceneFrame, t: number, pose: CameraPose): void;
-  /** How the camera gets there: with a cut if something solid lies on the way, and not at all if there is nothing to see. Asked once, as it comes. */
-  protected way(_frame: SceneFrame): 'glide' | 'cut' | 'none' {
+  /** How the camera gets there. Asked once, as it comes. */
+  protected way(_frame: SceneFrame): Way {
     return 'glide';
   }
   /** What is different in the picture until then, and what the scene brings along. */
@@ -65,19 +58,12 @@ export abstract class Arrival implements Scene {
   draw(frame: SceneFrame, t: number, stage: Object3D, director: CameraDirector): Staging {
     if (!this.#props) {
       this.#props = new Props(stage);
-      const { mode } = director;
       const way = this.way(frame);
-      this.#cuts = way === 'cut';
-      this.look(frame, t, this.#pose);
-      if (way !== 'none' && !frame.calm && mode !== 'shot' && !(this.fromTheSeat && mode === 'carriage')) {
-        this.#from = mode;
-        // Of no length, so that it is held, and whoever takes hold of the camera gets it.
-        director.play({ seconds: 0, frame: (pose) => void copyPose(pose, this.#pose) }, { then: 'hold', cut: this.#cuts || mode === 'carriage', glide: GLIDE });
-      }
+      this.look(frame, t, this.#visit.pose);
+      if (!frame.calm && !(this.fromTheSeat && director.mode === 'carriage')) this.#visit.begin(director, way);
     }
-    this.look(frame, t, this.#pose);
-    this.#ours = this.#from !== null && director.mode === 'shot';
-    if (t >= this.stays) this.#goBack(director);
+    this.look(frame, t, this.#visit.pose);
+    if (this.#visit.isOn(director) && t >= this.stays) this.#visit.end(director);
     this.#props.begin();
     const staging = this.stage(frame, t, this.#props);
     this.#props.end();
@@ -86,24 +72,18 @@ export abstract class Arrival implements Scene {
 
   /** Nothing lies on the picture until the player wants to go on. */
   bare(): boolean {
-    return this.#ours;
+    return this.#visit.wasOn;
   }
 
   skip(): boolean {
-    if (!this.#ours) return false;
+    if (!this.#visit.wasOn) return false;
     this.#since = null;
     return true;
   }
 
   leave(_stage: Object3D, director: CameraDirector): void {
-    this.#goBack(director);
+    this.#visit.end(director);
     this.#props?.dispose();
-    this.#props = this.#from = null;
-  }
-
-  /** To where the player was, unless the player has gone elsewhere. */
-  #goBack(director: CameraDirector): void {
-    if (this.#ours && this.#from && director.mode === 'shot') director.comeBack(this.#from, this.#cuts ? 0 : GLIDE);
-    this.#ours = false;
+    this.#props = null;
   }
 }
