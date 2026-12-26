@@ -377,6 +377,18 @@ export const recipes: readonly Recipe[] = [
     'music, melody, speech, words, reverb, echo, background noise, squeak, engine',
   )),
 
+  // Big things that arrive
+  blow('timber', { tune: 0.9, highpass: 32, fade: 0.2 }, request(
+    'A colossal timber scaffold as big as a house is set down on a stone cellar floor, one single very deep heavy wooden boom, then the beams creak and settle, close microphone, dry, no reverb',
+    3, 4, 1602, 'ad1a696a-3bda-4a56-823a-958a3b453605', [[2, 0, 1.5]],
+    'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated hits, explosion, thunder',
+  )),
+  blow('knock', { tune: 0.85, highpass: 80 }, request(
+    'Two thick hanging iron chains swing against each other, one single dull heavy clank of big iron links, close microphone, dry, no reverb',
+    2, 4, 1603, '2113cc42-c5c6-4972-a876-c6db79e3fe54', [[2, 0.79, 0.27]],
+    'music, melody, speech, words, reverb, echo, hum, hiss, background noise, repeated hits, jingle, small chain, bell',
+  )),
+
   // Places
   loop('shed', { highpass: 80 }, long(
     'The quiet interior of an enormous iron and glass railway shed, faint steam in pipes, distant slow drips, air moving, no voices, no birds, constant level',
