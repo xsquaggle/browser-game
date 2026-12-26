@@ -1,5 +1,5 @@
 /** The public face of the simulation. Other folders import from here only. */
-export { isIdleSpot } from './advice.ts';
+export { holdsInTime, isIdleSpot } from './advice.ts';
 export { FixedClock } from './clock.ts';
 export { canLetGo, cellsToStation, hasArrived, readCountry, secondsToLetGo } from './ending.ts';
 export type { CountryCell } from './ending.ts';
@@ -56,6 +56,7 @@ export type {
   SimState,
   Spot,
   Strip,
+  Sways,
   Thing,
   ThingFell,
   ThingHoisted,

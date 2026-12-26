@@ -25,6 +25,8 @@ export interface Passing {
    * as it did when a passenger last saw it, which by night means as it did by day.
    */
   readonly because: 'first' | 'fresh' | 'repeat' | 'seen-last-lap';
+  /** What still sways there, if that makes it worth less. */
+  readonly loose: 'tree' | 'house' | 'sheep' | null;
 }
 
 /** Something passengers notice. Conditions are asked once for each. */

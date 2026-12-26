@@ -20,3 +20,9 @@ export function hasRoomForNight({ machines }: Pick<ReadonlyState, 'machines'>, m
   const bays = nightBays(middle);
   return !machines.some(({ strip, run, bay }) => strip === MAIN && run === 'return' && bays.includes(bay));
 }
+
+/** Where the crane hangs it: as near as there is room to its usual place, and then to the Great Wheel. Undefined if there is none. */
+export function firstNightBay(state: ReadonlyState): number | undefined {
+  const away = (middle: number) => Math.abs(middle - NIGHT.arrivesAtBay);
+  return MIDDLES.toSorted((a, b) => away(a) - away(b) || b - a).find((middle) => hasRoomForNight(state, middle));
+}

@@ -52,9 +52,9 @@ const happened = (manner: Manner, type: Notice['type']): ConditionRule => ({
 const first = (scene: Scene): ConditionRule =>
   passing('once', (here) => here.scene === scene && here.because === 'first' && !here.snowy);
 
-/** Pays in full, and nothing about it is thin. Only then is praise deserved. */
+/** Pays in full, and nothing about it is thin or sways. Only then is praise deserved. */
 const wellMade = (here: Passing): boolean =>
-  here.because === 'fresh' && (Object.keys(here.cover) as (Thing | 'snow')[]).every((thing) =>
+  here.because === 'fresh' && here.loose === null && (Object.keys(here.cover) as (Thing | 'snow')[]).every((thing) =>
     here.cover[thing] < PRESENT || here.cover[thing] >= FULL);
 
 const enjoying = (scene: Scene): ConditionRule =>
@@ -176,6 +176,9 @@ export const conditions = {
   'late-trees': late('trees'),
   'late-sheep': late('sheep'),
   'late-houses': late('houses'),
+  // Sheep hold before they reach the window, wherever a Shepherd stands.
+  'sway-trees': about('sway', passing('trouble', (here) => here.loose === 'tree')),
+  'sway-houses': about('sway', passing('trouble', (here) => here.loose === 'house')),
   muddle: passing('trouble', (here, o) => here.scene === 'muddle' && o.passed.slice(1, 8).some((p) => p.scene === 'muddle')),
   /** Snow has just covered land that had sheep on it a moment ago. */
   'hidden-sheep': passing('trouble', (here, o) =>
@@ -228,8 +231,9 @@ export const conditions = {
   'sheep-new': unlikeLastLap('sheep', true),
   'houses-new': unlikeLastLap('houses', true),
 
-  /** Sheep and trees set before they reach the Great Wheel, so houses are all that passengers ever see fall. */
-  'houses-fall': { manner: 'at-once', when: (_, notice) => notice.type === 'fell' && notice.thing === 'house' },
+  /** Over the Great Wheel. Sheep hold long before they get there. */
+  'houses-fall': about('fall', { manner: 'at-once', when: (_, notice) => notice.type === 'fell' && notice.thing === 'house' }),
+  'trees-fall': about('fall', { manner: 'at-once', when: (_, notice) => notice.type === 'fell' && notice.thing === 'tree' }),
 
   faster: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by > 0 },
   slower: { manner: 'at-once', when: (_, notice) => notice.type === 'speed-changed' && notice.by < 0 },
@@ -303,6 +307,8 @@ const MOOD_FOR: Readonly<Partial<Record<Condition, Mood>>> = {
   'first-village': 'hat-up',
   'first-mountains': 'hat-up',
   bare: 'puzzled',
+  'sway-trees': 'puzzled',
+  'sway-houses': 'puzzled',
   muddle: 'puzzled',
   'hidden-sheep': 'puzzled',
   'no-more-hills': 'puzzled',

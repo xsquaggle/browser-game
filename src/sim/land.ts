@@ -21,7 +21,8 @@ const MAX_CHARGE = tuning.machines.chargeMaxSections * CELLS_PER_SECTION;
 /** Heights of the cells of a hill, so that pegged sections roll. Any of them counts as a hill. */
 export const HILL = [38, 62, 84, 97, 100, 90, 70, 46];
 
-const SET_AT = { tree: 'treeSetAt', house: 'houseSetAt', sheep: 'sheepSetAt' } as const;
+/** Where the land keeps the tick at which each kind of thing sets. */
+export const SET_AT = { tree: 'treeSetAt', house: 'houseSetAt', sheep: 'sheepSetAt' } as const;
 /** What each kind of machine stands on the land. The others work on the land itself. */
 export const STANDS: Readonly<Record<string, Thing>> = { planter: 'tree', 'village-press': 'house', shepherd: 'sheep' };
 

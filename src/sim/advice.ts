@@ -1,9 +1,11 @@
 /** Tells a good bay from a poor one, for whoever is choosing. Nothing here decides what is allowed. */
 import { STANDS } from './land.ts';
+import { FITTINGS, MOUNTAIN_SPEED_SHARE, SET_TICKS } from './numbers.ts';
 import { bayPlace } from './path.ts';
-import { shedOf } from './shed.ts';
+import { MAIN, MOUNTAINS, shedOf } from './shed.ts';
 import { cellCount } from './strip.ts';
-import type { DeepReadonly, Machine, ReadonlyState, Spot } from './types.ts';
+import { CELLS_PER_SECTION, TICKS_PER_SECOND } from './types.ts';
+import type { DeepReadonly, Machine, ReadonlyState, Spot, Strip } from './types.ts';
 import { machinePace } from './works.ts';
 
 /** Machines after which there is something for a Shaker to take off. */
@@ -12,6 +14,35 @@ const ADDS: ReadonlySet<string> = new Set(['crimper', 'flocker', ...Object.keys(
 /** Whether a machine leaves no grass anywhere. A Shaker with a peg out does. */
 function clears({ kind, pegs }: DeepReadonly<Machine>): boolean {
   return kind === 'crimper' || (kind === 'shaker' && pegs.every(Boolean));
+}
+
+/** Cells that the land has to travel from one place to the other. On an open strip it never comes back. */
+function distance(strip: DeepReadonly<Strip>, from: number, to: number): number {
+  const cells = cellCount(strip);
+  return strip.joined ? (to - from + cells) % cells : to - from;
+}
+
+/**
+ * Whether what a kind of machine stands on the land from a bay has set in time, at the speed that the regulator
+ * is set to. `falls`: it still sways where the land turns over. `sways`: it still sways when passengers judge it,
+ * by day or by night. If both would happen, the first one counts. Null if the machine stands nothing there.
+ */
+export function holdsInTime(state: ReadonlyState, kind: string, spot: Spot, fitting: string | null = null): 'holds' | 'falls' | 'sways' | null {
+  const thing = STANDS[kind];
+  const strip = state.strips.find(({ id }) => id === spot.strip);
+  const place = strip ? bayPlace(strip.path, spot.run, spot.bay) : null;
+  if (!thing || !strip || place === null) return null;
+
+  const { window, turns } = shedOf(strip);
+  const judged = [window];
+  if (strip.id === MAIN && state.night !== null) judged.push(bayPlace(strip.path, 'return', state.night)!);
+  const [next] = [
+    ...turns.map((turn) => ({ away: distance(strip, place, turn.place), then: 'falls' as const })),
+    ...judged.map((at) => ({ away: distance(strip, place, at), then: 'sways' as const })),
+  ].filter(({ away }) => away > 0).sort((a, b) => a.away - b.away);
+  const cellsPerTick = (state.regulator * (strip.id === MOUNTAINS ? MOUNTAIN_SPEED_SHARE : 1) * CELLS_PER_SECTION) / 60 / TICKS_PER_SECOND;
+  const setTicks = SET_TICKS[thing] * (fitting === null ? 1 : FITTINGS.get(fitting)!.setSecondsMultiplier);
+  return next && next.away < setTicks * cellsPerTick ? next.then : 'holds';
 }
 
 /**
@@ -24,19 +55,17 @@ export function isIdleSpot(state: ReadonlyState, kind: string, spot: Spot, leave
   const place = strip ? bayPlace(strip.path, spot.run, spot.bay) : null;
   if (!strip || place === null) return true;
 
-  const cells = cellCount(strip);
-  const distance = (from: number, to: number) => (strip.joined ? (to - from + cells) % cells : to - from);
   const others = state.machines
     .filter((machine) => machine.strip === strip.id && machine.id !== leaveOut)
     .map((machine) => ({ machine, at: bayPlace(strip.path, machine.run, machine.bay)! }));
   /** The nearest first. */
   const before = others
-    .map(({ machine, at }) => ({ machine, away: distance(at, place) }))
+    .map(({ machine, at }) => ({ machine, away: distance(strip, at, place) }))
     .filter(({ away }) => away > 0)
     .sort((a, b) => a.away - b.away);
   const beforeWindow = others
-    .map(({ machine, at }) => ({ machine, away: distance(place, at) }))
-    .filter(({ away }) => away > 0 && away < distance(place, shedOf(strip).window))
+    .map(({ machine, at }) => ({ machine, away: distance(strip, place, at) }))
+    .filter(({ away }) => away > 0 && away < distance(strip, place, shedOf(strip).window))
     .sort((a, b) => a.away - b.away);
 
   const comesRound = (field: 'ground' | 'grass' | 'tree' | 'house' | 'sheep') => strip.joined && strip.land[field].some((it) => it !== 0);

@@ -38,7 +38,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
     sectionsPerMinute: 24,
     machines: [
       ...row('floor', 0, 'crimper 11001100', 'flocker', 'flocker'),
-      ...row('floor', 5, 'village-press 00100010', 'planter 11011101'),
+      ...row('floor', 5, 'village-press 00100010', 'planter 11011101 mallet'),
       ...row('stage', 1, 'shepherd 10010000'),
     ],
     mountains: row('stage', 0, 'crimper 10110100', 'flocker 11011110'),

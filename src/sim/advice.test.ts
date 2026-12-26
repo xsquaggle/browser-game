@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isIdleSpot, stateWith } from './index.ts';
+import { Simulation, TICKS_PER_SECOND, bayFault, holdsInTime, isIdleSpot, mainStrip, stateWith } from './index.ts';
 import type { Layout, SimState } from './index.ts';
 
 /** Machines as "kind run bay", all with every peg in. */
@@ -74,4 +74,57 @@ it('forgets the machine that is being moved', () => {
   expect(idle(state, 'flocker')).toEqual([0, 1]);
   expect(idle(state, 'flocker', 'stage', 1)).toEqual([0]);
   expect(isIdleSpot(state, 'flocker', { strip: 'near', run: 'floor', bay: 0 })).toBe(true);
+});
+
+const spot = (run: string, bay: number, strip = 'near') => ({ strip, run, bay });
+
+it('knows what becomes of things that have not set in time', () => {
+  const at = (sectionsPerMinute: number, phase: Layout['phase'] = 'undercroft') => works(phase, [], sectionsPerMinute);
+  // From the last bay of the floor it is two and a half sections to where the land turns over.
+  expect([5, 9].map((bay) => holdsInTime(at(20), 'planter', spot('floor', bay)))).toEqual(['holds', 'falls']);
+  expect(holdsInTime(at(20), 'planter', spot('floor', 9), 'mallet')).toBe('holds');
+  expect(holdsInTime(at(36), 'planter', spot('stage', 3))).toBe('sways');
+  expect(holdsInTime(at(36), 'planter', spot('stage', 3), 'mallet')).toBe('holds');
+  expect(holdsInTime(at(10), 'planter', spot('stage', 3))).toBe('holds');
+  // The mountains go more slowly.
+  expect([spot('stage', 3), spot('stage', 3, 'far')].map((place) => holdsInTime(at(36), 'planter', place))).toEqual(['sways', 'holds']);
+  // A Crimper stands nothing on the land, and before the splice there is no return run.
+  expect(holdsInTime(at(54), 'crimper', spot('floor', 9))).toBeNull();
+  expect(holdsInTime(at(54), 'planter', spot('return', 3))).toBeNull();
+});
+
+it('says of every bay what then really happens there', () => {
+  const answers = new Set<string>();
+  for (const phase of ['undercroft', 'loop'] as const) {
+    for (const [kind, thing, covers] of [['planter', 'tree', 'trees'], ['village-press', 'house', 'houses'], ['shepherd', 'sheep', 'sheep']] as const) {
+      for (const [run, bay] of [['floor', 0], ['floor', 6], ['floor', 9], ['stage', 0], ['stage', 3]] as const) {
+        for (const sectionsPerMinute of [11, 23, 37, 53]) {
+          for (const fitting of [null, 'mallet']) {
+            const state = works(phase, [`${kind} ${run} ${bay}`], sectionsPerMinute);
+            const main = mainStrip(state);
+            expect(bayFault(main.path, run, bay)).toBeNull();
+            main.land.grass.fill(1);
+            if (phase === 'loop') state.night = 7;
+            state.machines[0]!.fitting = fitting;
+            const sim = new Simulation(state);
+            let [left, happens] = [Infinity, 'holds'];
+            while (left > 0 && happens === 'holds') {
+              sim.step();
+              left -= 1;
+              for (const event of sim.takeEvents()) {
+                // Long enough for the first of them to set.
+                if (event.type === 'machine-beat' && event.took && left === Infinity) left = 20 * TICKS_PER_SECOND;
+                if (event.type === 'thing-fell' && event.thing === thing) happens = 'falls';
+                if ((event.type === 'section-seen' || event.type === 'night-seen') && event.sways[covers] > 0) happens = 'sways';
+              }
+            }
+            answers.add(happens);
+            expect([kind, run, bay, sectionsPerMinute, fitting, holdsInTime(state, kind, spot(run, bay), fitting)])
+              .toEqual([kind, run, bay, sectionsPerMinute, fitting, happens]);
+          }
+        }
+      }
+    }
+  }
+  expect(answers).toEqual(new Set(['holds', 'falls', 'sways']));
 });

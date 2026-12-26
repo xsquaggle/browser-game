@@ -1,12 +1,13 @@
 /** What passengers see at the window, and what they pay for it. Rules 6, 7 and 10 in docs/game-bible.md. */
 import { countryBonus, hasArrived, readCountry } from './ending.ts';
+import { SET_AT } from './land.ts';
 import type { Emit } from './land.ts';
 import { BARE_FARE, NIGHT, SCENES, SNOW_MULTIPLIER, STATION_FARE, UPGRADE_NUMBERS, tuning } from './numbers.ts';
 import { bayPlace } from './path.ts';
 import { MAIN, MOUNTAINS, lapsSince, shedOf } from './shed.ts';
 import { cellNumber, pegAt, sectionOf, slotAt } from './strip.ts';
-import { CELLS_PER_SECTION, LAND_FIELDS, TICKS_PER_SECOND } from './types.ts';
-import type { Country, Cover, DeepReadonly, Land, SectionSeen, Sight, SimState, Strip } from './types.ts';
+import { CELLS_PER_SECTION, LAND_FIELDS, THINGS, TICKS_PER_SECOND } from './types.ts';
+import type { Country, DeepReadonly, Land, LandField, SectionSeen, Sight, SimState, Strip, Thing } from './types.ts';
 
 const { fares } = tuning;
 export const BARE = 'bare';
@@ -17,29 +18,42 @@ export const SNOW = '+snow';
 /** A sight without its snow. Passengers have seen a scene before in either weather. */
 export const sceneOf = (sight: Sight): Sight => sight.replace(SNOW, '');
 
-/** The scene that a section shows, its fare per passenger before repeats are marked down, and what covers it. */
-export function lookAt({ land }: { land: DeepReadonly<Land> }, section: number): { sight: Sight; fare: number; cover: Cover } {
-  const share = (list: readonly number[]) => {
+/** What passengers make of a section. */
+export interface Look extends Pick<SectionSeen, 'sight' | 'cover' | 'sways' | 'loose' | 'firmShare'> {
+  /** Per passenger, before repeats are marked down. */
+  fare: number;
+}
+
+const COVERS = { tree: 'trees', house: 'houses', sheep: 'sheep' } as const;
+
+/** Looks at a section as passengers do. Without a tick, everything on it has set. */
+export function lookAt({ land }: { land: DeepReadonly<Land> }, section: number, tick = Infinity): Look {
+  const first = section * CELLS_PER_SECTION;
+  const share = (counts: (slot: number) => boolean) => {
     let covered = 0;
-    for (let i = 0; i < CELLS_PER_SECTION; i++) if (list[section * CELLS_PER_SECTION + i] !== 0) covered++;
+    for (let slot = first; slot < first + CELLS_PER_SECTION; slot++) if (counts(slot)) covered++;
     return covered / CELLS_PER_SECTION;
   };
-  const shown = (covered: number) => covered >= fares.presentShare;
+  const covered = (field: LandField) => share((slot) => land[field][slot] !== 0);
+  const swaying = (thing: Thing) => share((slot) => land[thing][slot] !== 0 && land[SET_AT[thing]][slot]! > tick);
+  const shown = (part: number) => part >= fares.presentShare;
 
   const cover = {
-    grass: share(land.grass),
-    hill: share(land.ground),
-    trees: share(land.tree),
-    houses: share(land.house),
-    sheep: share(land.sheep),
-    snow: share(land.snow),
+    grass: covered('grass'),
+    hill: covered('ground'),
+    trees: covered('tree'),
+    houses: covered('house'),
+    sheep: covered('sheep'),
+    snow: covered('snow'),
   };
-  const parts = land.station[section * CELLS_PER_SECTION]!;
-  if (parts > 0) return { sight: STATION, fare: STATION_FARE.first + STATION_FARE.perPart * parts, cover };
-  if (!shown(cover.grass)) return { sight: BARE, fare: BARE_FARE, cover };
+  const sways = { trees: swaying('tree'), houses: swaying('house'), sheep: swaying('sheep') };
+  const plain = { cover, sways, loose: null, firmShare: 1 };
+  const parts = land.station[first]!;
+  if (parts > 0) return { sight: STATION, fare: STATION_FARE.first + STATION_FARE.perPart * parts, ...plain };
+  if (!shown(cover.grass)) return { sight: BARE, fare: BARE_FARE, ...plain };
   const snowy = shown(cover.snow);
   // Snow hides sheep.
-  if (snowy) cover.sheep = 0;
+  if (snowy) cover.sheep = sways.sheep = 0;
 
   const scene = SCENES.find(({ shows }) =>
     shows.hill === shown(cover.hill) &&
@@ -48,9 +62,19 @@ export function lookAt({ land }: { land: DeepReadonly<Land> }, section: number):
     shows.sheep === shown(cover.sheep));
   const { snow, ...things } = cover;
   const present = Object.values(things).filter(shown);
-  const fullness = present.reduce((sum, part) => sum + part, 0) / present.length;
-  const fare = (scene?.fare ?? fares.muddle) * fullness * (snowy ? 1 + (SNOW_MULTIPLIER - 1) * snow : 1);
-  return { sight: `${scene?.id ?? MUDDLE}${snowy ? SNOW : ''}`, fare, cover };
+  const full = present.reduce((sum, part) => sum + part, 0);
+
+  // Only what is part of the scene can take something off its fare.
+  let loose: Thing | null = null;
+  let [lost, most] = [0, 0];
+  for (const thing of THINGS) {
+    const part = shown(cover[COVERS[thing]]) ? sways[COVERS[thing]] : 0;
+    lost += part * (1 - fares.looseShare);
+    if (part > most) [loose, most] = [thing, part];
+  }
+  const firmShare = (full - lost) / full;
+  const fare = ((scene?.fare ?? fares.muddle) * (full - lost) * (snowy ? 1 + (SNOW_MULTIPLIER - 1) * snow : 1)) / present.length;
+  return { sight: `${scene?.id ?? MUDDLE}${snowy ? SNOW : ''}`, fare, cover, sways, loose, firmShare };
 }
 
 /** What a finished country looks like, section by section, in the order in which it passed the window. */
@@ -82,14 +106,15 @@ function watchByNight(state: SimState, strip: Strip, emit: Emit): void {
   if (state.night === null) return;
   const place = bayPlace(strip.path, 'return', state.night)!;
   const section = sectionOf(slotAt(strip, place));
-  const { sight, fare, cover } = lookAt(strip, section);
+  const { fare, ...look } = lookAt(strip, section, state.tick);
+  const { sight } = look;
   const { repeats, seen, share } = remembered(strip, section, sight, state.nightPassed);
   const last = strip.seenLast[section]!;
   state.nightPassed = strip.seenLast[section] = sight;
   const paid = fare * share * NIGHT.passengers * NIGHT.berthMultiplier * countryBonus(state);
   earn(state, paid);
   const because = whyLess(repeats, seen);
-  emit({ type: 'night-seen', strip: strip.id, peg: pegAt(strip, place), sight, last, cover, because, share, paid });
+  emit({ type: 'night-seen', strip: strip.id, peg: pegAt(strip, place), last, ...look, because, share, paid });
 }
 
 /** Call once each time a strip has moved on by one cell, after the machines have worked. */
@@ -100,7 +125,8 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
   // Every bay has the last cell of a section at its middle now, so those at night see theirs in the same moment.
   if (strip.id === MAIN) watchByNight(state, strip, emit);
   const section = sectionOf(slotAt(strip, place));
-  const { sight, fare, cover } = lookAt(strip, section);
+  const { fare, ...look } = lookAt(strip, section, state.tick);
+  const { sight } = look;
   const { repeats, seen, share } = remembered(strip, section, sight, strip.passed[0]!);
   let because: SectionSeen['because'] = whyLess(repeats, seen);
   const last = strip.seenLast[section]!;
@@ -120,7 +146,7 @@ export function watch(state: SimState, strip: Strip, emit: Emit): void {
       because = 'first';
     }
   }
-  emit({ type: 'section-seen', strip: strip.id, peg: pegAt(strip, place), sight, last, cover, because, share, paid });
+  emit({ type: 'section-seen', strip: strip.id, peg: pegAt(strip, place), last, ...look, because, share, paid });
 }
 
 /** The mountains raise the fare of what passes in front. */

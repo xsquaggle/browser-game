@@ -138,7 +138,8 @@ passengers saw before, which is `state.nightPassed` at night.
 | move it, for free | the command `hang-night`, then the event `night-hung` |
 | show what its passengers saw and paid | the event `night-seen`, with the same fields as `section-seen` |
 
-It is not on sale yet, because it has no model. Until then only `stateWith({ night: 4 })` hangs one.
+Whoever buys it finds it in bay 7, or as near to that as there is room. The event for that is `unlocked`, not `night-hung`. `stateWith()`
+hangs one only if the layout names a bay, as in `night: 4`.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -147,7 +148,8 @@ grass they count as bare land.
 the nets takes one from it. What nobody can use yet waits in the nets.
 
 **Setting.** `treeSetAt`, `houseSetAt` and `sheepSetAt` hold the tick at which a thing sets. Until `state.tick` has reached it,
-the thing is loose, and falls if the strip turns over. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
+the thing is loose, and falls if the strip turns over. At the window and at the night carriage it counts by `looseShare`, so give
+`lookAt()` the tick if you want the fare. Without one, everything holds. `torn` marks the cells where that has happened, with 1 for a tree, 2 for
 a house and 3 for a sheep, until a machine works there or something stands there again.
 
 **A new machine** has the pegs of the last one of its kind on the strip. The first of a kind has all of them in, but once the drums are
@@ -644,7 +646,7 @@ roughly at random and fails if the works are ever out of view.
 | `machine-beat` | machine, kind, strip, run, bay, place, step, outcome, and `took`: false for a strike on land without grass |
 | `thing-fell` | tree, house or sheep; cause `unset` or `shaken`; the place it left; `onto` land, boards, net or pit; the place or net bay |
 | `thing-hoisted` | one for each tree, house or sheep that leaves a net: which, strip, the net's bay, and the machine it went to |
-| `section-seen` | strip, its peg, sight, `last`: what this place looked like when passengers last saw it, what covers it now, `because`, the `share` of the fare that is left, and what was paid |
+| `section-seen` | strip, its peg, sight, `last`: what this place looked like when passengers last saw it, what covers it now, how much of that still `sways`, `loose`: the kind that cost the most by it, or null, `firmShare` of the fare that is left after it, `because`, the `share` of the fare that is left, and what was paid |
 | `night-seen` | the same, for passengers of the night carriage |
 | `night-hung` | the bay at the middle of the night carriage, after a move |
 | `first-movement`, `locomotive-started` | the tip for the first |
@@ -664,7 +666,8 @@ it) or `seen-last-lap`, which may be a repeat as well. At night `seen-last-lap` 
 
 `simulation.dispatch(command)` changes the state or refuses with a reason. `simulation.check(command)` gives
 the same answer without doing it. Previews ask it, so they never disagree with the rules. `isIdleSpot()` says whether a
-machine that fits in a bay would achieve nothing there.
+machine that fits in a bay would achieve nothing there. `holdsInTime()` says whether what it stands on the land has set in time, or still
+`sways` when passengers judge it, or `falls` where the land turns over.
 
 | Command | Notes |
 |---|---|
@@ -673,7 +676,7 @@ machine that fits in a bay would achieve nothing there.
 | `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
-| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice, if its entry has `afterLaps`. It is `delivered` once only the money is missing |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice. It is `delivered` once only the money is missing. `night-carriage` is refused for `taken` if no three bays in a row are free |
 | `splice`, `build-station-part` | From the first bell on, and once `isStationOffered()`. What the station waits for is in its entry |
 | `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |

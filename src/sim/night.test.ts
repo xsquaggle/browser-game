@@ -78,6 +78,24 @@ describe('the night carriage', () => {
 });
 
 describe('hanging the night carriage', () => {
+  it('is done by the crane when it is bought, as near to its usual place as there is room', () => {
+    const bought = (returnBays: number[]) => {
+      const sim = loop(undefined, returnBays.map((bay) => ({ kind: 'flocker', run: 'return', bay })));
+      const state = sim.state as SimState;
+      state.unlocked = state.unlocked.filter((id) => id !== 'night-carriage');
+      const money = answer(sim, { type: 'unlock', id: 'night-carriage' });
+      state.money = 1e6;
+      return [money, answer(sim, { type: 'unlock', id: 'night-carriage' }), sim.state.night];
+    };
+    expect(bought([])).toEqual(['money', 'ok', 7]);
+    // Of two places equally near, the one by the Great Wheel.
+    expect(bought([6])).toEqual(['money', 'ok', 8]);
+    expect(bought([8])).toEqual(['money', 'ok', 6]);
+    expect(bought([4, 8])).toEqual(['money', 'ok', 6]);
+    expect(bought([3, 7])).toEqual(['money', 'ok', 5]);
+    expect(bought([2, 5, 8])).toEqual(['money', 'taken', null]);
+  });
+
   it('is refused before there is one', () => {
     expect(answer(new Simulation(createState()), { type: 'hang-night', bay: 4 })).toBe('locked');
     expect(answer(loop(undefined), { type: 'hang-night', bay: 4 })).toBe('locked');

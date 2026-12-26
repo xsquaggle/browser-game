@@ -351,6 +351,23 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     bowler: ['The houses are running late.'],
     sailor: ["They can't build that fast!"],
   },
+  // Too late on the land to hold by now. The cap says what it wants, the others only what they see.
+  'sway-trees': {
+    sailor: ['The trees are waving back!'],
+    feather: ['Swaying trees, and no wind.'],
+    bowler: ['Wind: none. Trees: moving.'],
+    topper: ['A wood ought to stand still.'],
+    pillbox: ['Those trees look seasick.'],
+    cap: ['Those trees want more time.', 'Planted too late, that wood.'],
+  },
+  'sway-houses': {
+    sailor: ['The houses are wobbling!'],
+    pillbox: ['That house just nodded at me.'],
+    topper: ["I shouldn't sign for that one."],
+    'wide-brim': ['Houses should not rock.'],
+    scarf: ['No china in there, I hope.'],
+    cap: ['Those houses want more time.', 'Built too late, that lot.'],
+  },
   muddle: {
     pillbox: ["Bit of everything, isn't it?"],
     'wide-brim': ['I prefer my scenery separately.'],
@@ -503,8 +520,16 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     'wide-brim': ['I do hope it was empty.'],
     sailor: ['That house fell off!'],
     bowler: ['That was somebody\'s address.'],
-    cap: ["Foundations hadn't set."],
+    cap: ['It never held, that house.'],
     scarf: ["They'd just done the windows, too."],
+  },
+  'trees-fall': {
+    sailor: ['That tree jumped!'],
+    pillbox: ["That tree's had enough."],
+    feather: ['I was going to climb that.'],
+    topper: ['One used to plant for keeps.'],
+    bowler: ['One tree fewer. Noted.'],
+    cap: ['It never held, that tree.'],
   },
 
   // ─── Speed ───────────────────────────────────────────────────────────────────────────

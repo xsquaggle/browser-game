@@ -8,7 +8,7 @@ import {
 import { BARE, countSecond, fareForTimeAway, watch } from './fares.ts';
 import { HILL, STANDS, chargeMachines, landStep, randomSeed, setSooner } from './land.ts';
 import type { Emit } from './land.ts';
-import { canHangAt, hasRoomForNight, nightBays } from './night.ts';
+import { canHangAt, firstNightBay, hasRoomForNight, nightBays } from './night.ts';
 import {
   CELLS_PER_CRANK, FITTINGS, KEEPSAKES, MACHINES, MONEY_AT_START, MOUNTAIN_SPEED_SHARE, STATION_PRICES, WORN_HILLS,
   tuning,
@@ -182,7 +182,8 @@ function findRefusal(state: ReadonlyState, command: Command): Refusal | null {
       if (state.unlocked.includes(command.id)) return 'done';
       const next = nextUnlock(state);
       if (next?.id !== command.id || !next.delivered) return 'locked';
-      return next.price > state.money ? 'money' : null;
+      if (next.price > state.money) return 'money';
+      return next.id === 'night-carriage' && firstNightBay(state) === undefined ? 'taken' : null;
     }
     case 'upgrade': {
       if (!isUpgrade(command.id)) return 'invalid';
@@ -419,6 +420,7 @@ function unlock(state: SimState, id: string, emit: Emit): void {
     const main = mainStrip(state);
     changeLength(state, main, openPath(true), 0);
   }
+  if (id === 'night-carriage') state.night = firstNightBay(state)!;
   if (id === 'mountain-strip') {
     const mountains = { ...createStrip({ id: MOUNTAINS, path: mountainPath(), joined: true }), nets: emptyNets() };
     seedNewCells(state, mountains);
