@@ -9,10 +9,10 @@
     "fast": [],
     "machines": [
      {
-      "kind": "planter",
+      "kind": "crimper",
       "run": "stage",
-      "bay": 3,
-      "pegs": "10101010"
+      "bay": 1,
+      "pegs": "11111111"
      },
      {
       "kind": "flocker",
@@ -21,16 +21,16 @@
       "pegs": "11111111"
      },
      {
-      "kind": "shepherd",
+      "kind": "planter",
       "run": "stage",
-      "bay": 4,
+      "bay": 3,
       "pegs": "01010101"
      },
      {
-      "kind": "crimper",
+      "kind": "shepherd",
       "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
+      "bay": 4,
+      "pegs": "10101010"
      }
     ],
     "mountains": []
@@ -42,149 +42,12 @@
   "phase": "undercroft",
   "layouts": [
    {
-    "faresPerMinutePerPassenger": 214.7,
+    "faresPerMinutePerPassenger": 201.8,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
     ],
     "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "crimper",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11011101"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "10111011"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "00100010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 8,
-      "pegs": "01100110"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "00001111"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 211.3,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11100001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "11011101",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "00011110"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 3,
-      "pegs": "11001100"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 211.3,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
      {
       "kind": "crimper",
       "run": "stage",
@@ -193,154 +56,121 @@
      },
      {
       "kind": "flocker",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "00110011"
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "01010101",
+      "fitting": "mallet"
      },
      {
       "kind": "shepherd",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "00100010"
+      "run": "stage",
+      "bay": 4,
+      "pegs": "10101010"
      },
      {
       "kind": "flocker",
       "run": "ceiling",
-      "bay": 2,
-      "pegs": "11001100"
+      "bay": 1,
+      "pegs": "11011101"
      },
      {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 10,
-      "pegs": "10000111"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 210.6,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "11111111",
-      "fitting": "mallet"
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 7,
+      "pegs": "00111100"
      },
      {
       "kind": "flocker",
       "run": "floor",
-      "bay": 2,
-      "pegs": "10000111"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11100001"
+      "bay": 9,
+      "pegs": "00100010"
      },
      {
       "kind": "crimper",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
       "run": "floor",
       "bay": 1,
       "pegs": "01111000"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "00010001"
      }
     ],
     "mountains": []
    },
    {
-    "faresPerMinutePerPassenger": 206.9,
+    "faresPerMinutePerPassenger": 196.2,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
     ],
     "machines": [
      {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
+      "kind": "village-press",
       "run": "stage",
       "bay": 2,
-      "pegs": "11111111"
+      "pegs": "01010101",
+      "fitting": "mallet"
      },
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
+      "bay": 4,
+      "pegs": "11011101"
      },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "01100110"
+     },
+     {
+      "kind": "crimper",
+      "run": "floor",
+      "bay": 6,
+      "pegs": "10101010"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 5,
+      "pegs": "00111100"
+     },
+     {
+      "kind": "flocker",
+      "run": "floor",
+      "bay": 9,
+      "pegs": "11000011"
+     },
+     {
+      "kind": "flocker",
+      "run": "floor",
+      "bay": 10,
+      "pegs": "01110111"
+     },
+     {
+      "kind": "crimper",
+      "run": "floor",
+      "bay": 4,
+      "pegs": "10111011"
+     }
+    ],
+    "mountains": []
+   },
+   {
+    "faresPerMinutePerPassenger": 194,
+    "sectionsPerMinute": 32,
+    "fast": [
+     "stage"
+    ],
+    "machines": [
      {
       "kind": "crimper",
       "run": "stage",
       "bay": 1,
       "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "00011110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 8,
-      "pegs": "11011101"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 205.6,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "10101010"
      },
      {
       "kind": "flocker",
@@ -350,410 +180,126 @@
      },
      {
       "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "01010101",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "10101010"
+     }
+    ],
+    "mountains": []
+   },
+   {
+    "faresPerMinutePerPassenger": 179.2,
+    "sectionsPerMinute": 36,
+    "fast": [
+     "stage"
+    ],
+    "machines": [
+     {
+      "kind": "crimper",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "11101110"
+     },
+     {
+      "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "planter",
       "run": "stage",
       "bay": 4,
       "pegs": "01010101",
       "fitting": "mallet"
      },
      {
-      "kind": "crimper",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 2,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "11011101"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 7,
-      "pegs": "11110000"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 6,
-      "pegs": "01010101"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 205.3,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "10011001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "01111000"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 3,
-      "pegs": "01100110"
-     },
-     {
       "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "01110111",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 8,
-      "pegs": "00100010"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 200.6,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "11001100"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 3,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "11001100"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 198,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "00010001",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 1,
-      "pegs": "00010001"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 2,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 9,
-      "pegs": "01100110"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "00100010"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 197,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 9,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11011101"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 10,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 10,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 4,
-      "pegs": "11111111"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 195.4,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "10101010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 8,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 5,
-      "pegs": "10011001"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 9,
-      "pegs": "01010101"
-     }
-    ],
-    "mountains": []
-   },
-   {
-    "faresPerMinutePerPassenger": 191.5,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 7,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 3,
-      "pegs": "00100010"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "00010001"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11011101"
-     },
-     {
-      "kind": "planter",
       "run": "stage",
       "bay": 3,
       "pegs": "10111011"
      },
      {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "00011110"
-     },
-     {
       "kind": "shepherd",
       "run": "floor",
       "bay": 6,
-      "pegs": "10001000",
-      "fitting": "mallet"
+      "pegs": "11011101"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 7,
+      "pegs": "00011110"
+     },
+     {
+      "kind": "crimper",
+      "run": "floor",
+      "bay": 2,
+      "pegs": "10111011"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 6,
+      "pegs": "11111111"
      }
     ],
     "mountains": []
    },
    {
-    "faresPerMinutePerPassenger": 186.7,
-    "sectionsPerMinute": 36,
+    "faresPerMinutePerPassenger": 176,
+    "sectionsPerMinute": 32,
     "fast": [
      "stage"
     ],
     "machines": [
      {
+      "kind": "crimper",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "11101110"
+     },
+     {
+      "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111"
+     },
+     {
       "kind": "planter",
       "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
+      "bay": 3,
+      "pegs": "01010101",
       "fitting": "mallet"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "10111011"
+     }
+    ],
+    "mountains": []
+   },
+   {
+    "faresPerMinutePerPassenger": 174.5,
+    "sectionsPerMinute": 34,
+    "fast": [
+     "stage"
+    ],
+    "machines": [
+     {
+      "kind": "crimper",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "10101010"
      },
      {
       "kind": "flocker",
@@ -764,38 +310,27 @@
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
+      "bay": 4,
+      "pegs": "11011101"
      },
      {
-      "kind": "village-press",
+      "kind": "shepherd",
       "run": "stage",
-      "bay": 1,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 7,
-      "pegs": "11001100"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "00110011"
+      "bay": 3,
+      "pegs": "10101010",
+      "fitting": "mallet"
      },
      {
       "kind": "planter",
       "run": "floor",
-      "bay": 1,
-      "pegs": "11000011"
+      "bay": 4,
+      "pegs": "00010001"
      },
      {
       "kind": "flocker",
       "run": "floor",
-      "bay": 2,
-      "pegs": "00100010"
+      "bay": 3,
+      "pegs": "10011001"
      }
     ],
     "mountains": []
@@ -807,31 +342,12 @@
   "phase": "undercroft",
   "layouts": [
    {
-    "faresPerMinutePerPassenger": 302.5,
+    "faresPerMinutePerPassenger": 297.7,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
     ],
     "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
      {
       "kind": "crimper",
       "run": "stage",
@@ -840,21 +356,40 @@
      },
      {
       "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "10101010",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "flocker",
       "run": "floor",
-      "bay": 1,
+      "bay": 2,
       "pegs": "10011001"
      },
      {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 8,
-      "pegs": "00010001"
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 1,
+      "pegs": "11101110"
      },
      {
-      "kind": "shepherd",
+      "kind": "planter",
       "run": "floor",
-      "bay": 10,
-      "pegs": "01111000"
+      "bay": 3,
+      "pegs": "11100001"
      }
     ],
     "mountains": [
@@ -879,7 +414,62 @@
     ]
    },
    {
-    "faresPerMinutePerPassenger": 300,
+    "faresPerMinutePerPassenger": 277.7,
+    "sectionsPerMinute": 32,
+    "fast": [
+     "stage"
+    ],
+    "machines": [
+     {
+      "kind": "crimper",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "01010101",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "10101010",
+      "fitting": "mallet"
+     }
+    ],
+    "mountains": [
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "00011110"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "00011110"
+     }
+    ]
+   },
+   {
+    "faresPerMinutePerPassenger": 272.9,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
@@ -888,8 +478,9 @@
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
+      "bay": 1,
+      "pegs": "10101010",
+      "fitting": "mallet"
      },
      {
       "kind": "flocker",
@@ -900,398 +491,33 @@
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 3,
-      "pegs": "01010101",
-      "fitting": "feel-hill"
+      "bay": 4,
+      "pegs": "01010101"
      },
      {
-      "kind": "crimper",
+      "kind": "planter",
       "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
       "bay": 3,
-      "pegs": "01111000",
-      "fitting": "feel-clear"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "00111100"
+      "pegs": "10101010",
+      "fitting": "mallet"
      },
      {
       "kind": "crimper",
       "run": "ceiling",
-      "bay": 1,
-      "pegs": "00111100"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11100001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11100001"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 295,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101",
-      "fitting": "feel-hill"
-     },
-     {
-      "kind": "crimper",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "11001100"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
       "bay": 5,
-      "pegs": "01111000"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "00011110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00011110"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 290.8,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "crimper",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 1,
-      "pegs": "00110011",
-      "fitting": "feel-flat"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "00100010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "planter",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "00110011"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "00011110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00011110"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 287.3,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "10011001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
       "pegs": "11011101"
      },
      {
       "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "01111000"
-     },
-     {
-      "kind": "flocker",
       "run": "ceiling",
-      "bay": 3,
-      "pegs": "01100110"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "10111011",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "01010101"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "00011110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
       "bay": 4,
-      "pegs": "00011110"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 281.2,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "10011001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11011101",
-      "fitting": "feel-clear"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 3,
-      "pegs": "01100110"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "village-press",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "10101010",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "10101010"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "flocker",
-      "run": "return",
-      "bay": 10,
-      "pegs": "00111100"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "11000011"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 279.5,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "crimper",
-      "run": "floor",
-      "bay": 7,
-      "pegs": "11001100"
+      "pegs": "00100010"
      },
      {
       "kind": "crimper",
       "run": "floor",
       "bay": 3,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "00110011"
+      "pegs": "11011101"
      }
     ],
     "mountains": [
@@ -1326,61 +552,62 @@
       "kind": "planter",
       "run": "stage",
       "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11100001"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "11011101",
+      "pegs": "10101010",
       "fitting": "mallet"
      },
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 2,
-      "pegs": "10101010"
+      "bay": 1,
+      "pegs": "01010101",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 3,
+      "pegs": "11101110"
      },
      {
       "kind": "flocker",
       "run": "floor",
       "bay": 2,
-      "pegs": "00111100"
+      "pegs": "11000011"
      },
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 1,
-      "pegs": "00011110"
+      "bay": 2,
+      "pegs": "00110011"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "11101110"
      },
      {
       "kind": "flocker",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "01110111"
+      "run": "ceiling",
+      "bay": 6,
+      "pegs": "01010101"
      },
      {
-      "kind": "flocker",
+      "kind": "shepherd",
       "run": "floor",
       "bay": 3,
-      "pegs": "11001100"
+      "pegs": "11100001"
      }
     ],
     "mountains": [
      {
-      "kind": "flocker",
-      "run": "return",
-      "bay": 10,
-      "pegs": "00111100"
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11000011"
      },
      {
-      "kind": "village-press",
+      "kind": "flocker",
       "run": "stage",
       "bay": 3,
       "pegs": "11000011"
@@ -1388,7 +615,7 @@
     ]
    },
    {
-    "faresPerMinutePerPassenger": 271.2,
+    "faresPerMinutePerPassenger": 266,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
@@ -1397,52 +624,53 @@
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 3,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 4,
-      "pegs": "10000111"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11111111",
-      "fitting": "feel-hill"
-     },
-     {
-      "kind": "crimper",
-      "run": "stage",
       "bay": 1,
-      "pegs": "11101110"
+      "pegs": "10101010",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "11111111",
+      "fitting": "mallet"
      },
      {
       "kind": "shepherd",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "01010101",
-      "fitting": "feel-flat"
+      "run": "stage",
+      "bay": 4,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "01100110",
+      "fitting": "mallet"
      },
      {
       "kind": "flocker",
-      "run": "stage",
+      "run": "floor",
       "bay": 2,
       "pegs": "10111011"
      },
      {
       "kind": "flocker",
       "run": "floor",
-      "bay": 2,
-      "pegs": "01111000"
+      "bay": 10,
+      "pegs": "01100110"
      },
      {
-      "kind": "shepherd",
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 9,
+      "pegs": "10111011"
+     },
+     {
+      "kind": "planter",
       "run": "floor",
-      "bay": 8,
-      "pegs": "01000100"
+      "bay": 3,
+      "pegs": "11110000"
      }
     ],
     "mountains": [
@@ -1455,136 +683,62 @@
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 1,
+      "bay": 3,
       "pegs": "11000011"
      }
     ]
    },
    {
-    "faresPerMinutePerPassenger": 269.8,
+    "faresPerMinutePerPassenger": 265.6,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
     ],
     "machines": [
      {
-      "kind": "planter",
+      "kind": "crimper",
       "run": "stage",
-      "bay": 4,
+      "bay": 1,
       "pegs": "10101010"
      },
      {
       "kind": "flocker",
       "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
       "bay": 2,
-      "pegs": "01110111",
-      "fitting": "feel-flat"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 4,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "11101110",
-      "fitting": "feel-flat"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11011101",
+      "pegs": "11111111",
       "fitting": "feel-clear"
      },
      {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 6,
-      "pegs": "00110011"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
+      "kind": "shepherd",
       "run": "stage",
-      "bay": 2,
-      "pegs": "00001111"
+      "bay": 4,
+      "pegs": "11011101"
      },
      {
       "kind": "shepherd",
       "run": "stage",
       "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00001111"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 261.9,
-    "sectionsPerMinute": 36,
-    "fast": [
-     "stage"
-    ],
-    "machines": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101",
-      "fitting": "feel-flat"
+      "pegs": "10111011",
+      "fitting": "feel-hill"
      },
      {
       "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
+      "run": "floor",
+      "bay": 4,
       "pegs": "00010001",
       "fitting": "mallet"
      },
      {
       "kind": "flocker",
-      "run": "ceiling",
-      "bay": 1,
-      "pegs": "00010001",
-      "fitting": "feel-clear"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 2,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "planter",
       "run": "floor",
       "bay": 1,
-      "pegs": "11011101"
+      "pegs": "10011001"
+     },
+     {
+      "kind": "shepherd",
+      "run": "floor",
+      "bay": 2,
+      "pegs": "01110111"
      }
     ],
     "mountains": [
@@ -1609,72 +763,69 @@
     ]
    },
    {
-    "faresPerMinutePerPassenger": 258.8,
+    "faresPerMinutePerPassenger": 256.4,
     "sectionsPerMinute": 36,
     "fast": [
      "stage"
     ],
     "machines": [
      {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
       "kind": "crimper",
       "run": "stage",
       "bay": 1,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "flocker",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11111111",
+      "fitting": "feel-hill"
+     },
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
       "pegs": "10101010"
+     },
+     {
+      "kind": "planter",
+      "run": "floor",
+      "bay": 3,
+      "pegs": "00010001",
+      "fitting": "mallet"
      },
      {
       "kind": "flocker",
       "run": "floor",
       "bay": 1,
-      "pegs": "01010101"
+      "pegs": "10011001"
      },
      {
       "kind": "shepherd",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "00010001"
-     },
-     {
-      "kind": "village-press",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "11100001"
+      "run": "stage",
+      "bay": 4,
+      "pegs": "01010101",
+      "fitting": "mallet"
      },
      {
       "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
+      "run": "floor",
+      "bay": 8,
+      "pegs": "11000011"
      }
     ],
     "mountains": [
      {
       "kind": "flocker",
       "run": "return",
-      "bay": 10,
+      "bay": 6,
       "pegs": "00111100"
      },
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 3,
+      "bay": 4,
       "pegs": "11000011"
      }
     ]
@@ -1686,87 +837,171 @@
   "phase": "loop",
   "layouts": [
    {
-    "faresPerMinutePerPassenger": 562.9,
+    "faresPerMinutePerPassenger": 528.3,
     "sectionsPerMinute": 54,
     "fast": [
      "stage"
     ],
-    "night": 7,
+    "night": 8,
     "machines": [
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 3,
-      "pegs": "11011101"
-     },
-     {
-      "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
       "bay": 1,
-      "pegs": "01100110",
-      "fitting": "feel-flat"
+      "pegs": "11011101",
+      "fitting": "feel-taken"
+     },
+     {
+      "kind": "shepherd",
+      "run": "floor",
+      "bay": 7,
+      "pegs": "01010101"
      },
      {
       "kind": "planter",
       "run": "stage",
-      "bay": 4,
-      "pegs": "10101010"
+      "bay": 2,
+      "pegs": "10101010",
+      "fitting": "feel-flat"
      },
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "00010001"
-     },
-     {
-      "kind": "shaker",
-      "run": "return",
       "bay": 3,
-      "pegs": "10101010",
-      "fitting": "feel-hill"
+      "pegs": "10111011",
+      "fitting": "mallet"
      },
      {
-      "kind": "shepherd",
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 7,
+      "pegs": "01100110"
+     },
+     {
+      "kind": "flocker",
       "run": "floor",
-      "bay": 10,
-      "pegs": "00010001"
+      "bay": 6,
+      "pegs": "01100110",
+      "fitting": "feel-clear"
      }
     ],
     "mountains": [
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 2,
-      "pegs": "11100001"
+      "bay": 3,
+      "pegs": "11101110"
      },
      {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
+      "kind": "crimper",
+      "run": "return",
+      "bay": 5,
+      "pegs": "10111011"
      },
      {
       "kind": "flocker",
+      "run": "return",
+      "bay": 3,
+      "pegs": "00111100"
+     },
+     {
+      "kind": "planter",
       "run": "stage",
-      "bay": 4,
-      "pegs": "00011110"
+      "bay": 1,
+      "pegs": "01010101"
      }
     ]
    },
    {
-    "faresPerMinutePerPassenger": 560.2,
+    "faresPerMinutePerPassenger": 483.5,
+    "sectionsPerMinute": 54,
+    "fast": [
+     "stage"
+    ],
+    "night": 9,
+    "machines": [
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "11111111"
+     },
+     {
+      "kind": "crimper",
+      "run": "floor",
+      "bay": 5,
+      "pegs": "10101010"
+     },
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "01111000"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "00010001",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "shaker",
+      "run": "ceiling",
+      "bay": 7,
+      "pegs": "10101010",
+      "fitting": "felt"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 4,
+      "pegs": "00010001",
+      "fitting": "feel-clear"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 3,
+      "pegs": "11101110",
+      "fitting": "feel-hill"
+     },
+     {
+      "kind": "flocker",
+      "run": "floor",
+      "bay": 1,
+      "pegs": "10101010"
+     }
+    ],
+    "mountains": [
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "10000111"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11011101"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 3,
+      "pegs": "11100001"
+     },
+     {
+      "kind": "shaker",
+      "run": "return",
+      "bay": 7,
+      "pegs": "01111000"
+     }
+    ]
+   },
+   {
+    "faresPerMinutePerPassenger": 454,
     "sectionsPerMinute": 54,
     "fast": [
      "stage"
@@ -1777,130 +1012,57 @@
       "kind": "village-press",
       "run": "stage",
       "bay": 3,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01010101",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 7,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "shaker",
-      "run": "ceiling",
-      "bay": 8,
-      "pegs": "00100010"
-     },
-     {
-      "kind": "shaker",
-      "run": "return",
-      "bay": 1,
-      "pegs": "00100010"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 6,
       "pegs": "11111111",
       "fitting": "mallet"
      },
      {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 10,
-      "pegs": "01000100",
-      "fitting": "mallet"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "planter",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "village-press",
+      "kind": "flocker",
       "run": "stage",
       "bay": 2,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "return",
-      "bay": 1,
-      "pegs": "00011110"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 529.4,
-    "sectionsPerMinute": 54,
-    "fast": [
-     "stage"
-    ],
-    "night": 6,
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
       "pegs": "11111111"
      },
      {
-      "kind": "village-press",
+      "kind": "planter",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "10101010"
+     },
+     {
+      "kind": "crimper",
       "run": "stage",
       "bay": 1,
-      "pegs": "00001111"
+      "pegs": "00010001"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 5,
+      "pegs": "11101110"
+     },
+     {
+      "kind": "shaker",
+      "run": "ceiling",
+      "bay": 10,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "shaker",
+      "run": "return",
+      "bay": 5,
+      "pegs": "11011101",
+      "fitting": "felt"
+     },
+     {
+      "kind": "shepherd",
+      "run": "floor",
+      "bay": 3,
+      "pegs": "01000100"
      },
      {
       "kind": "crimper",
       "run": "ceiling",
       "bay": 9,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 6,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 2,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01000100"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 10,
-      "pegs": "11111111"
+      "pegs": "00110011"
      }
     ],
     "mountains": [
@@ -1908,7 +1070,7 @@
       "kind": "village-press",
       "run": "stage",
       "bay": 2,
-      "pegs": "11101110"
+      "pegs": "00011110"
      },
      {
       "kind": "shepherd",
@@ -1918,9 +1080,9 @@
      },
      {
       "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00001111"
+      "run": "return",
+      "bay": 8,
+      "pegs": "00011110"
      }
     ]
    }
@@ -1931,7 +1093,7 @@
   "phase": "loop",
   "layouts": [
    {
-    "faresPerMinutePerPassenger": 633.5,
+    "faresPerMinutePerPassenger": 612.1,
     "sectionsPerMinute": 54,
     "fast": [
      "stage",
@@ -1941,153 +1103,156 @@
     "machines": [
      {
       "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "11011101",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "flocker",
       "run": "floor",
       "bay": 2,
-      "pegs": "00111100"
+      "pegs": "11001100",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "planter",
+      "run": "floor",
+      "bay": 4,
+      "pegs": "10101010",
+      "fitting": "mallet"
      },
      {
       "kind": "village-press",
+      "run": "floor",
+      "bay": 3,
+      "pegs": "00011110",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "weather-loft",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11001100"
+     },
+     {
+      "kind": "weather-loft",
       "run": "stage",
       "bay": 1,
-      "pegs": "01100110"
+      "pegs": "00110011",
+      "fitting": "feel-flat"
+     },
+     {
+      "kind": "shepherd",
+      "run": "floor",
+      "bay": 10,
+      "pegs": "01110111",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 6,
+      "pegs": "00100010"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 3,
+      "pegs": "11011101",
+      "fitting": "feel-clear"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 4,
+      "pegs": "11111111"
+     }
+    ],
+    "mountains": [
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "10101010"
      },
      {
       "kind": "planter",
       "run": "stage",
       "bay": 4,
-      "pegs": "10101010",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 5,
-      "pegs": "00010001"
+      "pegs": "00111100"
      },
      {
       "kind": "shaker",
-      "run": "ceiling",
-      "bay": 3,
-      "pegs": "10101010",
-      "fitting": "feel-hill"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
+      "run": "return",
+      "bay": 9,
       "pegs": "11000011"
      },
      {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
       "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "shaker",
       "run": "return",
-      "bay": 1,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "crimper",
-      "run": "return",
-      "bay": 2,
+      "bay": 6,
       "pegs": "11000011"
      }
     ]
    },
    {
-    "faresPerMinutePerPassenger": 615.1,
+    "faresPerMinutePerPassenger": 602.3,
     "sectionsPerMinute": 54,
     "fast": [
      "stage",
-     "floor"
+     "return"
     ],
     "night": 9,
     "machines": [
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 3,
+      "bay": 4,
       "pegs": "11111111"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "01100110"
      },
      {
       "kind": "crimper",
       "run": "return",
-      "bay": 1,
-      "pegs": "10001000",
+      "bay": 6,
+      "pegs": "01000100",
       "fitting": "plough"
      },
      {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 6,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "ceiling",
-      "bay": 2,
-      "pegs": "01110111"
+      "kind": "weather-loft",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "01010101"
      },
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 4,
-      "pegs": "01000100"
+      "bay": 2,
+      "pegs": "11011101"
      },
      {
       "kind": "flocker",
       "run": "ceiling",
-      "bay": 10,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "shaker",
-      "run": "ceiling",
-      "bay": 9,
-      "pegs": "01000100",
-      "fitting": "feel-clear"
+      "bay": 7,
+      "pegs": "11011101"
      },
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 2,
-      "pegs": "00011110"
+      "bay": 1,
+      "pegs": "11011101",
+      "fitting": "feel-taken"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 3,
+      "pegs": "10011001"
+     },
+     {
+      "kind": "village-press",
+      "run": "floor",
+      "bay": 6,
+      "pegs": "10001000"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 8,
+      "pegs": "11111111"
      }
     ],
     "mountains": [
@@ -2095,222 +1260,210 @@
       "kind": "village-press",
       "run": "stage",
       "bay": 2,
-      "pegs": "11000011"
+      "pegs": "10000111"
      },
      {
       "kind": "shepherd",
       "run": "stage",
       "bay": 3,
-      "pegs": "01010101"
+      "pegs": "11101110"
      },
      {
       "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
+      "run": "return",
+      "bay": 5,
       "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01110111"
      },
      {
       "kind": "shaker",
       "run": "return",
-      "bay": 1,
-      "pegs": "01110111"
+      "bay": 6,
+      "pegs": "01111000"
+     },
+     {
+      "kind": "shaker",
+      "run": "return",
+      "bay": 9,
+      "pegs": "00010001"
      }
     ]
    },
    {
-    "faresPerMinutePerPassenger": 604.7,
+    "faresPerMinutePerPassenger": 556.7,
+    "sectionsPerMinute": 51,
+    "fast": [
+     "stage",
+     "floor"
+    ],
+    "night": 6,
+    "machines": [
+     {
+      "kind": "village-press",
+      "run": "floor",
+      "bay": 4,
+      "pegs": "01010101",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "shepherd",
+      "run": "floor",
+      "bay": 9,
+      "pegs": "01110111",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "weather-loft",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "10101010",
+      "fitting": "feel-taken"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 10,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 4,
+      "pegs": "11101110",
+      "fitting": "feel-hill"
+     },
+     {
+      "kind": "village-press",
+      "run": "floor",
+      "bay": 2,
+      "pegs": "01111000",
+      "fitting": "mallet"
+     },
+     {
+      "kind": "weather-loft",
+      "run": "stage",
+      "bay": 1,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "crimper",
+      "run": "floor",
+      "bay": 10,
+      "pegs": "10101010"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
+      "bay": 3,
+      "pegs": "10000111"
+     }
+    ],
+    "mountains": [
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
+      "pegs": "10000111"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "11011101"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 3,
+      "pegs": "11110000"
+     },
+     {
+      "kind": "shaker",
+      "run": "return",
+      "bay": 7,
+      "pegs": "01111000"
+     }
+    ]
+   },
+   {
+    "faresPerMinutePerPassenger": 551.6,
     "sectionsPerMinute": 54,
     "fast": [
      "stage",
      "ceiling"
     ],
-    "night": 8,
-    "machines": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01010101",
-      "fitting": "feel-taken"
-     },
-     {
-      "kind": "crimper",
-      "run": "ceiling",
-      "bay": 6,
-      "pegs": "10101010"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "00110011"
-     },
-     {
-      "kind": "shaker",
-      "run": "ceiling",
-      "bay": 8,
-      "pegs": "00100010"
-     },
-     {
-      "kind": "shaker",
-      "run": "return",
-      "bay": 1,
-      "pegs": "00100010",
-      "fitting": "felt"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "11111111",
-      "fitting": "mallet"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 9,
-      "pegs": "11101110"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 10,
-      "pegs": "01000100",
-      "fitting": "mallet"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "village-press",
-      "run": "stage",
-      "bay": 2,
-      "pegs": "11000011"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "01010101"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 1,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "flocker",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01110111"
-     },
-     {
-      "kind": "shaker",
-      "run": "return",
-      "bay": 1,
-      "pegs": "01110111"
-     }
-    ]
-   },
-   {
-    "faresPerMinutePerPassenger": 567.7,
-    "sectionsPerMinute": 54,
-    "fast": [
-     "floor"
-    ],
-    "night": 8,
+    "night": 7,
     "machines": [
      {
       "kind": "village-press",
       "run": "stage",
       "bay": 1,
       "pegs": "11011101",
-      "fitting": "mallet"
+      "fitting": "feel-taken"
+     },
+     {
+      "kind": "shepherd",
+      "run": "stage",
+      "bay": 4,
+      "pegs": "01010101"
+     },
+     {
+      "kind": "planter",
+      "run": "stage",
+      "bay": 2,
+      "pegs": "10101010",
+      "fitting": "feel-flat"
      },
      {
       "kind": "village-press",
       "run": "stage",
-      "bay": 2,
-      "pegs": "10111011"
-     },
-     {
-      "kind": "crimper",
-      "run": "return",
-      "bay": 4,
-      "pegs": "10101010",
-      "fitting": "plough"
-     },
-     {
-      "kind": "weather-loft",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "01010101",
-      "fitting": "feel-flat"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 6,
-      "pegs": "11001100",
-      "fitting": "feel-clear"
+      "bay": 3,
+      "pegs": "11111111",
+      "fitting": "mallet"
      },
      {
       "kind": "flocker",
-      "run": "floor",
-      "bay": 2,
-      "pegs": "11111111"
-     },
-     {
-      "kind": "weather-loft",
-      "run": "stage",
-      "bay": 3,
-      "pegs": "10101010",
-      "fitting": "feel-hill"
-     },
-     {
-      "kind": "shepherd",
-      "run": "floor",
-      "bay": 8,
-      "pegs": "01110111",
-      "fitting": "mallet"
-     }
-    ],
-    "mountains": [
-     {
-      "kind": "weather-loft",
-      "run": "stage",
-      "bay": 4,
-      "pegs": "00001111"
-     },
-     {
-      "kind": "shepherd",
-      "run": "stage",
-      "bay": 2,
+      "run": "ceiling",
+      "bay": 7,
       "pegs": "00110011"
      },
      {
       "kind": "flocker",
-      "run": "return",
+      "run": "floor",
+      "bay": 6,
+      "pegs": "00110011",
+      "fitting": "feel-flat"
+     },
+     {
+      "kind": "flocker",
+      "run": "ceiling",
       "bay": 1,
+      "pegs": "11011101"
+     }
+    ],
+    "mountains": [
+     {
+      "kind": "village-press",
+      "run": "stage",
+      "bay": 3,
       "pegs": "10000111"
      },
      {
       "kind": "shepherd",
       "run": "stage",
-      "bay": 1,
+      "bay": 2,
       "pegs": "11011101"
+     },
+     {
+      "kind": "flocker",
+      "run": "return",
+      "bay": 3,
+      "pegs": "11110000"
+     },
+     {
+      "kind": "shaker",
+      "run": "return",
+      "bay": 7,
+      "pegs": "01111000"
      }
     ]
    }

@@ -31,22 +31,23 @@ fast shafts that the scripted players own by then. The second column is the same
 | Point in the game | Viable in the model | Of those, viable in the game | Old best layout, unchanged, against the new best |
 |---|---|---|---|
 | A. Stage only, minute 5 | 1 | 1 | |
-| B. Undercroft, minute 11 | 13 | 12 | 45% |
-| C. Mountains, minute 17 | 12 | 10 | 71% |
-| D. Just after the splice, minute 21 | 3 | 3 | 57% |
-| E. Late loop, minute 30 | 4 | 4 | 89% |
+| B. Undercroft, minute 11 | 6 | 6 | 48% |
+| C. Mountains, minute 17 | 7 | 6 | 68% |
+| D. Just after the splice, minute 21 | 3 | 2 | 55% |
+| E. Late loop, minute 30 | 4 | 3 | 86% |
 
 - **The stage is a lesson and has one answer:** four machines, four bays, sheep and trees taking turns.
-- **From the Undercroft to the splice the choice is wide open.** Many pairs of scenes earn about the same, so what a player
-  builds is taste, and how well it keeps up is skill.
+- **From the Undercroft to the splice there is a real choice.** Many pairs of scenes earn about the same, so what a player
+  builds is taste, and how well it keeps up is skill. Other searches find 5 to 10 layouts at B and 5 to 7 at C. When trees held after 10
+  seconds it was 8 to 13 and 9 to 12: some of those left their trees standing loose at the window.
 - **After the splice there are several ways to renew the land:** shake it into the nets, shake it from the
   ceiling onto the floor run, let things fall before they set, press it again, or cover it with snow.
 - **Between the splice and the Weather Loft it was narrowest.** Searching on the game's own rules (`real.ts D 100`) found one
   layout there without the night carriage, and four with it.
 - **In the late loop** the same search found three or four, depending on its seed, and as many with oil and paste. So fittings
   and shafts did not widen the late loop. What they add is a choice inside every layout, see below. The night carriage did widen it.
-- **Grass is always essential.** Before the splice, going without any other one machine costs at most 14%, once there is
-  more than the stage. After it, going without the Village Press costs 39%, and 13 to 29% in the late loop, more than before the night
+- **Grass is always essential.** Before the splice, going without any other one machine costs at most 16%, once there is
+  more than the stage. After it, going without the Village Press costs 24%, and 15 to 28% in the late loop, more than before the night
   carriage: houses set so slowly that they drop into the nets behind the window, which changes the land for the night by itself. With
   house scenes at 6.5 it was 5 to 10%, but no more layouts were viable than chance explains, so their fare stayed.
 
@@ -123,13 +124,13 @@ column was measured at 12 sections a minute, the speed the belt started at then.
 ### What each fitting is worth
 
 Twelve scripted players, on the game's own rules. Take the factory each of them has at the end, without fittings, and
-try every fitting on every machine. The best one is then a feeler for five of them, the plough for four, the
-mallet for two, and one has nothing to gain. In seven factories the best one adds 13 to 87%, in the others 2% at most. The
-plough would cost six of the twelve up to 35%, and felt five of them up to 36%. So a fitting is a question about the layout.
+try every fitting on every machine. The best one is then the mallet for eight of them, a feeler for three and the plough for one. It
+adds 27% or more in eight factories and 6 to 13% in the other four. When trees held after 10 seconds, five had next to nothing to gain. The
+plough, even on its best machine, would cost six of the twelve up to 32%. So a fitting is a question about the layout.
 Felt was never the best first choice, but it is part of some of the best late layouts.
 
-All twelve buy a fast shaft, and nine buy the second step. At the end eight have a fast return, seven a fast floor, three a
-fast stage and two a fast ceiling.
+All twelve buy a fast shaft, and seven buy the second step. At the end eleven have a fast floor, five a fast stage and three a
+fast return.
 
 ### Why parts were worth nothing before the splice
 
@@ -184,36 +185,39 @@ works after one lap. With that alone the longest wait after the splice is 142 se
 
 ### Pace of a first run
 
-Twelve runs by players who know the rules: planner, casual and hasty with seeds 1 to 4. The arrival scene adds about three minutes.
+Twenty-four runs by players who know the rules: planner, casual and hasty with seeds 1 to 8. The arrival scene adds about three minutes.
 
 | | Earliest | Latest |
 |---|---|---|
-| Peg drums | 2:54 | 3:35 |
-| Planter | 3:50 | 4:35 |
-| Undercroft | 5:24 | 6:09 |
-| Village Press | 9:37 | 12:50 |
-| Mountains | 11:07 | 16:24 |
-| Roll empty, splice | 13:40 | 22:30 |
-| Night carriage | 14:09 | 23:45 |
-| Weather Loft | 15:29 | 24:56 |
-| First part of the station | 16:20 | 25:34 |
-| Arrival begins | 20:50 | 31:59 |
+| Peg drums | 2:31 | 3:50 |
+| Planter | 3:57 | 5:05 |
+| Undercroft | 5:09 | 7:50 |
+| Village Press | 8:31 | 14:43 |
+| Mountains | 11:39 | 16:49 |
+| Roll empty, splice | 13:40 | 22:29 |
+| Night carriage | 14:28 | 23:08 |
+| Weather Loft | 15:57 | 25:01 |
+| First part of the station | 16:44 | 25:56 |
+| Arrival begins | 20:34 | 30:52 |
 
-From the splice it takes 29 to 75 seconds to the night carriage, and 91 to 152 to the first layout that was made for the loop. When old
-land comes back, fares fall to between 40 and 68% of the first lap's. In eleven of the twelve runs that is still more than before the splice.
-Without the night carriage it is less in six of them, down to 63%.
+From the splice it takes 22 to 144 seconds to the night carriage, and 88 to 146 to the first layout that was made for the loop.
 
 **The newcomer** is slow, tries next to nothing in the head, mostly misjudges and looks at the splice for five minutes before settling. It is set to
 the pace of the first playtest by somebody who did not know the game, a Claude in a real browser, on the rules without the night carriage:
 
-| | Playtest | Scripted newcomer, same rules | With the night carriage |
+| | Playtest | Newcomer on the same rules, four runs | Today's rules, twenty runs: median, and the middle half |
 |---|---|---|---|
-| Splice | 15:17 | 17:10 to 21:20 | 17:10 to 21:20 |
-| First part of the station | 29:18 | 26:52 to 36:01 | 28:22 to 36:05 |
-| Arrival begins | 42:45 | 37:33 to 43:48 | 35:07 to 42:10 |
+| Splice | 15:17 | 17:10 to 21:20 | 20:13 |
+| First part of the station | 29:18 | 26:52 to 36:01 | 31:59 |
+| Arrival begins | 42:45 | 37:33 to 43:48 | 39:28, 36:41 to 43:01 |
 
-So a first run should take a person 38 to 45 minutes. What cost the playtest most is not in any script: it had the money for the station seven
-and a half minutes before it bought the first part, because nothing had told it that the station is the goal.
+So a first run should take a person about 42 minutes, and half of all people 40 to 46. The slowest of the twenty took 57. What cost the playtest most
+is not in any script: it had the money for the station seven and a half minutes before it bought the first part, because nothing had told
+it that the station is the goal.
+
+**The station costs 54,000, not 72,000.** Four runs had looked fast enough. Twenty did not: at the old price half of the newcomers took 43 to 51
+minutes with the arrival, and one 64. The playtest had also found this stretch the dullest, with nothing left to do but wait for the next part. A quarter
+off takes two and a half minutes from it. At 45,000 the fastest players who know the rules would have been through in 23 minutes, with too little of the loop.
 
 **The Weather Loft costs 12,000, not 20,000.** The higher price only kept it from following the night carriage at once, which the lap that it waits
 does as well. For the slowest newcomer it was a wall: arrival after 46:05, and after 42:10 without it.
@@ -234,6 +238,6 @@ leaves the late loop as wide as it is, with six viable layouts in each of two se
 - The scripted players know the rules. Real ones have to learn them, and only playtests can show how long
   that takes or whether the splice feels fair.
 - `reference-layouts.json` holds the viable layouts with the fares this model expects. On the game's own rules
-  31 of the 33 land within 12% of that, those with a night carriage within 5%. The other two fall 15% and 25% short.
+  18 of the 21 land within 12% of that. The other three fall 16 to 22% short.
 - The scripted players often buy a mallet that turns out to be worth nothing, because they move the machine afterwards.
   A real player sees on the label what a fitting adds.
