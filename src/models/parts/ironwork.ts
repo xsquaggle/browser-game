@@ -41,6 +41,16 @@ export function pathOf(points: readonly Point[]): Path {
   return new Path(points.map(([x, y]) => new Vector2(x, y)));
 }
 
+/** An outline of many short steps, moved outwards by so much. The points go against the clock. */
+export function widened(outline: readonly (readonly [number, number])[], by: number): [number, number][] {
+  return outline.map(([x, y], i) => {
+    const [x0, y0] = outline.at(i - 1)!;
+    const [x1, y1] = outline[(i + 1) % outline.length]!;
+    const length = Math.hypot(x1 - x0, y1 - y0);
+    return [x + ((y1 - y0) / length) * by, y - ((x1 - x0) / length) * by];
+  });
+}
+
 /** A flat ring facing z, with a rectangular section and cut edges. */
 export function ring(outer: number, inner: number, depth: number, sides: number, bevel = 0.05): BufferGeometry {
   const shape = new Shape(arc(0, 0, outer, 0, 360, sides).slice(0, -1).map(([x, y]) => new Vector2(x, y)));

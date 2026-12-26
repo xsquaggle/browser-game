@@ -2,7 +2,7 @@
 import type { BufferGeometry } from 'three';
 import { block, curve, ink, join, plate, rod, turned } from '../kit.ts';
 import { CRANE } from './crane-measures.ts';
-import { arc, slab, span } from './ironwork.ts';
+import { arc, slab, span, widened } from './ironwork.ts';
 import { SHED } from './shed-measures.ts';
 
 const { rail, arm } = CRANE;
@@ -50,13 +50,17 @@ function sheave(radius: number, y: number, z: number): BufferGeometry {
   return ink(turned([[radius, -0.16], [radius * 0.86, -0.05], [radius * 0.86, 0.05], [radius, 0.16], [radius * 0.3, 0.2], [radius * 0.24, 0.32], [0, 0.32]], 24).rotateX(Math.PI / 2).translate(0, y, z), 'brass', { tone: 0.12 });
 }
 
-/** The hook seen from the front, with the inside of its curve at the origin, so that the sling hangs there. */
-export function craneHook(): BufferGeometry {
+/**
+ * The hook seen from the front, with the inside of its curve at the origin, so that the sling hangs there. Where a red
+ * crescent turns behind it, it has a `rim` of plum.
+ */
+export function craneHook(rim = 0): BufferGeometry {
   const outer = curve([[0.34, 2.05], [0.36, 1.5], [0.2, 1.15], [0.62, 0.86], [1.02, 0.3], [0.94, -0.42], [0.42, -0.94], [-0.28, -0.98], [-0.86, -0.56], [-1.06, 0.1], [-1.0, 0.52], [-0.87, 0.64], [-0.75, 0.5]], 5);
   const inner = curve([[-0.72, 0.16], [-0.5, -0.26], [-0.12, -0.42], [0.28, -0.24], [0.42, 0.16], [0.22, 0.6], [-0.2, 0.84], [-0.36, 1.2], [-0.34, 2.05]], 5);
-  const body = plate([...outer, ...inner].reverse(), 0.6, { bevel: 0.16 });
+  const outline = [...outer, ...inner].reverse();
   return join(
-    ink(body, 'vermilion', { tone: 0.12 }),
+    ink(plate(outline, 0.6, { bevel: 0.16 }), 'vermilion', { tone: 0.12 }),
+    ...(rim > 0 ? [ink(plate(widened(outline, rim), 0.2, { bevel: 0.03 }), 'plum')] : []),
     // The block: two cheeks with a wheel between them.
     ink(turned([[0.52, 1.95], [0.6, 2.05], [0.6, 2.3], [0.42, 2.42], [0, 2.42]], 16), 'brass', { tone: 0.12 }),
     ...[-0.3, 0.3].map((z) => ink(plate([[0.42, 2.3], ...arc(0, 3.3, 0.72, -20, 200, 14), [-0.42, 2.3]] as [number, number][], 0.16, { bevel: 0.05 }).translate(0, 0, z), 'vermilion', { tone: 0.12 })),
