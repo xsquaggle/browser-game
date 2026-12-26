@@ -131,7 +131,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   mallet: {
     name: 'Mallet',
-    description: 'Knocks in whatever was put down, so it sets in half the time. The sheep are used to it.',
+    description: 'Whatever was put down sets in half the time, and holds on when the land turns over. Sheep included.',
   },
   felt: {
     name: 'Felt',

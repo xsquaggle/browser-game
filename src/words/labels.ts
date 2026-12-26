@@ -142,7 +142,7 @@ export const machineStatus = {
   held: 'Held back by its feeler',
   spared: 'Nothing to do here',
   /** The Crimper, over anything that stands. */
-  lifted: 'Lifted over what stands',
+  lifted: 'Something is in the way',
   /** It struck, and nothing took hold. */
   noGrass: 'No grass to stand on',
 } as const;
@@ -228,6 +228,7 @@ export const shop = {
   gearing: 'Up to {n} mph',
   shafts: 'Fast shafts: {n}',
   station: 'Next part: {name}',
+  splice: 'Ground without an end',
   stationParts: '{n} of 6 built',
 } as const;
 

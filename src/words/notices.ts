@@ -57,11 +57,11 @@ export const notices = {
   },
   fittings: {
     when: 'A fitting can be bought for the first time.',
-    text: 'The Company has found a drawer of parts. A machine can carry one, and only one, so it will have to choose.',
+    text: 'The Company has found a drawer of parts. Some machines can carry one, and only one. Turn over the label to choose.',
   },
   shafts: {
     when: 'Line shafts have been bought for the first time.',
-    text: 'Every shaft now has a lever. The Company asks that they not all be pulled, and has made sure of it.',
+    text: 'Each lever makes its row work twice as fast. The Company asks that they not all be pulled, and has made sure of it.',
   },
   mountains: {
     when: 'The mountain strip has arrived.',
@@ -93,7 +93,7 @@ export const notices = {
   },
   'second-lap': {
     when: 'The first lap after the splice is over.',
-    text: 'The land is coming back with everything still on it. The Shaker removes it, and the Company will say it was never there.',
+    text: 'The land is coming back, and passengers remember it. Shaken off and built the same, it is the same. Built differently, it is new.',
   },
   felt: {
     when: 'A Shaker has beaten grass off the land along with what stood on it, and felt can be bought.',
