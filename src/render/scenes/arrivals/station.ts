@@ -3,14 +3,14 @@
  * cellar as well, and the camera rides along with it.
  */
 import { Matrix4, Vector3 } from 'three';
-import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, bayPlace, cellCount, pathSections, pieceStart } from '../../../sim/index.ts';
+import { CELLS_PER_SECTION, CELL_LENGTH, TICKS_PER_SECOND, bayPlace, cellCount, pathSections, pieceStart, speedLimits } from '../../../sim/index.ts';
 import type { ReadonlyState } from '../../../sim/index.ts';
 import { CALL_HEIGHT, CALL_POWER } from '../../../techart/style/light-rig.ts';
 import type { Lamp } from '../../../techart/style/light-rig.ts';
 import type { CameraPose } from '../../camera/pose.ts';
 import { frameAt } from '../../route.ts';
 import type { Staging } from '../../staging.ts';
-import { ease, share } from '../ending/plan.ts';
+import { ease, mix, share } from '../ending/plan.ts';
 import type { Props } from '../props.ts';
 import type { Cue, SceneFrame } from '../scenes.ts';
 import type { Way } from '../visit.ts';
@@ -79,7 +79,9 @@ export function viewOf(state: ReadonlyState, now: number): View | null {
   const { path, moved } = state.strips[0]!;
   const cells = pathSections(path) * CELLS_PER_SECTION;
   const place = stationAt(state, now)!;
-  const goes = moved * STAYS * TICKS_PER_SECOND;
+  const usual = moved * STAYS * TICKS_PER_SECOND;
+  // After Stop the belt gathers speed for two of these seconds.
+  const goes = state.arrival === 'stopping' ? mix(usual, (speedLimits(state).fastest * CELLS_PER_SECTION * STAYS) / 60, 0.8) : usual;
   /** Metres from the beginning of a run to the station when it stands there, and from there to the end of the run. */
   const past = (id: string) => (((place + goes * 0.6) % cells) - pieceStart(path, id)!) * CELL_LENGTH;
   const left = (id: string) => path.pieces.find((piece) => piece.id === id)!.sections * SECTION - past(id);
