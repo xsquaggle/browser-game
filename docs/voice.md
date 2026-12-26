@@ -68,6 +68,7 @@ know that it is night. They too speak only of what passes, and name what is wron
 ## Words
 
 - **Say** land, ground, country, scenery, section, lap, fares, steam, fitting, shaft, row (of machines), mph, the shed, the works.
+- Trees, sheep and houses **sway** until they **hold**. Two words for it, everywhere, and never set, settle or fix.
 - **Never say** factory, belt, conveyor, player, click, level. No exclamation marks from the Company.
 - British spelling, sentence case. Titles alone may be set in capitals.
 - Names of things go without "The": Crane, Roll, Steam organ. Only the two great moments have one, The Splice and

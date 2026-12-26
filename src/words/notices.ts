@@ -32,20 +32,20 @@ export const notices = {
   },
   // In place of `first-fall`: each names what falls, and what would hold it.
   'tree-fell': {
-    when: 'A tree falls anywhere in the works because it had not set, the first time.',
-    text: 'Trees have dropped off where the land turns over. They had not set. Planted in an earlier bay, they would have held.',
+    when: 'A tree falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Trees that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed.',
   },
   'sheep-fell': {
-    when: 'A sheep falls anywhere in the works because it had not set, the first time.',
-    text: 'Sheep have dropped off where the land turns over. They had not settled. From an earlier bay, they would have held on.',
+    when: 'A sheep falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Sheep that still swayed have dropped off where the land turns over. The Company suggests an earlier bay, or less speed.',
   },
   'house-fell': {
-    when: 'A house falls anywhere in the works because it had not set, the first time.',
-    text: 'Houses have dropped off where the land turns over. They had not set. From an earlier bay, they would have held.',
+    when: 'A house falls anywhere in the works because it did not hold yet, the first time.',
+    text: 'Houses that still swayed have dropped off where the land turns over. The Company suggests an earlier bay. Nobody was in.',
   },
   mallet: {
-    when: 'Something falls because it had not set, and a mallet can be bought. After the notice about what fell.',
-    text: 'What drops off had too little time to set. The Company has found a mallet, and is told that it halves the wait.',
+    when: 'Something falls because it did not hold yet, and a mallet can be bought. After the notice about what fell.',
+    text: "The Company has found a mallet. Fit it on a machine's label, and whatever that machine puts down holds in half the time.",
   },
   undercroft: {
     when: 'The Undercroft has opened.',

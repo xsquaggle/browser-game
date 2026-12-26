@@ -56,6 +56,10 @@ export const ticketReasons = {
   'thin-trees': 'The trees have gaps. They pay for what they see.',
   'thin-sheep': 'The flock has gaps. They pay for what they see.',
   'thin-houses': 'The houses have gaps. They pay for what they see.',
+  /** What stands there does not hold yet. */
+  'sway-trees': 'Trees that still sway count half. Plant them earlier.',
+  'sway-sheep': 'Sheep that still sway count half. Put them down earlier.',
+  'sway-houses': 'Houses that still sway count half. Put them down earlier.',
   muddle: 'Too much at once. Two things make a view.',
   bare: 'No grass. Hardly a view at all.',
   /** In place of the two about the last lap: at the window, if the night carriage has seen the place since. */
@@ -81,6 +85,9 @@ export const losses = {
   'thin-trees': 'Gaps in the trees cost £{n} a minute',
   'thin-sheep': 'Gaps in the flock cost £{n} a minute',
   'thin-houses': 'Gaps in the houses cost £{n} a minute',
+  'sway-trees': 'Swaying trees cost £{n} a minute',
+  'sway-sheep': 'Swaying sheep cost £{n} a minute',
+  'sway-houses': 'Swaying houses cost £{n} a minute',
   /** At the window, for land that looks as it did by night. */
   'seen-by-night': 'Seen by night already: £{n} a minute less',
   /** In the night carriage, for land that looks as it did by day. */
@@ -101,6 +108,15 @@ export const machineLabel = {
   buy: 'Buy for £{n}',
   buyAnother: 'Buy another for £{n}',
   free: 'The first one is free',
+} as const;
+
+/** What becomes of the things that a machine puts down, from where it stands and at the speed of now. */
+export const hold = {
+  /** {n} is how long they sway, in seconds. */
+  after: 'Holds after {n} s',
+  inTime: 'Holds in time',
+  sways: 'Sways at the window',
+  drops: 'Drops off at the turn',
 } as const;
 
 /** Where a machine stands, by the run's id. */
