@@ -61,12 +61,26 @@ export const passengerPlaques = {
   'passenger-12': 'The bobble hat. Saw it first.',
 } as const;
 
+/** The same for the ten in the night carriage. They hang while they are looked at, and nobody mentions it. */
+export const sleeperPlaques = {
+  sleeper: 'The green cap. Wishes everybody a good night, one after another, twice.',
+  'sleeper-2': 'The long cap. Two yards of it, and it still lets the noise in.',
+  'sleeper-3': 'The curlers. Awake for all of it, and will say so at breakfast.',
+  'sleeper-4': 'The child with the bear. The bear does the talking.',
+  'sleeper-5': 'The eye mask. Paid for the view, and has asked for it to be described.',
+  'sleeper-6': 'The red hair. Sleeps well anywhere, and has not asked where this is.',
+  'sleeper-7': 'The bun. Not a pin out of place, and here that is an achievement.',
+  'sleeper-8': 'The red cap. Takes up one berth, and part of the next.',
+  'sleeper-9': 'The early one. Asleep before the lamps are out, and no trouble to anybody.',
+  'sleeper-10': 'The white hair. Says that night trains used to shake more.',
+} as const;
+
 /** Headings of the list. */
 export const shelves = {
   works: 'The works',
   land: 'The land',
   onBoard: 'On board',
   inTheShed: 'In the shed',
-  /** The drive, the governor and the organ. One of them has the name "The Drive". */
+  /** The drive, the governor and the organ. One of them has the name "Drive". */
   drive: 'Steam and shafts',
 } as const;
