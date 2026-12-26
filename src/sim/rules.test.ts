@@ -563,11 +563,16 @@ describe('buying', () => {
     expect(order).toEqual(['shepherd', 'peg-drums', 'planter', 'undercroft', 'village-press', 'mountain-strip']);
     expect(sim.state.strips.map((strip) => strip.id)).toEqual(['near', 'far']);
     // The last sheet stays on until the splice.
-    expect(nextUnlock(sim.state)).toMatchObject({ id: 'weather-loft', needs: 'splice', laps: 0, delivered: false });
-    expect(sim.dispatch({ type: 'unlock', id: 'weather-loft' })).toEqual({ ok: false, reason: 'locked' });
+    expect(nextUnlock(sim.state)).toMatchObject({ id: 'night-carriage', needs: 'splice', delivered: false });
+    expect(sim.dispatch({ type: 'unlock', id: 'night-carriage' })).toEqual({ ok: false, reason: 'locked' });
     mainStrip(sim.state as SimState).roll = 0;
     expect(sim.dispatch({ type: 'splice' })).toEqual({ ok: true });
-    expect(nextUnlock(sim.state)).toMatchObject({ needs: null, delivered: true });
+    expect(sim.dispatch({ type: 'unlock', id: 'night-carriage' })).toEqual({ ok: true });
+    // The one after it comes a lap later, with the old land.
+    expect(nextUnlock(sim.state)).toMatchObject({ id: 'weather-loft', needs: null, laps: 1, delivered: false });
+    expect(sim.dispatch({ type: 'unlock', id: 'weather-loft' })).toEqual({ ok: false, reason: 'locked' });
+    roll(sim, 58);
+    expect(nextUnlock(sim.state)).toMatchObject({ laps: 0, delivered: true });
     expect(sim.dispatch({ type: 'unlock', id: 'weather-loft' })).toEqual({ ok: true });
     expect(nextUnlock(sim.state)).toBeNull();
   });
@@ -976,13 +981,23 @@ describe('the roll and the splice', () => {
     expect(sim.check({ type: 'place', kind: 'flocker', strip: 'near', run: 'floor', bay: 0 })).toEqual({ ok: true });
   });
 
-  it('offers the station two laps later, part by part', () => {
-    const sim = withRoll(0.2);
-    sim.dispatch({ type: 'splice' });
-    roll(sim, 58 * 2 - 1);
-    expect(sim.check({ type: 'build-station-part' })).toEqual({ ok: false, reason: 'locked' });
+  it('offers the station two laps later, and not before the Weather Loft', () => {
+    const afterLaps = (laps: number, loft: boolean) => {
+      const sim = withRoll(0.2);
+      const state = sim.state as SimState;
+      sim.dispatch({ type: 'splice' });
+      if (loft) state.unlocked.push('weather-loft');
+      state.splicedAt -= laps * cellCount(mainStrip(state));
+      return sim;
+    };
+    const part = { type: 'build-station-part' } as const;
+    expect(afterLaps(2, false).check(part)).toEqual({ ok: false, reason: 'locked' });
+    expect(afterLaps(2, true).check(part)).toEqual({ ok: false, reason: 'money' });
+    const sim = afterLaps(1, true);
+    roll(sim, 57);
+    expect(sim.check(part)).toEqual({ ok: false, reason: 'locked' });
     roll(sim, 1);
-    expect(sim.check({ type: 'build-station-part' })).toEqual({ ok: false, reason: 'money' });
+    expect(sim.check(part)).toEqual({ ok: false, reason: 'money' });
   });
 });
 

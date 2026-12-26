@@ -23,17 +23,23 @@ function scriptedRun(seed: number): Simulation {
     mountains: all({ stage: ['crimper', 'flocker'], return: ['flocker'] }),
   }, seed);
   state.money = 1e6;
-  state.strips[0]!.roll = 900;
+  state.strips[0]!.roll = 300;
   const sim = new Simulation(state);
+  const issue = (command: Command) => {
+    const result = sim.dispatch(command);
+    if (!result.ok) throw new Error(`${JSON.stringify(command)}: ${result.reason}`);
+  };
   sim.fastForward(137);
-  sim.dispatch({ type: 'remove', machineId: 1 });
-  sim.dispatch({ type: 'splice' });
-  sim.fastForward(1100);
-  sim.dispatch({ type: 'unlock', id: 'weather-loft' });
-  sim.dispatch(place(4, 'shaker', 'near', 'return'));
-  sim.dispatch(place(5, 'weather-loft', 'near', 'floor'));
-  sim.dispatch({ type: 'time-away', seconds: 100 });
-  sim.dispatch({ type: 'set-shaft', run: 'floor', fast: true });
+  issue({ type: 'remove', machineId: 1 });
+  issue({ type: 'splice' });
+  issue({ type: 'unlock', id: 'night-carriage' });
+  sim.fastForward(1400);
+  issue({ type: 'unlock', id: 'weather-loft' });
+  issue(place(4, 'shaker', 'near', 'return'));
+  issue(place(5, 'weather-loft', 'near', 'floor'));
+  issue({ type: 'hang-night', bay: 1 });
+  issue({ type: 'time-away', seconds: 100 });
+  issue({ type: 'set-shaft', run: 'floor', fast: true });
   sim.fastForward(1700);
   return sim;
 }
@@ -256,7 +262,9 @@ describe('saving', () => {
 });
 
 describe('old saves', () => {
-  const { shafts: _, ...now } = scriptedRun(5).state;
+  /** No save from then has a night carriage. */
+  const latest = { ...scriptedRun(5).state, night: null, nightPassed: '' };
+  const { shafts: _, ...now } = latest;
   const { shafts } = createState();
   const levels: Partial<Record<Upgrade, number>> = { ...now.levels };
   delete levels.shafts;
@@ -273,7 +281,7 @@ describe('old saves', () => {
   });
 
   it('with more steps than there are now, or with a flywheel, load without them', () => {
-    const { machines, ...state } = scriptedRun(5).state;
+    const { machines, ...state } = latest;
     const old = { ...state, levels: { ...state.levels, boiler: 5, shafts: 3 }, machines: machines.map((machine) => ({ ...machine, fitting: 'flywheel' })) };
     const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version: 8, state: old }));
     expect(loaded).toMatchObject({ ok: true, state: { levels: { boiler: 4, shafts: 2 }, shafts: createState().shafts } });
@@ -281,11 +289,10 @@ describe('old saves', () => {
   });
 
   it('with oil and paste load without them, and with a shaft for the keepsake that brought paste', () => {
-    const { state } = scriptedRun(5);
-    const old = { ...state, levels: { ...state.levels, oil: 2, paste: 1, shafts: 1 }, keepsakes: ['keepsake-roll', 'keepsake-paste'] };
+    const old = { ...latest, levels: { ...latest.levels, oil: 2, paste: 1, shafts: 1 }, keepsakes: ['keepsake-roll', 'keepsake-paste'] };
     const loaded = readSave(JSON.stringify({ ...JSON.parse(writeSave(createState())), version: 9, state: old }));
-    const levels = { ...state.levels, shafts: 2 };
-    expect(loaded).toEqual({ ok: true, state: { ...state, levels, keepsakes: ['keepsake-roll', 'keepsake-shaft'] } });
+    const levels = { ...latest.levels, shafts: 2 };
+    expect(loaded).toEqual({ ok: true, state: { ...latest, levels, keepsakes: ['keepsake-roll', 'keepsake-shaft'] } });
   });
 
   it('from before there were fittings load with none', () => {

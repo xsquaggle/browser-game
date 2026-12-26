@@ -133,7 +133,7 @@ function play(): Journey {
   // The night carriage: first where it sees what the window saw, then behind machines that change it on its way.
   j.hangNightCarriage(8).ride(400);
   // Snow over sheep, then a loop in which everything is shaken off and made again as something else.
-  j.do(unlock('weather-loft'));
+  j.do(unlock('night-carriage'), unlock('weather-loft'));
   const loft = j.place('weather-loft', 'stage', 0, all);
   j.do(...upgrade('shafts'), { type: 'set-shaft', run: 'stage', fast: true });
   j.do(speed(16)).ride(240).do(...scrap(loft), speed(36));

@@ -197,6 +197,8 @@ export const NIGHT = {
   /** How many fares each of them pays for one view. */
   berthMultiplier: number('night-carriage', 'berthMultiplier'),
   bays: number('night-carriage', 'bays'),
+  /** Where its middle hangs at first, if there is room. */
+  arrivesAtBay: number('night-carriage', 'arrivesAtBay'),
 };
 export const FREE_SHAKERS = number('splice', 'freeShakers');
 

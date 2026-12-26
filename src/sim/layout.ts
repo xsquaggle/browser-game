@@ -61,9 +61,11 @@ export function stateWith(layout: Layout, seed = 1): SimState {
     const main = mainStrip(state);
     main.roll = 0;
     issue({ type: 'splice' });
-    unlockAll();
-    // As if it had gone round a few times, so that the first lap's rules no longer apply.
+    // As if it had gone round a few times, so that the first lap's rules no longer apply and nothing waits for a lap.
     main.steps += 10 * cellCount(main);
+    unlockAll();
+    // It would be in the way of machines that others put there.
+    state.night = null;
     for (let i = 0; i < (layout.stationParts ?? 0); i++) issue({ type: 'build-station-part' });
   }
 

@@ -149,11 +149,12 @@ export const entries = [
       price: 2500,
       worksOnRuns: ['upright'],
       strikeAt: 0,
-      unlockOrder: 10,
-      unlockPrice: 10000,
+      unlockOrder: 11,
+      unlockPrice: 12000,
       needs: ['splice'],
+      afterLaps: 1,
     },
-    introducedBy: 'The first dust sheet after the splice, a few minutes later.',
+    introducedBy: 'The second dust sheet after the splice, one lap later, when old land has come back.',
   },
   {
     id: 'shaker',
@@ -310,18 +311,17 @@ export const entries = [
     design: { atRollShare: 0, freeShakers: 1, opensRuns: ['return'] },
     introducedBy: 'It happens when the roll is empty, at 13 to 23 minutes. The player pulls the lever, and may pull it early.',
   },
-  // Not on sale before it can be seen. Until then only a layout can hang it.
   {
     id: 'night-carriage',
     kind: 'unlock',
-    design: { passengers: 10, berthMultiplier: 2, bays: 3 },
+    design: { unlockOrder: 10, unlockPrice: 3000, needs: ['splice'], passengers: 10, berthMultiplier: 2, bays: 3, arrivesAtBay: 7 },
     introducedBy: 'The first dust sheet after the splice, while the first lap is still going round.',
   },
   {
     id: 'station',
     kind: 'unlock',
-    design: { partPrices: [7000, 9000, 11000, 13000, 15000, 17000], needs: ['splice'], afterLaps: 2, fare: 2, farePerPart: 1 },
-    introducedBy: 'Two laps after the splice, a child asks when they will arrive. The first part is offered then.',
+    design: { partPrices: [6000, 7000, 8000, 9000, 11000, 13000], needs: ['weather-loft'], afterLaps: 2, fare: 2, farePerPart: 1 },
+    introducedBy: 'Two laps after the splice, or with the Weather Loft if that comes later, a child asks when they will arrive. The first part is offered then.',
   },
   {
     id: 'arrival',
@@ -334,7 +334,7 @@ export const entries = [
       pulledInFaster: 2,
       fareBonusPerCountry: 0.1,
     },
-    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 23 to 40 minutes.',
+    introducedBy: 'The regulator gets a notch marked Stop when the last part of the station is built, at 21 to 32 minutes.',
   },
   {
     id: 'next-run',

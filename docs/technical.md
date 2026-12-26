@@ -138,7 +138,8 @@ passengers saw before, which is `state.nightPassed` at night.
 | move it, for free | the command `hang-night`, then the event `night-hung` |
 | show what its passengers saw and paid | the event `night-seen`, with the same fields as `section-seen` |
 
-It is not on sale yet, because it has no model. Until then only `stateWith({ night: 4 })` hangs one.
+Whoever buys it finds it in bay 7, or as near to that as there is room. The event for that is `unlocked`, not `night-hung`. `stateWith()`
+hangs one only if the layout names a bay, as in `night: 4`.
 
 **The mountains** arrive with bare old hills on the sections that `wornHills` names in their entry, beginning at a random one. Without
 grass they count as bare land.
@@ -675,7 +676,7 @@ machine that fits in a bay would achieve nothing there. `holdsInTime()` says whe
 | `hang-night` | The bay at its middle, 1 to 8. `taken` if a machine stands in one of its three bays, `locked` before there is one |
 | `crank` | One pull. Send one for each, or keep sending while a button is held |
 | `set-speed` | Sections per minute, once the locomotive runs |
-| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice, if its entry has `afterLaps`. It is `delivered` once only the money is missing |
+| `unlock`, `upgrade` | By manifest id. `nextUnlock()` and `nextUpgrade()` say what is next, its price, and what it `needs` first. An unlock may also wait for `laps` after the splice. It is `delivered` once only the money is missing. `night-carriage` is refused for `taken` if no three bays in a row are free |
 | `splice`, `build-station-part` | From the first bell on, and once `isStationOffered()`. What the station waits for is in its entry |
 | `stop`, `let-go`, `cut`, `next-run`, `begin-again` | See [the arrival](#rules). `next-run` takes a keepsake from `state.offered`, or null once there are none left |
 | `time-away` | Sent by saving, not by the interface |
