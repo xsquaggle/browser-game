@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1230" width="900" height="1230" font-family="Jost, Futura, sans-serif" font-size="14"><rect width="100%" height="100%" fill="#0b1a44"/><text x="130" y="26" fill="#fff4da" font-weight="700">Day: on the stage</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1298" width="900" height="1298" font-family="Jost, Futura, sans-serif" font-size="14"><rect width="100%" height="100%" fill="#0b1a44"/><text x="130" y="26" fill="#fff4da" font-weight="700">Day: on the stage</text>
 <text x="468" y="26" fill="#fff4da" font-weight="700">Night: everywhere else</text>
 <text x="130" y="48" fill="#fff4da" >Sun</text>
 <text x="234" y="48" fill="#fff4da" >Body</text>
@@ -196,8 +196,8 @@
 <text x="244" y="550" fill="#fff4da" font-family="monospace">1d3768</text>
 <rect x="338" y="528" width="104" height="34" fill="#0f1f48"/>
 <text x="348" y="550" fill="#fff4da" font-family="monospace">0f1f48</text>
-<rect x="468" y="528" width="104" height="34" fill="#4a6794"/>
-<text x="478" y="550" fill="#fff4da" font-family="monospace">4a6794</text>
+<rect x="468" y="528" width="104" height="34" fill="#13285c"/>
+<text x="478" y="550" fill="#fff4da" font-family="monospace">13285c</text>
 <rect x="572" y="528" width="104" height="34" fill="#13285c"/>
 <text x="582" y="550" fill="#fff4da" font-family="monospace">13285c</text>
 <rect x="676" y="528" width="104" height="34" fill="#0a1840"/>
@@ -249,141 +249,171 @@
 <text x="686" y="652" fill="#fff4da" font-family="monospace">152b64</text>
 <rect x="780" y="630" width="104" height="34" fill="#33559c"/>
 <text x="790" y="652" fill="#fff4da" font-family="monospace">33559c</text>
-<text x="16" y="690" fill="#eda52f" font-weight="700">People</text>
-<text x="16" y="722" fill="#fff4da" >fair</text>
-<rect x="130" y="700" width="104" height="34" fill="#ffd9b4"/>
-<text x="140" y="722" fill="#0f1f48" font-family="monospace">ffd9b4</text>
-<rect x="234" y="700" width="104" height="34" fill="#eeb08a"/>
-<text x="244" y="722" fill="#0f1f48" font-family="monospace">eeb08a</text>
-<rect x="338" y="700" width="104" height="34" fill="#a5647c"/>
-<text x="348" y="722" fill="#fff4da" font-family="monospace">a5647c</text>
-<rect x="468" y="700" width="104" height="34" fill="#ffdcb6"/>
-<text x="478" y="722" fill="#0f1f48" font-family="monospace">ffdcb6</text>
-<rect x="572" y="700" width="104" height="34" fill="#8f7296"/>
-<text x="582" y="722" fill="#0f1f48" font-family="monospace">8f7296</text>
-<rect x="676" y="700" width="104" height="34" fill="#4d3f78"/>
-<text x="686" y="722" fill="#fff4da" font-family="monospace">4d3f78</text>
-<rect x="780" y="700" width="104" height="34" fill="#d9c0cc"/>
-<text x="790" y="722" fill="#0f1f48" font-family="monospace">d9c0cc</text>
-<text x="16" y="756" fill="#fff4da" >tan</text>
-<rect x="130" y="734" width="104" height="34" fill="#dba06c"/>
-<text x="140" y="756" fill="#0f1f48" font-family="monospace">dba06c</text>
-<rect x="234" y="734" width="104" height="34" fill="#b87448"/>
-<text x="244" y="756" fill="#0f1f48" font-family="monospace">b87448</text>
-<rect x="338" y="734" width="104" height="34" fill="#6d3a54"/>
-<text x="348" y="756" fill="#fff4da" font-family="monospace">6d3a54</text>
-<rect x="468" y="734" width="104" height="34" fill="#dfa672"/>
-<text x="478" y="756" fill="#0f1f48" font-family="monospace">dfa672</text>
-<rect x="572" y="734" width="104" height="34" fill="#70557a"/>
-<text x="582" y="756" fill="#fff4da" font-family="monospace">70557a</text>
-<rect x="676" y="734" width="104" height="34" fill="#3a2c60"/>
-<text x="686" y="756" fill="#fff4da" font-family="monospace">3a2c60</text>
-<rect x="780" y="734" width="104" height="34" fill="#b79099"/>
-<text x="790" y="756" fill="#0f1f48" font-family="monospace">b79099</text>
-<text x="16" y="790" fill="#fff4da" >umber</text>
-<rect x="130" y="768" width="104" height="34" fill="#a06a4a"/>
-<text x="140" y="790" fill="#fff4da" font-family="monospace">a06a4a</text>
-<rect x="234" y="768" width="104" height="34" fill="#744231"/>
-<text x="244" y="790" fill="#fff4da" font-family="monospace">744231</text>
-<rect x="338" y="768" width="104" height="34" fill="#3d2140"/>
-<text x="348" y="790" fill="#fff4da" font-family="monospace">3d2140</text>
-<rect x="468" y="768" width="104" height="34" fill="#a77252"/>
-<text x="478" y="790" fill="#0f1f48" font-family="monospace">a77252</text>
-<rect x="572" y="768" width="104" height="34" fill="#4a3560"/>
-<text x="582" y="790" fill="#fff4da" font-family="monospace">4a3560</text>
-<rect x="676" y="768" width="104" height="34" fill="#271c4a"/>
-<text x="686" y="790" fill="#fff4da" font-family="monospace">271c4a</text>
-<rect x="780" y="768" width="104" height="34" fill="#81637c"/>
-<text x="790" y="790" fill="#fff4da" font-family="monospace">81637c</text>
-<text x="16" y="828" fill="#eda52f" font-weight="700">Light and marks</text>
-<text x="16" y="860" fill="#fff4da" >glow</text>
-<rect x="130" y="838" width="104" height="34" fill="#fff0b0"/>
-<text x="140" y="860" fill="#0f1f48" font-family="monospace">fff0b0</text>
-<rect x="234" y="838" width="104" height="34" fill="#ffe08a"/>
-<text x="244" y="860" fill="#0f1f48" font-family="monospace">ffe08a</text>
-<rect x="338" y="838" width="104" height="34" fill="#ffd062"/>
-<text x="348" y="860" fill="#0f1f48" font-family="monospace">ffd062</text>
-<rect x="468" y="838" width="104" height="34" fill="#fff0b0"/>
-<text x="478" y="860" fill="#0f1f48" font-family="monospace">fff0b0</text>
-<rect x="572" y="838" width="104" height="34" fill="#ffe08a"/>
-<text x="582" y="860" fill="#0f1f48" font-family="monospace">ffe08a</text>
-<rect x="676" y="838" width="104" height="34" fill="#ffd062"/>
-<text x="686" y="860" fill="#0f1f48" font-family="monospace">ffd062</text>
-<rect x="780" y="838" width="104" height="34" fill="#ffe08a"/>
-<text x="790" y="860" fill="#0f1f48" font-family="monospace">ffe08a</text>
-<text x="16" y="894" fill="#fff4da" >bulb</text>
-<rect x="130" y="872" width="104" height="34" fill="#c9d4d2"/>
-<text x="140" y="894" fill="#0f1f48" font-family="monospace">c9d4d2</text>
-<rect x="234" y="872" width="104" height="34" fill="#8fa6ad"/>
-<text x="244" y="894" fill="#0f1f48" font-family="monospace">8fa6ad</text>
-<rect x="338" y="872" width="104" height="34" fill="#3a4a74"/>
-<text x="348" y="894" fill="#fff4da" font-family="monospace">3a4a74</text>
-<rect x="468" y="872" width="104" height="34" fill="#c9d4d2"/>
-<text x="478" y="894" fill="#0f1f48" font-family="monospace">c9d4d2</text>
-<rect x="572" y="872" width="104" height="34" fill="#4a6392"/>
-<text x="582" y="894" fill="#fff4da" font-family="monospace">4a6392</text>
-<rect x="676" y="872" width="104" height="34" fill="#243a70"/>
-<text x="686" y="894" fill="#fff4da" font-family="monospace">243a70</text>
-<rect x="780" y="872" width="104" height="34" fill="#7f9ac6"/>
-<text x="790" y="894" fill="#0f1f48" font-family="monospace">7f9ac6</text>
-<text x="16" y="928" fill="#fff4da" >pane</text>
-<rect x="130" y="906" width="104" height="34" fill="#7fc0cf"/>
-<text x="140" y="928" fill="#0f1f48" font-family="monospace">7fc0cf</text>
-<rect x="234" y="906" width="104" height="34" fill="#3f86a8"/>
-<text x="244" y="928" fill="#fff4da" font-family="monospace">3f86a8</text>
-<rect x="338" y="906" width="104" height="34" fill="#2a4f86"/>
-<text x="348" y="928" fill="#fff4da" font-family="monospace">2a4f86</text>
-<rect x="468" y="906" width="104" height="34" fill="#6fa9bd"/>
-<text x="478" y="928" fill="#0f1f48" font-family="monospace">6fa9bd</text>
-<rect x="572" y="906" width="104" height="34" fill="#274a86"/>
-<text x="582" y="928" fill="#fff4da" font-family="monospace">274a86</text>
-<rect x="676" y="906" width="104" height="34" fill="#162c62"/>
-<text x="686" y="928" fill="#fff4da" font-family="monospace">162c62</text>
-<rect x="780" y="906" width="104" height="34" fill="#5f8dc0"/>
-<text x="790" y="928" fill="#0f1f48" font-family="monospace">5f8dc0</text>
-<text x="16" y="962" fill="#fff4da" >litPane</text>
-<rect x="130" y="940" width="104" height="34" fill="#7fc0cf"/>
-<text x="140" y="962" fill="#0f1f48" font-family="monospace">7fc0cf</text>
-<rect x="234" y="940" width="104" height="34" fill="#3f86a8"/>
-<text x="244" y="962" fill="#fff4da" font-family="monospace">3f86a8</text>
-<rect x="338" y="940" width="104" height="34" fill="#2a4f86"/>
-<text x="348" y="962" fill="#fff4da" font-family="monospace">2a4f86</text>
-<rect x="468" y="940" width="104" height="34" fill="#ffd062"/>
-<text x="478" y="962" fill="#0f1f48" font-family="monospace">ffd062</text>
-<rect x="572" y="940" width="104" height="34" fill="#ffc24a"/>
-<text x="582" y="962" fill="#0f1f48" font-family="monospace">ffc24a</text>
-<rect x="676" y="940" width="104" height="34" fill="#f2a63a"/>
-<text x="686" y="962" fill="#0f1f48" font-family="monospace">f2a63a</text>
-<rect x="780" y="940" width="104" height="34" fill="#ffd062"/>
-<text x="790" y="962" fill="#0f1f48" font-family="monospace">ffd062</text>
-<text x="16" y="996" fill="#fff4da" >signal</text>
-<rect x="130" y="974" width="104" height="34" fill="#fff8e6"/>
-<text x="140" y="996" fill="#0f1f48" font-family="monospace">fff8e6</text>
-<rect x="234" y="974" width="104" height="34" fill="#ffeecb"/>
-<text x="244" y="996" fill="#0f1f48" font-family="monospace">ffeecb</text>
-<rect x="338" y="974" width="104" height="34" fill="#c9b8d0"/>
-<text x="348" y="996" fill="#0f1f48" font-family="monospace">c9b8d0</text>
-<rect x="468" y="974" width="104" height="34" fill="#fff8e6"/>
-<text x="478" y="996" fill="#0f1f48" font-family="monospace">fff8e6</text>
-<rect x="572" y="974" width="104" height="34" fill="#ffeac4"/>
-<text x="582" y="996" fill="#0f1f48" font-family="monospace">ffeac4</text>
-<rect x="676" y="974" width="104" height="34" fill="#a79ac8"/>
-<text x="686" y="996" fill="#0f1f48" font-family="monospace">a79ac8</text>
-<rect x="780" y="974" width="104" height="34" fill="#fff1d6"/>
-<text x="790" y="996" fill="#0f1f48" font-family="monospace">fff1d6</text>
-<text x="16" y="1034" fill="#eda52f" font-weight="700">Painted sky</text>
-<text x="16" y="1066" fill="#fff4da" >skyHigh</text>
-<rect x="130" y="1044" width="754" height="34" fill="#4fa9c9"/>
-<text x="140" y="1066" fill="#0f1f48" font-family="monospace">4fa9c9</text>
-<text x="16" y="1100" fill="#fff4da" >skyMid</text>
-<rect x="130" y="1078" width="754" height="34" fill="#8ccbcb"/>
-<text x="140" y="1100" fill="#0f1f48" font-family="monospace">8ccbcb</text>
-<text x="16" y="1134" fill="#fff4da" >skyLow</text>
-<rect x="130" y="1112" width="754" height="34" fill="#dbe5ba"/>
-<text x="140" y="1134" fill="#0f1f48" font-family="monospace">dbe5ba</text>
-<text x="16" y="1168" fill="#fff4da" >skyWarm</text>
-<rect x="130" y="1146" width="754" height="34" fill="#ffdf9e"/>
-<text x="140" y="1168" fill="#0f1f48" font-family="monospace">ffdf9e</text>
-<text x="16" y="1202" fill="#fff4da" >skyEdge</text>
-<rect x="130" y="1180" width="754" height="34" fill="#fcb878"/>
-<text x="140" y="1202" fill="#0f1f48" font-family="monospace">fcb878</text></svg>
+<text x="16" y="686" fill="#fff4da" >midnight</text>
+<rect x="130" y="664" width="104" height="34" fill="#5b86d6"/>
+<text x="140" y="686" fill="#0f1f48" font-family="monospace">5b86d6</text>
+<rect x="234" y="664" width="104" height="34" fill="#2f5ab0"/>
+<text x="244" y="686" fill="#fff4da" font-family="monospace">2f5ab0</text>
+<rect x="338" y="664" width="104" height="34" fill="#1d3a80"/>
+<text x="348" y="686" fill="#fff4da" font-family="monospace">1d3a80</text>
+<rect x="468" y="664" width="104" height="34" fill="#5f8ade"/>
+<text x="478" y="686" fill="#0f1f48" font-family="monospace">5f8ade</text>
+<rect x="572" y="664" width="104" height="34" fill="#2d4fa6"/>
+<text x="582" y="686" fill="#fff4da" font-family="monospace">2d4fa6</text>
+<rect x="676" y="664" width="104" height="34" fill="#1b2f78"/>
+<text x="686" y="686" fill="#fff4da" font-family="monospace">1b2f78</text>
+<rect x="780" y="664" width="104" height="34" fill="#4f78cc"/>
+<text x="790" y="686" fill="#fff4da" font-family="monospace">4f78cc</text>
+<text x="16" y="724" fill="#eda52f" font-weight="700">People</text>
+<text x="16" y="756" fill="#fff4da" >fair</text>
+<rect x="130" y="734" width="104" height="34" fill="#ffd9b4"/>
+<text x="140" y="756" fill="#0f1f48" font-family="monospace">ffd9b4</text>
+<rect x="234" y="734" width="104" height="34" fill="#eeb08a"/>
+<text x="244" y="756" fill="#0f1f48" font-family="monospace">eeb08a</text>
+<rect x="338" y="734" width="104" height="34" fill="#a5647c"/>
+<text x="348" y="756" fill="#fff4da" font-family="monospace">a5647c</text>
+<rect x="468" y="734" width="104" height="34" fill="#ffdcb6"/>
+<text x="478" y="756" fill="#0f1f48" font-family="monospace">ffdcb6</text>
+<rect x="572" y="734" width="104" height="34" fill="#8f7296"/>
+<text x="582" y="756" fill="#0f1f48" font-family="monospace">8f7296</text>
+<rect x="676" y="734" width="104" height="34" fill="#4d3f78"/>
+<text x="686" y="756" fill="#fff4da" font-family="monospace">4d3f78</text>
+<rect x="780" y="734" width="104" height="34" fill="#d9c0cc"/>
+<text x="790" y="756" fill="#0f1f48" font-family="monospace">d9c0cc</text>
+<text x="16" y="790" fill="#fff4da" >tan</text>
+<rect x="130" y="768" width="104" height="34" fill="#dba06c"/>
+<text x="140" y="790" fill="#0f1f48" font-family="monospace">dba06c</text>
+<rect x="234" y="768" width="104" height="34" fill="#b87448"/>
+<text x="244" y="790" fill="#0f1f48" font-family="monospace">b87448</text>
+<rect x="338" y="768" width="104" height="34" fill="#6d3a54"/>
+<text x="348" y="790" fill="#fff4da" font-family="monospace">6d3a54</text>
+<rect x="468" y="768" width="104" height="34" fill="#dfa672"/>
+<text x="478" y="790" fill="#0f1f48" font-family="monospace">dfa672</text>
+<rect x="572" y="768" width="104" height="34" fill="#70557a"/>
+<text x="582" y="790" fill="#fff4da" font-family="monospace">70557a</text>
+<rect x="676" y="768" width="104" height="34" fill="#3a2c60"/>
+<text x="686" y="790" fill="#fff4da" font-family="monospace">3a2c60</text>
+<rect x="780" y="768" width="104" height="34" fill="#b79099"/>
+<text x="790" y="790" fill="#0f1f48" font-family="monospace">b79099</text>
+<text x="16" y="824" fill="#fff4da" >umber</text>
+<rect x="130" y="802" width="104" height="34" fill="#a06a4a"/>
+<text x="140" y="824" fill="#fff4da" font-family="monospace">a06a4a</text>
+<rect x="234" y="802" width="104" height="34" fill="#744231"/>
+<text x="244" y="824" fill="#fff4da" font-family="monospace">744231</text>
+<rect x="338" y="802" width="104" height="34" fill="#3d2140"/>
+<text x="348" y="824" fill="#fff4da" font-family="monospace">3d2140</text>
+<rect x="468" y="802" width="104" height="34" fill="#a77252"/>
+<text x="478" y="824" fill="#0f1f48" font-family="monospace">a77252</text>
+<rect x="572" y="802" width="104" height="34" fill="#4a3560"/>
+<text x="582" y="824" fill="#fff4da" font-family="monospace">4a3560</text>
+<rect x="676" y="802" width="104" height="34" fill="#271c4a"/>
+<text x="686" y="824" fill="#fff4da" font-family="monospace">271c4a</text>
+<rect x="780" y="802" width="104" height="34" fill="#81637c"/>
+<text x="790" y="824" fill="#fff4da" font-family="monospace">81637c</text>
+<text x="16" y="862" fill="#eda52f" font-weight="700">Light and marks</text>
+<text x="16" y="894" fill="#fff4da" >glow</text>
+<rect x="130" y="872" width="104" height="34" fill="#fff0b0"/>
+<text x="140" y="894" fill="#0f1f48" font-family="monospace">fff0b0</text>
+<rect x="234" y="872" width="104" height="34" fill="#ffe08a"/>
+<text x="244" y="894" fill="#0f1f48" font-family="monospace">ffe08a</text>
+<rect x="338" y="872" width="104" height="34" fill="#ffd062"/>
+<text x="348" y="894" fill="#0f1f48" font-family="monospace">ffd062</text>
+<rect x="468" y="872" width="104" height="34" fill="#fff0b0"/>
+<text x="478" y="894" fill="#0f1f48" font-family="monospace">fff0b0</text>
+<rect x="572" y="872" width="104" height="34" fill="#ffe08a"/>
+<text x="582" y="894" fill="#0f1f48" font-family="monospace">ffe08a</text>
+<rect x="676" y="872" width="104" height="34" fill="#ffd062"/>
+<text x="686" y="894" fill="#0f1f48" font-family="monospace">ffd062</text>
+<rect x="780" y="872" width="104" height="34" fill="#ffe08a"/>
+<text x="790" y="894" fill="#0f1f48" font-family="monospace">ffe08a</text>
+<text x="16" y="928" fill="#fff4da" >bulb</text>
+<rect x="130" y="906" width="104" height="34" fill="#c9d4d2"/>
+<text x="140" y="928" fill="#0f1f48" font-family="monospace">c9d4d2</text>
+<rect x="234" y="906" width="104" height="34" fill="#8fa6ad"/>
+<text x="244" y="928" fill="#0f1f48" font-family="monospace">8fa6ad</text>
+<rect x="338" y="906" width="104" height="34" fill="#3a4a74"/>
+<text x="348" y="928" fill="#fff4da" font-family="monospace">3a4a74</text>
+<rect x="468" y="906" width="104" height="34" fill="#c9d4d2"/>
+<text x="478" y="928" fill="#0f1f48" font-family="monospace">c9d4d2</text>
+<rect x="572" y="906" width="104" height="34" fill="#4a6392"/>
+<text x="582" y="928" fill="#fff4da" font-family="monospace">4a6392</text>
+<rect x="676" y="906" width="104" height="34" fill="#243a70"/>
+<text x="686" y="928" fill="#fff4da" font-family="monospace">243a70</text>
+<rect x="780" y="906" width="104" height="34" fill="#7f9ac6"/>
+<text x="790" y="928" fill="#0f1f48" font-family="monospace">7f9ac6</text>
+<text x="16" y="962" fill="#fff4da" >globe</text>
+<rect x="130" y="940" width="104" height="34" fill="#fff4da"/>
+<text x="140" y="962" fill="#0f1f48" font-family="monospace">fff4da</text>
+<rect x="234" y="940" width="104" height="34" fill="#d8cfd6"/>
+<text x="244" y="962" fill="#0f1f48" font-family="monospace">d8cfd6</text>
+<rect x="338" y="940" width="104" height="34" fill="#a99ccd"/>
+<text x="348" y="962" fill="#0f1f48" font-family="monospace">a99ccd</text>
+<rect x="468" y="940" width="104" height="34" fill="#ffeabf"/>
+<text x="478" y="962" fill="#0f1f48" font-family="monospace">ffeabf</text>
+<rect x="572" y="940" width="104" height="34" fill="#6f82c6"/>
+<text x="582" y="962" fill="#0f1f48" font-family="monospace">6f82c6</text>
+<rect x="676" y="940" width="104" height="34" fill="#37478d"/>
+<text x="686" y="962" fill="#fff4da" font-family="monospace">37478d</text>
+<rect x="780" y="940" width="104" height="34" fill="#c3d4fa"/>
+<text x="790" y="962" fill="#0f1f48" font-family="monospace">c3d4fa</text>
+<text x="16" y="996" fill="#fff4da" >pane</text>
+<rect x="130" y="974" width="104" height="34" fill="#7fc0cf"/>
+<text x="140" y="996" fill="#0f1f48" font-family="monospace">7fc0cf</text>
+<rect x="234" y="974" width="104" height="34" fill="#3f86a8"/>
+<text x="244" y="996" fill="#fff4da" font-family="monospace">3f86a8</text>
+<rect x="338" y="974" width="104" height="34" fill="#2a4f86"/>
+<text x="348" y="996" fill="#fff4da" font-family="monospace">2a4f86</text>
+<rect x="468" y="974" width="104" height="34" fill="#6fa9bd"/>
+<text x="478" y="996" fill="#0f1f48" font-family="monospace">6fa9bd</text>
+<rect x="572" y="974" width="104" height="34" fill="#274a86"/>
+<text x="582" y="996" fill="#fff4da" font-family="monospace">274a86</text>
+<rect x="676" y="974" width="104" height="34" fill="#162c62"/>
+<text x="686" y="996" fill="#fff4da" font-family="monospace">162c62</text>
+<rect x="780" y="974" width="104" height="34" fill="#5f8dc0"/>
+<text x="790" y="996" fill="#0f1f48" font-family="monospace">5f8dc0</text>
+<text x="16" y="1030" fill="#fff4da" >litPane</text>
+<rect x="130" y="1008" width="104" height="34" fill="#7fc0cf"/>
+<text x="140" y="1030" fill="#0f1f48" font-family="monospace">7fc0cf</text>
+<rect x="234" y="1008" width="104" height="34" fill="#3f86a8"/>
+<text x="244" y="1030" fill="#fff4da" font-family="monospace">3f86a8</text>
+<rect x="338" y="1008" width="104" height="34" fill="#2a4f86"/>
+<text x="348" y="1030" fill="#fff4da" font-family="monospace">2a4f86</text>
+<rect x="468" y="1008" width="104" height="34" fill="#ffd062"/>
+<text x="478" y="1030" fill="#0f1f48" font-family="monospace">ffd062</text>
+<rect x="572" y="1008" width="104" height="34" fill="#ffc24a"/>
+<text x="582" y="1030" fill="#0f1f48" font-family="monospace">ffc24a</text>
+<rect x="676" y="1008" width="104" height="34" fill="#f2a63a"/>
+<text x="686" y="1030" fill="#0f1f48" font-family="monospace">f2a63a</text>
+<rect x="780" y="1008" width="104" height="34" fill="#ffd062"/>
+<text x="790" y="1030" fill="#0f1f48" font-family="monospace">ffd062</text>
+<text x="16" y="1064" fill="#fff4da" >signal</text>
+<rect x="130" y="1042" width="104" height="34" fill="#fff8e6"/>
+<text x="140" y="1064" fill="#0f1f48" font-family="monospace">fff8e6</text>
+<rect x="234" y="1042" width="104" height="34" fill="#ffeecb"/>
+<text x="244" y="1064" fill="#0f1f48" font-family="monospace">ffeecb</text>
+<rect x="338" y="1042" width="104" height="34" fill="#c9b8d0"/>
+<text x="348" y="1064" fill="#0f1f48" font-family="monospace">c9b8d0</text>
+<rect x="468" y="1042" width="104" height="34" fill="#fff8e6"/>
+<text x="478" y="1064" fill="#0f1f48" font-family="monospace">fff8e6</text>
+<rect x="572" y="1042" width="104" height="34" fill="#ffeac4"/>
+<text x="582" y="1064" fill="#0f1f48" font-family="monospace">ffeac4</text>
+<rect x="676" y="1042" width="104" height="34" fill="#a79ac8"/>
+<text x="686" y="1064" fill="#0f1f48" font-family="monospace">a79ac8</text>
+<rect x="780" y="1042" width="104" height="34" fill="#fff1d6"/>
+<text x="790" y="1064" fill="#0f1f48" font-family="monospace">fff1d6</text>
+<text x="16" y="1102" fill="#eda52f" font-weight="700">Painted sky</text>
+<text x="16" y="1134" fill="#fff4da" >skyHigh</text>
+<rect x="130" y="1112" width="754" height="34" fill="#4fa9c9"/>
+<text x="140" y="1134" fill="#0f1f48" font-family="monospace">4fa9c9</text>
+<text x="16" y="1168" fill="#fff4da" >skyMid</text>
+<rect x="130" y="1146" width="754" height="34" fill="#8ccbcb"/>
+<text x="140" y="1168" fill="#0f1f48" font-family="monospace">8ccbcb</text>
+<text x="16" y="1202" fill="#fff4da" >skyLow</text>
+<rect x="130" y="1180" width="754" height="34" fill="#dbe5ba"/>
+<text x="140" y="1202" fill="#0f1f48" font-family="monospace">dbe5ba</text>
+<text x="16" y="1236" fill="#fff4da" >skyWarm</text>
+<rect x="130" y="1214" width="754" height="34" fill="#ffdf9e"/>
+<text x="140" y="1236" fill="#0f1f48" font-family="monospace">ffdf9e</text>
+<text x="16" y="1270" fill="#fff4da" >skyEdge</text>
+<rect x="130" y="1248" width="754" height="34" fill="#fcb878"/>
+<text x="140" y="1270" fill="#0f1f48" font-family="monospace">fcb878</text></svg>

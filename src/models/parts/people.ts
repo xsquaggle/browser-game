@@ -36,14 +36,14 @@ const ALL_SMOOTH = Math.PI;
 const ball = (radius: number, across = 14, down = 10) => crease(new SphereGeometry(radius, across, down), ALL_SMOOTH);
 
 /** Where the parts turn, before `size`. The hat turns at the crown of the head. */
-const NECK = 0.63;
-const SHOULDER = { x: 0, y: 0.47, z: 0.24 } as const;
+export const NECK = 0.63;
+export const SHOULDER = { x: 0, y: 0.47, z: 0.24 } as const;
 /** Middle and half axes of the egg that is the head, from the neck up. */
-const HEAD = { x: 0.015, y: 0.235, radius: { x: 0.158, y: 0.19, z: 0.146 } } as const;
+export const HEAD = { x: 0.015, y: 0.235, radius: { x: 0.158, y: 0.19, z: 0.146 } } as const;
 export const CROWN = { x: 0.0, y: 0.31 } as const;
 
 /** A bell that narrows to sloping shoulders. */
-function coat({ coat: name, girth = 1 }: Person): BufferGeometry {
+export function coat({ coat: name, girth = 1 }: Person): BufferGeometry {
   const profile = curve([[0.33, -0.16], [0.375, 0], [0.35, 0.2], [0.3, 0.38], [0.2, 0.54], [0.1, 0.62]], 3);
   const rows = profile.map(([radius, y]) => {
     // The back is rounder than the front, and the shoulders are broader than the back.
@@ -53,7 +53,7 @@ function coat({ coat: name, girth = 1 }: Person): BufferGeometry {
   return ink(loft(rows, { fold: 70 }), name, { tone: ({ y }) => (y - 0.3) * 0.35 });
 }
 
-function collar({ collar: kind, trim, coat: name, girth = 1 }: Person): BufferGeometry[] {
+export function collar({ collar: kind, trim, coat: name, girth = 1 }: Person): BufferGeometry[] {
   switch (kind) {
     case 'turned-up':
       return [ink(turned([[0.115, 0.6], [0.2, 0.555], [0.215, 0.565], [0.15, 0.7], [0.13, 0.705], [0.11, 0.62]], 24, Math.PI * 1.7).rotateY(-Math.PI / 2).scale(1, 1, 1.08), trim)];
@@ -161,7 +161,7 @@ function hairOf({ hair, hairInk: name, coat: ribbon }: Person): BufferGeometry[]
   }
 }
 
-function head(person: Person): BufferGeometry {
+export function head(person: Person): BufferGeometry {
   const { skin } = person;
   const { x, y, radius } = HEAD;
   return join(
@@ -175,7 +175,7 @@ function head(person: Person): BufferGeometry {
 }
 
 /** A sleeve with a mitten, hanging straight down from the shoulder. Hidden in the coat until it is raised. */
-function arm({ coat: name, trim, skin }: Person): BufferGeometry {
+export function arm({ coat: name, trim, skin }: Person): BufferGeometry {
   const rows = [[0.03, 0.05], [0, 0.074], [-0.12, 0.076], [-0.27, 0.07], [-0.33, 0.082]] as const;
   return join(
     ink(loft([...rows].reverse().map(([y, radius]) => oval(y, radius, radius * 0.92, 9)), { fold: 70 }), name, { tone: 0.12 }),
