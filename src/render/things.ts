@@ -77,13 +77,14 @@ export class Things {
   /**
    * `stirred` is true if any land has changed since the last call. `events` are what the
    * simulation has reported since then, and `routes` are for strips that a scene lays elsewhere.
+   * A new part of the station waits `stationIn` seconds.
    */
-  sync(state: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, moment: Moment, stirred: boolean, events: readonly SimEvent[], routes: Routes): void {
+  sync(state: ReadonlyState, alpha: number, eye: { x: number; y: number; z: number }, moment: Moment, stirred: boolean, events: readonly SimEvent[], routes: Routes, stationIn = 0): void {
     const { strips } = state;
     this.#clock.value = (moment.now - this.#clockStart) / TICKS_PER_SECOND;
     if (stirred) {
       if (moment.passed <= JUMP) this.#drop(strips, alpha, moment, events, routes);
-      this.#notice(strips, moment);
+      this.#notice(strips, moment, stationIn);
     }
     const cleared = moment.now > this.#goingUntil && this.#goingUntil > -Infinity;
     if (cleared) this.#goingUntil = -Infinity;
@@ -132,7 +133,7 @@ export class Things {
   }
 
   /** Compares the land with how it was, and notes what has come up and what has gone. */
-  #notice(strips: ReadonlyState['strips'], { now, passed }: Moment): void {
+  #notice(strips: ReadonlyState['strips'], { now, passed }: Moment, stationIn: number): void {
     this.#arrivals.length = strips.length;
     for (const [index, strip] of strips.entries()) {
       let arrivals = this.#arrivals[index];
@@ -155,7 +156,7 @@ export class Things {
         }
       }
       arrivals.settle(strip);
-      if (index === 0) this.#station.notice(strip, now, quiet);
+      if (index === 0) this.#station.notice(strip, now + stationIn * TICKS_PER_SECOND, quiet);
     }
   }
 

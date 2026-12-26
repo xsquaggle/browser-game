@@ -1,4 +1,4 @@
-import { CELLS_PER_SECTION, Simulation, TICKS_PER_SECOND, hasArrived, rollCells, stateWith } from '../../src/sim/index.ts';
+import { CELLS_PER_SECTION, MAIN, Simulation, TICKS_PER_SECOND, hasArrived, nextUnlock, rollCells, stateWith } from '../../src/sim/index.ts';
 import type { Command, Layout, Placed, SimState } from '../../src/sim/index.ts';
 import { scenarios } from './scenarios.ts';
 
@@ -81,6 +81,31 @@ function buying(layout: Layout): SimState {
   return state;
 }
 
+/** After the splice, with so many parts of the station built, the last of them so many seconds ago. */
+function building(layout: Omit<Layout, 'phase'>, stationParts: number, seconds: number): SimState {
+  const sim = new Simulation(stateWith({ ...layout, phase: 'loop', stationParts }));
+  sim.fastForward(seconds * TICKS_PER_SECOND);
+  const state = structuredClone(sim.state) as SimState;
+  state.money = 1e6;
+  return state;
+}
+
+/** The same, with the mountains next on sale. A layout with an Undercroft has them already, so this one is bought. */
+function beforeMountains({ machines = [], ...layout }: Omit<Layout, 'phase'>): SimState {
+  const sim = new Simulation(stateWith({ ...layout, phase: 'stage', machines: machines.filter(({ run }) => run === 'stage') }));
+  const state = sim.state as SimState;
+  const issue = (command: Command) => {
+    state.money = 1e6;
+    const done = sim.dispatch(command);
+    if (!done.ok) throw new Error(`${command.type}: ${done.reason}`);
+  };
+  for (let next = nextUnlock(state); next && next.id !== 'mountain-strip'; next = nextUnlock(state)) issue({ type: 'unlock', id: next.id });
+  for (const { kind, run, bay } of machines) if (run !== 'stage') issue({ type: 'place', kind, strip: MAIN, run, bay });
+  sim.fastForward(120 * TICKS_PER_SECOND);
+  state.money = 1e5;
+  return structuredClone(state);
+}
+
 const fourMachines: Omit<Layout, 'phase'> = {
   sectionsPerMinute: 16,
   levels: { gearing: 1, boiler: 2 },
@@ -113,6 +138,25 @@ export const sceneStarts: Readonly<Record<string, SceneStart>> = {
     },
     begins: { type: 'upgrade', id: 'carriage' },
     seconds: 5.5,
+    every: 0.5,
+  },
+  mountains: {
+    starts: { rich: () => beforeMountains({ sectionsPerMinute: 24, machines: manyMachines.machines! }), poor: () => beforeMountains(twoMachines) },
+    begins: { type: 'unlock', id: 'mountain-strip' },
+    seconds: 6,
+    every: 0.4,
+  },
+  // The clock behind the train with a rich land, and the name board, upside down in the cellar, with a poor one.
+  station: {
+    starts: {
+      rich: () => building(manyMachines, 5, 134),
+      poor: () => building(twoMachines, 1, 86),
+      ahead: () => building(manyMachines, 4, 123),
+      wheel: () => building(manyMachines, 2, 87),
+      tail: () => building(manyMachines, 3, 54),
+    },
+    begins: { type: 'build-station-part' },
+    seconds: 6,
     every: 0.5,
   },
   silence: {

@@ -43,6 +43,9 @@ export const LEVELS: Readonly<Record<InstrumentName, number>> = {
   triangle: 0.22,
 };
 
+/** Kinds of machine that it takes to do without the tune for a while. */
+const SOLOISTS = 3;
+
 /** On its first lap after the splice the whole band plays a whole tone higher, in half-tones. */
 export const JUBILEE_LIFT = 2;
 
@@ -50,16 +53,33 @@ export const JUBILEE_LIFT = 2;
 export const PUSHES = [[1, 0.4, 0.6], [2.5, 0.3, 0.45], [3, 0.4, 0.6]] as const;
 export const FANFARE = [[0, 0.45, 0.8], [1.5, 0.35, 0.65], [2.5, 0.9, 0.75]] as const;
 
+/** Seconds until the held chord is taken up again. A little less than the strings can hold it. */
+export const WAIT = 3.8;
+
+/**
+ * What the band does while the belt stands and the tune cannot go on: it holds the chord that it had come to, and
+ * the music box turns over a note of it now and then. Here a beat is a second. The first silence of the game
+ * belongs to the arrival.
+ */
+export function holdOn(bar: number): PlannedNote[] {
+  const chord = chordAt(bar);
+  return [
+    ...part('strings', chords(chord, -2, [0, 1, 2], [[0, WAIT + 0.2, 0.55]])),
+    ...part('musicBox', figure(chord, 4, [null, 0, null, 2, null, 1, null, 3], WAIT / 8, 0.3), { place: 'carriage', pan: -0.1 }),
+  ];
+}
+
 export function playBar(bar: number, factory: Factory): PlannedNote[] {
   const { block, bar: within } = blockAt(bar);
   const chord = chordAt(bar);
   /** How many times the whole form has gone by, for small changes from one to the next. */
   const round = Math.floor(bar / (BARS_PER_BLOCK * FORM.length));
   const farHills = block === BLOCKS.farHills;
-  const solo = block === BLOCKS.shedSolo;
   const secondHalf = within >= BARS_PER_BLOCK / 2;
   const has = (kind: string) => factory.working.has(kind);
   const players = factory.working.size;
+  // The machines get eight bars to themselves once there are enough of them to fill those. Before that, the tune starts over instead.
+  const solo = block === BLOCKS.shedSolo && has('planter') && players >= SOLOISTS;
 
   const notes: PlannedNote[] = [];
   const lift = factory.jubilee ? JUBILEE_LIFT : 0;
@@ -67,13 +87,13 @@ export function playBar(bar: number, factory: Factory): PlannedNote[] {
     notes.push(...part(instrument, line, { ...manner, lift }));
   };
 
-  const melody = inBar(block.melody, within);
+  const melody = inBar(block === BLOCKS.shedSolo && !solo ? BLOCKS.settingOff.melody : block.melody, within);
 
   // The music box sits in the carriage and is worked by the belt itself. It is there from the first crank.
   // It plays nothing but the melody here, so what follows the tune by eye can follow these notes.
   notes.push(...part('musicBox', melody, { octave: 1, place: 'carriage', pan: 0.1, lift }).map((note, i) => ({ ...note, height: heightOf(melody[i]!.step) })));
-  if (!has('crimper') && !solo) {
-    // Alone, it plays its own accompaniment.
+  if (!has('planter')) {
+    // It plays its own accompaniment until the marimba takes that over. The bass alone is too low for small loudspeakers.
     add('musicBox', figure(chord, 4, [0, null, 2, null, 1, null, 2, null], 0.5, 0.36), { place: 'carriage', pan: -0.1 });
   }
 

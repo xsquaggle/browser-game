@@ -413,6 +413,7 @@ follow from the path. A new one needs a line here first.
 | `shed-outside`, `next-shed` | The house; its own house, seen in a mirror, so its front faces +x. For the last scene, instead of everything else of the works but the doors | not used |
 | `draw-bar`, for the splice | On the strip, 0.75 m before its loose end | how far it has let go, 1 after `LETS_GO` seconds |
 | `crane-carriages`, for every new carriage and the last scene | Height and depth of the house, at any x along the track. Its two chains end 3 m to either side, at the rings on the topmost roof. `time` is how many seconds ago it let go: the chains fall together | how far the hook is let down, by 7.2 m |
+| `mountain-rope`, four while the mountains come down | Beside the rims of their two wheels | not used |
 
 The building's own measures are in `src/models/parts/shed-measures.ts`, counted from the house. Rendering puts the house at x = -20, y = 26.
 The splice is timed by `splicer.animation.ts`. After the lever `amount` goes evenly from `WAITS` to 1 in `SPLICE_SECONDS`, and the
@@ -520,7 +521,10 @@ that stands in front of the strips to its `solids`. `npm run shots -- --guides` 
 
 `view.setMargins({ top, right, bottom, left })` says how many pixels along the edges the interface covers for
 good. The works are fitted into the rest, and the picture glides there when it changes. `view.toScreen()`,
-`machineOnScreen()`, also of `'night'`, and `speakerOnScreen()` give spots on the page to pin labels to.
+`machineOnScreen()`, also of `'night'`, and `speakerOnScreen()` give spots on the page to pin labels to. So do `stationOnScreen()`
+and `cellOnScreen(strip, slot)`, which ride along with the belt, `placeOnScreen(strip, place)`, past which the land goes,
+`bayOnScreen({ strip, run, bay })` and `crankOnScreen()`. They are null when there is no such thing, and their `visible` is false
+outside the picture. It does not say whether something stands in front.
 
 `view.setDetail('low' | 'medium' | 'high')` sets how sharp the picture is, how fine its shadows are and how far away things
 are still drawn in full. `'auto'`, the default, starts high and takes away only what the computer cannot keep up with. `view.detail`
@@ -549,6 +553,8 @@ On every frame a scene that is on hands back one `Staging` (`staging.ts`), and `
 | `train`, `works` | Where each carriage has gone, whether its lamps burn, who points out of the window, and the works with the train there, for the camera |
 | `night` | Where the night carriage is instead of under its rail, and how far it is turned over |
 | `newest` | The topmost carriage has only just been bought: how high it still hangs over its place, and whether it has landed |
+| `mountains` | The same for the mountains, with their frame, wheels and nets. Their land comes along on a `Route` |
+| `stationIn` | Seconds until a new part of the station unfolds, so that the camera can be there first |
 | `splice` | When the needle came down, for the effect on the seam, and whether the passengers applaud yet |
 | `background`, `light` | What is seen where nothing is, and a change to the light. The shed's own comes back after the scene |
 
@@ -578,7 +584,10 @@ Escape or a click ends it at once. Players who asked for less motion keep their 
 game runs on all the while. A new one says what it counts, for how long it lasts, what the camera sees, and its `Staging`.
 `carriage.ts` lets the second and the third carriage down on the crane, and `undercroft.ts` goes down with the wall and
 lights the new bays one after another. Lamps for that come from `lampOver(bay, power)` in `shed-light.ts`: a lamp at any
-other height may shine on the machines and not on the land below them.
+other height may shine on the machines and not on the land below them. `mountains.ts` lets the mountains down on ropes behind
+the train, with their wheels and their land, and whoever sits in the carriage sees that from there (`fromTheSeat`).
+`station.ts` rides along with the station while its next part unfolds. `viewOf()` picks a view in which neither the train nor
+a machine stands in the way. The lamp that goes along `follows`, so it belongs to every run and shines round the wheels too.
 
 `npm run shots:scene -- ending` photographs a scene as a strip of pictures through time. Where each one begins is in
 `scripts/lib/scene-starts.ts`.
@@ -600,7 +609,7 @@ the day carriage is, and until there is one nothing is drawn.
 | Input | In the shed |
 |---|---|
 | Left drag | Moves along the works. On a machine: carries it to another bay. On the night carriage: rolls it along its rail |
-| Left click | Selects, places what is in hand, turns a peg, or sits down in the carriage |
+| Left click | Selects, places what is in hand, turns a peg of the machine that is selected, or sits down in the carriage |
 | Right or middle drag | Swings around |
 | Right click, Escape | Puts the tool away |
 | Wheel, pinch, + and − | Nearer and further, at the pointer |
@@ -743,14 +752,17 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
+- **Errors.** Nothing that goes wrong in sound reaches the frame. Each error is logged once, and the game plays on.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Moving with the tune.** `audio.tune()` gives the note of the melody that sounded last: `height`, 0 to 1 from its
   lowest note to its highest, and `secondsAgo`. It is null before the player's first click, while the belt stands and
-  in the eight bars that belong to the machines alone, so whatever follows it needs something to do without it.
-- **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
-  the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
-  nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
+  in the eight bars that belong to the machines alone, once there are three kinds with a Planter among them. So whatever
+  follows it needs something to do without it.
+- **Waiting.** When the belt stands because nobody turns the crank, the tune and the clack stop with it, and the band holds
+  its chord until the tune goes on. Before the first pull there is only the air in the shed.
+- **Silence** belongs to the arrival. From `braking` on the music runs down with the belt like a music box, and one
+  player after the other packs up. At `arrived` nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
 - **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
   `listener`. Then only cues are heard, and no chime for what is new, since all paper is put away. When it is over, the tune comes in where the belt now is. Times inside the cues
   before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,
@@ -759,6 +771,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **What arrives on the crane** has one cue for the way down and another for the landing, so that a scene can be left in
   between: `carriage-down` lasts 2.6 s and `mountains-down` 4.1 s. In `unhooked` the two chains meet at 0.32 and 0.8 s.
   `bay-light` goes one note up the scale each time it is called again within 0.4 s, so call it once for every bay.
+  `punch` does the same within five minutes, and starts over after ten.
 - **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
   `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
   a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
@@ -776,7 +789,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 |---|---|
 | audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage, and a new one that lands on the roof), `carriage-down`, `unhooked`, `bay-light`, `mountains-down`, `mountains-stand`, `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `punch` (with the hole in the ticket of lessons), `stop-called` (at once, when the player calls for the station), `station-part` (as it begins to unfold; it stands after 0.42 s), `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage, and a new one that lands on the roof), `carriage-down`, `unhooked`, `bay-light`, `mountains-down`, `mountains-stand`, `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
@@ -784,7 +797,12 @@ only the first time. The interface should not play a cue from the first row, or 
 ## Budgets
 
 For one frame of the fullest factory, on an ordinary laptop. Draw calls and triangles include the shadow
-pass. No one has measured a frame rate on real hardware yet.
+pass.
+
+`npm run measure` opens a window and prints how fast the game draws on the graphics card of that computer, first in step with
+the screen and then as fast as it goes. All other scripts draw without one, so their times say nothing about a player's. Measured
+so far: an RTX 3050 under Windows 10, in Chrome at 1920 by 1080, holds the 60 of its screen in `large`, with 16.9 ms for the slowest
+frame. Nobody has measured a laptop yet.
 
 `npm run check:budgets` fails when the largest factory goes over: the finished loop with a machine in every
 bay, the night carriage in the place of three of them, and a hill, a tree, a house and a sheep on every cell. It looks from every viewpoint and from places in

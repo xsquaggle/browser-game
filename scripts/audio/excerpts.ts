@@ -24,7 +24,12 @@ export function lateFactory(sectionsPerMinute: number): Moment {
   return { at: 0, rules: writeSave(scenarios['whole']!.start), commands: [{ type: 'set-speed', sectionsPerMinute }] };
 }
 
-/** The same, where every machine carries a fitting and two runs are set fast. */
+/** A machine in every bay, with ploughs that reach over the seam of the loop, and things on every cell. */
+export function fullestFactory(): Moment {
+  return { at: 0, rules: writeSave(scenarios['large']!.start) };
+}
+
+/** A late factory, where every machine carries a fitting and two runs are set fast. */
 export function fittedFactory(sectionsPerMinute: number): Moment {
   const { start } = scenarios['whole']!;
   const asked: Command[] = start.machines.flatMap(({ id, kind }, i): Command[] => {

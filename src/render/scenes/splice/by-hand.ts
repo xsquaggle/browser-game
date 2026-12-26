@@ -17,6 +17,7 @@ export function splicerLever(link: BuildLink): Handle {
   return {
     from: 'shed',
     onSpace: false,
+    once: true,
     reach(state) {
       const { joined, path } = mainStrip(state);
       const isOpen = path.pieces.some(({ id }) => id === 'floor');

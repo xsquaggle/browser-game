@@ -128,11 +128,11 @@ describe('the land laid flat', () => {
 });
 
 describe('the last scene', () => {
-  it('plays every sound once and in order, with one for each carriage that comes down', () => {
+  it('plays every sound once and in order, with one for each carriage that comes down, and one as the crane lets go', () => {
     for (const [upper, coupled] of [[0, 0], [2, 2]] as const) {
       const { at, heard } = play(cut(upper));
       for (const t of times(0, STANDS + 1)) at(t);
-      expect(heard).toEqual(['doors', 'settle', 'chains', 'lowered', 'whistle', 'train', ...Array.from({ length: coupled }, () => 'coupled'), 'brakes']);
+      expect(heard).toEqual(['doors', 'settle', 'chains', 'lowered', 'whistle', 'train', ...Array.from({ length: coupled }, () => 'coupled'), ...(coupled > 0 ? ['unhooked'] : []), 'brakes']);
     }
   });
 
