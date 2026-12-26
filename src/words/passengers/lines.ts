@@ -268,7 +268,7 @@ export const lines: Readonly<Record<Condition, Sayings>> = {
     bowler: ['Blank. Entirely blank.'],
     pillbox: ["They haven't started this bit."],
     'wide-brim': ['Rather minimal.'],
-    cap: ['No hills. No grass. Nothing.', 'Nothing grows without grass first.'],
+    cap: ['No hills, no grass. Not yet.', 'Nothing grows without grass first.'],
     turban: ["The guidebook doesn't mention this."],
     bobble: ['I can see nothing too.'],
   },

@@ -8,35 +8,35 @@ export const plaques = {
     line: 'Twelve of them, all with tickets to Nearly. None has looked down yet.',
   },
   conductor: {
-    name: 'The Conductor',
+    name: 'Conductor',
     line: 'An arm, with a cap for the fares. The rest of the conductor has never been needed.',
   },
   crane: {
-    name: 'The Crane',
+    name: 'Crane',
     line: 'Brings each machine under a dust sheet, as if nobody could guess.',
   },
   governor: {
-    name: 'The Governor',
+    name: 'Governor',
     line: 'Two brass balls that swing out with speed. Nothing else here is allowed to get excited.',
   },
   organ: {
-    name: 'The Steam Organ',
+    name: 'Steam organ',
     line: 'Five boilers. When steam runs short, their lids dance in time. It is not a good sign.',
   },
   drive: {
-    name: 'The Drive',
+    name: 'Drive',
     line: 'From the locomotive to the Great Wheel. The train moves everything here but itself.',
   },
   pit: {
-    name: 'The Pit',
+    name: 'Pit',
     line: 'Where the land went before the splice. It is folded, because the Company is not careless.',
   },
   sky: {
-    name: 'The Sky',
+    name: 'Sky',
     line: 'Painted cloth, with the sun on a wire. Fine weather was cheaper by the yard.',
   },
   shed: {
-    name: 'The Shed',
+    name: 'Shed',
     line: 'Few people see it from here. The passengers believe that they left it long ago.',
   },
   torn: {
@@ -61,12 +61,26 @@ export const passengerPlaques = {
   'passenger-12': 'The bobble hat. Saw it first.',
 } as const;
 
+/** The same for the ten in the night carriage. They hang while they are looked at, and nobody mentions it. */
+export const sleeperPlaques = {
+  sleeper: 'The green cap. Wishes everybody a good night, one after another, twice.',
+  'sleeper-2': 'The long cap. Two yards of it, and it still lets the noise in.',
+  'sleeper-3': 'The curlers. Awake for all of it, and will say so at breakfast.',
+  'sleeper-4': 'The child with the bear. The bear does the talking.',
+  'sleeper-5': 'The eye mask. Paid for the view, and has asked for it to be described.',
+  'sleeper-6': 'The red hair. Sleeps well anywhere, and has not asked where this is.',
+  'sleeper-7': 'The bun. Not a pin out of place, and here that is an achievement.',
+  'sleeper-8': 'The red cap. Takes up one berth, and part of the next.',
+  'sleeper-9': 'The early one. Asleep before the lamps are out, and no trouble to anybody.',
+  'sleeper-10': 'The white hair. Says that night trains used to shake more.',
+} as const;
+
 /** Headings of the list. */
 export const shelves = {
   works: 'The works',
   land: 'The land',
   onBoard: 'On board',
   inTheShed: 'In the shed',
-  /** The drive, the governor and the organ. One of them has the name "The Drive". */
+  /** The drive, the governor and the organ. One of them has the name "Drive". */
   drive: 'Steam and shafts',
 } as const;
