@@ -225,7 +225,8 @@ The shed is a theatre seen from behind the scenery. It stays quiet and dark, so 
 - **The train that never moves drives the land that does.** Power starts at the rollers under the locomotive's big wheels, and
   a finger can follow it to every machine. Few parts, and big ones: three fat gears say more than thirty small ones. Teeth
   mesh, and speeds follow from the sizes. Far wheels are `plum` with one red mark that turns, and belts are dark with one
-  pale seam that travels. A wheel that hangs before the train or a red crescent gets a `plum` rim, or it reads as one of theirs.
+  pale seam that travels. A wheel or a red arm that hangs before the
+  train or a red crescent gets a `plum` rim, or it reads as a piece of theirs.
   Pressure shows as a needle, a hopping lid or a climbing weight, never as steam.
 - **The hall may move and may be lit, but only quietly.** Moonlight from the windows is one step lighter than the wall it falls
   on, flat inside, with grain only along its edge. A wall that it only grazes stays dark, or it turns into a cloud of dots.
