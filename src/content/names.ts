@@ -18,15 +18,15 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   sheep: {
     name: 'Sheep',
-    description: 'Quick to settle, so they can go on late. Cannot be seen in snow.',
+    description: 'Quick to hold, so they can go on late. Cannot be seen in snow.',
   },
   tree: {
     name: 'Trees',
-    description: 'Slow to take root. They want a good run the right way up before the land turns over.',
+    description: 'They sway before they hold. They want a good run the right way up before the land turns over.',
   },
   house: {
     name: 'Houses',
-    description: 'The slowest thing to set. Turned over too soon, they leave.',
+    description: 'They take the longest to hold. Turned over too soon, they leave.',
   },
   snow: {
     name: 'Snow',
@@ -52,11 +52,11 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   shepherd: {
     name: 'Shepherd',
-    description: 'Lowers sheep onto grass. They settle quickly, so it may stand close to the window.',
+    description: 'Lowers sheep onto grass. They hold sooner than trees, so it may stand closer to the window.',
   },
   planter: {
     name: 'Planter',
-    description: 'Puts trees into grass. They set slowly, so give them a long run.',
+    description: 'Puts trees into grass. They sway until they hold, so give them a long run.',
   },
   'village-press': {
     name: 'Village Press',
@@ -118,7 +118,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   gearing: {
     name: 'Gearing',
-    description: 'Lets the regulator go further.',
+    description: 'Lets the regulator go further. The faster the land, the less time trees and houses have to hold.',
   },
   shafts: {
     name: 'Line shafts',
@@ -131,7 +131,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
   },
   mallet: {
     name: 'Mallet',
-    description: 'Knocks in whatever was put down, so it sets in half the time. The sheep are used to it.',
+    description: 'Whatever was put down holds in half the time, even where the land turns over. Sheep included.',
   },
   felt: {
     name: 'Felt',
@@ -163,8 +163,8 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     description: 'The land has no more end. From now on, everything comes back.',
   },
   station: {
-    name: 'Nearly',
-    description: 'A station, in six parts. It rides on the land and comes round once a lap.',
+    name: 'Nearly Station',
+    description: 'A station, in six parts. Once all six stand, the train can arrive. It has never tried.',
   },
   arrival: {
     name: 'Arrival',
