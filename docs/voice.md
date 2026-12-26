@@ -11,6 +11,7 @@ content and will not look down. Say the plain thing about the absurd thing, and 
 | Voice | Where | Limit | Sounds like |
 |---|---|---|---|
 | **The Company** | Printed notices | 24 words, two sentences | "A quarter of the ground is left. The Company had understood that there was no end to it." |
+| **The conductor** | Lessons, passed as notes | 6 words, then 16 | "Take a seat. See what they are paying for." |
 | **Passengers** | Aloud | 6 words | "Shouldn't hills be green?" |
 | **Labels** | Buttons and facts | 24 characters | "Take a seat", "Back to work" |
 | **Names** | Manifest | 16 characters, descriptions 100 | "Shears. In case of arrival." |
@@ -18,6 +19,11 @@ content and will not look down. Say the plain thing about the absurd thing, and 
 The Company regrets, understands, is pleased to. It never exclaims, apologises at length or explains itself. It
 speaks to the player, who is the Superintendent of Scenery. Notices never come in the first minute, two at a
 time, or over the ending.
+
+The conductor teaches the beginning, because the Company never explains itself. The conductor knows that the train stands
+still and must not be overheard, so the lessons are notes and never spoken. The first line says what to do, plainly. The
+second says why, and may be dry about the passengers, never about the player. Nobody sees more of the conductor than
+an arm.
 
 Passengers believe that they are travelling. They speak only of what they can see from the window, and it is
 always true. They are how a player finds out what is wrong, so a line about a trouble names it:
@@ -64,6 +70,8 @@ know that it is night. They too speak only of what passes, and name what is wron
 - **Say** land, ground, country, scenery, section, lap, fares, steam, fitting, shaft, row (of machines), mph, the shed, the works.
 - **Never say** factory, belt, conveyor, player, click, level. No exclamation marks from the Company.
 - British spelling, sentence case. Titles alone may be set in capitals.
+- Names of things go without "The": Crane, Roll, Steam organ. Only the two great moments have one, The Splice and
+  The Next Shed.
 - No name, slogan or famous phrase of a real railway.
 - The station is called **Nearly**. A child asks "Are we nearly there?" long before anyone says so.
   Its ticket says "Nearly Station", because "Nearly" alone told nobody what was for sale.

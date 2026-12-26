@@ -8,35 +8,35 @@ export const plaques = {
     line: 'Twelve of them, all with tickets to Nearly. None has looked down yet.',
   },
   conductor: {
-    name: 'The Conductor',
+    name: 'Conductor',
     line: 'An arm, with a cap for the fares. The rest of the conductor has never been needed.',
   },
   crane: {
-    name: 'The Crane',
+    name: 'Crane',
     line: 'Brings each machine under a dust sheet, as if nobody could guess.',
   },
   governor: {
-    name: 'The Governor',
+    name: 'Governor',
     line: 'Two brass balls that swing out with speed. Nothing else here is allowed to get excited.',
   },
   organ: {
-    name: 'The Steam Organ',
+    name: 'Steam organ',
     line: 'Five boilers. When steam runs short, their lids dance in time. It is not a good sign.',
   },
   drive: {
-    name: 'The Drive',
+    name: 'Drive',
     line: 'From the locomotive to the Great Wheel. The train moves everything here but itself.',
   },
   pit: {
-    name: 'The Pit',
+    name: 'Pit',
     line: 'Where the land went before the splice. It is folded, because the Company is not careless.',
   },
   sky: {
-    name: 'The Sky',
+    name: 'Sky',
     line: 'Painted cloth, with the sun on a wire. Fine weather was cheaper by the yard.',
   },
   shed: {
-    name: 'The Shed',
+    name: 'Shed',
     line: 'Few people see it from here. The passengers believe that they left it long ago.',
   },
   torn: {

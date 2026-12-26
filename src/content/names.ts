@@ -88,7 +88,7 @@ export const names: Partial<Record<EntryId, Pick<ManifestEntry, 'name' | 'descri
     description: 'Makes the sound of a journey. Passengers find it reassuring.',
   },
   roll: {
-    name: 'The Roll',
+    name: 'Roll',
     description: 'All the ground there is.',
   },
   'great-wheel': {
