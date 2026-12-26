@@ -110,6 +110,8 @@ export class Controls {
     const handle = event.button === 0 ? this.#handleUnder() : null;
     if (handle) {
       this.#gesture = { type: 'handle', handle };
+      // At once: a quick click is over before the next frame.
+      handle.hold(this.#state!, this.#works!, this.#ray());
     } else if (event.button === 0) {
       // Aim now, in case the pointer has jumped since the last frame.
       if (this.#state && this.#director.mode === 'shed') this.#builder.point(this.#state, this.#ray());
@@ -234,7 +236,10 @@ export class Controls {
     // Or the page scrolls.
     if (event.code === 'Space') event.preventDefault();
     if (event.repeat || !this.#state) return;
-    if (event.code === 'Space') this.#onSpace = this.#handles.find((handle) => handle.onSpace && this.#isInReach(handle)) ?? null;
+    if (event.code === 'Space') {
+      this.#onSpace = this.#handles.find((handle) => handle.onSpace && this.#isInReach(handle)) ?? null;
+      this.#onSpace?.hold(this.#state, this.#works!, null);
+    }
 
     const number = /^(?:Digit|Numpad)([1-9])$/.exec(event.code);
     if (event.code === 'KeyC') {
@@ -322,7 +327,8 @@ export class Controls {
     const { type } = this.#gesture;
     if (type === 'pan' || type === 'carry' || type === 'handle') return 'grabbing';
     if (type === 'orbit') return 'move';
-    if (this.#active && this.#pointer.over && this.#handleUnder()) return 'grab';
+    const handle = this.#active && this.#pointer.over ? this.#handleUnder() : null;
+    if (handle) return handle.once ? 'pointer' : 'grab';
     if (!aiming) return 'default';
     const { tool, hovered, spot } = this.#builder.status;
     if (tool !== 'hand') return spot && !spot.fits ? 'not-allowed' : 'copy';
