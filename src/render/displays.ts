@@ -30,6 +30,7 @@ import { fixturesOf, trainAt } from './fixtures.ts';
 import { seatFor } from './hoist-seats.ts';
 import { HOP, hopInto } from './hoists.ts';
 import { idleInput } from './motion.ts';
+import { CORNERS } from './scenes/arrivals/mountains.ts';
 import { movesOf } from './table-room.ts';
 import { worksOf } from './works.ts';
 
@@ -202,10 +203,13 @@ const carriages = (storeys: number): Display => ({
   },
 });
 
-/** The mountains' own wheels and girders, which came with them. */
+/** The mountains' own wheels and girders, which came with them, on the ropes that let them down. */
 function mountainWorks(input: AnimationInput, put: Put): void {
-  put('mountain-frame', at(0, 0, 0), { ...input, amount: 0 });
-  for (const x of [0, RUN]) put('wheel-mountain', at(x, LEVEL.stage - WHEEL_RADIUS.great, MOUNTAINS_Z), { ...input, amount: 0 });
+  const up = 0.6 * Math.sin(input.time * 0.8);
+  const own = { ...input, amount: 0 };
+  put('mountain-frame', at(0, up, 0), own);
+  for (const x of [0, RUN]) put('wheel-mountain', at(x, LEVEL.stage - WHEEL_RADIUS.great + up, MOUNTAINS_Z), own);
+  for (const { x, y, z } of CORNERS) put('mountain-rope', at(x, y + up, z), own);
 }
 
 /** The bar behind the splicer holds the strip for a while, and lets go of it. */
@@ -340,7 +344,7 @@ export const displays: Readonly<Record<string, Display>> = {
     show: netAtWork,
   },
   hoist: { firstLook: { turn: 10 }, lasts: 7, show: hoist },
-  'mountain-frame': { show: mountainWorks },
+  'mountain-frame': { beside: ['mountain-rope'], over: 1, lasts: 8, show: mountainWorks },
   'draw-bar': { firstLook: { turn: -20 }, lasts: HOLDS + 1, show: drawBar },
   shed: { firstLook: { turn: 40, tilt: 12 }, near: true, show: dollsHouse },
   ...Object.fromEntries(Object.entries(PLOTS).flatMap(([id, { size, firstLook }]) => varietiesOf(id).map((each) => [each, onLand(each, size, firstLook)]))),

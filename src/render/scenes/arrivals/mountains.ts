@@ -29,7 +29,7 @@ const HOISTED = 44;
 /** Where they are held, counted from the house: by the rims of both wheels. Nearer to the middle, the ropes would end behind the train and seem to hold that. */
 const ASIDE = 6.5;
 const EYE = LEVEL.stage - 2.3;
-const CORNERS = [-ASIDE, RUN + ASIDE].flatMap((x) => [-1, 1].map((side) => ({ x, z: MOUNTAINS_Z + side * (MOUNTAIN_WIDTH / 2 + 0.35) })));
+export const CORNERS = [-ASIDE, RUN + ASIDE].flatMap((x) => [-1, 1].map((side) => ({ x, y: EYE, z: MOUNTAINS_Z + side * (MOUNTAIN_WIDTH / 2 + 0.35) })));
 
 const matrix = new Matrix4();
 const at = new Vector3();
@@ -70,8 +70,8 @@ export class MountainsArrival extends Arrival {
   protected stage({ state, works: { stage } }: SceneFrame, t: number, props: Props): Staging {
     const up = hangAt(t);
     const lift = HOISTED * share(t, LETS_GO, GONE) ** 2;
-    for (const { x, z } of CORNERS) {
-      props.add('mountain-rope', matrix.makeTranslation(stage.from + x, stage.y + EYE + up + lift, z));
+    for (const { x, y, z } of CORNERS) {
+      props.add('mountain-rope', matrix.makeTranslation(stage.from + x, stage.y + y + up + lift, z));
     }
     const path = state.strips.at(-1)!.path;
     if (!this.#route || this.#up !== up) {
