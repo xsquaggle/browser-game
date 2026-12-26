@@ -84,7 +84,6 @@ export async function shafts(page: Page, expect: Expect): Promise<void> {
   await page.mouse.move(3, 3);
 }
 
-/** Until there is a cellar, the camera stands close. No paper may lie on the stage then, whatever stands there. */
 /** The papers of the night carriage, which hangs already. */
 export async function nightPapers(page: Page, expect: Expect): Promise<void> {
   const wait = () => page.evaluate(() => window.testInterface!.advanceCamera(0.1));
@@ -111,6 +110,57 @@ export async function nightPapers(page: Page, expect: Expect): Promise<void> {
   expect('for as long as it is pointed at', (await pulled.count()) === 0);
 }
 
+/** What tells a new player where to go: the machine that was bought, the one that a part would help, and the station. */
+export async function guidance(page: Page, expect: Expect): Promise<void> {
+  const load = (state: SimState) => page.evaluate((save) => {
+    const game = window.testInterface!;
+    game.load(save);
+    game.playSeconds(1);
+  }, writeSave(underWay(state)));
+
+  const first = stateWith({ phase: 'stage', sectionsPerMinute: 12, levels: { boiler: 1 }, machines: [{ kind: 'crimper', run: 'stage', bay: 0 }, { kind: 'flocker', run: 'stage', bay: 1 }] });
+  first.unlocked = first.unlocked.filter((id) => ['crimper', 'flocker'].includes(id));
+  first.money = 1_000;
+  await load(first);
+  await page.locator('.covered').click();
+  await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  const inHand = await page.evaluate(() => window.testInterface!.building().kind);
+  expect('a machine from under the dust sheet goes straight into the hand', inHand === 'shepherd', inHand);
+  await page.keyboard.press('Escape');
+
+  const late = stateWith({
+    phase: 'loop', sectionsPerMinute: 36, stationParts: 1, levels: { gearing: 2, boiler: 4, carriage: 2 },
+    machines: [
+      { kind: 'crimper', run: 'floor', bay: 1, pegs: '11001010' }, { kind: 'flocker', run: 'floor', bay: 2 }, { kind: 'flocker', run: 'floor', bay: 3 },
+      { kind: 'planter', run: 'floor', bay: 5, pegs: '10110101' }, { kind: 'village-press', run: 'floor', bay: 6, pegs: '01000010' },
+    ],
+  });
+  late.money = 60_000;
+  await load(late);
+  // It looks for a millisecond in every frame, so a slow computer needs more of them.
+  const found = page.locator('.place.found');
+  await page.evaluate(() => {
+    const game = window.testInterface!;
+    game.setDrawing(false);
+    for (let i = 0; i < 6000 && !document.querySelector('.place.found'); i++) game.advanceTicks(1);
+    game.setDrawing(true);
+  });
+  expect('the row of the machine that a part would help the most shows that part', (await found.count()) === 1);
+  const part = await found.getAttribute('data-id');
+  await found.click();
+  await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  expect('a click on it opens the label where it can be fitted', (await page.locator('.label.over .part').count()) > 0, part);
+  await page.keyboard.press('Escape');
+
+  await page.locator('.goal').click();
+  await page.mouse.move(3, 3);
+  await page.evaluate(() => window.testInterface!.advanceCamera(0.1));
+  const parts = await page.evaluate(() => window.testInterface!.state().stationParts);
+  expect('a click on the station\'s ticket builds the next part', parts === 2, parts);
+  expect('and a string leads to it on the belt', (await page.locator('.string:not([hidden])').count()) === 1);
+}
+
+/** Until there is a cellar, the camera stands close. No paper may lie on the stage then, whatever stands there. */
 export async function firstView(page: Page, expect: Expect): Promise<void> {
   const before = page.viewportSize()!;
   const kinds = ['crimper', 'flocker', 'shepherd', 'planter'];

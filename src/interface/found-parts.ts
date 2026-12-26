@@ -5,7 +5,7 @@
 import { fittingsFor } from '../sim/index.ts';
 import type { ReadonlyState, SimEvent } from '../sim/index.ts';
 
-const PARTS = ['fittings', 'feeler', 'felt', 'plough'] as const;
+const PARTS = ['fittings', 'feeler', 'mallet', 'felt', 'plough'] as const;
 /** `fittings` is the first part of all, whichever it is. */
 export type FoundPart = (typeof PARTS)[number];
 
@@ -16,6 +16,7 @@ export function foundParts(state: ReadonlyState, events: readonly SimEvent[], re
 
 function isMissed(part: FoundPart, state: ReadonlyState, events: readonly SimEvent[]): boolean {
   if (part === 'fittings' || part === 'feeler') return true;
+  if (part === 'mallet') return events.some((event) => event.type === 'thing-fell' && event.cause === 'unset');
   // The station keeps a Crimper from its work as well, but nobody can plough a station.
   if (part === 'plough') return state.arrival === 'running' && events.some((event) => event.type === 'machine-beat' && event.kind === 'crimper' && event.outcome === 'spared');
   return events.some((beat) => beat.type === 'machine-beat' && beat.kind === 'shaker' && beat.outcome === 'struck'

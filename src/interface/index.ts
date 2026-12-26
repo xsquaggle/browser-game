@@ -11,6 +11,7 @@ import { Menu } from './menu/menu.ts';
 import type { PageName } from './menu/menu.ts';
 import { applySettings } from './menu/settings.ts';
 import { SaveNotice } from './save-notice.ts';
+import type { Spot } from './slip-place.ts';
 
 export type { EndingStage } from './ending.ts';
 export type { PageName } from './menu/menu.ts';
@@ -34,6 +35,8 @@ export interface InterfaceLink {
     readonly ending?: EndingStage | null;
     /** Whether a scene is on that wants the picture free of paper. */
     readonly bare?: boolean;
+    /** Where the belt has taken the station, on the page. Null before its first part. */
+    stationOnScreen(): Spot | null;
     /** Jumps to the end of the scene that is on. False while it is too early for that. */
     skipEnding?(): boolean;
   };

@@ -87,6 +87,11 @@ const crowd: Layout = {
   ],
   mountains: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '10110100' }, { kind: 'flocker', run: 'stage', bay: 1, pegs: '11011110' }],
 };
+/** The same with fast shafts, and with fittings on some kinds of machine. */
+const fittedOut = (...pairs: string[]): Layout => ({
+  ...crowd, sectionsPerMinute: 36, levels: { ...crowd.levels, shafts: 1 },
+  machines: crowd.machines.map((machine) => ({ ...machine, fitting: pairs[pairs.indexOf(machine.kind) + 1 || pairs.length] ?? null })),
+});
 const lock = (...kept: string[]) => (state: SimState) => {
   state.unlocked = state.unlocked.filter((id) => kept.includes(id));
 };
@@ -148,6 +153,14 @@ const untilSaid = (page: Page) => page.evaluate(() => {
   }
   game.setDrawing(true);
 });
+
+/** Plays on until something is on the page. */
+const untilSeen = (what: string) => (page: Page) => page.evaluate((selector) => {
+  const game = window.testInterface!;
+  game.setDrawing(false);
+  for (let i = 0; i < 4000 && !document.querySelector(selector); i++) game.advanceTicks(5);
+  game.setDrawing(true);
+}, what);
 
 const scenes: Record<string, Scene> = {
   // The first minute, from a new game on.
@@ -315,17 +328,60 @@ const scenes: Record<string, Scene> = {
     seconds: 280,
     act: (page) => page.locator('.tickets.day .slot').nth(4).hover(),
   },
+  // The station: just asked for, half built with the next part paid for, and all but the clock.
+  goal: { layout: loop, change: (state) => { state.money = 3_100; }, seconds: 60 },
+  'goal-ready': { layout: { ...loop, stationParts: 3 }, change: (state) => { state.money = 13_400; }, seconds: 60 },
+  // The part has just been paid for, and a string leads to the station on the belt.
+  'goal-built': {
+    layout: { ...loop, stationParts: 3 },
+    change: (state) => { state.money = 13_400; },
+    seconds: 60,
+    act: async (page) => {
+      await page.locator('.goal').click();
+      await page.mouse.move(700, 560);
+      await page.evaluate(() => window.testInterface!.playSeconds(1));
+    },
+  },
+  'goal-last': {
+    layout: { ...loop, night: 5, stationParts: 5, machines: [...loop.machines, { kind: 'shaker', run: 'return', bay: 1, pegs: '10010001' }] },
+    change: (state) => { state.money = 9_000; },
+    seconds: 130,
+  },
+  // Faster gears cost a few seconds of fares, and nobody has noticed.
+  cheap: { layout: { ...late, levels: { ...late.levels, gearing: 1 }, sectionsPerMinute: 24 }, change: (state) => { state.money = 900; }, seconds: 20, act: untilSeen('.nudge') },
+  // The one place in the works where a part would help the most, or a fast shaft.
+  scouted: { layout: { ...crowd, sectionsPerMinute: 36 }, change: (state) => { state.money = 2_400; }, seconds: 60, act: untilSeen('.place.found') },
+  'scouted-below': { layout: fittedOut('crimper', 'plough'), change: (state) => { state.money = 2_400; }, seconds: 60, act: untilSeen('.beyond .gain:not(:empty)') },
+  'scouted-shaft': {
+    layout: fittedOut('crimper', 'plough', 'shaker', 'feeler'),
+    change: (state) => { state.money = 0; },
+    seconds: 60,
+    act: async (page) => {
+      await untilSeen('.shaft.found')(page);
+      await page.locator('.rows').evaluate((rows) => rows.scrollTo(0, rows.scrollHeight));
+    },
+  },
+  // Every machine that there is, and no steam for another.
+  steamless: { layout: { ...crowd, levels: { ...crowd.levels, boiler: 3 } }, change: (state) => { state.money = 4_000; }, seconds: 60 },
   stop: { layout: finished, seconds: 100 },
+  // The station has to come round first.
+  stopping: {
+    layout: finished,
+    seconds: 100,
+    act: (page) => page.evaluate(() => {
+      window.testInterface!.dispatch({ type: 'stop' });
+      window.testInterface!.playSeconds(6);
+    }),
+  },
   // Close enough to let go.
   'let-go': {
     layout: finished,
     seconds: 20,
-    act: (page) => page.evaluate(() => {
-      const game = window.testInterface!;
-      game.dispatch({ type: 'stop' });
-      game.playSeconds(1);
-      for (let i = 0; i < 400 && !document.querySelector('.order:not([hidden])'); i++) game.playSeconds(0.5);
-    }),
+    act: async (page) => {
+      await page.evaluate(() => window.testInterface!.dispatch({ type: 'stop' }));
+      await untilSeen('.on-its-way:not([hidden])')(page);
+      await untilSeen('.order:not([hidden])')(page);
+    },
   },
   // The end of a run, after the last scene.
   card: {
@@ -400,6 +456,11 @@ async function shoot(name: string): Promise<void> {
     game.advanceCamera(2);
     if (menu) game.openMenu(menu);
   }, { save: writeSave(state), seconds: scene.seconds, view: scene.view ?? null, sit: scene.sit ?? false, menu: scene.page ?? null });
+  // The papers find their places over a few frames, and the camera makes room for them.
+  await page.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    window.testInterface!.advanceCamera(2);
+  });
   await scene.act?.(page);
   // The interface follows the picture, so what it changes in the picture shows one frame later.
   for (let i = 0; i < 2; i++) await page.evaluate(() => window.testInterface!.advanceCamera(0.1));

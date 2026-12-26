@@ -8,7 +8,7 @@ import { drawIcon } from './icon.ts';
 import type { Journal } from './journal.ts';
 import { fill, labels } from '../words/index.ts';
 import { steamOf } from './machines.ts';
-import { bayName, nameOf } from './names.ts';
+import { bayName, descriptionOf, nameOf } from './names.ts';
 import type { Spot } from './slip-place.ts';
 import { Tag } from './tag.ts';
 
@@ -35,6 +35,8 @@ export class MachineLabel {
   readonly #link: LabelLink;
   readonly #title = h('h2');
   readonly #where = h('small', 'where');
+  /** What a machine of this kind does. */
+  readonly #does = h('p', 'does');
   readonly #pace = h('dd', 'n');
   readonly #missed = h('dd', 'n');
   readonly #steam = h('dd', 'n');
@@ -76,7 +78,7 @@ export class MachineLabel {
     );
     this.#back = new FittingSide(link);
     this.#turn = press('ticket plain turn', () => this.turn(), this.#carried, this.#carriedName, h('kbd', '', 'F'));
-    const paper = h('div', 'label-paper', this.#title, this.#where, h('div', 'front', facts, this.#tools, buttons), this.#back.root, this.#turn);
+    const paper = h('div', 'label-paper', this.#title, this.#where, h('div', 'front', this.#does, facts, this.#tools, buttons), this.#back.root, this.#turn);
     this.tag = new Tag(paper, (bottom) => link.freeOnLeft(bottom));
   }
 
@@ -106,12 +108,13 @@ export class MachineLabel {
 
     setText(this.#title, nameOf(machine.kind));
     setText(this.#where, bayName(machine));
+    setText(this.#does, descriptionOf(machine.kind));
     setText(this.#pace, fill(labels.units.sections, { n: Math.round(machinePace(state, machine.kind, machine)) }));
     setText(this.#steam, String(steamOf(machine.kind)));
     let [missed, all] = [0, 0];
     for (const mark of journal.marksOf(machine.id)) {
       if (!mark) continue;
-      missed += mark.busy;
+      missed += mark.busy + mark.noGrass;
       all += mark.busy + mark.struck + mark.noGrass;
     }
     setText(this.#missed, all > 0 ? percent(missed / all) : '0%');

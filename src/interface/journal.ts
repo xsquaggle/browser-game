@@ -14,8 +14,8 @@ import { labels } from '../words/index.ts';
 import type { Cover, MachineBeat, ReadonlyState, SectionSeen, SimEvent, Sight } from '../sim/index.ts';
 
 /** Why a section paid less than it could have. Each has its sentence in src/words. */
-export type Cause = Exclude<keyof typeof labels.losses, 'none'>;
-export const CAUSES = (Object.keys(labels.losses) as (keyof typeof labels.losses)[]).filter((cause) => cause !== 'none');
+export type Cause = Exclude<keyof typeof labels.losses, 'none' | 'less'>;
+export const CAUSES = (Object.keys(labels.losses) as (keyof typeof labels.losses)[]).filter((cause) => cause !== 'none' && cause !== 'less');
 
 /** Land is seen at the window by day, and on its way home from the night carriage. */
 export type Time = 'day' | 'night';
@@ -32,6 +32,8 @@ export interface Ticket {
   cover: Cover | null;
   because: SectionSeen['because'];
   paid: number;
+  /** Twice as much on the first lap after the splice, and 1 otherwise. */
+  times: number;
   /** Like the section before it. */
   repeated: boolean;
   /** Like the same place when it was seen last. */
@@ -135,6 +137,7 @@ export class Journal {
     this.#strip = main.id;
     this.#steps = main.steps;
 
+    const before = this.latest;
     for (const event of events) {
       if (event.type === 'machine-beat') this.#mark(event);
       if (event.type === 'section-seen' && event.strip === MAIN) this.#print(state, event, 'day', this.#lastOf(state, event.last));
@@ -144,6 +147,7 @@ export class Journal {
       }
       if (event.type === 'machine-removed') this.#marks.delete(event.machineId);
     }
+    if (this.latest !== before && !this.tickets.includes(null)) this.best = Math.max(this.best, this.#perMinute(state, (ticket) => ticket.paid / ticket.times));
   }
 
   marksOf(machineId: number): readonly (Mark | null)[] {
@@ -159,6 +163,9 @@ export class Journal {
   nightRate(state: ReadonlyState): number {
     return perMinute(state, this.nights, (ticket) => ticket.paid);
   }
+
+  /** The most that it has been, not counting that the first lap after the splice pays double. */
+  best = 0;
 
   /** What each cause costs, in coins a minute, the dearest first. */
   losses(state: ReadonlyState): { cause: Cause; perMinute: number }[] {
@@ -184,6 +191,7 @@ export class Journal {
     this.nights.fill(null);
     this.latest = -1;
     this.latestNight = -1;
+    this.best = 0;
     this.#marks.clear();
     this.#numbers.clear();
     this.#recall(state, windowPlace(state), 'day');
@@ -238,6 +246,7 @@ export class Journal {
     const before = tickets[column];
     tickets[column] = {
       time, sight, last, scene, snowy: sight.endsWith(SNOW), cover, because, paid, fullness, lost,
+      times: time === 'day' ? lapTimes(state) : 1,
       station: scene === STATION ? state.stationParts : 0,
       repeated: (lost.repeat ?? 0) > 0, seen: because === 'seen-last-lap',
       change: before ? paid - before.paid : null,
@@ -308,9 +317,13 @@ function fullFare(state: ReadonlyState, sight: Sight): number {
 
 /** Everything that multiplies the fare of one passenger at the window. */
 function perPassenger(state: ReadonlyState): number {
+  return upgradeLevel(state, 'carriage') * backdrop(state) * lapTimes(state) * forCountries(state);
+}
+
+/** Passengers are delighted for as long as the first lap after the splice lasts. */
+function lapTimes(state: ReadonlyState): number {
   const main = mainStrip(state);
-  const firstLap = main.joined && main.steps - state.splicedAt < cellCount(main);
-  return upgradeLevel(state, 'carriage') * backdrop(state) * (firstLap ? tuning.fares.firstLapMultiplier : 1) * forCountries(state);
+  return main.joined && main.steps - state.splicedAt < cellCount(main) ? tuning.fares.firstLapMultiplier : 1;
 }
 
 /** The same in the night carriage, from which nobody sees mountains. */
