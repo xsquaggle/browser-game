@@ -47,6 +47,9 @@ The strip travels from the roll along the floor, up the inner wheel, back along 
 stage, past the window and over the Great Wheel. Before the splice it then drops into the Pit. After it,
 the strip runs home along the return. Upright land is in daylight or lamplight, hanging land in moonlight.
 
+The **night carriage** hangs upside down under the return run, wheels up on a rail of its own, and takes three bays there. See
+[The night carriage](#the-night-carriage).
+
 The **mountain strip** runs behind at a quarter of the speed, over two great wheels, with a stage and a
 return of its own. It is a loop of 36 sections from the day it arrives.
 
@@ -74,8 +77,9 @@ A rule stays only if a player can see it at work. Every one of these has been ch
    grass with any one or two of hill, trees, sheep and houses. **A third thing makes a muddle**, which pays no
    more than one thing would. Something counts once it covers two of a section's eight cells, and the
    fare grows with how fully everything is covered.
-7. **What they have just seen pays half.** That holds for a scene that is the same as the one before it. After the
-   splice it also holds for a place that looks as it did last lap ("Seen it!"). Both together pay a quarter.
+7. **What has been seen pays half.** That holds for a scene that is the same as the one before it. After the
+   splice it also holds for a place that looks as it did when it was last seen ("Seen it!"), whether that was by day from the
+   window or at night from the carriage below. Both together pay a quarter.
 8. **Pegs choose sections.** Eight pegs on every machine switch it on or off, section by section. For the
    Crimper, a peg means a hill and a gap means flat. Pegs follow the land: peg 3 is the same section on every
    machine. A machine that stands things on the land arrives with every other peg out, so that it takes turns at once.
@@ -94,6 +98,28 @@ cottages (houses) 3.5. **Any two things together pay 6**: hanger (hill, trees), 
 sheep). With houses it is 7, because they take longest: farm (houses, sheep), hill village (hill, houses), village (trees,
 houses). A muddle pays 3, bare ground 0.2. Snow multiplies by 1.2 but hides sheep, and a wood in snow is still the same wood. The
 first sight of each scene stamps its postcard, and the set of eleven is a collection.
+
+### The night carriage
+
+The land comes home upside down, so the Company sells **return tickets**: a sleeping car that hangs upside down beneath the
+return run. Its ten passengers in nightcaps see the same land once more, by moonlight and the right way up for them. They
+notice nothing odd. Only their nightcaps give it away, which all point at the cellar floor. **The caps swing when the land is new to
+them and hang still when they know it,** so a swinging row means money.
+
+- Every section that passes its middle is a scene again, by the same rules as at the window. Its passengers pay double for their
+  berths, so a scene brings 20 times its fare. No mountains and no doubled first lap at night. The station pays in full.
+- **Day and night share one memory of each place.** Whatever comes by just as the window saw it pays half, and next lap it pays half
+  at the window as well. If it looked different at night, it is new in both.
+- It rolls along its rail to any three free bays, for free. No machine can stand in them. At first it leaves one bay open between
+  itself and the Great Wheel, where a Shaker fits.
+
+So the question is what to change **between** the window and the carriage, and between the carriage and the window. Three
+answers that work: snow that hides the sheep by day and slides off at the wheel, things planted so late that they
+drop into the nets behind the window, and a Shaker or a Crimper between the wheel and the carriage. Exactly where it hangs
+matters little. What stands before it matters a lot.
+
+It is there for the lap after the splice. Until old land comes back to the window, nothing that a player changes could show,
+and that took one to three and a half minutes. At the carriage it shows within seconds.
 
 ## What the player sees
 
@@ -115,7 +141,8 @@ conclude. The last column is what has to put it right. **Watch the bold rows in 
 | **13, feeler** | A machine reaches ahead and holds back its stroke | It is jammed, or lost its steam | The feeler visibly touches the land first and then the arm stays up. Its lamp stays lit |
 | 13, mountains | A ticket gets a second picture behind the first, and a higher fare | It's only decoration | The same section pays visibly more with a mountain behind it |
 | **Splice, what comes back** | Old trees and houses come round. The Crimper lifts its rollers over them | The Crimper is jammed | It lifts clearly, one group at a time, and presses again in the gaps. The free Shaker hangs right there, always runs, and blank ground comes out behind it |
-| Splice, last lap | "Seen it!", and tickets torn just like those for a repeat | The belt is worn out | They know the torn ticket since minute 1. Now the match is with last lap's ticket, which is shown under it |
+| **Splice, night** | The night carriage's tickets are torn as well, all of them | It hangs in the wrong place | The ticket shows the same view twice, by day and by night, and the nightcaps hang still. The first thing changed between window and carriage makes them swing within seconds, and one bay is open right there |
+| Splice, seen before | "Seen it!", and tickets torn just like those for a repeat | The belt is worn out | They know the torn ticket since minute 1. Now it is matched with the view from when the place was last seen, which is shown under it with a sun or a moon |
 | **After it, felt and plough** | The Shaker with felt leaves green hills behind it. The Crimper with a plough throws trees and houses off the belt | They are always better | The label shows what they add or take away for this machine in this place, and both can cost fares |
 | After it, snow | White land pays more, and the sheep are gone. "Where have the sheep gone?" | Snow is bad | It pays more everywhere else |
 
@@ -181,10 +208,11 @@ Times are from the scripted players in `tools/design/`.
 | 8 to 12 | Fast shaft | offered when a machine has missed cells for ten seconds in a row |
 | 9 to 13 | Village Press | the first houses, and the first trees flattened |
 | 11 to 17 | Mountain strip | bought second-hand from a railway that closed, already a loop, with its worn brown hills still on it. Passengers soon notice the same peak again. A crate of feelers comes with it |
-| 13 to 23 | **Splice**, Shaker, nets | see below. Felt is offered when a Shaker first beats off grass |
-| 17 to 31 | Weather Loft | the first dust sheet after the splice. The plough is offered with it |
-| 18 to 31 | Station, in six parts | a child asks when they will arrive |
-| 23 to 40 | **Arrival** | the regulator gets a Stop notch |
+| 13 to 23 | **Splice**, Shaker, nets, the empty rail of the night carriage | see below. Felt is offered when a Shaker first beats off grass |
+| 14 to 24 | **Night carriage** | the first dust sheet after the splice, half a minute to a minute and a quarter later, while the first lap is still going round |
+| 15 to 26 | Weather Loft | once old land has come back to the window. The plough is offered with it |
+| 16 to 26 | Station, in six parts | two laps after the splice, with the Weather Loft open, a child asks when they will arrive |
+| 21 to 32 | **Arrival** | the regulator gets a Stop notch |
 
 One new thing at a time: until the Undercroft, the belt has one speed and four bays, and steam for exactly
 four machines. Upgrades and fittings are offered where the need appears. The boiler ends at 12 steam: with 16 there were so many
@@ -222,15 +250,19 @@ when the roll is empty. There is no way to fail it.
 **Paid off at once.** The return run swings into place, the nets drop open and a free Shaker is lowered in.
 The whole carriage applauds, and fares double for the first lap, during which everything counts as new.
 
+**Something to do at once.** Under the return hangs an empty rail. Within about a minute the next dust sheet explains it: the night
+carriage. At first its passengers pay half, for the land looks just as it did from the window. Whatever the player now changes on
+the return run shows there within seconds, a whole lap before it reaches the window.
+
 **Then it bites.** On the second lap land comes back with things standing on it. The Crimper lifts its
 rollers, new trees go in between old houses, and passengers call it a muddle. Hanging land was a hazard
 until now. Now it is where the player shakes the land blank, catches what falls and sends it round again. Fares fall to about
-half. A new arrangement takes about four laps to show what it can do, and five to nine minutes after the splice fares have
-passed their old height.
+half of the first lap's. Of twelve scripted players, who rearrange at once, eleven still earn more then than before the splice.
+Without the night carriage six of them earn less, down to 63%, for up to five minutes.
 
 ## The ending
 
-Two laps after the splice, a child asks: "Are we nearly there?" The station takes one section of the strip
+Two laps after the splice, once the Weather Loft is open, a child asks: "Are we nearly there?" The station takes one section of the strip
 for itself. Machines lift over it, and it grows by one part with each purchase: platform, a name board that says
 **Nearly**, waiting room, roof, awning and last the clock. Passengers see it come nearer to finished on every lap.
 
@@ -244,8 +276,10 @@ for itself. Machines lift over it, and it grows by one part with each purchase: 
    second of the game, only now it is true. It crosses everything the player made and reaches the next shed.
 6. Bare boards outside the window again. "Are we there?" "Nearly." That is the last line of the game.
 
+The night carriage stays below, where nobody looks. It has nowhere to go: its passengers have a return ticket.
+
 From Stop to the next shed takes about three minutes, and none of it can be lost. A first run is then
-26 to 43 minutes long for the scripted players, who know the rules. Somebody new will take longer.
+24 to 35 minutes long for scripted players who know the rules, and 36 to 40 for a scripted newcomer, who hesitates and misjudges.
 
 ## The next run
 
@@ -288,6 +322,7 @@ Scenes in the slice: bare, meadow, downs, wood and hanger. Everything else waits
 
 This was the largest risk, so it was tested before any content was made, with a model of these rules and
 scripted players. The stage alone has one best answer, which makes it a good lesson. From the Undercroft to the splice
-ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it is three to four, and
-between the splice and the Weather Loft, for a few minutes, it is narrowest, with two. The best layout changes at every step. No person has played it yet.
+ten to twelve clearly different layouts earn within 15% of the best one found, on the game's own rules. In the late loop it was three to four,
+and between the splice and the Weather Loft one or two. The night carriage makes that five to six, and four. The best layout changes at every
+step. No person has played it yet.
 Method, results and limits are in `tools/design/README.md`.

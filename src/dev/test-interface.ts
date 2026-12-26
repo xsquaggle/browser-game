@@ -6,7 +6,7 @@ import type { Model } from '../models/types.ts';
 import type { PageName } from '../interface/index.ts';
 import { baysOf } from '../render/bays.ts';
 import { BUDGETS, viewpoints } from '../render/index.ts';
-import type { BuildStatus, Builder, CameraMode, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
+import type { BuildStatus, Builder, CameraMode, OnShow, PageSpot, TurntablePose, View, ViewpointName } from '../render/index.ts';
 import { TICKS_PER_SECOND, createState, hashState, pathPoints, readSave, writeSave } from '../sim/index.ts';
 import type { Command, CommandResult, LoadResult, SimState } from '../sim/index.ts';
 import type { SaveStatus } from '../storage/index.ts';
@@ -91,8 +91,8 @@ export interface TestInterface {
   viewpoints(): string[];
   lookFrom(name: string): void;
   models(): { id: string; class: Model['class'] }[];
-  /** Pauses, and shows one model on a turntable until lookFrom() is called. */
-  showModel(id: string, pose: TurntablePose): void;
+  /** Pauses, and shows one model on a turntable until lookFrom() is called. With `onShow` as the model room does it. */
+  showModel(id: string, pose: TurntablePose, onShow?: OnShow): void;
 
   /** Measures the current frame. Pauses, because a running game has moved on by then. */
   inspectFrame(): FrameReport;
@@ -238,9 +238,9 @@ export function installTestInterface(game: Game): void {
       game.draw();
     },
     models: () => modelIds().map((id) => ({ id, class: getModel(id).class })),
-    showModel: (id, pose) => {
+    showModel: (id, pose, onShow) => {
       game.stop();
-      if (shown?.id !== id) shown = { id, pose: game.view.showModel(id) };
+      if (shown?.id !== id) shown = { id, pose: game.view.showModel(id, onShow) };
       shown.pose(pose);
       game.view.redraw();
     },

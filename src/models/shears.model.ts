@@ -102,6 +102,7 @@ function half(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { follow: 'pin', beside: ['rail', 'runner', 'chain'], without: ['case', 'cover'] },
   parts: [
     { name: 'rail', material: 'solid', castsShadow: false, geometry: track() },
     { name: 'case', material: 'solid', castsShadow: false, position: new Vector3(box.x, 0, 0), geometry: board() },

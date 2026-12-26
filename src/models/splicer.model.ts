@@ -157,6 +157,7 @@ function lever(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fixture',
+  firstLook: { follow: 'trolley' },
   parts: [
     { name: 'trolley', material: 'solid', castsShadow: false, geometry: trolley() },
     ...axles.map((x, i) => ({ name: `axle-${i + 1}`, material: 'solid' as const, castsShadow: false, parent: 'trolley', position: new Vector3(x, floor + wheel, 0), geometry: pair() })),

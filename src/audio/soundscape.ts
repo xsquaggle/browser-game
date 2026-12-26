@@ -45,8 +45,8 @@ const MELODY_KEPT = 8;
 /** A machine that has not struck for this many sections has left the band. */
 const LEFT_AFTER_SECTIONS = 10;
 
-/** What nobody sees happen while the picture's belt stands. The scene that holds it has a cue for the splice. */
-const WITH_THE_BELT: ReadonlySet<SimEvent['type']> = new Set(['machine-beat', 'thing-fell', 'section-seen', 'shaft-changed', 'spliced'] as const);
+/** What nobody sees happen while the picture's belt stands. */
+const WITH_THE_BELT: ReadonlySet<SimEvent['type']> = new Set(['machine-beat', 'thing-fell', 'section-seen', 'shaft-changed'] as const);
 
 export class Soundscape {
   readonly mixer: Mixer;
@@ -58,6 +58,8 @@ export class Soundscape {
   readonly #meter = new Meter();
   /** Second and later strips keep their own time, by strip id. */
   readonly #others = new Map<string, BeltClock>();
+  /** Cues that climb: when each was last heard, and how many steps up. */
+  readonly #climbs = new Map<string, { time: number; steps: number }>();
   /** First beat and first cell not planned yet. */
   #nextBeat = 0;
   #nextCell = 0;
@@ -122,7 +124,8 @@ export class Soundscape {
       else clock.follow(now, drawnCell(strip, listener.alpha), strip.moved * TICKS_PER_SECOND);
     }
     if (still) {
-      events = events.filter(({ type }) => !WITH_THE_BELT.has(type));
+      // What is new is only on paper, which is put away, and its chime would ring into the scene. The Undercroft opens in the picture.
+      events = events.filter((event) => !WITH_THE_BELT.has(event.type) && (event.type !== 'unlocked' || event.id === 'undercroft'));
       this.#after.clear();
     }
 
@@ -148,10 +151,17 @@ export class Soundscape {
       console.error(`There is no cue "${name}". There are: ${[...cues.keys()].join(', ')}`);
       return;
     }
-    const { after = 0, cell, gain = 1, rate = 1, pan = 0, steps = 0 } = change;
+    const { after = 0, cell, gain = 1, rate = 1, pan = 0 } = change;
     const now = this.#context.currentTime + after;
     const time = cell !== undefined ? this.#timeOf(cell) + after : cue.onBeat && this.#running ? this.#timeOfNextCell(now) : now;
     const common = { group: 'cues', channel: cue.channel, place: cue.place, pan } as const;
+    let { steps = 0 } = change;
+    if (cue.climbs !== undefined) {
+      const last = this.#climbs.get(name);
+      const climbed = last && time - last.time <= cue.climbs ? last.steps + 1 : 0;
+      this.#climbs.set(name, { time, steps: climbed });
+      steps += climbed;
+    }
 
     const take = cue.take ?? this.player.counts.played;
     const buffer = cue.recording ? this.#bank.recording(cue.recording, take) : undefined;

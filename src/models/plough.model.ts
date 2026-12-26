@@ -113,6 +113,7 @@ function brackets(): BufferGeometry {
 
 const build: BuildModel = () => ({
   class: 'fitting',
+  firstLook: { turn: 110 },
   parts: [
     { name: 'brackets', material: 'solid', castsShadow: false, geometry: brackets() },
     { name: 'shaft', material: 'solid', castsShadow: false, position: new Vector3(SHAFT.x, SHAFT.y, 0), geometry: arms() },

@@ -210,7 +210,11 @@ Moving a strip, with everything on it, changes one number on the graphics card.
 - `falls.ts` turns `thing-fell` into a fall. The thing leaves its place at once, and if it lands on its feet the same one, with
   its size and variety, stands up there when the fall is over. `arrivals.ts` knows how each thing on a strip stands.
   What a plough shoves off upright land is thrown over the front rail (`Fall.over`) and comes down in front of all works below.
-- `net-loads.ts` draws what lies in the nets, at most four of a kind under each bay, the way each came down.
+- `net-loads.ts` draws what lies in the nets, at most six of a kind under each bay, the way each came down.
+- `hoists.ts` turns `thing-hoisted` into a trip: a cart comes down on its rope, rolls along the rail behind the nets, takes up
+  to four things and brings them up to their machine. In the rules that takes no time, so this is for show and comes a few
+  seconds late. The nets `keep()` a thing until its cart has come. No two carts claim the same stretch of rail. What falls
+  faster than carts can fetch it goes without one.
 - `happenings.ts` lets fares hop out of the carriage, one coin for each that a single passenger pays, lets it snow under a
   Weather Loft that is at work, and keeps the stitches of the splice on the seam.
 
@@ -292,10 +296,16 @@ The land itself is drawn by `src/render/ground.ts` and has no model. For the mod
 `blank-ground`, `hill`, `grass`, `snow` and `mountain-strip`, put together in `src/models/parts/sample.ts` from what the game draws.
 They are fixtures that the game never places.
 
-**The model room** starts a machine from the left, over its drum, and everything else with its front to the player. A model that
-looks better from another side says so itself, with `firstLook`: the Shaker, for one, starts hanging. "Hanging" turns the piece over
-and keeps the same side in view (`turnedOver()` in `src/render/turntable.ts`), by moonlight unless the player has switched the night
-off or the piece says that it is too dark for that (`byDay`). The pictures of `shots:model` and `shots:review` do not use `firstLook`, so that they stay comparable.
+**The model room** (`src/interface/menu/exhibits.ts` says what stands in it) shows a machine complete, with its peg drum and its lamp.
+It works for six pegs and rests for two, with its drum in front when it rests. Switched off, it finishes its stroke, the lamp goes out
+and the pegs sink while the land goes on. A machine starts from the left with its drum in sight, everything else with its front to the
+player. A model that looks better otherwise says so itself, with `firstLook` in `types.ts`: from which side, how far into its movement,
+which travelling part the table goes along with, which parts may run out of the picture, and which are left out because they hide the rest. The Shaker, for one, starts hanging.
+"Hanging" is there only for what hangs in the game. It turns the piece over and keeps the same side in view (`turnedOver()` in
+`src/render/turntable.ts`), by moonlight unless the player has switched the night off.
+
+The table frames a model by its own size, however it is turned and wherever it moves. The pictures of `shots:model` and `shots:review`
+show the bare model and use none of `firstLook`, so that they stay comparable.
 
 Units are metres. +Y is up and away from the strip, +X is the way the strip travels, +Z is towards the
 audience. Every model has one of four classes.
@@ -369,6 +379,7 @@ follow from the path. A new one needs a line here first.
 | Return frame | The house | from flat on the cellar floor, 0, up its posts into place, 1 |
 | Mountain frame, `wheel-mountain` | The house; on the axle. The strip arrives with its frame, wheels, nets and land in one: move all of it to the right by `beside(amount)` from `src/techart/animations/mountains.ts` | not used |
 | `net`, `net-mountain`, one for each bay of a return run | Lowest point of the net, in the middle of the bay: 0.35 m over the cellar floor, `NET` in `shed-measures.ts` | from rolled up at the back, 0, to hanging open, 1 |
+| `hoist`, one for each machine near the window that sets things down | Where its rope begins to hang, `HOIST_ARM` in `hoist-measures.ts`, which is different for each run. `src/render/hoists.ts` places its arm, rope and cart one by one | not used |
 | Wheel stand | On the Great Wheel's axle | not used |
 | Roll | Where the strip begins, on its surface. The roll itself lies 3.7 m before that | what is left on it, 1 to 0. Smooth between ticks, because it turns by it. `sinceStrike` is how many seconds ago the bell on its stand began to ring, with the cue `warning` or `alarm` |
 | Splicer | Same as the roll's, on the floor run | 0 out of sight, 0.3 where it waits for its lever, 1 when it has sewn. See below. Once it is at 1, `splicer-parked` shows the same in one draw call |
@@ -729,10 +740,13 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
   the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
   nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
 - **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
-  `listener`. Then only cues are heard. When it is over, the tune comes in where the belt now is. Times inside the cues
+  `listener`. Then only cues are heard, and no chime for what is new, since all paper is put away. When it is over, the tune comes in where the belt now is. Times inside the cues
   before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,
   `loose-end` lies still at 3.9 s, `trolley` stops at 1.2 s, `ends-meet` touches at 0.25 s. `splice` makes nine stitches, the
   first at 0.3 s and one every 0.085 s, and calls `nets` at 2.4 s.
+- **What arrives on the crane** has one cue for the way down and another for the landing, so that a scene can be left in
+  between: `carriage-down` lasts 2.6 s and `mountains-down` 4.1 s. In `unhooked` the two chains meet at 0.32 and 0.8 s.
+  `bay-light` goes one note up the scale each time it is called again within 0.4 s, so call it once for every bay.
 - **The last journey** is led by whatever rolls in it. The scene passes two more fields in `listener`:
   `rolling: { on: 'works' | 'rails', metres }`, how far it has come since it began to move, and `outdoors`, 0 under
   a roof and 1 under the sky. `metres` only grows, also while the works run backwards, and stays the same while a train
@@ -750,7 +764,7 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 |---|---|
 | audio, from events (`reactions.ts`) | `jolt` and `applause`, `engine`, `remove`, `unlock` (also for a part of the station), `undercroft`, `buy` (an upgrade), `fit` (hook at 0, seated at 0.5 s, nuts at 0.7 and 0.95 s, a shake at 1.35 s), `unfit` (nuts at 0 and 0.2 s, off at 0.45 s), `plate` (a feeler is set), `gear-out` and `gear-in`, `pipe` (0.9 s after a boiler is bought, with a higher note each time), `cut`, `fare`, `delight` (first sight of a scene, or of a new part of the station), `yawn` (repeat), `bored` ("Seen it!"), `fall`, `drop`, `bleat` |
 | rendering, on the frame in which one sees it (`View.takeCues()`) | `place` (a machine lands: 0.16 s after the click, 0.34 s from the crane, 0.7 s if it is the first of its kind; also for a move), `warning` and `alarm` (the first stroke on the bell, see `src/render/bell.ts`), `crane`, `crank` (each click of the ratchet), `lever` (the regulator reaches its post), `rails-up` (1.1 s after the splice, unless a scene moves `return-frame`) |
-| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage), `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
+| whoever shows it | `press`, `hover`, `open`, `close`, `refuse` (dispatch() said no), `stamp`, `peg-in`, `peg-out`, `lever` (the regulator, and setting a shaft), `glass`, `points`, `roll-down`, `rails-up`, `loose-end`, `trolley`, `ends-meet` and `splice` with `nets` and `ovation` (in this order, by the scene), `shears`, `doors`, `settle`, `chains` (on the deck after 0.57 s), `lowered` (lands after 0.65 s), `coupled` (each upper carriage, and a new one that lands on the roof), `carriage-down`, `unhooked`, `bay-light`, `mountains-down`, `mountains-stand`, `whistle`, `train` (the first movement), `brakes` (24 m before the stand), `arrival` |
 
 Not every event is heard. Passengers sigh at most every 20 seconds, and things that keep falling are loud
 only the first time. The interface should not play a cue from the first row, or it is heard twice.
@@ -767,8 +781,8 @@ graphics card.
 
 | | Budget | `large`: 45 machines, 752 cells |
 |---|---|---|
-| Draw calls | 250 | 233 |
-| Triangles | 2,500,000 | 2,207,450 |
+| Draw calls | 250 | 236 |
+| Triangles | 2,500,000 | 2,270,254 |
 | Simulation, per tick | 4 ms | 0.005 ms on average, 0.1 ms in the slowest of 1,000 |
 | Preparing a frame, on the CPU | 4 ms | 2.9 to 3.8 ms, in a slow container. The checks on GitHub are two to three times as fast |
 | Size of a save | 500 kB | 33 kB |
@@ -785,17 +799,16 @@ shadow of their far shape. All trees do so in one draw call, all houses in anoth
 the land at the player's window in the shade. A machine casts one only if it reaches the
 daylight, which begins at the train, and what lies under the train casts none.
 
-**Who may still take how much**, on top of the 233 draw calls that are taken. A part that moves on its own costs one, and
+**Who may still take how much**, on top of the 236 draw calls that are taken. A part that moves on its own costs one, and
 one more if it casts a shadow. Copies of the same geometry are free.
 
 | Still to come | Draw calls | Triangles | Who |
 |---|---|---|---|
-| Baskets that hoist what lies in the nets | 3 | 40,000 | Shed |
 | Night carriage: the car | 3 | 40,000 | Train |
 | Night carriage: ten sleepers | 1 | 40,000 | Train |
 | Night carriage: its rail, in the shape of `return-frame` | 0 | 3,000 | Shed |
 | Left and right halves of one shape, turned instead of mirrored: `shepherd`, `shaker` | -2 | | Who models them |
-| All of it | 5 | 123,000 | |
+| All of it | 2 | 83,000 | |
 
 That makes 238 and 2.3 million, which leaves twelve. If it gets tight: the six shadows of the hills could be one, as those of
 the trees are, and the Shepherd casts six where two would do. Houses and sheep in the nets could be of one kind each, which

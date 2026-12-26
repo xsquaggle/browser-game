@@ -5,7 +5,7 @@
 import { ALL_PEGS, crew } from '../../src/audio/bench/pretend-factory.ts';
 import type { Moment, Ride } from '../../src/audio/bench/render.ts';
 import { manifest } from '../../src/content/manifest.ts';
-import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, fittingsFor, mainStrip, rollCells, writeSave } from '../../src/sim/index.ts';
+import { MAIN, Simulation, TICKS_PER_SECOND, canLetGo, fittingsFor, mainStrip, rollCells, stateWith, writeSave } from '../../src/sim/index.ts';
 import type { Command, ReadonlyState, SimState } from '../../src/sim/index.ts';
 import { scenarios } from '../lib/scenarios.ts';
 
@@ -75,7 +75,6 @@ function firstMinute(): Excerpt {
     for (const event of game.takeEvents()) {
       if (event.type !== 'unlocked') continue;
       toPlace.set(tick + 5 * TICKS_PER_SECOND, { kind: event.id, bay: firstBay + toPlace.size });
-      moments.push({ at: at + 3, cue: 'crane' });
     }
   }
   const started = game.state.tick / TICKS_PER_SECOND;
@@ -88,14 +87,34 @@ function splice(): Excerpt {
   const start = structuredClone(scenarios['undercroft']!.start) as SimState;
   mainStrip(start).roll = Math.round(rollCells(start) * 0.09);
   const lever = 20;
-  const cues = [['points', 0], ['roll-down', 0.55], ['rails-up', 1.5], ['loose-end', 2.4], ['trolley', 3.8], ['ends-meet', 6.5], ['splice', 7.8]] as const;
   return {
     seconds: 65,
     moments: [
       { at: 0, rules: writeSave(start) },
       { at: lever, commands: [{ type: 'splice' }], still: true },
-      ...cues.map(([cue, after]) => ({ at: lever + after, cue })),
+      ...at(lever, [['points', 0], ['roll-down', 0.55], ['rails-up', 1.5], ['loose-end', 2.4], ['trolley', 3.8], ['ends-meet', 6.5], ['splice', 7.8]]),
       { at: lever + 10.1, still: false },
+    ],
+  };
+}
+
+/** Big things that are bought: a carriage at second 3, the Undercroft at 12, and the mountains, of which only the picture is heard, at 26. */
+function arrivals(): Excerpt {
+  const start = stateWith({
+    phase: 'stage', sectionsPerMinute: 16, levels: { gearing: 1, boiler: 2 },
+    machines: [{ kind: 'crimper', run: 'stage', bay: 0, pegs: '11010010' }, { kind: 'flocker', run: 'stage', bay: 1 }, { kind: 'planter', run: 'stage', bay: 3, pegs: '10110110' }],
+  });
+  start.money = 1e6;
+  const [carriage, undercroft, mountains] = [3, 12, 26];
+  return {
+    seconds: 36,
+    moments: [
+      { at: 0, rules: writeSave(start) },
+      { at: carriage, commands: [{ type: 'upgrade', id: 'carriage' }] },
+      ...at(carriage, [['carriage-down', 0.3], ['coupled', 2.9], ['unhooked', 3.5]]),
+      { at: undercroft, commands: [{ type: 'unlock', id: 'undercroft' }] },
+      ...at(undercroft, Array.from({ length: 20 }, (_, bay) => ['bay-light', 4.6 + bay / 10] as const)),
+      ...at(mountains, [['mountains-down', 0.2], ['mountains-stand', 4.3]]),
     ],
   };
 }
@@ -154,6 +173,7 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     seconds: 60,
     moments: [lateFactory(TOP_SPEED), { at: 34, inside: 1 }, { at: 44, inside: 0 }],
   }),
+  arrivals,
   splice,
   ending,
   'last-journey': () => ({
@@ -203,6 +223,11 @@ export const EXCERPTS: Readonly<Record<string, () => Excerpt>> = {
     moments: SPEEDS.map((speed, i) => ({ at: i * 9, speed, ...(i === 0 ? { machines: crew(10), undercroft: true } : {}) })),
   }),
 };
+
+/** What a scene calls, so many seconds after its start. */
+function at(start: number, cues: readonly (readonly [cue: string, after: number])[]): Moment[] {
+  return cues.map(([cue, after]) => ({ at: start + after, cue }));
+}
 
 function play(start: SimState, commands: readonly Command[]): Simulation {
   const game = new Simulation(structuredClone(start));
