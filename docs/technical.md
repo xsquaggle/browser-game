@@ -731,14 +731,17 @@ minute, up to ten minutes' worth of full fares. Nothing else changes: the belt d
 - **Cues** are all other sounds. Their names are the files in `src/audio/cues`, each with a line on when it
   belongs. The table below says who plays which. `playCue(name)` with an unknown name logs an error.
 - **Volumes.** `setVolume('master' | 'music' | 'effects' | 'ambience', 0..1)`. Audio does not store them.
+- **Errors.** Nothing that goes wrong in sound reaches the frame. Each error is logged once, and the game plays on.
 - **The carriage wall.** `listener.inside` runs from 0 in the shed to 1 in the carriage, and may be anything
   between while the camera passes the window. Everything in the shed is then heard through wood.
 - **Moving with the tune.** `audio.tune()` gives the note of the melody that sounded last: `height`, 0 to 1 from its
   lowest note to its highest, and `secondsAgo`. It is null before the player's first click, while the belt stands and
-  in the eight bars that belong to the machines alone, so whatever follows it needs something to do without it.
-- **Silence.** A stopped belt stops the music and the clack at once. The air in the shed stays. From `braking` on
-  the music runs down with the belt like a music box, and one player after the other packs up. At `arrived`
-  nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
+  in the eight bars that belong to the machines alone, once there are three kinds with a Planter among them. So whatever
+  follows it needs something to do without it.
+- **Waiting.** When the belt stands because nobody turns the crank, the tune and the clack stop with it, and the band holds
+  its chord until the tune goes on. Before the first pull there is only the air in the shed.
+- **Silence** belongs to the arrival. From `braking` on the music runs down with the belt like a music box, and one
+  player after the other packs up. At `arrived` nothing at all is left, not even the air, and nothing comes back but what the last scene plays.
 - **While the picture's belt stands** although the rules go on, as in the scene of the splice, that scene sets `still` in
   `listener`. Then only cues are heard, and no chime for what is new, since all paper is put away. When it is over, the tune comes in where the belt now is. Times inside the cues
   before the needle: `points` in its notch at 0.4 s, `roll-down` lands at 1.85 s, `rails-up` catches at 1.2 s,

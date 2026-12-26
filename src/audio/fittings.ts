@@ -6,6 +6,7 @@ import { bayPlace, pegAt } from '../sim/index.ts';
 import type { MachineBeat, ReadonlyState, ThingFell } from '../sim/index.ts';
 import { fittingSounds } from './catalogue.ts';
 import type { FittingSound } from './sound.ts';
+import { around } from './spots.ts';
 
 /** A sound that a fitting makes at one beat of its machine. */
 export interface FittingBlow {
@@ -34,12 +35,13 @@ export class Fittings {
 
   /** The machine whose fitting pushed this thing off the land. */
   shover({ cause, strip, place }: ThingFell, state: ReadonlyState): { sound: FittingSound; machine: Machine } | undefined {
-    const path = state.strips.find(({ id }) => id === strip)?.path;
-    if (cause !== 'shaken' || !path) return undefined;
+    const under = state.strips.find(({ id }) => id === strip);
+    if (cause !== 'shaken' || !under) return undefined;
     for (const machine of state.machines) {
       const sound = carried(machine.id, state);
       if (machine.strip !== strip || sound?.when !== 'shoved') continue;
-      if (bayPlace(path, machine.run, machine.bay) === place + (sound.cellsAhead ?? 0)) return { sound, machine };
+      // Near the seam of a loop, the blade stands before the seam and its machine after it.
+      if (bayPlace(under.path, machine.run, machine.bay) === around(under, place + (sound.cellsAhead ?? 0))) return { sound, machine };
     }
     return undefined;
   }
